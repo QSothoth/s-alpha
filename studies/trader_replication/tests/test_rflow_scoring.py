@@ -1,0 +1,135 @@
+from copy import deepcopy
+from pathlib import Path
+import unittest
+
+from studies.trader_replication.rflow import profile, rounds, runner, scoring, versions
+
+
+class MatchScoreTests(unittest.TestCase):
+    def setUp(self):
+        self.rules = {'weights': {'return': 30, 'coverage': 30, 'payoff': 15, 'win': 15, 'short': 10},
+                      'min_side_sample': 30, 'min_gain': 2, 'success_score': 80,
+                      'success_return_score': 80,
+                      'hard_lines': {'annual_return': 0, 'win_rate': .35, 'entries': 52}}
+        self.card = {'return': 1., 'win': .2, 'payoff': 5.,
+                     'sources': {'return': 's', 'win': 's', 'payoff': 's'},
+                     'side': {'source': 's', 'sample_n': 30, 'value': {'short': {'fraction': .2}}}}
+        self.cfg = {'user': {'matching': self.rules}, 'selection_years': ['2024'],
+                    'behaviour_card': {'2024': self.card}}
+        self.row = {'return': 1., 'peak_held': 7, 'segments': 15, 'win': .2, 'payoff': 5.,
+                    'short_share': .2, 'trades': 52, 'closed': 52}
+
+    def score(self, row):
+        return scoring.match_score({'annual': {'2024': row}}, self.cfg)
+
+    def test_symmetric_ratio_and_missing_targets_redistribute_weights(self):
+        low = dict(self.row, **{'return': 0., 'payoff': 2.5, 'win': .1, 'short_share': .1})
+        high = dict(self.row, **{'return': 3., 'payoff': 10., 'win': .4, 'short_share': .4})
+        a, b = self.score(low), self.score(high)
+        for key in ('return', 'payoff', 'win', 'short'):
+            self.assertEqual(a['annual']['2024']['parts'][key]['score'], 50.)
+            self.assertEqual(a['annual']['2024']['parts'][key]['score'],
+                             b['annual']['2024']['parts'][key]['score'])
+        self.card['side']['sample_n'] = 29
+        self.card['sources'].pop('payoff')
+        result = self.score(self.row)['annual']['2024']
+        self.assertEqual(result['included_weight'], 75)
+        self.assertEqual(result['parts']['short']['excluded'], 'no_sourced_target')
+        self.assertEqual(result['parts']['payoff']['excluded'], 'no_sourced_target')
+        self.assertAlmostEqual(result['score'], (30+30*7/15+15)/75*100)
+
+    def test_missing_own_side_is_excluded_but_missing_coverage_is_not_zero(self):
+        row = dict(self.row, short_share=None)
+        result = self.score(row)['annual']['2024']
+        self.assertEqual(result['parts']['short']['excluded'], 'no_own_short_evidence')
+        self.assertIsNotNone(result['score'])
+        self.assertIn('本系统逐笔方向无凭据', versions.format_year('2024', result))
+        row['peak_held'] = None
+        result = self.score(row)
+        self.assertIsNone(result['score'])
+        self.assertEqual(result['annual']['2024']['missing'], ['coverage'])
+
+    def test_zero_side_and_unavailable_side_are_distinct(self):
+        result = self.score(dict(self.row, short_share=0))['annual']['2024']
+        self.assertEqual(result['parts']['short']['score'], 0)
+        self.card['side']['value'] = {'long': {'fraction': 1.}}
+        self.assertEqual(self.score(dict(self.row, short_share=0))['annual']['2024']['parts']['short']['score'], 100)
+
+    def test_gain_boundary_hard_lines_and_g1(self):
+        reference = {'annual': {'2024': dict(self.row)}}
+        candidate = {'annual': {'2024': dict(self.row, peak_held=8)}}
+        result = scoring.accept_by_score(candidate, reference, self.cfg)
+        self.assertAlmostEqual(result['gain'], 2.)
+        self.assertEqual(result['status'], 'eligible')
+        self.assertEqual(scoring.accept_by_score(candidate, reference, self.cfg, g1=True)['status'], 'accepted')
+        self.assertEqual(scoring.accept_by_score(candidate, reference, self.cfg, g1=False)['status'], 'branch')
+        for key, invalid in (('return', -.01), ('win', .351), ('trades', 51), ('closed', 0)):
+            changed = deepcopy(candidate)
+            changed['annual']['2024'][key] = invalid
+            self.assertEqual(scoring.accept_by_score(changed, reference, self.cfg, g1=True)['status'], 'branch')
+
+    def test_highest_score_selected_after_independent_g1(self):
+        ref = {'annual': {'2024': self.row}}
+        plan = {'line': 'trading', 'selection_rule': 'max_score_then_first'}
+        candidates = {name: {'record': {'annual': {'2024': dict(self.row, peak_held=held)}}, 'reference': ref}
+                      for name, held in (('A', 8), ('B', 10))}
+        self.assertEqual(runner.choose(plan, candidates, self.cfg, require_g1=False), 'B')
+        self.assertEqual(runner.choose(plan, candidates, self.cfg, proofs={'A': {'passed': True},
+                                                                          'B': {'passed': False}}), 'A')
+
+    def test_win_hard_line_uses_all_selection_period_closed_trades(self):
+        self.cfg['selection_years'].append('2025')
+        self.cfg['behaviour_card']['2025'] = deepcopy(self.card)
+        ref = {'annual': {year: dict(self.row, peak_held=0) for year in ('2024', '2025')}}
+        candidate = {'annual': {'2024': dict(self.row, peak_held=15, win=.4, trades=100, closed=100),
+                                '2025': dict(self.row, peak_held=15, win=.2, trades=100, closed=100)}}
+        result = scoring.accept_by_score(candidate, ref, self.cfg, g1=True)
+        win = next(row for row in result['checks'] if row['rule'] == 'win_rate')
+        self.assertAlmostEqual(win['value'], .3)
+        self.assertTrue(win['ok'])
+        self.assertEqual(result['status'], 'accepted')
+
+    def test_success_requires_each_year_return_item(self):
+        perfect = dict(self.row, peak_held=15)
+        self.assertTrue(scoring.succeeded(self.score(perfect), self.cfg))
+        perfect['return'] = 0.
+        self.assertFalse(scoring.succeeded(self.score(perfect), self.cfg))
+
+    def test_holdout_cannot_change_selection(self):
+        reference = {'annual': {'2024': dict(self.row)}}
+        candidate = {'annual': {'2024': dict(self.row, peak_held=8), '2026': {'return': -1.}}}
+        before = scoring.accept_by_score(candidate, reference, self.cfg, g1=True)
+        candidate['annual']['2026']['return'] = 1000.
+        self.assertEqual(scoring.accept_by_score(candidate, reference, self.cfg, g1=True), before)
+
+    def test_saved_versions_and_equal_weight_crosscheck(self):
+        root = Path(__file__).resolve().parents[2]/'martin_luk/flow'
+        cfg = profile.load(root)
+        state = rounds.state(root)
+        rows = {v['version']: v for v in state['versions']}
+        for name, expected, equal in (('v0', 55.33, 57.79), ('v1', 40.47, 45.78), ('v2', 60.40, 69.72)):
+            score, holdout = versions.scores(rows[name], cfg, root)
+            self.assertAlmostEqual(score['score'], expected, delta=.02)
+            self.assertEqual(score['worst_year'], '2025')
+            self.assertIsNotNone(holdout['annual']['2026']['score'])
+            alternate = deepcopy(cfg)
+            alternate['user']['matching']['weights'] = {'return': 25, 'coverage': 25, 'payoff': 25,
+                                                         'win': 25, 'short': 0}
+            self.assertAlmostEqual(versions.scores(rows[name], alternate, root)[0]['score'], equal, delta=.02)
+
+    def test_every_line_compares_the_current_full_version(self):
+        from studies.martin_luk import rflow_adapter
+
+        root = Path(__file__).resolve().parents[2]/'martin_luk/flow'
+        cfg, state = profile.load(root), rounds.state(root)
+        state['current_version'] = 'v2'
+        references = [rflow_adapter.reference(state, cfg, line, directory=root)
+                      for line in ('selection', 'trading', 'conversion', 'merge')]
+        self.assertTrue(all(row == references[0] for row in references))
+        self.assertEqual(set(references[0]['annual']), set(cfg['selection_years']))
+        self.assertEqual(references[0]['annual']['2025']['segments'], 22)
+        self.assertEqual(references[0]['annual']['2025']['peak_held'], 12)
+
+
+if __name__ == '__main__':
+    unittest.main()

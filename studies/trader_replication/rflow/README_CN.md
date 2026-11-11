@@ -1,24 +1,24 @@
 # Martin 轮次流程
 
-入口是 `/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow`；下面用 `flow` 简称。先用 `flow status martin_luk` 和 `flow next martin_luk` 查看当前状态，再按 `next` 的提示操作。
+入口是 `/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow`，下文简称 `flow`。先用 `flow status martin_luk`、`flow next martin_luk` 和 `flow brief martin_luk` 查看版本匹配度、下一步及历史。
 
-轮次命令依次为 `open --line <线> [--scope <范围>] [--kind strategy|patch|bootstrap]`、`plan --file <plan.json> [--why <WHY_CN.md>]`、`review --pass` 或 `review --reject <原因>`、`prereg`、`run`、`verify`、`record`。需要停下时用 `abort --reason <原因>`；无进行中轮次时可用 `checkpoint` 生成报告并进入检查点，再用 `resume` 恢复。`record` 内部只在停止条件触发时自动进入检查点。`open` 默认范围 `common`；联动轮用 `--line joint`，范围可传按线的 JSON 对象。
+轮次命令依次为 `open --line <线> [--scope <范围>] [--kind strategy|patch|bootstrap]`、`plan --file <plan.json> --why <WHY_CN.md>`、`review --pass` 或 `review --reject <原因>`、`prereg`、`run`、`verify`、`record`。需要停下时用 `abort --reason <原因>`；无进行中轮次时可用 `checkpoint` 和 `resume`。`open` 默认范围为 `common`；联动轮使用 `--line joint`。
 
-检查点将待决事项标为阻断或不阻断；只有阻断事项会挡住 `resume`。现有四项待决事项均不阻断，旧事件中的同名事项也按此分类。由用户运行 `flow approve '<事项>' --by user` 记录批准，或 `flow decision '<事项>' --value '<决定>' --by user` 记录其他决定；两者都要求明确声明 `by=user`，决策记录本身不等于批准。其他交易员可加 `--trader <交易员>`。保真接受只有在用户批准 `fidelity thresholds` 且档案中两项阈值与批准时一致时才可用；通常接受不受影响。`--by` 是调用者的声明，不是身份认证。
+任务书声明线、范围、机制、原话、档案项、当前完整版本、可达上限、候选和 `needs_code`。`WHY_CN.md` 写设计理由和重试差别。选股、交易、衔接和联动轮的 `selection_rule` 为 `max_score_then_first`；行情层仍用 `max_primary_then_first` 和原冻结规则。
 
-任务书填写线、范围、轮次类型、机制、原话、档案项、比较版本、可达上限、候选和 `needs_code`。`WHY_CN.md` 写理由和重试差别。`needs_code=false` 且未指定 `worker` 时，使用档案登记的配置评测器；Martin 当前支持交易、衔接和联动轮的 `trade`、`allocate` 配置，以及 Q1/Q2/Q3、C2/M3/P30 开关，不支持的新选股或行情规则须另行实现。选择规则填 `selection_rule: "max_primary_then_first"`。显式评测代码实现 `evaluate(plan, candidate, phase, cfg)`；新增代码需要登记 `code_paths` 和 `timing_tests`，预登记前实际运行测试。任务书、理由、评测器及登记代码的摘要在预登记后受检查。
+候选在其余线冻结时按完整账户计分，选择年相对当前版本增分并通过三条硬线后，再独立核对 G1。G1 通过后才可接受；多个合格候选取最高分。`run`、`verify` 和 `record` 使用 `rflow.scoring` 复算；`pipeline.accept` 保留给历史重放。接受非行情候选后登记新的完整版本。留出只测一次，只检查是否亏损，不参与选择。分数公式、权重与成功标准见[衡量标准](../../../skills/trader-replication/references/STANDARD_CN.md)。
 
-运行逐个候选启动独立的冻结数据进程，限制内存、CPU 和线程，运行前检查可用磁盘及内存。满足选择条件的候选先由流程独立重算 G1：数据与白名单、上游和下游截断、成交价、已平仓胜率；只有 G1 通过才进入留出，留出最多一次。联动轮会从每个候选逐项去掉一个配置值，生成只在选择年计算的消融对照；评测代码通过同一 `plan.candidates` 读取这些生成项，它们不参与候选选择。比较记录由冻结缓存构造，脚本调用既有 `pipeline.accept` 复算判定。未经用户确认，保真方式不会被用来接受版本。版本级别是展示读数，不参与接受判定。
+检查点只被阻断事项挡住。用户可以通过 `flow decision '<事项>' --value '<决定>' --by user` 记录决定；用户明确授权负责人的标准事项可以用 `--by owner --authority '<授权依据>'` 记录。调用者声明的 `--by` 不提供身份认证。2026-11-11 的四项决定已经记入事件，前向记录暂不开。
 
-比较记录通过档案的 `flow_adapter` 登记 Martin 适配器，从当前指针对应的冻结缓存重建；不会要求新档案与旧 `config.json` 全文相等。数据锁仍须与缓存身份相符，行为对照使用当前档案的行为卡和容差。联动比较只计选择年末已完成的段，版本总表的完整年度段数另列。更换冻结选股或选择年而缺少对应缓存时会拒绝，不能沿用不相容的基准。
+`needs_code=false` 且未指定 `worker` 时，使用档案登记的配置评测器。Martin 当前支持交易、衔接和联动轮的 `trade`、`allocate` 配置，以及 Q1/Q2/Q3、C2/M3/P30 开关；新选股或行情规则需要另行实现。新增代码需要登记 `code_paths` 和 `timing_tests`，预登记前运行测试。任务书、理由、评测器、评分实现、评分凭据及登记代码的摘要在轮次中受检查。
 
-Martin 旧的冻结选股缓存没有保存 E8 行情缩放所需的候选池逐日数量；运行准备时会核对数据锁中既有 `selection.npz` 的摘要，再为本轮生成对应阶段的只读输入。选择阶段的输入只含选择年末以前的面板、日历、数量、点名和状态；留出阶段在留出事件写入后才生成完整输入。输入和独立 G1 摘要写入事件；接受后的参数、比较输入和行为统计写入该流程目录的冻结缓存，之后可按当前行为容差重新算基准。隔离副本可用 `--directory <flow副本路径>` 执行轮次命令。
+运行逐候选启动独立的冻结数据进程，限制内存、CPU 和线程，运行前检查磁盘及内存。联动轮逐项去掉一个配置值生成选择年消融，不参与候选选择。独立 G1 核对数据、上下游截断、成交价和已平仓胜率。隔离副本可用 `--directory <flow副本路径>`。
 
 ## 当前边界
 
-- 目前配置评测器和独立 G1 只接 Martin 冻结 IE47 及固定选择年；自定义评测代码尚没有独立 G1 适配，因此不能接受其候选。WF05 的历史候选已在隔离副本完成整轮彩排。
-- 运行守卫阻止选择期读取原始面板、登记的数据源、原始段表和冻结目录，未改动选股/行情的已知原始来源也被阻止；评测器改读框架准备的截断副本。可信准备层仍读取并核对原始快照，不能声称从准备开始就只读原冻结缓存。守卫基于 Python 审计钩子，无法构成操作系统级隔离，不能证明任意原生代码、文件描述符操作、在内存传递段表或利用共用市场数据重算未修改线都不可绕过。
-- 截断发生在前复权之后，无法验证后续公司行动对历史复权价的影响。旧交易线测试台使用了选择年末未完成的跨年段做归因；新测试台和比较基准只按年末已完成段归因，未完成段保留为未知，不能与旧交易线归因数值混为同一口径。
-- 所附 WF03/WF05 回放和副本彩排核对的是已有候选；没有开新的真实策略轮或跑 WF06。
+- 2025 完整段表有三段到 2026 年才到峰前。选择期输入截在 2025 年末，这些段的峰前持有未知；当前不能给新候选完整年度覆盖分，也不能接受。版本账已有完整凭据，仍可作事后计分。不得用留出数据补选择期缺口。WF05 的 J1、J2 只有截断凭据，可报告范围；J3 有已保存的完整版本凭据。
+- 配置评测器和独立 G1 只接 Martin 冻结 IE47 与现有选择年；自定义评测代码尚无独立 G1 适配。未开启真实策略轮、WF06 或定时任务。
+- 准备层为 E8 数量读取数据锁中已有的快照并核对摘要。选择进程读取截断副本，运行守卫基于 Python 审计钩子，不是操作系统级沙箱，无法证明所有原生代码或内存传递均不可绕过。
+- 前复权后的截断不能验证后续公司行动对历史价格的影响；名单快照不覆盖期间退市股。已反复查看的 2026 留出*不是独立样本外。
 
-`REFACTOR_STATUS_CN.md` 列出迁移核对、实际输出与未完成事项。旧 `workflow/` 的配置和 WF00–WF06 是历史凭据，不能用新流程覆写。
+[状态报告](REFACTOR_STATUS_CN.md)列出历史候选排序和验证结果。旧 `workflow/` 的配置及 WF00–WF06 是历史凭据，不能用新流程覆写。

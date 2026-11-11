@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 
-from . import events, machine, planlint, profile, rounds
+from . import events, machine, planlint, profile, rounds, scoring
 from .adopt import ROOT
 
 
@@ -51,25 +51,26 @@ def g1_passed(g1):
         return False
 
 
-def choose(plan, candidates, cfg, allow_fidelity=False, require_g1=True):
+def choose(plan, candidates, cfg, require_g1=True, proofs=None):
     from studies.trader_replication import pipeline
 
-    if plan.get('selection_rule') != 'max_primary_then_first':
-        raise ValueError('plan must preregister selection_rule=max_primary_then_first')
     line = 'merge' if plan['line'] == 'joint' else plan['line']
+    rule = 'max_primary_then_first' if line == 'regime' else 'max_score_then_first'
+    if plan.get('selection_rule') != rule:
+        raise ValueError('plan must preregister selection_rule='+rule)
     eligible = []
     for name, item in candidates.items():
+        g1 = (proofs.get(name, {}).get('passed') if proofs is not None else
+              g1_passed(item.get('g1', {})) if require_g1 else None)
         decision = (pipeline.freeze_switch(item['stability'], item['split'], cfg) if line == 'regime' else
-                    pipeline.accept(line, item['record'], item['reference'], cfg))
+                    scoring.accept_by_score(item['record'], item['reference'], cfg, g1=g1))
         item['decision'] = decision
-        accepted = (decision['status'] in ('accepted', 'frozen') and
-                    (decision.get('mode') != 'fidelity' or allow_fidelity))
-        if accepted and (not require_g1 or g1_passed(item.get('g1', {}))):
+        accepted = decision['status'] in ('accepted', 'eligible', 'frozen')
+        if accepted and (not require_g1 or g1 is True):
             if line == 'regime':
                 score = item['stability']['minimum']
             else:
-                primary = 'covered' if line == 'selection' else 'peak_held'
-                score = sum(item['record']['annual'][str(year)][primary] for year in cfg['selection_years'])
+                score = decision['candidate']['score']
             eligible.append((score, name))
     return max(eligible, key=lambda pair: pair[0])[1] if eligible else None
 
@@ -146,7 +147,9 @@ def run(directory):
     worker = planlint._paths(ROOT, [worker_name])[0]
     if rounds.digest(worker) != current['worker_sha256']:
         raise ValueError('evaluator changed after preregistration')
-    if plan.get('selection_rule') != 'max_primary_then_first':
+    line = 'merge' if current['line'] == 'joint' else current['line']
+    rule = 'max_primary_then_first' if line == 'regime' else 'max_score_then_first'
+    if plan.get('selection_rule') != rule:
         raise ValueError('selection rule was not preregistered')
     lock_path = Path('/tmp/trader-replication-rflow.lock')
     with lock_path.open('a') as lock:
@@ -184,8 +187,8 @@ def run(directory):
             if comparison is not None and item.get('reference') != comparison:
                 raise ValueError('ablation comparison differs from the frozen reference')
             ablations[name] = {'parent': control['parent'], 'without': control['without'],
-                               'result': item, 'decision': pipeline.accept('merge', item['record'],
-                                                                           item['reference'], cfg)}
+                               'result': item, 'decision': scoring.accept_by_score(item['record'],
+                                                                                   item['reference'], cfg)}
         if comparison is not None:
             for item in candidates.values():
                 if item.get('reference') != comparison:
@@ -194,10 +197,11 @@ def run(directory):
         while True:
             remaining = {name: item for name, item in candidates.items()
                          if name not in evidence or evidence[name]['passed']}
-            selected = choose(plan, remaining, cfg, machine.fidelity_approved(state_now, cfg), require_g1=False)
+            selected = choose(plan, remaining, cfg, require_g1=False)
             if selected is None or selected in evidence:
                 break
             evidence[selected] = independent_g1(directory, current, plan, selected, cfg)
+        choose(plan, candidates, cfg, require_g1=True, proofs=evidence)
         holdout = None
         if selected is not None and current['kind'] == 'strategy':
             events.append(directory, [{'type': 'holdout_used', 'data': {'round': current['id']}}])

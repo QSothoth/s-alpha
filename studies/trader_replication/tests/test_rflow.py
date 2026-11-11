@@ -89,24 +89,16 @@ class StateMachineTests(unittest.TestCase):
         self.assertTrue(all(not row['blocking'] for row in machine.pending_decisions(self.state)))
         self.assertEqual(self.state['decisions']['data scope']['by'], 'user')
 
-    def test_fidelity_needs_user_approval_of_current_values(self):
-        cfg = {'accept': {'merge': {'fidelity_min_log_gap_gain': .1,
-                                    'fidelity_max_year_gap_loss': .1}}, 'selection_years': ['2024']}
-        self.state['required_decisions'] = ['fidelity thresholds']
-        plan = {'line': 'joint', 'selection_rule': 'max_primary_then_first'}
-        candidates = {'J': {'record': {'annual': {'2024': {'peak_held': 4}}}, 'reference': {}, 'g1': {}}}
-        decision = {'status': 'accepted', 'mode': 'fidelity'}
-        with patch('studies.trader_replication.pipeline.accept', return_value=decision), \
-             patch.object(runner, 'g1_passed', return_value=True):
-            self.assertIsNone(runner.choose(plan, candidates, cfg, machine.fidelity_approved(self.state, cfg)))
-            with self.assertRaisesRegex(ValueError, 'only the user'):
-                self.apply('approved', item='fidelity thresholds', by='leader', values=machine.fidelity_values(cfg))
-            self.apply('approved', item='fidelity thresholds', by='user', values=machine.fidelity_values(cfg))
-            self.assertEqual(runner.choose(plan, candidates, cfg, machine.fidelity_approved(self.state, cfg)), 'J')
-            cfg['accept']['merge']['fidelity_min_log_gap_gain'] = .2
-            self.assertIsNone(runner.choose(plan, candidates, cfg, machine.fidelity_approved(self.state, cfg)))
-            self.apply('approved', item='fidelity thresholds', by='user', values=machine.fidelity_values(cfg))
-            self.assertEqual(runner.choose(plan, candidates, cfg, machine.fidelity_approved(self.state, cfg)), 'J')
+    def test_owner_decision_requires_explicit_authority_and_allowed_item(self):
+        self.state['required_decisions'] = ['fidelity thresholds', 'long/short behaviour']
+        with self.assertRaisesRegex(ValueError, 'authorization'):
+            self.apply('decision_recorded', item='fidelity thresholds', by='owner', value='retired')
+        with self.assertRaisesRegex(ValueError, 'authorization'):
+            self.apply('decision_recorded', item='long/short behaviour', by='owner', value='count it',
+                       authority='authorized')
+        self.apply('decision_recorded', item='fidelity thresholds', by='owner', value='retired',
+                   authority='user authorized owner')
+        self.assertEqual(self.state['decisions']['fidelity thresholds']['by'], 'owner')
 
     def test_decision_cli_requires_user_and_persists_event(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -127,21 +119,20 @@ class StateMachineTests(unittest.TestCase):
             self.assertEqual(journal[-1]['data'], {'item': 'data scope', 'value': 'no change', 'by': 'user'})
             self.assertFalse(machine.pending_decisions(machine.replay(journal)))
 
-    def test_approval_cli_records_current_thresholds(self):
-        cfg = {'accept': {'merge': {'fidelity_min_log_gap_gain': .1,
-                                    'fidelity_max_year_gap_loss': .1}}}
+    def test_decision_cli_records_owner_authority(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             events.append(folder, [{'type': 'adopted', 'data': {
                 'lifecycle': 'CHECKPOINT', 'required_decisions': ['fidelity thresholds']}}])
             with patch.object(cli.adopt, 'trader_paths', return_value=(folder, folder)), \
-                 patch.object(cli.profile, 'load', return_value=cfg), \
-                 patch('sys.argv', ['flow', 'approve', 'fidelity thresholds', '--by', 'user']), \
+                 patch('sys.argv', ['flow', 'decision', 'fidelity thresholds', '--value', 'retired',
+                                    '--by', 'owner', '--authority', 'user authorized owner']), \
                  redirect_stdout(StringIO()):
                 cli.main()
             journal = events.read(folder/'events.jsonl')
-            self.assertEqual(journal[-1]['data']['by'], 'user')
-            self.assertTrue(machine.fidelity_approved(machine.replay(journal), cfg))
+            self.assertEqual(journal[-1]['data']['by'], 'owner')
+            self.assertEqual(journal[-1]['data']['authority'], 'user authorized owner')
+            self.assertFalse(machine.pending_decisions(machine.replay(journal)))
 
     def test_upstream_cut_compares_factor_evidence_and_picks(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -175,22 +166,6 @@ class StateMachineTests(unittest.TestCase):
             table = path.read_text(encoding='utf-8')
             self.assertIn('| v1 | 2024 | L2.8 | +10.0% | 1.00 | 1/2 |', table)
             self.assertIn('| v1 | 待核对 | 待核对 | 待核对 | 待核对 | 未验证 |', table)
-
-    def test_level_uses_only_sourced_behaviour_and_does_not_decide_acceptance(self):
-        cfg = {'selection_years': ['2024'], 'capital': {'acceptance_profile': 'L2.8'},
-               'hard_lines': {'annual_return_min': 0, 'min_entries_per_year': 52, 'max_win': .35,
-                              'behaviour_tolerance': .2, 'max_log_return_gap': .3},
-               'behaviour_card': {'2024': {'win': .2, 'payoff': 5., 'days': None, 'return': 2.,
-                                           'sources': {'win': 'source', 'payoff': 'source', 'return': 'source'}}}}
-        row = {'return': 2., 'peak_held': 2, 'segments': 4, 'trades': 60, 'win': .2, 'payoff': 5.}
-        version = {'scorecard': {'L2.8': {'2024': row}}}
-        self.assertEqual(versions.level(version, cfg, {'status': 'passed'}), 'L4')
-        row['payoff'] = 7.
-        self.assertEqual(versions.level(version, cfg, {'status': 'passed'}), 'L2')
-        self.assertEqual(versions.level(version, cfg, 'pending'), 'L2（G1 未验证）')
-        self.assertEqual(versions.level(version, cfg, None), 'L2（G1 未迁入）')
-        row['peak_held'] = 1
-        self.assertEqual(versions.level(version, cfg, {'status': 'passed'}), 'L1')
 
     def test_profile_split_round_trips_without_obsolete_components(self):
         source = {'hard_lines': {'max_log_return_gap': .3}, 'accept': {'merge': {'fidelity': .1}},

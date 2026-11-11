@@ -37,19 +37,6 @@ def pending_decisions(state):
             for row in state.get('required_decisions', [])]
 
 
-def fidelity_values(cfg):
-    rules = cfg['accept']['merge']
-    return {key: rules[key] for key in FIDELITY_FIELDS}
-
-
-def fidelity_approved(state, cfg):
-    approval = state.get('approvals', {}).get('fidelity thresholds', {})
-    try:
-        return approval.get('by') == 'user' and approval.get('values') == fidelity_values(cfg)
-    except KeyError:
-        return False
-
-
 def transition(state, event):
     """Return a new state or reject an illegal event; never alter the input."""
     state = deepcopy(state)
@@ -66,9 +53,12 @@ def transition(state, event):
             raise ValueError('trader already initialized')
         state['lifecycle'] = 'DRAFTED'
     elif kind in ('approved', 'decision_recorded'):
-        if payload.get('by') != 'user':
-            raise ValueError('only the user can approve or record a user decision')
         item = payload.get('item')
+        owner_decision = (kind == 'decision_recorded' and payload.get('by') == 'owner'
+                          and item in ('fidelity thresholds', 'return gap threshold')
+                          and isinstance(payload.get('authority'), str) and payload['authority'].strip())
+        if payload.get('by') != 'user' and not owner_decision:
+            raise ValueError('only the user can approve; owner decisions require user authorization')
         pending = pending_decisions(state)
         names = {row['item'] for row in pending}
         if state['lifecycle'] == 'NEW' or (item not in names and

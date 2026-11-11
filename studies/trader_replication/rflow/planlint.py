@@ -66,6 +66,9 @@ def validate(plan, why, state, cfg, root=ROOT):
     line, scope, kind = plan.get('line'), plan.get('scope'), plan.get('kind')
     if line not in (*SECTIONS, 'joint') or not scope or kind not in ('strategy', 'patch', 'bootstrap'):
         raise ValueError('line, scope, and kind are required')
+    selection_rule = 'max_primary_then_first' if line == 'regime' else 'max_score_then_first'
+    if plan.get('selection_rule') != selection_rule:
+        raise ValueError('selection rule must be '+selection_rule)
     if isinstance(scope, dict):
         if line != 'joint' or set(scope)-set(SECTIONS) or any(not isinstance(v, str) or not v for v in scope.values()):
             raise ValueError('joint scope must map lines to nonempty states')
@@ -82,10 +85,8 @@ def validate(plan, why, state, cfg, root=ROOT):
             or isinstance(upper['value'], bool) or not math.isfinite(upper['value']) \
             or not isinstance(upper.get('how'), str) or not upper['how'].strip():
         raise ValueError('upper bound requires a finite value and explanation')
-    compare_line = 'merge' if line == 'joint' else line
-    frozen = {state['current_version'], state['components'].get(compare_line, {}).get('version')}
-    if plan.get('compare') == 'v0' or plan.get('compare') not in frozen:
-        raise ValueError('compare must be the current merge or a frozen component, never v0')
+    if plan.get('compare') != state['current_version']:
+        raise ValueError('compare must be the current complete version')
     candidates = plan.get('candidates')
     if not isinstance(candidates, dict) or not 1 <= len(candidates) <= 5:
         raise ValueError('one to five candidates are required')

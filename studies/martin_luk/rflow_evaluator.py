@@ -126,10 +126,21 @@ def measured_record(A, snapshot, picks, rules, book, record, legs, cfg):
         states=np.asarray(snapshot['states']), cards=cfg['behaviour_card'],
         tolerance=cfg['hard_lines']['behaviour_tolerance'], entry_delay=1)
     weights = [row['coverage']['peak_weight'] for row in measured['per_leg'] if row['coverage']['peak_held'] is True]
-    result = D.clean({'annual': {year: {
-                'peak_held': sum(row['year'] == year and row['coverage']['peak_held'] is True
-                                 for row in measured['per_leg']),
-                'return': measured['annual'][year]['account']['return']} for year in years},
+    def annual_row(year):
+        stats = measured['annual'][year]['account']
+        held = sum(row['year'] == year and row['coverage']['peak_held'] is True
+                   for row in measured['per_leg'])
+        pending = sum(snapshot['pending_legs'].get(year, {}).values())
+        trades = [trade for trade in record['trades'] if trade['entry'].startswith(year)]
+        sides = [trade.get('side') for trade in trades]
+        return {'peak_held': held if not pending else None, 'peak_held_known': held,
+                'peak_pending': pending,
+                'segments': sum(row['year'] == year for row in measured['per_leg']) + pending,
+                'return': stats['return'], 'win': stats['win'], 'payoff': stats['payoff'],
+                'trades': stats['n'], 'closed': stats['closed'],
+                'short_share': sum(side == -1 for side in sides)/len(sides)
+                if sides and all(side in (-1, 1) for side in sides) else None}
+    result = D.clean({'annual': {year: annual_row(year) for year in years},
         'selection': {'behaviour_within': sum(measured['annual'][year]['behaviour_gap']['within'] for year in years),
                       'peak_weight_median': float(np.median(weights)) if weights else None},
         'uses_bar_turnover_selection': False})
@@ -183,6 +194,8 @@ def scorecard(A, record, rules, track, cfg, legs, end):
             early_buy=sum(row['covered'] for row in rows), segments=len(rows),
             **{'return': eq[-1]/prior-1}, win=stats['win'], payoff=stats['payoff'],
             trades=stats['n'], closed=stats['closed'], days=stats['days'], max_gross=max(exposure),
+            short_share=(sum(trade.get('side') == -1 for trade in selected)/len(selected)
+                         if selected and all(trade.get('side') in (-1, 1) for trade in selected) else None),
             mean_gross=float(np.mean(exposure)), max_drawdown=drawdown,
             behaviour_within=gap['within'] if gap['sourced'] else None,
             behaviour_sourced=gap['sourced'] if gap['sourced'] else None,
@@ -205,22 +218,21 @@ def evaluate(plan, candidate, phase, cfg):
     capital.check_rules(rules, cfg['capital'], cfg['capital']['acceptance_profile'])
     if phase == 'selection':
         frozen_cache = {}
+        record, _ = simulate(A, book, rules, metadata, snapshot['end'])
+        measured, stats = measured_record(A, snapshot, picks, rules, book, record, legs, cfg)
         if plan['line'] == 'trading':
-            measured, bench_rules, stats = bench_record(A, snapshot, change, legs, cfg)
-            frozen_cache['trading'] = {'reference': measured, 'rules': bench_rules, 'behaviour_stats': stats}
-        else:
-            record, _ = simulate(A, book, rules, metadata, snapshot['end'])
-            measured, stats = measured_record(A, snapshot, picks, rules, book, record, legs, cfg)
+            bench, bench_rules, bench_stats = bench_record(A, snapshot, change, legs, cfg)
+            frozen_cache['trading'] = {'reference': bench, 'rules': bench_rules, 'behaviour_stats': bench_stats}
         result = {'record': measured, 'reference': runtime['reference']}
         identity = runtime['round']+'_'+candidate
         changed = {'trading' if section == 'trade' else 'conversion' for section in change}
-        if plan['line'] == 'joint':
-            changed.add('merge')
+        changed.add('merge')
         result['components'] = {line: {'version': identity, 'status': 'frozen_component'} for line in changed}
-        if plan['line'] == 'joint':
+        if plan['line'] in ('joint', 'trading'):
             result['line_references'] = {}
             if 'trading' in changed:
-                bench, bench_rules, bench_stats = bench_record(A, snapshot, change, legs, cfg)
+                if plan['line'] == 'joint':
+                    bench, bench_rules, bench_stats = bench_record(A, snapshot, change, legs, cfg)
                 result['line_references']['trading'] = bench
                 frozen_cache['trading'] = {'reference': bench, 'rules': bench_rules, 'behaviour_stats': bench_stats}
             if 'conversion' in changed:

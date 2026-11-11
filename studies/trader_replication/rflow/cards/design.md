@@ -10,6 +10,8 @@
 
 选定机制后运行 `flow ledger --line <线> --mechanism <机制>`，核对同类尝试。
 
+候选均在其余线冻结时计算完整账户匹配度。任务书用 `max_score_then_first` 选择最高分；行情层继续使用 `max_primary_then_first` 和既有冻结判定。选择年完整段的峰前持有仍有未知项时，报告缺口，不把未知当零。
+
 策略侧不读取交易员台账或段表。选择不使用留出年结果。资金和行情修正遵守档案，底线只作比较。需要新代码时写明路径和执行时点测试。候选数和参数遵守仓库研究规范。
 
 需要核对具体尺子时查 [核心规则](../../../../skills/trader-replication/references/RULES_CORE_CN.md) 和 [衡量标准](../../../../skills/trader-replication/references/STANDARD_CN.md)；背景与原话按需查 METHOD 对应章节。

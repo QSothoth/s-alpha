@@ -6121,12 +6121,7 @@
     "versions.json": "66ac6696905faa167e5bc6d42663e72b305b6a7128453bfd966c0ec3098736ce",
     "attempts.jsonl": "c4898d9667f9e0f82e040a3af18de742745bb7340f3de80402beca2119703774"
   },
-  "required_decisions": [
-    "fidelity thresholds",
-    "return gap threshold",
-    "long/short behaviour",
-    "forward shadow recording"
-  ],
+  "required_decisions": [],
   "g1": {
     "v1": {
       "version": "v1",
@@ -6335,6 +6330,30 @@
         },
         "ok": true
       }
+    }
+  },
+  "decisions": {
+    "fidelity thresholds": {
+      "item": "fidelity thresholds",
+      "by": "owner",
+      "value": "删除保真接受；统一按匹配度转正。",
+      "authority": "用户于 2026-11-11 授权负责人确定标准。"
+    },
+    "return gap threshold": {
+      "item": "return gap threshold",
+      "by": "owner",
+      "value": "复刻成功要求匹配度及各选择年收益项均达到 80 分。",
+      "authority": "用户于 2026-11-11 授权负责人确定标准。"
+    },
+    "long/short behaviour": {
+      "item": "long/short behaviour",
+      "by": "user",
+      "value": "本人当年公开样本至少 30 笔时，多空比例计入匹配度。"
+    },
+    "forward shadow recording": {
+      "item": "forward shadow recording",
+      "by": "user",
+      "value": "暂不开前向影子记录；L5 保留定义但不实现。"
     }
   }
 }

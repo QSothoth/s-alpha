@@ -400,5 +400,29 @@
     "2024": "behaviour/2024.json",
     "2025": "behaviour/2025.json",
     "2026": "behaviour/2026.json"
+  },
+  "user": {
+    "matching": {
+      "set_by": "owner",
+      "authorized_by": "user",
+      "date": "2026-11-11",
+      "note": "用户于 2026-11-11 授权负责人确定统一评分与转正规则。旧 hard_lines 和 accept 保留供历史重放及诊断。",
+      "weights": {
+        "return": 30,
+        "coverage": 30,
+        "payoff": 15,
+        "win": 15,
+        "short": 10
+      },
+      "min_side_sample": 30,
+      "min_gain": 2,
+      "success_score": 80,
+      "success_return_score": 80,
+      "hard_lines": {
+        "annual_return": 0.0,
+        "win_rate": 0.35,
+        "entries": 52
+      }
+    }
   }
 }

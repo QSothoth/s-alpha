@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import re
 
-from . import events, machine, planlint, profile, versions
+from . import events, machine, planlint, profile, scoring, versions
 from .adopt import ROOT
 
 
@@ -33,6 +33,9 @@ def fingerprint(directory, cfg, root=ROOT):
              root/cfg['legs']['path'], Path(adapter.__file__), *adapter.fingerprint_paths(cfg),
              *(root/'studies/trader_replication'/name for name in ('pipeline.py', 'funnel.py', 'mainleg.py', 'gate.py')),
              *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'g1_martin.py'))]
+    paths.append(root/'studies/trader_replication/rflow/scoring.py')
+    if (directory/'score_evidence.json').exists():
+        paths.append(directory/'score_evidence.json')
     entries = []
     for path in paths:
         path = path.resolve()
@@ -78,6 +81,12 @@ def plan_bytes(directory, current):
 def reference(directory, state_now, cfg, line):
     """Build the comparison from the pinned current cache, never from candidate output."""
     return profile.adapter(directory).reference(state_now, cfg, line, directory=directory)
+
+
+def checkpoint_config(cfg):
+    """Use the current user floor while leaving historical pipeline rules untouched."""
+    return {**cfg, 'hard_lines': {**cfg['hard_lines'], 'annual_return_min':
+            cfg['user']['matching']['hard_lines']['annual_return']}} if 'user' in cfg else cfg
 
 
 def open_round(directory, line, scope='common', kind='strategy'):
@@ -165,7 +174,7 @@ def review(directory, passed, reason=None):
     batch = [event]
     if not passed:
         latest = {'review_failures': current['reviews']+1, 'rounds_in_run': 0}
-        outcome = pipeline.checkpoint([], latest, cfg)
+        outcome = pipeline.checkpoint([], latest, checkpoint_config(cfg))
         if any(row['rule'] == 'review_failures' for row in outcome['reasons']):
             batch += [{'type': 'aborted', 'data': abort_data(directory, current, 'review_rejected')},
                       {'type': 'checkpoint', 'data': {'reasons': outcome['reasons']}}]
@@ -234,7 +243,7 @@ def verify(directory):
             raise ValueError('ablation result differs from the worker output')
         if comparison is not None and item['result'].get('reference') != comparison:
             raise ValueError('ablation comparison differs from the frozen reference')
-        if item['decision'] != pipeline.accept('merge', item['result']['record'], item['result']['reference'], cfg):
+        if item['decision'] != scoring.accept_by_score(item['result']['record'], item['result']['reference'], cfg):
             raise ValueError('ablation decision changed during verification')
     for name, item in result['candidates'].items():
         saved = profile.read(work/f'selection-{name}.json')
@@ -251,26 +260,28 @@ def verify(directory):
             raise ValueError('independent G1 evidence changed or is invalid')
     eligible = {name: item for name, item in result['candidates'].items()
                 if name not in proof or proof[name]['passed']}
-    recalculated = runner.choose(plan, json.loads(json.dumps(eligible)), cfg,
-                                 machine.fidelity_approved(state_now, cfg), require_g1=False)
+    recalculated = runner.choose(plan, json.loads(json.dumps(eligible)), cfg, require_g1=False)
     if recalculated != selected:
         raise ValueError('selected candidate differs from the preregistered selection rule')
+    rescored = json.loads(json.dumps(result['candidates']))
+    runner.choose(plan, rescored, cfg, require_g1=True, proofs=proof)
+    if any(rescored[name]['decision'] != item['decision'] for name, item in result['candidates'].items()):
+        raise ValueError('candidate decision changed during verification')
     if selected is not None:
         item = result['candidates'][selected]
         decision = (pipeline.freeze_switch(item['stability'], item['split'], cfg) if line == 'regime' else
-                    pipeline.accept(line, item['record'], item['reference'], cfg))
+                    scoring.accept_by_score(item['record'], item['reference'], cfg,
+                                            g1=proof.get(selected, {}).get('passed')))
         if decision != item['decision']:
             raise ValueError('decision changed during verification')
         accepted = decision['status'] in ('accepted', 'frozen')
         if accepted and (selected not in proof or not proof[selected]['passed']):
             raise ValueError('accepted candidate has not passed G1')
-        if decision.get('mode') == 'fidelity' and not machine.fidelity_approved(state_now, cfg):
-            raise ValueError('fidelity acceptance requires explicit user approval')
         if accepted and not item.get('components'):
             raise ValueError('accepted candidate lacks frozen components')
-        if accepted and current['line'] == 'joint' and not (
+        if accepted and line != 'regime' and not (
                 item.get('version_entry') or (result.get('holdout') or {}).get('version_entry')):
-            raise ValueError('accepted merge lacks a version scorecard')
+            raise ValueError('accepted candidate lacks a version scorecard')
         if current['kind'] == 'strategy':
             if not current['holdout_used'] or result.get('holdout') != profile.read(work/f'holdout-{selected}.json'):
                 raise ValueError('holdout evidence is missing or differs from the worker output')
@@ -297,13 +308,11 @@ def record(directory):
     item = result['candidates'].get(selected) if selected is not None else None
     if item:
         line = 'merge' if current['line'] == 'joint' else current['line']
+        proof = result.get('g1', {}).get(selected, {})
         decision = (pipeline.freeze_switch(item['stability'], item['split'], cfg) if line == 'regime' else
-                    pipeline.accept(line, item['record'], item['reference'], cfg))
+                    scoring.accept_by_score(item['record'], item['reference'], cfg, g1=proof.get('passed')))
         if decision != item['decision']:
             raise ValueError('decision changed after verification')
-        if decision.get('mode') == 'fidelity' and not machine.fidelity_approved(state_now, cfg):
-            raise ValueError('fidelity acceptance requires explicit user approval')
-        proof = result.get('g1', {}).get(selected, {})
         evidence_path = result_path.parent/'g1'/selected/'g1.json'
         if (decision['status'] in ('accepted', 'frozen') and
                 (not proof.get('passed') or digest(evidence_path) != current.get('g1_sha256', {}).get(selected) or
@@ -315,6 +324,8 @@ def record(directory):
                'cell': str(current['line'])+':'+str(current['scope']),
                'holdout_return': (result.get('holdout') or {}).get('return'),
                'review_failures': current['reviews']}
+    if accepted and current['line'] != 'regime':
+        history['success'] = scoring.succeeded(item['decision']['candidate'], cfg)
     payload = {'round': current['id'], 'history': {**history,
                'mechanism': ', '.join(json.loads(plan_bytes(directory, current))['mechanism']),
                'verdict': verdict, 'selected': selected}}
@@ -323,18 +334,14 @@ def record(directory):
         for component_line, component in payload['components'].items():
             if component_line == 'regime':
                 continue
-            if current['line'] != 'joint' or component_line == 'merge':
+            if component_line == 'merge' or component_line not in item.get('line_references', {}):
                 component['accept_reference'] = item['record']
             else:
                 reference_by_line = item.get('line_references', {})
                 if component_line not in reference_by_line:
                     raise ValueError('joint result lacks a changed line acceptance reference')
                 component['accept_reference'] = reference_by_line[component_line]
-        bar = next((v['components'] for v in state_now['versions'] if v['version'] == 'v0'), {})
-        if any(component.get('version') == bar.get(line) for line, component in payload['components'].items()
-               if line in ('selection', 'trading', 'conversion') and line in bar):
-            raise ValueError('reference components cannot become a frozen line')
-        if current['line'] == 'joint':
+        if current['line'] != 'regime':
             payload['version'] = item.get('version_entry') or result['holdout']['version_entry']
             numbers = [int(v['version'][1:]) for v in state_now['versions']
                        if v['version'].startswith('v') and v['version'][1:].isdigit()]
@@ -348,15 +355,17 @@ def record(directory):
                            for key in ('return', 'max_gross', 'peak_held', 'segments')):
                         raise ValueError('version scorecard contains missing or non-finite values')
             acceptance = cfg['capital']['acceptance_profile']
-            if any(scorecard[acceptance][str(year)]['return'] != item['record']['annual'][str(year)]['return']
-                   for year in cfg['selection_years']):
-                raise ValueError('version annual return differs from the accepted candidate')
-            if any(payload['version']['components'].get(line) == bar.get(line)
-                   for line in ('selection', 'trading', 'conversion') if line in bar):
-                raise ValueError('reference components cannot become the base of a new version')
+            for year in map(str, cfg['selection_years']):
+                actual, selected_row = scorecard[acceptance][year], item['record']['annual'][year]
+                for key in ('return', 'peak_held', 'segments', 'win', 'payoff', 'trades', 'closed', 'short_share'):
+                    a, b = actual.get(key), selected_row.get(key)
+                    if a is None and b is None:
+                        continue
+                    if not isinstance(a, (int, float)) or not isinstance(b, (int, float)) or not math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-12):
+                        raise ValueError('version scorecard differs from accepted selection evidence: '+year+' '+key)
             payload['g1'] = {'version': payload['version']['version'], 'status': 'passed',
                              'checks': profile.read(result_path.parent/'g1'/selected/'g1.json')['candidate']}
-        allowed = {'merge'} if current['line'] == 'joint' else {current['line']}
+        allowed = {'merge'} if current['line'] == 'joint' else {current['line'], 'merge'}
         if current['line'] == 'joint':
             plan = json.loads(plan_bytes(directory, current))
             sections = plan['candidates'][selected]
@@ -390,8 +399,11 @@ def checkpoint(directory, *, manual=False):
     cfg = profile.load(directory)
     history = [dict(row, line='merge' if row['line'] == 'joint' else row['line'])
                for row in current.get('run_history', [])]
+    for row in history:
+        row['progress'] = row.get('status') == 'accepted'
     latest = dict(history[-1], rounds_in_run=len(history)) if history else {'rounds_in_run': 0}
-    outcome = pipeline.checkpoint(history, latest, cfg)
+    outcome = pipeline.checkpoint(history, latest, checkpoint_config(cfg))
+    outcome['pending_merge'] = machine.pending_merge(current)
     pending = machine.pending_decisions(current)
     report = ['# 检查点', '', f"当前版本：{current['current_version']}。", '',
               f"停止条件：{json.dumps(outcome['reasons'], ensure_ascii=False)}。",

@@ -88,11 +88,13 @@ class MartinReferenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)/'flow'
             folder.mkdir()
-            for name in ('profile.json', 'datasets.lock.json'):
+            for name in ('profile.json', 'datasets.lock.json', 'score_evidence.json'):
                 shutil.copyfile(source/name, folder/name)
             shutil.copytree(source/'behaviour', folder/'behaviour')
             self.assertEqual(profile.adapter(folder).__name__, 'studies.martin_luk.rflow_adapter')
             self.assertEqual(rounds.fingerprint(folder, profile.load(folder)), expected)
+            (folder/'score_evidence.json').write_text('{}')
+            self.assertNotEqual(rounds.fingerprint(folder, profile.load(folder)), expected)
 
     def test_selection_snapshot_removes_holdout_rows_until_holdout(self):
         from studies.trader_data import supplemental

@@ -1,48 +1,48 @@
 """Render a version table from replayed events without rewriting historical reports."""
-import math
+from copy import deepcopy
 from pathlib import Path
 
-from . import profile
+from . import profile, scoring
 
 
-def level(version, cfg, g1):
-    """Read the documented level from the selection years; never decide acceptance."""
-    try:
-        years = [str(year) for year in cfg['selection_years']]
-        rows = [version['scorecard'][cfg['capital']['acceptance_profile']][year] for year in years]
-        hard = cfg['hard_lines']
-        held, total = sum(row['peak_held'] for row in rows), sum(row['segments'] for row in rows)
-        result = 'L1'
-        if total and 2*held >= total and all(row['return'] >= hard['annual_return_min'] for row in rows):
-            result = 'L2'
-            behaviour = []
-            for year, row in zip(years, rows):
-                card = cfg['behaviour_card'][year]
-                behaviour.extend((row['trades'] >= hard['min_entries_per_year'], row['win'] <= hard['max_win']))
-                for key in ('win', 'payoff', 'days'):
-                    target = card.get(key)
-                    if target is not None and card.get('sources', {}).get(key):
-                        value = row.get(key)
-                        behaviour.append(value is not None and target != 0 and
-                                         abs(value/target-1) <= hard['behaviour_tolerance']+1e-12)
-            if all(behaviour):
-                result = 'L3'
-                account = []
-                for year, row in zip(years, rows):
-                    card = cfg['behaviour_card'][year]
-                    target = card.get('return')
-                    if target is not None and card.get('sources', {}).get('return'):
-                        account.append(row['return'] > -1 and target > -1 and
-                                       abs(math.log1p(row['return'])-math.log1p(target)) <= hard['max_log_return_gap'])
-                if account and all(account):
-                    result = 'L4'
-        if g1 is None:
-            result += '（G1 未迁入）'
-        elif not isinstance(g1, dict) or g1.get('status') != 'passed':
-            result += '（G1 未验证）'
-        return result
-    except (KeyError, TypeError, ValueError, ZeroDivisionError):
-        return '资料不足'
+def account(version, cfg, directory):
+    """Add the saved side counts without changing the historical version record."""
+    annual = deepcopy(version['scorecard'][cfg['capital']['acceptance_profile']])
+    path = Path(directory)/'score_evidence.json'
+    evidence = profile.read(path).get(version['version'], {}) if path.exists() else {}
+    for year, row in annual.items():
+        side = evidence.get('annual', {}).get(year)
+        if side and side['trades'] == row.get('trades') and 0 <= side['short'] <= side['trades']:
+            row['short_share'] = side['short']/side['trades'] if side['trades'] else None
+    return {'annual': annual}
+
+
+def scores(version, cfg, directory):
+    record = account(version, cfg, directory)
+    chosen = scoring.match_score(record, cfg)
+    holdout = scoring.match_score(record, cfg, [cfg['holdout']['year']])
+    return chosen, holdout
+
+
+def format_score(value):
+    return '—' if value is None else f'{value:.1f}'
+
+
+def missing_reasons(row):
+    labels = {'return': '收益', 'coverage': '覆盖', 'payoff': '盈亏比', 'win': '胜率', 'short': '多空'}
+    reasons = {'no_sourced_target': '本人无符合条件的出处，未计',
+               'no_own_short_evidence': '本系统逐笔方向无凭据，未计',
+               'missing_or_invalid_account_evidence': '本系统凭据缺失或无效，不能计分'}
+    return [labels[key] + '：' + reasons[part['excluded']] for key, part in row['parts'].items()
+            if part['excluded']]
+
+
+def format_year(year, row):
+    names = (('return', '收益'), ('coverage', '覆盖'), ('payoff', '盈亏比'),
+             ('win', '胜率'), ('short', '多空'))
+    parts = '、'.join(f"{label} {format_score(row['parts'][key]['score'])}" for key, label in names)
+    notes = missing_reasons(row)
+    return f"{year} {format_score(row['score'])}（{parts}）" + ('；' + '；'.join(notes) if notes else '')
 
 
 def render(state, path):
@@ -60,14 +60,32 @@ def render(state, path):
                 label = year + (' 留出*' if year == '2026' else '')
                 lines.append(f"| {version['version']} | {label} | {leverage} | {row['return']:+.1%} | "
                              f"{row['max_gross']:.2f} | {row['peak_held']}/{row['segments']} |")
-    lines.extend(['', '## 复刻级别（只读，不参与接受判定）', '', '| 版本 | 级别 |', '|---|---|'])
+    lines.extend(['', '## 匹配度（L2.8）', '',
+                  '分项按 0–100 报告；按档案权重加权，未计项的权重按比例分配。'
+                  '版本分数是选择年均值；留出*只报告。历史版本按当时规则接受。', '',
+                  '| 版本 | 选择年均值 | 最低年 | 年份 | 年度分 | 收益 | 覆盖 | 盈亏比 | 胜率 | 多空 |',
+                  '|---|---:|---|---|---:|---:|---:|---:|---:|---:|'])
+    notes = []
     for item in state['versions']:
         name = item['version']
         if name.startswith('v') and name[1:].isdigit():
-            lines.append(f"| {name} | {level(item, cfg, state.get('g1', {}).get(name))} |")
+            if 'user' not in cfg:
+                continue
+            score, holdout = scores(item, cfg, Path(path).parent)
+            for year, row in {**score['annual'], **holdout['annual']}.items():
+                label = year + (' 留出*' if year == str(cfg['holdout']['year']) else '')
+                parts = [format_score(row['parts'][key]['score']) for key in
+                         ('return', 'coverage', 'payoff', 'win', 'short')]
+                lines.append(f"| {name} | {format_score(score['score'])} | {score['worst_year'] or '—'} | "
+                             f"{label} | {format_score(row['score'])} | " + ' | '.join(parts) + ' |')
+                notes.extend(f'{name} {label} {reason}' for reason in missing_reasons(row))
+    if notes:
+        lines.extend(['', '未计或缺失：' + '；'.join(notes) + '。'])
     lines.extend(['', 'v0 的旧 G1 凭据已通过，尚未迁入本流程的事件状态；'
                   '详见[原凭据](../workflow/rounds/WF00/G1_master.json)。'
-                  'L5 需要用户同意冻结和前向记录；当前没有该证据。', '', '## 工程核对（G1）', '',
+                  'L5 保留冻结加前向记录的定义，用户决定暂不开前向记录，流程没有实现 L5 判定。'
+                  '本人 2024 公开多空样本少于档案下限，故不计；2026 本人收益截至 7 月。'
+                  '逐笔多空计数和来源摘要见 [score_evidence.json](score_evidence.json)。', '', '## 工程核对（G1）', '',
                   '| 版本 | 数据 | 截断对比（含 IE47 选股上游） | 成交价 | 胜率 | 总体 |',
                   '|---|---|---|---|---|---|',
                   '| v0 | 原参考系统凭据 | 原参考系统凭据 | 原参考系统凭据 | 原参考系统凭据 | 见原记录 |'])

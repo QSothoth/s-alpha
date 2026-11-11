@@ -300,6 +300,11 @@ def trading_reference(state, cfg):
 def reference(state, cfg, line, directory=None):
     if line == 'regime':
         return None
+    if 'user' in cfg:
+        from studies.trader_replication.rflow import versions
+        current = next(v for v in state['versions'] if v['version'] == state['current_version'])
+        account = versions.account(current, cfg, directory)
+        return {'annual': {str(year): account['annual'][str(year)] for year in cfg['selection_years']}}
     components = state['components']
     years = list(map(str, cfg['selection_years']))
     if directory is not None and line in components:

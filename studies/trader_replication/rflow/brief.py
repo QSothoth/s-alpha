@@ -3,7 +3,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from . import events, machine, profile
+from . import events, machine, profile, versions
 from .adopt import ROOT, trader_paths
 
 
@@ -13,7 +13,7 @@ def state_for(trader):
     return old, directory, state
 
 
-def ledger(state, line=None, mechanism=None, limit=5, text_limit=180):
+def ledger(state, line=None, mechanism=None, limit=5, text_limit=180, scores=None):
     rows = []
     for item in state['history']:
         if line and item.get('line') != line:
@@ -26,7 +26,9 @@ def ledger(state, line=None, mechanism=None, limit=5, text_limit=180):
     for row in rows[-limit:]:
         text = str(row.get('mechanism') or '未标注')
         text = text[:text_limit] + ('…' if len(text) > text_limit else '')
+        score = (scores or {}).get(row.get('id'), {}).get('match_score')
         output.append(f"{row.get('id') or '—'} | {row.get('line') or '—'} | {row.get('verdict') or '未标注'} | "
+                      f"匹配度 {versions.format_score(score)} | "
                       f'{text}')
     return '\n'.join(output)
 
@@ -37,16 +39,17 @@ def profile_view(trader, line='merge'):
     capital, regime = settings['capital'], settings['regime']
     cap_name = capital['acceptance_profile']
     cap = capital['profiles'][cap_name]
-    limits = {'hard_lines': settings['hard_lines'], 'capital_profile': cap_name,
+    limits = {'capital_profile': cap_name,
               'capital': {k: cap[k] for k in ('initial', 'maintenance', 'margin_rate')},
               'deleverage_methods': capital['deleverage_methods'],
               'regime': {k: regime[k] for k in ('enabled', 'max_states', 'max_switches', 'max_overrides_per_line_state')},
               'regime_status': regime['calendar']['status'],
-              'accept': settings['accept'].get('merge' if line == 'joint' else line)}
+              'matching': settings.get('user', {}).get('matching'),
+              'regime_accept': settings['accept']['regime']}
     return ('用户目标：' + '；'.join(item['quote'] for item in settings['goal']) + '\n' +
             '档案约束：' + json.dumps(limits, ensure_ascii=False, separators=(',', ':')) + '\n' +
             '档内用量、减仓方法、单只上限和持仓数可优化；档位、验收档和追保时点由用户定。\n' +
-            '保真接受阈值尚待用户确认，不得按保真方式接受。\n')
+            '各线按完整账户匹配度择优；行情层冻结规则不变。\n')
 
 
 def render(trader, line='merge', mechanism=None):
@@ -65,6 +68,14 @@ def render(trader, line='merge', mechanism=None):
         name = row['key'] if anchors[anchor] > 1 else anchor if names[row['code']] > 1 else row['code']
         layers[row['layer']].append(name)
     lines = [f"{trader}：{state['current_version']}，当前主线 {frozen}；只列选择年已完成段。"]
+    if 'user' in settings:
+        cfg = profile.load(directory)
+        for item in state['versions']:
+            if item['version'].startswith('v') and item['version'][1:].isdigit():
+                score, holdout = versions.scores(item, cfg, directory)
+                lines.append(f"{item['version']} 匹配度 {versions.format_score(score['score'])}；最低年 {score['worst_year'] or '—'}。")
+                lines.extend(versions.format_year(y, row) for y, row in score['annual'].items())
+                lines.extend(versions.format_year(y+' 留出*', row) for y, row in holdout['annual'].items())
     lines.append('同名多段附首锚日，完整段表见冻结凭据。')
     lines.extend(f"{layer}（{len(keys)}）：" + ('、'.join(keys) if keys else '—')
                  for layer, keys in layers.items())
@@ -88,7 +99,10 @@ def render(trader, line='merge', mechanism=None):
         else:
             lines.append('当前冻结版本没有可用的历史上限量度。')
     history_line = 'joint' if line == 'merge' else line
-    lines.append('同线历史：' + ledger(state, history_line, mechanism, limit=3, text_limit=35))
+    scores_path = directory/'history_scores.json'
+    history_scores = profile.read(scores_path)['rounds'] if scores_path.exists() else {}
+    lines.append('同线历史：' + ledger(state, history_line, mechanism, limit=3, text_limit=35,
+                                scores=history_scores))
     backlog = directory/'backlog.jsonl'
     if backlog.exists():
         items = (json.loads(row) for row in backlog.read_text(encoding='utf-8').splitlines() if row.strip())

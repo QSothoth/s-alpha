@@ -1,5 +1,8 @@
 from dataclasses import asdict
 import unittest
+from unittest.mock import patch
+
+import numpy as np
 
 from studies.martin_luk import rflow_evaluator, wf03_engine, wf05_engine, wf05_joint
 
@@ -39,6 +42,26 @@ class ConfigurationEvaluatorTests(unittest.TestCase):
             plan['candidates']['J1'] = change
             with self.subTest(change=change), self.assertRaises(ValueError):
                 rflow_evaluator.validate_plan(plan, self.cfg)
+
+    def test_unfinished_segments_remain_unknown_in_full_year_score(self):
+        cfg = {'selection_years': ['2025'], 'behaviour_card': {},
+               'hard_lines': {'behaviour_tolerance': .2}}
+        market = {'days': np.array(['2025-01-02', '2025-12-31']), 'codes': np.array(['US.X'])}
+        snapshot = {'upstream_order': {}, 'states': ['up', 'up'], 'pending_legs': {'2025': {'up': 3}}}
+        measured = {'per_leg': [{'year': '2025', 'coverage': {'peak_held': True, 'peak_weight': .1}}],
+                    'annual': {'2025': {'account': {'return': 1., 'win': .2, 'payoff': 5., 'n': 1,
+                                                    'closed': 1},
+                                        'behaviour_gap': {'within': 0}}}}
+        record = {'trades': [{'entry': '2025-01-02', 'side': 1}]}
+        with patch.object(rflow_evaluator.funnel, 'measure', return_value=measured):
+            result, _ = rflow_evaluator.measured_record(market, snapshot, {}, None, {}, record,
+                                                         [{'first': 0}], cfg)
+        year = result['annual']['2025']
+        self.assertEqual(year['segments'], 4)
+        self.assertEqual(year['peak_held_known'], 1)
+        self.assertEqual(year['peak_pending'], 3)
+        self.assertIsNone(year['peak_held'])
+        self.assertEqual(year['short_share'], 0)
 
 
 if __name__ == '__main__':

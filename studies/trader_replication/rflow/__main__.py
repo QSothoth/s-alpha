@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import subprocess
 
-from . import adopt, brief, events, machine, profile, rounds, versions
+from . import adopt, brief, events, machine, profile, rounds, scoring, versions
 
 
 def status(trader):
@@ -19,14 +19,16 @@ def status(trader):
     print('当前轮次：' + (state['active_round'] or '无') + '；待合并：' + ('是' if machine.pending_merge(state) else '否'))
     print('冻结线：' + '；'.join(f"{k}={v['version']}" for k, v in state['components'].items()))
     numbered = [v for v in state['versions'] if v['version'].startswith('v') and v['version'][1:].isdigit()]
-    for version in numbered[-2:]:
-        years = version['scorecard']['L2.8']
-        print(version['version'] + ' L2.8：' + '；'.join(
-            f"{y} 峰前 {row['peak_held']}/{row['segments']}，收益 {row['return']:+.1%}"
-            for y, row in years.items()))
+    for version in numbered:
+        score, holdout = versions.scores(version, cfg, directory)
+        print(f"{version['version']} 匹配度：{versions.format_score(score['score'])}；最低年：{score['worst_year'] or '—'}")
+        for year, row in {**score['annual'], **holdout['annual']}.items():
+            label = year + (' 留出*' if year == str(cfg['holdout']['year']) else '')
+            print('  ' + versions.format_year(label, row))
     current = next((v for v in state['versions'] if v['version'] == state['current_version']), None)
     if current:
-        print('复刻级别：' + versions.level(current, cfg, state.get('g1', {}).get(state['current_version'])))
+        score, _ = versions.scores(current, cfg, directory)
+        print('复刻成功分数标准：' + ('达到' if scoring.succeeded(score, cfg) else '未达到'))
     if state['history']:
         last = state['history'][-1]
         mechanism = str(last.get('mechanism') or '')
@@ -76,6 +78,7 @@ def main():
     parser.add_argument('--reason')
     parser.add_argument('--by')
     parser.add_argument('--value')
+    parser.add_argument('--authority', help='负责人决定的用户授权依据')
     parser.add_argument('--trader', dest='decision_trader', default='martin_luk')
     parser.add_argument('--directory', help='隔离副本的 flow 目录')
     args = parser.parse_args()
@@ -83,16 +86,18 @@ def main():
         if args.command in ('approve', 'decision'):
             item = args.trader
             if item == 'martin_luk' or not args.by:
-                raise ValueError('specify an item and --by user')
+                raise ValueError('specify an item and --by user or authorized owner')
             _, directory = adopt.trader_paths(args.decision_trader)
             payload = {'item': item, 'by': args.by}
             if args.command == 'decision':
                 payload['value'] = args.value
+                if args.authority:
+                    payload['authority'] = args.authority
             elif item == 'fidelity thresholds':
-                payload['values'] = machine.fidelity_values(profile.load(directory))
+                raise ValueError('fidelity acceptance has been retired')
             events.append(directory, [{'type': 'approved' if args.command == 'approve' else 'decision_recorded',
                                        'data': payload}])
-            print('用户决定已记录。')
+            print('决定已记录。')
         elif args.command == 'adopt':
             state = adopt.adopt(args.trader)
             print(f"已迁移 {args.trader}：{len(state['history'])} 条历史，总版本 {state['current_version']}")
@@ -101,8 +106,10 @@ def main():
         elif args.command == 'brief':
             print(brief.render(args.trader, args.line or 'merge', args.mechanism), end='')
         elif args.command == 'ledger':
-            _, _, state = brief.state_for(args.trader)
-            print(brief.ledger(state, args.line, args.mechanism))
+            _, directory, state = brief.state_for(args.trader)
+            evidence = directory/'history_scores.json'
+            scores = profile.read(evidence)['rounds'] if evidence.exists() else {}
+            print(brief.ledger(state, args.line, args.mechanism, scores=scores))
         elif args.command == 'profile':
             print(brief.profile_view(args.trader, args.line or 'merge'), end='')
         elif args.command == 'next':

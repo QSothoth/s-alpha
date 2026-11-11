@@ -16,11 +16,20 @@ class PlanTests(unittest.TestCase):
                       'trading': {'version': 'T'}, 'selection': {'version': 'S'}}, 'history': []}
         self.cfg = {'capital': {'acceptance_profile': 'L2.8', 'profiles': {'L2.8': {
             'initial': 2.8, 'maintenance': .3, 'margin_rate': .07}}, 'deleverage_methods': ['weakest_first']},
-            'regime': {'max_overrides_per_line_state': 2}, 'datasets': {'items': []}}
+            'regime': {'max_overrides_per_line_state': 2}, 'datasets': {'items': []},
+            'hard_lines': {'annual_return_min': 0},
+            'selection_years': ['2024', '2025'], 'holdout': {'year': '2026'},
+            'user': {'matching': {'weights': {'return': 30, 'coverage': 30, 'payoff': 15, 'win': 15, 'short': 10},
+                     'min_side_sample': 30, 'min_gain': 2, 'success_score': 80, 'success_return_score': 80,
+                     'hard_lines': {'annual_return': 0, 'win_rate': .35, 'entries': 52}}},
+            'behaviour_card': {y: {'return': 2., 'win': .2, 'payoff': 5.,
+                                   'sources': {'return': 's', 'win': 's', 'payoff': 's'}}
+                               for y in ('2024', '2025')}}
         self.plan = {'line': 'trading', 'scope': 'common', 'kind': 'strategy', 'mechanism': ['close_stop'],
                      'quotes': ['RULES: close stop'], 'profile_items': ['capital'], 'compare': 'v2',
                      'upper_bound': {'value': 4, 'how': 'eligible segments'},
-                     'candidates': {'T1': {'trade': {'stop': 'close'}}}, 'needs_code': False}
+                     'candidates': {'T1': {'trade': {'stop': 'close'}}}, 'needs_code': False,
+                     'selection_rule': 'max_score_then_first'}
 
     def test_valid_plan_and_candidate_count(self):
         self.assertTrue(planlint.validate(self.plan, '理由', self.state, self.cfg)['ok'])
@@ -100,7 +109,7 @@ class PlanTests(unittest.TestCase):
         from studies.trader_replication import datasets
 
         self.state['versions'] = [{'version': 'v2', 'components': {'regime': 'B4', 'selection': 'S', 'trading': 'T'}}]
-        plan = dict(self.plan, selection_rule='max_primary_then_first')
+        plan = dict(self.plan)
         def prepare_inputs(state, cfg, inputs, phase):
             (inputs/f'{phase}-inputs.json').write_text('{"safe": true}')
         adapter = SimpleNamespace(validate_plan=Mock(), prepare=Mock(side_effect=prepare_inputs))
@@ -128,8 +137,7 @@ class PlanTests(unittest.TestCase):
                  patch.object(rounds, 'fingerprint', return_value='fixed'), \
                  patch.object(rounds, 'reference', return_value=ref), \
                  patch.object(datasets, 'scan', return_value={'ok': True}), \
-                 patch.object(runner, 'run_worker', side_effect=fake_worker), \
-                 patch.object(runner, 'choose', return_value=None):
+                 patch.object(runner, 'run_worker', side_effect=fake_worker):
                 rounds.plan(folder, source, why)
                 rounds.review(folder, True)
                 rounds.prereg(folder)
@@ -173,6 +181,23 @@ class PlanTests(unittest.TestCase):
             events.append(folder, [{'type': 'resumed'}])
             self.assertEqual(rounds.state(folder)['lifecycle'], 'ITERATING')
 
+    def test_checkpoint_progress_means_accepted_and_holdout_uses_current_floor(self):
+        cfg = deepcopy(self.cfg)
+        cfg['hard_lines']['annual_return_min'] = -1
+        cfg['checkpoint'] = {'default_rounds': 3, 'no_progress_rounds': 2, 'review_failures': 2}
+        history = [{'line': 'trading', 'cell': 'trading:common', 'status': 'branch', 'progress': True},
+                   {'line': 'trading', 'cell': 'trading:common', 'status': 'branch', 'progress': True,
+                    'holdout_return': -.01}]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='ITERATING',
+                                                                    run_history=history)}])
+            with patch.object(rounds.profile, 'load', return_value=cfg):
+                result = rounds.checkpoint(folder)
+            reasons = {reason['rule'] for reason in result['reasons']}
+            self.assertIn('same_cell_no_progress', reasons)
+            self.assertIn('holdout_loss', reasons)
+
     def test_failed_timing_test_prevents_preregistration(self):
         from studies.trader_replication import datasets
 
@@ -211,10 +236,8 @@ class PlanTests(unittest.TestCase):
         self.assertFalse(runner.g1_passed(g1))
 
     def test_joint_round_runs_and_verifies_each_generated_ablation(self):
-        from studies.trader_replication import pipeline
-
         plan = dict(self.plan, line='joint', worker='studies/trader_replication/rflow/worker.py',
-                    selection_rule='max_primary_then_first', candidates={
+                    selection_rule='max_score_then_first', candidates={
                         'J1': {'trade': {'stop': 'close', 'trail': 3}, 'allocate': {'slots': 9}}})
         controls = planlint.ablations(plan)
         self.assertEqual(len(controls), 3)
@@ -240,9 +263,7 @@ class PlanTests(unittest.TestCase):
             with patch.object(rounds.profile, 'load', return_value=self.cfg), \
                  patch.object(rounds, 'fingerprint', return_value='fixed'), \
                  patch.object(rounds, 'reference', return_value=ref), \
-                 patch.object(runner, 'run_worker', side_effect=fake_worker), \
-                 patch.object(runner, 'choose', return_value=None), \
-                 patch.object(pipeline, 'accept', return_value={'status': 'branch'}):
+                 patch.object(runner, 'run_worker', side_effect=fake_worker):
                 rounds.plan(folder, source, why)
                 rounds.review(folder, True)
                 rounds.prereg(folder)
@@ -313,12 +334,11 @@ for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
             subprocess.run([sys.executable, '-c', script, str(root)], check=True)
 
     def test_forged_worker_g1_cannot_trigger_holdout_or_acceptance(self):
-        from studies.trader_replication import pipeline
-
         cfg = dict(self.cfg, selection_years=['2024'])
         plan = dict(self.plan, worker='studies/trader_replication/rflow/worker.py',
-                    selection_rule='max_primary_then_first')
-        ref = {'frozen': True}
+                    selection_rule='max_score_then_first')
+        ref = {'annual': {'2024': {'return': 2., 'peak_held': 1, 'segments': 4, 'win': .2,
+                                    'payoff': 5., 'trades': 60, 'closed': 60}}}
         calls = []
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -331,7 +351,7 @@ for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
 
             def fake_worker(directory, current, saved_plan, settings, name, phase):
                 calls.append(phase)
-                value = {'record': {'annual': {'2024': {'peak_held': 4}}},
+                value = {'record': {'annual': {'2024': {**ref['annual']['2024'], 'peak_held': 4}}},
                          'reference': ref, 'g1': {'ok': True}}
                 (directory/'rounds'/current['id']/'work'/f'{phase}-{name}.json').write_text(json.dumps(value))
                 return value
@@ -347,7 +367,6 @@ for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
                  patch.object(rounds, 'reference', return_value=ref), \
                  patch.object(runner, 'run_worker', side_effect=fake_worker), \
                  patch.object(runner, 'independent_g1', side_effect=failed_g1), \
-                 patch.object(pipeline, 'accept', return_value={'status': 'accepted', 'mode': 'standard'}), \
                  patch.object(rounds.versions, 'render'), patch.object(rounds, 'checkpoint'):
                 rounds.plan(folder, source, why)
                 rounds.review(folder, True)
@@ -367,11 +386,11 @@ for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
         version = {'version': 'v2', 'components': {'regime': 'B4', 'selection': 'S', 'trading': 'T', 'conversion': 'C'}}
         self.state['versions'] = [version]
         plan = dict(self.plan, worker='studies/trader_replication/rflow/worker.py',
-                    selection_rule='max_primary_then_first')
-        ref = {'annual': {'2024': {'peak_held': 1}, '2025': {'peak_held': 1}},
-               'selection': {'his_mean_r': 1, 'control_pnl': 1, 'behaviour_within': 0}}
-        candidate = {'annual': {'2024': {'peak_held': 3}, '2025': {'peak_held': 3}},
-                     'selection': {'his_mean_r': 2, 'control_pnl': 2, 'behaviour_within': 1}}
+                    selection_rule='max_score_then_first')
+        base = {'return': 2., 'peak_held': 1, 'segments': 4, 'win': .2, 'payoff': 5.,
+                'trades': 60, 'closed': 60, 'short_share': 0., 'max_gross': 1.}
+        ref = {'annual': {year: dict(base) for year in ('2024', '2025')}}
+        candidate = {'annual': {year: dict(base, peak_held=3) for year in ('2024', '2025')}}
         cuts = [{'cut': d, 'ok': True} for d in ('2024-09-30', '2025-09-30')]
         g1 = {'data': {'ok': True}, 'fills': {'ok': True, 'executions': 1, 'n_bad': 0},
               'win_rate': {'ok': True, 'status': 'checked', 'win': .2, 'trades': 30},
@@ -389,9 +408,14 @@ for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
 
             def fake_worker(directory, current, saved_plan, settings, name, phase):
                 calls.append((name, phase))
+                version_entry = {'version': 'v3', 'components': {'regime': 'B4', 'selection': 'S',
+                                 'trading': 'T2', 'conversion': 'C'}, 'scorecard': {
+                    leverage: {**deepcopy(candidate['annual']), '2026': dict(base, **{'return': .1})}
+                    for leverage in ('L1', 'L2', 'L2.8')}}
                 value = ({'record': candidate, 'reference': ref, 'g1': {'data': {'ok': True}},
-                          'components': {'trading': {'version': 'T2', 'status': 'frozen_component'}}}
-                         if phase == 'selection' else {'return': .1})
+                          'components': {'trading': {'version': 'T2', 'status': 'frozen_component'},
+                                         'merge': {'version': 'T2', 'status': 'frozen_component'}}}
+                         if phase == 'selection' else {'return': .1, 'version_entry': version_entry})
                 work = directory/'rounds'/current['id']/'work'
                 work.mkdir(parents=True, exist_ok=True)
                 (work/f'{phase}-{name}.json').write_text(json.dumps(value))
@@ -425,6 +449,7 @@ for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
             self.assertEqual(calls, [('T1', 'selection'), ('T1', 'holdout')])
             self.assertIsNone(final['active_round'])
             self.assertTrue(final['rounds']['R001']['holdout_used'])
-            self.assertTrue(machine.pending_merge(final))
+            self.assertEqual(final['current_version'], 'v3')
+            self.assertFalse(machine.pending_merge(final))
 if __name__ == '__main__':
     unittest.main()
