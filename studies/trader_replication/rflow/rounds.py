@@ -109,6 +109,8 @@ def plan(directory, source, why_source):
     if any(candidate.get(k) != current[k] for k in ('line', 'scope', 'kind')):
         raise ValueError('plan line, scope, and kind must match the open round')
     result = planlint.validate(candidate, why, state_now, cfg)
+    if not candidate['needs_code'] and not candidate.get('worker'):
+        profile.adapter(directory).validate_plan(candidate, cfg)
     target = directory/'rounds'/current['id']
     target.mkdir(parents=True, exist_ok=True)
     (target/'plan.json').write_bytes(data)
@@ -169,8 +171,9 @@ def prereg(directory):
     guard(directory, current, cfg)
     plan = json.loads(plan_bytes(directory, current))
     names = list(plan.get('code_paths') or [])
-    if plan.get('worker'):
-        names.append(plan['worker'])
+    worker = plan.get('worker') or (profile.evaluator(directory) if not plan['needs_code'] else None)
+    if worker:
+        names.append(worker)
     names.extend(plan.get('timing_tests') or [])
     code = planlint._paths(ROOT, names)
     for path in code:
@@ -184,8 +187,9 @@ def prereg(directory):
         runner.run_timing_tests(directory, current, plan, cfg)
     hashes = {str(path.relative_to(ROOT)): digest(path) for path in code}
     payload = {'round': current['id'], 'plan_sha256': current['plan_sha256'], 'code_sha256': hashes}
-    if plan.get('worker'):
-        payload['worker_sha256'] = hashes[str((ROOT/plan['worker']).resolve().relative_to(ROOT))]
+    if worker:
+        payload['worker_path'] = worker
+        payload['worker_sha256'] = hashes[str((ROOT/worker).resolve().relative_to(ROOT))]
     return events.append(directory, [{'type': 'preregistered', 'data': payload}])
 
 
@@ -207,8 +211,7 @@ def verify(directory):
     comparison = reference(directory, state_now, cfg, line)
     work = result_path.parent/'work'
     controls = planlint.ablations(plan)
-    expanded = json.loads(json.dumps(plan))
-    expanded['candidates'].update({name: row['candidate'] for name, row in controls.items()})
+    expanded = runner.expanded_plan(plan, controls, state_now, current, comparison, work)
     if profile.read(work/'plan-expanded.json') != expanded:
         raise ValueError('generated ablation plan differs from the preregistered plan')
     if set(result.get('ablations', {})) != set(controls):
@@ -246,7 +249,8 @@ def verify(directory):
             raise ValueError('fidelity acceptance requires explicit user approval')
         if accepted and not item.get('components'):
             raise ValueError('accepted candidate lacks frozen components')
-        if accepted and current['line'] == 'joint' and not item.get('version_entry'):
+        if accepted and current['line'] == 'joint' and not (
+                item.get('version_entry') or (result.get('holdout') or {}).get('version_entry')):
             raise ValueError('accepted merge lacks a version scorecard')
         if current['kind'] == 'strategy':
             if not current['holdout_used'] or result.get('holdout') != profile.read(work/f'holdout-{selected}.json'):
@@ -308,7 +312,7 @@ def record(directory):
                if line in ('selection', 'trading', 'conversion') and line in bar):
             raise ValueError('reference components cannot become a frozen line')
         if current['line'] == 'joint':
-            payload['version'] = item['version_entry']
+            payload['version'] = item.get('version_entry') or result['holdout']['version_entry']
             numbers = [int(v['version'][1:]) for v in state_now['versions']
                        if v['version'].startswith('v') and v['version'][1:].isdigit()]
             if payload['version']['version'] != f'v{max(numbers, default=-1)+1}':

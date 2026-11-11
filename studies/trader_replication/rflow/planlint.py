@@ -61,6 +61,8 @@ def _paths(root, names, *, tests=False):
 
 def validate(plan, why, state, cfg, root=ROOT):
     root = Path(root)
+    if '_rflow' in plan:
+        raise ValueError('_rflow is reserved for runtime inputs')
     line, scope, kind = plan.get('line'), plan.get('scope'), plan.get('kind')
     if line not in (*SECTIONS, 'joint') or not scope or kind not in ('strategy', 'patch', 'bootstrap'):
         raise ValueError('line, scope, and kind are required')

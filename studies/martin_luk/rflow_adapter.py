@@ -6,7 +6,14 @@ from studies.trader_replication import funnel, mainleg, regime
 
 
 def fingerprint_paths(cfg):
-    return [D.HOME/'notes/RULES_CN.md']
+    return [D.HOME/name for name in ('notes/RULES_CN.md', 'rflow_evaluator.py', 'wf03_trading.py',
+                                     'wf03_engine.py', 'wf05_joint.py', 'wf05_engine.py')]
+
+
+def validate_plan(plan, cfg):
+    from studies.martin_luk import rflow_evaluator
+
+    return rflow_evaluator.validate_plan(plan, cfg)
 
 
 def frozen(cfg, line, version):
@@ -15,6 +22,57 @@ def frozen(cfg, line, version):
     if hashlib.sha256(encoded).hexdigest() != F.identity()[1]:
         raise ValueError('dataset lock differs from the frozen cache identity')
     return F.load(line, version)
+
+
+def prepare(state, cfg, work, phase):
+    """Materialize only the requested period from pinned, already-computed inputs."""
+    import numpy as np
+
+    components = state['components']
+    selection = frozen(cfg, 'selection', components['selection']['version'])['inputs.json']
+    regime_cache = frozen(cfg, 'regime', components['regime']['version'])['states.json']
+    trading = frozen(cfg, 'trading', components['trading']['version'])
+    merge = frozen(cfg, 'merge', components['merge']['version'])
+    calendar = selection['calendar']
+    if regime_cache['calendar'] != calendar or trading['inputs.json']['calendar'] != calendar:
+        raise ValueError('frozen input calendars differ')
+    if phase == 'selection':
+        end = max(map(str, cfg['selection_years']))+'-12-31'
+    elif phase == 'holdout':
+        year = str(cfg['holdout']['year'])
+        days = [day for day in calendar if day.startswith(year)]
+        if not days:
+            raise ValueError('frozen calendar does not cover the holdout')
+        end = days[-1]
+    else:
+        raise ValueError('unknown evaluation phase')
+    stop = sum(day <= end for day in calendar)
+    source = D.REPORTS/'e1_work/selection.npz'
+    name = str(source.relative_to(D.ROOT))
+    pins = {item['path']: item['sha256'] for item in cfg['datasets']['artifacts']}
+    if name not in pins or D.sha(source) != pins[name]:
+        raise ValueError('selection pool source is not pinned by the dataset lock')
+    with np.load(source) as data:
+        counts = np.bincount(data['row_t'], minlength=stop)[:stop].tolist()
+    def clipped(items):
+        return {key: value for key, value in items.items() if int(key) < stop-1}
+    snapshot = {'end': end, 'calendar': calendar[:stop], 'counts': counts,
+                'picks': clipped(selection['source_picks']),
+                'upstream_order': clipped(selection['upstream_order']),
+                'states': regime_cache['label'][:stop],
+                'combined': clipped(trading['inputs.json']['combined']),
+                'bench_prices': {kind: {code: {index: price for index, price in values.items()
+                                               if int(index) < stop}
+                                        for code, values in groups.items()}
+                                 for kind, groups in trading['prices.json'].items()},
+                'trading_rules': trading['account.json']['rules'],
+                'merge_rules': merge['account.json']['rules'],
+                'source_sha256': pins[name]}
+    path = work/f'{phase}-inputs.json'
+    with path.open('x', encoding='utf-8') as stream:
+        json.dump(snapshot, stream, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+        stream.write('\n')
+    return path
 
 
 def trading_reference(state, cfg):

@@ -42,6 +42,7 @@ def load(directory):
     directory = Path(directory)
     profile = read(directory/'profile.json')
     profile.pop('flow_adapter', None)
+    profile.pop('config_evaluator', None)
     files = profile.pop('behaviour_card_files')
     cards, by_state = {}, {}
     for year, name in files.items():
@@ -65,3 +66,10 @@ def adapter(directory):
             part.isidentifier() for part in name.split('.')):
         raise ValueError('profile requires a registered studies adapter')
     return importlib.import_module(name)
+
+
+def evaluator(directory):
+    name = read(Path(directory)/'profile.json').get('config_evaluator')
+    if not isinstance(name, str) or not name:
+        raise ValueError('profile has no configuration evaluator')
+    return name

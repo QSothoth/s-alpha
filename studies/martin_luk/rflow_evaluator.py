@@ -1,0 +1,238 @@
+"""Evaluate Martin's registered execution and allocation configuration changes."""
+from dataclasses import asdict, fields, replace
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+
+from studies.martin_luk import ie47_e1 as IE, p3_research as P3, wf02_joint, wf03_engine, wf03_trading
+from studies.martin_luk import wf05_engine, wf05_joint
+from studies.martin_luk.workflow import adapter as D, capital
+from studies.trader_data import supplemental
+from studies.trader_replication import funnel
+from studies.trader_replication.config import ALLOCATION_RULES
+from studies.trader_replication.rflow import replay
+from studies.trader_screens import screens
+
+
+TRADE_SWITCHES = frozenset(('q1', 'q2', 'q3'))
+ALLOCATE_SWITCHES = frozenset(('c2', 'm3', 'p30'))
+ALLOCATE_FIELDS = ALLOCATION_RULES | {'max_position', 'rotate_rmax_r'}
+RULE_FIELDS = frozenset(field.name for field in fields(wf05_engine.Rules))
+
+
+def validate_plan(plan, cfg):
+    if plan['line'] not in ('trading', 'conversion', 'joint'):
+        raise ValueError('Martin configuration evaluator supports trading, conversion, and joint rounds')
+    if list(map(str, cfg['selection_years'])) != ['2024', '2025']:
+        raise ValueError('the registered Martin execution bench requires its frozen selection years')
+    defaults = wf05_engine.Rules()
+    for change in plan['candidates'].values():
+        if set(change)-{'trade', 'allocate'}:
+            raise ValueError('Martin configuration evaluator supports trade and allocate sections')
+        trade, allocate = change.get('trade', {}), change.get('allocate', {})
+        if set(trade)-((RULE_FIELDS-ALLOCATE_FIELDS) | TRADE_SWITCHES | {'max_position'}):
+            raise ValueError('unsupported trading rule or switch')
+        if set(allocate)-((RULE_FIELDS & ALLOCATE_FIELDS) | ALLOCATE_SWITCHES):
+            raise ValueError('unsupported allocation rule or switch')
+        if set(trade) & set(allocate):
+            raise ValueError('the same rule cannot occur in both sections')
+        for key in (set(trade) & TRADE_SWITCHES) | (set(allocate) & ALLOCATE_SWITCHES):
+            value = trade[key] if key in trade else allocate[key]
+            if not isinstance(value, bool):
+                raise ValueError('configuration switches must be booleans')
+        for key, value in {**trade, **allocate}.items():
+            if key in TRADE_SWITCHES | ALLOCATE_SWITCHES:
+                continue
+            default = getattr(defaults, key)
+            if isinstance(default, bool) and not isinstance(value, bool):
+                raise ValueError('boolean rule requires a boolean')
+            if isinstance(default, (int, float)) and not isinstance(default, bool) and (
+                    isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)):
+                raise ValueError('numeric rule requires a finite number')
+            if isinstance(default, str) and not isinstance(value, str):
+                raise ValueError('text rule requires a string')
+            if isinstance(default, (list, tuple)) and not isinstance(value, (list, tuple)):
+                raise ValueError('list rule requires a list')
+            if isinstance(default, dict) and not isinstance(value, dict):
+                raise ValueError('mapping rule requires an object')
+    return True
+
+
+def configured_rules(base, change):
+    trade, allocate = dict(change.get('trade', {})), dict(change.get('allocate', {}))
+    trade_flags = {key: trade.pop(key) for key in TRADE_SWITCHES if key in trade}
+    allocate_flags = {key: allocate.pop(key) for key in ALLOCATE_SWITCHES if key in allocate}
+    wf03_fields = {field.name for field in fields(wf03_engine.Rules)}
+    common = wf03_engine.Rules(**{key: value for key, value in asdict(base).items() if key in wf03_fields})
+    proposed = wf03_trading.trading_rules(common, **trade_flags)
+    for flag, field in (('q1', 'proof_stop'), ('q2', 'confirmed_close_stop'), ('q3', 'proof_confirm_signal')):
+        if flag in trade_flags:
+            trade[field] = getattr(proposed, field)
+    if allocate_flags:
+        proposed = wf05_joint.rules(common, q2=trade_flags.get('q2', base.confirmed_close_stop), **allocate_flags)
+        if 'c2' in allocate_flags:
+            allocate.update(rotate_below=proposed.rotate_below, rotate_min_days=proposed.rotate_min_days)
+        if 'm3' in allocate_flags:
+            allocate.update(rotate_rmax_r=proposed.rotate_rmax_r, rotate_min_days=proposed.rotate_min_days)
+        if 'p30' in allocate_flags:
+            allocate['max_position'] = proposed.max_position
+    return replace(base, **trade, **allocate)
+
+
+def market(snapshot):
+    panel = D.REPORTS/'u1_work/panel'
+    stop = len(snapshot['calendar'])
+    A = {key: np.load(panel/f'{key}.npy', mmap_mode='r') for key in ('days', 'codes', 'open', 'high', 'low', 'close')}
+    A = {key: value if key == 'codes' else value[:stop] for key, value in A.items()}
+    if list(map(str, A['days'])) != snapshot['calendar']:
+        raise ValueError('market and frozen calendar differ')
+    A['adr'] = np.full(A['close'].shape, np.nan)
+    for start in range(0, A['close'].shape[1], 64):
+        part = slice(start, start+64)
+        with np.errstate(all='ignore'):
+            A['adr'][:, part] = screens.rolling(
+                A['high'][:, part].astype(float)/A['low'][:, part].astype(float)-1, 20, 'mean')*100
+    A['e9'], A['e21'] = (screens.ema(A['close'], n) for n in (9, 21))
+    qqq, _ = supplemental.benchmark('US.QQQ', A['days'], 'frozen')
+    A['e8_scale'] = IE.regime_scale(qqq, snapshot['counts'], IE.E8['E8c'])
+    return A
+
+
+def labels(cfg, calendar):
+    source = D.ROOT/cfg['legs']['path']
+    if D.sha(source) != cfg['legs']['sha256']:
+        raise ValueError('frozen segment SHA mismatch')
+    return [leg for leg in D.read(source)['legs'] if leg['peak']-1 < len(calendar)]
+
+
+def simulate(A, book, rules, metadata, end):
+    ema = {key: A[key] for key in ('e9', 'e21', 'e8_scale')}
+    if rules.proof_confirm_signal == 'wf03_confirm':
+        ema['wf03_confirm'] = wf03_trading.confirm_signal(A)
+    ema['always'] = np.broadcast_to(True, A['close'].shape)
+    track = {'entry_attempts': []}
+    token = funnel._EXECUTING.set(True)
+    try:
+        curve, days, trades = wf05_engine.simulate(P3.px(A), ema, rules, book,
+                                                    '2024-01-02', end, audit=True, track=track)
+    finally:
+        funnel._EXECUTING.reset(token)
+    for trade in trades:
+        trade.update(metadata.get((trade['code'], trade['entry']), {'attempt': 1, 'origin': trade['entry']}))
+    return D.clean(dict(curve=dict(days=days, equity=curve), trades=trades,
+                        attempts=track['entry_attempts'])), D.clean(track)
+
+
+def measured_record(A, snapshot, picks, rules, book, record, legs, cfg):
+    years = list(map(str, cfg['selection_years']))
+    chosen = [leg for leg in legs if str(A['days'][leg['first']])[:4] in years]
+    possible = {int(key): names for key, names in snapshot['upstream_order'].items()}
+    indexed = {i: picks.get(str(day), []) for i, day in enumerate(A['days'][:-1])}
+    measured = funnel.measure(A, record, rules, indexed, chosen,
+        pool=D.CandidatePool(A['codes'], possible), raw=book, filtered=book, offered=book,
+        states=np.asarray(snapshot['states']), cards=cfg['behaviour_card'],
+        tolerance=cfg['hard_lines']['behaviour_tolerance'], entry_delay=1)
+    weights = [row['coverage']['peak_weight'] for row in measured['per_leg'] if row['coverage']['peak_held'] is True]
+    return D.clean({'annual': {year: {
+                'peak_held': sum(row['year'] == year and row['coverage']['peak_held'] is True
+                                 for row in measured['per_leg']),
+                'return': measured['annual'][year]['account']['return']} for year in years},
+        'selection': {'behaviour_within': sum(measured['annual'][year]['behaviour_gap']['within'] for year in years),
+                      'peak_weight_median': float(np.median(weights)) if weights else None},
+        'uses_bar_turnover_selection': False})
+
+
+def bench_record(A, snapshot, change, legs, cfg):
+    base = wf05_engine.Rules(**{key: value for key, value in snapshot['trading_rules'].items() if key in RULE_FIELDS})
+    base = capital.candidate_rules(base, cfg['capital'], cfg['capital']['acceptance_profile'])
+    rules = configured_rules(base, {'trade': change.get('trade', {})})
+    offered = {int(key): names for key, names in snapshot['combined'].items()}
+    book = wf03_trading.entry_book(A, offered)
+    record, _ = simulate(A, book, rules, {}, snapshot['end'])
+    inputs = {'calendar': snapshot['calendar'], 'legs': legs,
+              'behaviour_card': cfg['behaviour_card'], 'tolerance': cfg['hard_lines']['behaviour_tolerance']}
+    return replay.bench_score(record, rules, inputs, snapshot['bench_prices'], {'label': snapshot['states']})
+
+
+def scorecard(A, record, rules, track, cfg, legs, end):
+    calendar = list(map(str, A['days']))
+    coverage = funnel.holding_coverage(A, record, rules, legs)
+    prior, annual = 1., {}
+    for year in (*map(str, cfg['selection_years']), str(cfg['holdout']['year'])):
+        eq = [value for day, value in zip(record['curve']['days'], record['curve']['equity']) if day.startswith(year)]
+        cutoff = max(map(str, cfg['selection_years']))+'-12-31' if year in cfg['selection_years'] else end
+        selected = [dict(trade, why='end') if trade['exit'] > cutoff else trade
+                    for trade in record['trades'] if trade['entry'].startswith(year)]
+        stats = funnel.trade_stats(selected)
+        gap = funnel.behaviour_gap(stats, cfg['behaviour_card'].get(year, {}), cfg['hard_lines']['behaviour_tolerance'])
+        rows = [row for row, leg in zip(coverage, legs) if calendar[leg['first']].startswith(year)]
+        exposure = [value for day, value in zip(record['curve']['days'], track['gross']) if day.startswith(year)]
+        calls = [call for call in track.get('margin_calls', []) if call['signal_day'].startswith(year)]
+        sales = [sale for call in track.get('margin_calls', []) for sale in call.get('sales', [])
+                 if sale['day'].startswith(year)]
+        factors, previous = [], prior
+        for equity in eq:
+            factors.append(equity/previous)
+            previous = equity
+        path = np.cumprod(factors)
+        drawdown = float(np.max(1.-path/np.maximum.accumulate(np.r_[1., path])[1:])) if len(path) else None
+        annual[year] = dict(peak_held=sum(row['peak_held'] is True for row in rows),
+            early_buy=sum(row['covered'] for row in rows), segments=len(rows),
+            **{'return': eq[-1]/prior-1}, win=stats['win'], payoff=stats['payoff'],
+            trades=stats['n'], closed=stats['closed'], days=stats['days'], max_gross=max(exposure),
+            mean_gross=float(np.mean(exposure)), max_drawdown=drawdown,
+            behaviour_within=gap['within'] if gap['sourced'] else None,
+            behaviour_sourced=gap['sourced'] if gap['sourced'] else None,
+            margin_calls=len(calls), margin_sales=len(sales),
+            margin_sold_value=sum(sale['value'] for sale in sales), margin_sold_pnl=sum(sale['pnl'] for sale in sales))
+        prior = eq[-1]
+    return annual
+
+
+def evaluate(plan, candidate, phase, cfg):
+    runtime, change = plan['_rflow'], plan['candidates'][candidate]
+    snapshot = D.read(Path(runtime['work'])/f'{phase}-inputs.json')
+    A = market(snapshot)
+    legs = labels(cfg, snapshot['calendar'])
+    picks = {snapshot['calendar'][int(key)]: value for key, value in snapshot['picks'].items()}
+    base = wf05_engine.Rules(**{key: value for key, value in snapshot['merge_rules'].items() if key in RULE_FIELDS})
+    base = capital.candidate_rules(base, cfg['capital'], cfg['capital']['acceptance_profile'])
+    book, _, base, metadata = wf02_joint.build(A, picks, base)
+    rules = configured_rules(base, change)
+    capital.check_rules(rules, cfg['capital'], cfg['capital']['acceptance_profile'])
+    if phase == 'selection':
+        record, _ = simulate(A, book, rules, metadata, snapshot['end'])
+        result = {'record': (bench_record(A, snapshot, change, legs, cfg) if plan['line'] == 'trading' else
+                             measured_record(A, snapshot, picks, rules, book, record, legs, cfg)),
+                  'reference': runtime['reference']}
+        identity = runtime['round']+'_'+candidate
+        changed = {'trading' if section == 'trade' else 'conversion' for section in change}
+        if plan['line'] == 'joint':
+            changed.add('merge')
+        result['components'] = {line: {'version': identity, 'status': 'frozen_component'} for line in changed}
+        if plan['line'] == 'joint':
+            result['line_references'] = {}
+            if 'trading' in changed:
+                result['line_references']['trading'] = bench_record(A, snapshot, change, legs, cfg)
+            if 'conversion' in changed:
+                result['line_references']['conversion'] = result['record']
+        return result
+    if phase != 'holdout':
+        raise ValueError('unknown evaluation phase')
+    annual = {}
+    for name in ('L1', 'L2', 'L2.8'):
+        policy = capital.candidate_rules(rules, cfg['capital'], name, 'weakest_first')
+        record, track = simulate(A, book, policy, metadata, snapshot['end'])
+        annual[name] = scorecard(A, record, policy, track, cfg, legs, snapshot['end'])
+        with (Path(runtime['work'])/f'holdout-account-{name}.json').open('x', encoding='utf-8') as stream:
+            json.dump({'record': record, 'rules': asdict(policy)}, stream, ensure_ascii=False, allow_nan=False)
+    identity = runtime['round']+'_'+candidate
+    components = {key: value for key, value in runtime['components'].items() if key != 'merge'}
+    for section in change:
+        components['trading' if section == 'trade' else 'conversion'] = identity
+    version = {'version': runtime['version'], 'name': identity, 'role': '合并通过', 'components': components,
+               'capital_profile': cfg['capital']['acceptance_profile'], 'scorecard': annual}
+    return {'return': annual[cfg['capital']['acceptance_profile']][str(cfg['holdout']['year'])]['return'],
+            'version_entry': version}

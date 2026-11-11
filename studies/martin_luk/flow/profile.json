@@ -1,6 +1,7 @@
 {
   "version": 1,
   "flow_adapter": "studies.martin_luk.rflow_adapter",
+  "config_evaluator": "studies/martin_luk/rflow_evaluator.py",
   "study": "martin_luk",
   "goal": [
     {

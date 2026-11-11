@@ -73,6 +73,18 @@ def choose(plan, candidates, cfg, allow_fidelity=False):
     return max(eligible, key=lambda pair: pair[0])[1] if eligible else None
 
 
+def expanded_plan(plan, controls, state_now, current, comparison, work):
+    expanded = deepcopy(plan)
+    expanded['candidates'].update({name: row['candidate'] for name, row in controls.items()})
+    if not plan['needs_code'] and not plan.get('worker'):
+        numbers = [int(row['version'][1:]) for row in state_now['versions']
+                   if row['version'].startswith('v') and row['version'][1:].isdigit()]
+        expanded['_rflow'] = {'round': current['id'], 'version': f'v{max(numbers, default=-1)+1}',
+                              'components': {key: row['version'] for key, row in state_now['components'].items()},
+                              'reference': comparison, 'work': str(work.resolve())}
+    return expanded
+
+
 def run_worker(directory, current, plan, cfg, candidate, phase):
     work = directory/'rounds'/current['id']/'work'
     work.mkdir(parents=True, exist_ok=True)
@@ -82,7 +94,7 @@ def run_worker(directory, current, plan, cfg, candidate, phase):
     output = work/f'{phase}-{candidate}.json'
     if output.exists():
         raise ValueError('worker output already exists; refusing to overwrite it')
-    worker_path = (ROOT/plan['worker']).resolve()
+    worker_path = (ROOT/current.get('worker_path', plan.get('worker', ''))).resolve()
     tag = next(item['name'] for item in cfg['datasets']['items'] if item['name'].startswith('trader-data-'))
     env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
                TRADER_DATA_MODE='frozen', TRADER_DATA_TAG=tag, PYTHONUTF8='1', TMPDIR=str(work.resolve()))
@@ -103,9 +115,10 @@ def run(directory):
     plan = json.loads(rounds.plan_bytes(directory, current))
     if current['step'] != 'PREREGISTERED':
         raise ValueError('run requires a preregistered round')
-    if not plan.get('worker') or not current.get('worker_sha256'):
-        raise ValueError('no reviewed evaluator was registered; configuration evaluator is not yet implemented')
-    worker = planlint._paths(ROOT, [plan['worker']])[0]
+    worker_name = current.get('worker_path', plan.get('worker'))
+    if not worker_name or not current.get('worker_sha256'):
+        raise ValueError('no reviewed evaluator was registered')
+    worker = planlint._paths(ROOT, [worker_name])[0]
     if rounds.digest(worker) != current['worker_sha256']:
         raise ValueError('evaluator changed after preregistration')
     if plan.get('selection_rule') != 'max_primary_then_first':
@@ -122,10 +135,11 @@ def run(directory):
         line = 'merge' if current['line'] == 'joint' else current['line']
         comparison = rounds.reference(directory, state_now, cfg, line)
         controls = planlint.ablations(plan)
-        evaluated_plan = deepcopy(plan)
-        evaluated_plan['candidates'].update({name: row['candidate'] for name, row in controls.items()})
         work = directory/'rounds'/current['id']/'work'
         work.mkdir(parents=True, exist_ok=True)
+        evaluated_plan = expanded_plan(plan, controls, state_now, current, comparison, work)
+        if '_rflow' in evaluated_plan:
+            profile.adapter(directory).prepare(state_now, cfg, work, 'selection')
         expanded_path = work/'plan-expanded.json'
         with expanded_path.open('x', encoding='utf-8') as stream:
             json.dump(evaluated_plan, stream, ensure_ascii=False, allow_nan=False)
@@ -151,6 +165,8 @@ def run(directory):
         holdout = None
         if selected is not None and current['kind'] == 'strategy':
             events.append(directory, [{'type': 'holdout_used', 'data': {'round': current['id']}}])
+            if '_rflow' in evaluated_plan:
+                profile.adapter(directory).prepare(state_now, cfg, work, 'holdout')
             holdout = run_worker(directory, evaluated_current, evaluated_plan, cfg, selected, 'holdout')
         result = {'selected': selected, 'candidates': candidates, 'ablations': ablations, 'holdout': holdout}
         path = directory/'rounds'/current['id']/'result.json'

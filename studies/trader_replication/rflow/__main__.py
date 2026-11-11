@@ -77,6 +77,7 @@ def main():
     parser.add_argument('--by')
     parser.add_argument('--value')
     parser.add_argument('--trader', dest='decision_trader', default='martin_luk')
+    parser.add_argument('--directory', help='隔离副本的 flow 目录')
     args = parser.parse_args()
     try:
         if args.command in ('approve', 'decision'):
@@ -121,7 +122,8 @@ def main():
                 for path in brief.design_sources():
                     print(f'{path.relative_to(adopt.ROOT)}：{path.stat().st_size} 字节')
         else:
-            _, directory = adopt.trader_paths(args.trader)
+            _, default_directory = adopt.trader_paths(args.trader)
+            directory = Path(args.directory).resolve() if args.directory else default_directory
             if args.command == 'open':
                 if not args.line:
                     raise ValueError('open requires --line')

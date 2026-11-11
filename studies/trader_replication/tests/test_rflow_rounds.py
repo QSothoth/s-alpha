@@ -77,7 +77,7 @@ class PlanTests(unittest.TestCase):
                 {'type': 'round_opened', 'data': {'id': 'R001', 'line': 'trading', 'scope': 'common',
                  'kind': 'strategy', 'fingerprint': 'fixed', 'review_limit': 2}}])
             source, why = folder/'draft.json', folder/'WHY_CN.md'
-            source.write_text(json.dumps(self.plan))
+            source.write_text(json.dumps(dict(self.plan, worker='studies/trader_replication/rflow/worker.py')))
             why.write_text('理由', encoding='utf-8')
             with patch.object(rounds.profile, 'load', return_value=self.cfg), \
                  patch.object(rounds, 'fingerprint', return_value='fixed'):
@@ -93,6 +93,49 @@ class PlanTests(unittest.TestCase):
                 state = rounds.state(folder)
                 self.assertIsNone(state['active_round'])
                 self.assertEqual(state['history'][-1]['verdict'], 'aborted')
+
+    def test_config_only_plan_uses_profile_evaluator_without_worker(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from studies.trader_replication import datasets
+
+        self.state['versions'] = [{'version': 'v2', 'components': {'regime': 'B4', 'selection': 'S', 'trading': 'T'}}]
+        plan = dict(self.plan, selection_rule='max_primary_then_first')
+        adapter = SimpleNamespace(validate_plan=Mock(), prepare=Mock())
+        evaluator = 'studies/martin_luk/rflow_evaluator.py'
+        ref = {'frozen': True}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='READY')},
+                {'type': 'round_opened', 'data': {'id': 'R001', 'line': 'trading', 'scope': 'common',
+                 'kind': 'strategy', 'fingerprint': 'fixed', 'review_limit': 2}}])
+            source, why = folder/'draft.json', folder/'WHY_CN.md'
+            source.write_text(json.dumps(plan))
+            why.write_text('理由', encoding='utf-8')
+
+            def fake_worker(directory, current, expanded, settings, name, phase):
+                self.assertEqual(expanded['_rflow']['reference'], ref)
+                value = {'record': {}, 'reference': ref}
+                work = directory/'rounds'/current['id']/'work'
+                (work/f'{phase}-{name}.json').write_text(json.dumps(value))
+                return value
+
+            with patch.object(rounds.profile, 'load', return_value=self.cfg), \
+                 patch.object(rounds.profile, 'adapter', return_value=adapter), \
+                 patch.object(rounds.profile, 'evaluator', return_value=evaluator), \
+                 patch.object(rounds, 'fingerprint', return_value='fixed'), \
+                 patch.object(rounds, 'reference', return_value=ref), \
+                 patch.object(datasets, 'scan', return_value={'ok': True}), \
+                 patch.object(runner, 'run_worker', side_effect=fake_worker), \
+                 patch.object(runner, 'choose', return_value=None):
+                rounds.plan(folder, source, why)
+                rounds.review(folder, True)
+                rounds.prereg(folder)
+                self.assertEqual(rounds.active(folder)[1]['worker_path'], evaluator)
+                self.assertIsNone(runner.run(folder)['selected'])
+                rounds.verify(folder)
+            adapter.validate_plan.assert_called_once()
+            adapter.prepare.assert_called_once()
 
     def test_journal_rejects_a_second_holdout_event(self):
         with tempfile.TemporaryDirectory() as tmp:
