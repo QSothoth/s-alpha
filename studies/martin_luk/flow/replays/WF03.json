@@ -1,0 +1,24 @@
+{
+  "round": "WF03",
+  "candidates": [
+    {
+      "candidate": "T1",
+      "inputs_exact": true,
+      "decision_exact": true,
+      "decision": "branch"
+    },
+    {
+      "candidate": "T2",
+      "inputs_exact": true,
+      "decision_exact": true,
+      "decision": "branch"
+    },
+    {
+      "candidate": "T3",
+      "inputs_exact": true,
+      "decision_exact": true,
+      "decision": "branch"
+    }
+  ],
+  "peak_rss_kib": 351512
+}

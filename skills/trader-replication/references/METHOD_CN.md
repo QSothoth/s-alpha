@@ -301,7 +301,7 @@ G2 逐状态检验，统计单位是 episode。调用者在预登记里固定一
 
 ## 13. 固定卡、行情层、三条线与合并验收
 
-规则以 [WORKFLOW_CN](WORKFLOW_CN.md) 为准，编排入口为 `.claude/workflows/trader-replication-loop.js`。新流程不再依次等 G2、G3 通过才做下游；G0 资料和 G1 数据、引擎仍是起点固定卡，G4/G5 是合并终点的行为、账户标准，G6 冻结仍需用户同意。原 g0–g6 函数与第12节的历史 G2 检验保留，旧轮次的判定不回改。
+现行入口为 [rflow](../../../studies/trader_replication/rflow/README_CN.md)，[WORKFLOW_CN](WORKFLOW_CN.md) 保留旧流程规则作为历史资料。流程不再依次等 G2、G3 通过才做下游；G0 资料和 G1 数据、引擎仍是起点固定卡，G4/G5 是合并终点的行为、账户标准，G6 冻结仍需用户同意。原 g0–g6 函数与第12节的历史 G2 检验保留，旧轮次的判定不回改。
 
 行情只有一份市场状态供三条线共用，最多三态、两个有本人原话的开关。`regime.states` 提供原三种 producer 及 WF00 接入的 B4_PCT2；后者复用 P5 百分位宽度、已成熟点名反馈和三日确认，状态 t 只用 t−1 以前信息。B4 的自身点名必须显式提供，不从台账构造。`freeze_switch(stability, split, cfg)` 检查定义扰动重合与固定参照账户每个选择年进攻日收益大于防守日；台账画像只报告，无样本标未观测。市场级未冻结不开题材级。
 

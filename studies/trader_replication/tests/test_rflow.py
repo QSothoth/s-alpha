@@ -99,10 +99,27 @@ class StateMachineTests(unittest.TestCase):
         state = {'versions': [{'version': 'v1', 'scorecard': scorecard}], 'g1': {'v1': 'pending'}}
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'versions.md'
-            versions.render(state, path)
+            with patch.object(versions.profile, 'load', return_value={}):
+                versions.render(state, path)
             table = path.read_text(encoding='utf-8')
             self.assertIn('| v1 | 2024 | L2.8 | +10.0% | 1.00 | 1/2 |', table)
             self.assertIn('| v1 | 待核对 | 待核对 | 待核对 | 待核对 | 未验证 |', table)
+
+    def test_level_uses_only_sourced_behaviour_and_does_not_decide_acceptance(self):
+        cfg = {'selection_years': ['2024'], 'capital': {'acceptance_profile': 'L2.8'},
+               'hard_lines': {'annual_return_min': 0, 'min_entries_per_year': 52, 'max_win': .35,
+                              'behaviour_tolerance': .2, 'max_log_return_gap': .3},
+               'behaviour_card': {'2024': {'win': .2, 'payoff': 5., 'days': None, 'return': 2.,
+                                           'sources': {'win': 'source', 'payoff': 'source', 'return': 'source'}}}}
+        row = {'return': 2., 'peak_held': 2, 'segments': 4, 'trades': 60, 'win': .2, 'payoff': 5.}
+        version = {'scorecard': {'L2.8': {'2024': row}}}
+        self.assertEqual(versions.level(version, cfg, {'status': 'passed'}), 'L4')
+        row['payoff'] = 7.
+        self.assertEqual(versions.level(version, cfg, {'status': 'passed'}), 'L2')
+        self.assertEqual(versions.level(version, cfg, 'pending'), 'L2（G1 未验证）')
+        self.assertEqual(versions.level(version, cfg, None), 'L2（G1 未迁入）')
+        row['peak_held'] = 1
+        self.assertEqual(versions.level(version, cfg, {'status': 'passed'}), 'L1')
 
     def test_profile_split_round_trips_without_obsolete_components(self):
         source = {'hard_lines': {'max_log_return_gap': .3}, 'accept': {'merge': {'fidelity': .1}},

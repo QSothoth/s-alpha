@@ -1,0 +1,45 @@
+{
+  "round": "WF05",
+  "candidates": [
+    {
+      "candidate": "J1",
+      "inputs_exact": true,
+      "decision_exact": true,
+      "decision": "branch"
+    },
+    {
+      "candidate": "J2",
+      "inputs_exact": true,
+      "decision_exact": true,
+      "decision": "branch"
+    },
+    {
+      "candidate": "J3",
+      "inputs_exact": true,
+      "decision_exact": true,
+      "decision": "accepted",
+      "version_returns_exact": true,
+      "cutoff_peak_held": {
+        "2024": 4,
+        "2025": 10
+      },
+      "full_period_peak_held": {
+        "2024": 4,
+        "2025": 12
+      }
+    },
+    {
+      "candidate": "A4",
+      "inputs_exact": true,
+      "decision_exact": true,
+      "decision": "branch"
+    },
+    {
+      "candidate": "A5",
+      "inputs_exact": true,
+      "decision_exact": true,
+      "decision": "branch"
+    }
+  ],
+  "peak_rss_kib": 351512
+}

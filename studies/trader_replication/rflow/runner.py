@@ -1,0 +1,160 @@
+"""Run a preregistered evaluator one candidate and one phase at a time."""
+from copy import deepcopy
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+from . import events, planlint, profile, rounds
+from .adopt import ROOT
+
+
+def run_timing_tests(directory, current, plan, cfg):
+    work = directory/'rounds'/current['id']/'work'
+    work.mkdir(parents=True, exist_ok=True)
+    tag = next(item['name'] for item in cfg['datasets']['items'] if item['name'].startswith('trader-data-'))
+    env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
+               TRADER_DATA_MODE='frozen', TRADER_DATA_TAG=tag, PYTHONUTF8='1', TMPDIR=str(work.resolve()))
+    lock_path = Path('/tmp/trader-replication-rflow.lock')
+    with lock_path.open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError('another replication calculation is running') from exc
+        for name in plan['timing_tests']:
+            if shutil.disk_usage(ROOT).free < 800*1024*1024:
+                raise OSError('less than 800 MiB disk space remains')
+            subprocess.run(['free', '-m'], check=True)
+            cmd = ['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=900M', '-q',
+                   sys.executable, '-m', 'studies.trader_replication.rflow.timing', str(directory.resolve()),
+                   name, str(work.resolve())]
+            subprocess.run(cmd, cwd=ROOT, env=env, check=True)
+
+
+def g1_passed(g1):
+    from studies.trader_replication import gate
+
+    try:
+        lookahead = g1['lookahead']
+        return (all(g1[k]['ok'] is True for k in ('data', 'lookahead', 'fills', 'win_rate'))
+                and g1['win_rate']['status'] == 'checked'
+                and 0 <= g1['win_rate']['win'] <= gate.MAX_WIN and g1['win_rate']['trades'] >= gate.MIN_TRADES
+                and g1['fills']['executions'] > 0 and g1['fills']['n_bad'] == 0
+                and all(lookahead[part]['ok'] is True and
+                        {row['cut'] for row in lookahead[part]['cuts'] if row['ok'] is True} == set(gate.CUTS)
+                        for part in ('upstream', 'downstream')))
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def choose(plan, candidates, cfg):
+    from studies.trader_replication import pipeline
+
+    if plan.get('selection_rule') != 'max_primary_then_first':
+        raise ValueError('plan must preregister selection_rule=max_primary_then_first')
+    line = 'merge' if plan['line'] == 'joint' else plan['line']
+    eligible = []
+    for name, item in candidates.items():
+        decision = (pipeline.freeze_switch(item['stability'], item['split'], cfg) if line == 'regime' else
+                    pipeline.accept(line, item['record'], item['reference'], cfg))
+        item['decision'] = decision
+        accepted = decision['status'] in ('accepted', 'frozen') and decision.get('mode') != 'fidelity'
+        if accepted and g1_passed(item.get('g1', {})):
+            if line == 'regime':
+                score = item['stability']['minimum']
+            else:
+                primary = 'covered' if line == 'selection' else 'peak_held'
+                score = sum(item['record']['annual'][str(year)][primary] for year in cfg['selection_years'])
+            eligible.append((score, name))
+    return max(eligible, key=lambda pair: pair[0])[1] if eligible else None
+
+
+def run_worker(directory, current, plan, cfg, candidate, phase):
+    work = directory/'rounds'/current['id']/'work'
+    work.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(ROOT).free < 800*1024*1024:
+        raise OSError('less than 800 MiB disk space remains')
+    subprocess.run(['free', '-m'], check=True)
+    output = work/f'{phase}-{candidate}.json'
+    if output.exists():
+        raise ValueError('worker output already exists; refusing to overwrite it')
+    worker_path = (ROOT/plan['worker']).resolve()
+    tag = next(item['name'] for item in cfg['datasets']['items'] if item['name'].startswith('trader-data-'))
+    env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
+               TRADER_DATA_MODE='frozen', TRADER_DATA_TAG=tag, PYTHONUTF8='1', TMPDIR=str(work.resolve()))
+    cmd = ['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=900M', '-q',
+           sys.executable, '-m', 'studies.trader_replication.rflow.worker', str(directory.resolve()),
+           str(worker_path), str((directory/current['plan_path']).resolve()), candidate, phase, str(output.resolve())]
+    subprocess.run(cmd, cwd=ROOT, env=env, check=True)
+    return profile.read(output)
+
+
+def run(directory):
+    from studies.trader_replication import pipeline
+
+    directory = Path(directory)
+    state_now, current = rounds.active(directory)
+    cfg = profile.load(directory)
+    rounds.guard(directory, current, cfg)
+    plan = json.loads(rounds.plan_bytes(directory, current))
+    if current['step'] != 'PREREGISTERED':
+        raise ValueError('run requires a preregistered round')
+    if not plan.get('worker') or not current.get('worker_sha256'):
+        raise ValueError('no reviewed evaluator was registered; configuration evaluator is not yet implemented')
+    worker = planlint._paths(ROOT, [plan['worker']])[0]
+    if rounds.digest(worker) != current['worker_sha256']:
+        raise ValueError('evaluator changed after preregistration')
+    if plan.get('selection_rule') != 'max_primary_then_first':
+        raise ValueError('selection rule was not preregistered')
+    lock_path = Path('/tmp/trader-replication-rflow.lock')
+    with lock_path.open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError('another replication calculation is running') from exc
+        if shutil.disk_usage(ROOT).free < 800*1024*1024:
+            raise OSError('less than 800 MiB disk space remains')
+        subprocess.run(['free', '-m'], check=True)
+        line = 'merge' if current['line'] == 'joint' else current['line']
+        comparison = rounds.reference(directory, state_now, cfg, line)
+        controls = planlint.ablations(plan)
+        evaluated_plan = deepcopy(plan)
+        evaluated_plan['candidates'].update({name: row['candidate'] for name, row in controls.items()})
+        work = directory/'rounds'/current['id']/'work'
+        work.mkdir(parents=True, exist_ok=True)
+        expanded_path = work/'plan-expanded.json'
+        with expanded_path.open('x', encoding='utf-8') as stream:
+            json.dump(evaluated_plan, stream, ensure_ascii=False, allow_nan=False)
+            stream.write('\n')
+        evaluated_current = dict(current, plan_path=str(expanded_path.relative_to(directory)))
+        events.append(directory, [{'type': 'run_started', 'data': {
+            'round': current['id'], 'plan_sha256': current['plan_sha256']}}])
+        candidates = {name: run_worker(directory, evaluated_current, evaluated_plan, cfg, name, 'selection')
+                      for name in plan['candidates']}
+        ablations = {}
+        for name, control in controls.items():
+            item = run_worker(directory, evaluated_current, evaluated_plan, cfg, name, 'selection')
+            if comparison is not None and item.get('reference') != comparison:
+                raise ValueError('ablation comparison differs from the frozen reference')
+            ablations[name] = {'parent': control['parent'], 'without': control['without'],
+                               'result': item, 'decision': pipeline.accept('merge', item['record'],
+                                                                           item['reference'], cfg)}
+        if comparison is not None:
+            for item in candidates.values():
+                if item.get('reference') != comparison:
+                    raise ValueError('evaluator comparison differs from the frozen reference')
+        selected = choose(plan, candidates, cfg)
+        holdout = None
+        if selected is not None and current['kind'] == 'strategy':
+            events.append(directory, [{'type': 'holdout_used', 'data': {'round': current['id']}}])
+            holdout = run_worker(directory, evaluated_current, evaluated_plan, cfg, selected, 'holdout')
+        result = {'selected': selected, 'candidates': candidates, 'ablations': ablations, 'holdout': holdout}
+        path = directory/'rounds'/current['id']/'result.json'
+        with path.open('x', encoding='utf-8') as stream:
+            json.dump(result, stream, ensure_ascii=False, allow_nan=False)
+            stream.write('\n')
+        events.append(directory, [{'type': 'run_finished', 'data': {'round': current['id']}}])
+    return {'selected': selected, 'result': str(path)}

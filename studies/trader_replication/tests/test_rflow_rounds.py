@@ -1,0 +1,280 @@
+from copy import deepcopy
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import json
+import subprocess
+import sys
+
+from studies.trader_replication.rflow import events, machine, planlint, rounds, runner
+
+
+class PlanTests(unittest.TestCase):
+    def setUp(self):
+        self.state = {'current_version': 'v2', 'components': {'regime': {'version': 'B4', 'status': 'frozen'},
+                      'trading': {'version': 'T'}, 'selection': {'version': 'S'}}, 'history': []}
+        self.cfg = {'capital': {'acceptance_profile': 'L2.8', 'profiles': {'L2.8': {
+            'initial': 2.8, 'maintenance': .3, 'margin_rate': .07}}, 'deleverage_methods': ['weakest_first']},
+            'regime': {'max_overrides_per_line_state': 2}, 'datasets': {'items': []}}
+        self.plan = {'line': 'trading', 'scope': 'common', 'kind': 'strategy', 'mechanism': ['close_stop'],
+                     'quotes': ['RULES: close stop'], 'profile_items': ['capital'], 'compare': 'v2',
+                     'upper_bound': {'value': 4, 'how': 'eligible segments'},
+                     'candidates': {'T1': {'trade': {'stop': 'close'}}}, 'needs_code': False}
+
+    def test_valid_plan_and_candidate_count(self):
+        self.assertTrue(planlint.validate(self.plan, '理由', self.state, self.cfg)['ok'])
+        self.plan['candidates'] = {str(i): {'trade': {}} for i in range(6)}
+        with self.assertRaises(ValueError):
+            planlint.validate(self.plan, '理由', self.state, self.cfg)
+
+    def test_rejects_bar_cross_line_and_capital_changes(self):
+        for change in ({'compare': 'v0'}, {'candidates': {'T': {'allocate': {'max_open': 9}}}},
+                       {'candidates': {'T': {'trade': {'rule_opts': {'max_gross': 99}}}}}):
+            plan = dict(self.plan, **change)
+            with self.assertRaises(ValueError):
+                planlint.validate(plan, '理由', self.state, self.cfg)
+
+    def test_state_overrides_need_frozen_regime_and_profile_limit(self):
+        plan = deepcopy(self.plan)
+        plan['scope'] = 'up'
+        self.state['components']['regime']['status'] = 'candidate'
+        with self.assertRaises(ValueError):
+            planlint.validate(plan, '理由', self.state, self.cfg)
+        self.state['components']['regime']['status'] = 'frozen'
+        plan['candidates']['T1']['trade'] = {'a': 1, 'b': 2, 'c': 3}
+        with self.assertRaises(ValueError):
+            planlint.validate(plan, '理由', self.state, self.cfg)
+
+    def test_failed_mechanism_needs_an_explanation(self):
+        self.state['history'] = [{'line': 'trading', 'verdict': 'branch', 'mechanism': 'close_stop'}]
+        with self.assertRaises(ValueError):
+            planlint.validate(self.plan, '理由', self.state, self.cfg)
+        self.assertTrue(planlint.validate(self.plan, '差别：调整执行', self.state, self.cfg)['ok'])
+
+    def test_code_requires_timing_test_and_rejects_hourly_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root/'studies/martin_luk'
+            folder.mkdir(parents=True)
+            code, timing = folder/'candidate.py', folder/'test_execution.py'
+            code.write_text('def run(): pass\n')
+            timing.write_text('def test_timing(): assert True\n')
+            plan = dict(self.plan, needs_code=True, code_paths=['studies/martin_luk/candidate.py'],
+                        timing_tests=['studies/martin_luk/test_execution.py'])
+            self.assertTrue(planlint.validate(plan, '理由', self.state, self.cfg, root)['ok'])
+            code.write_text('load_hourly()\n')
+            with self.assertRaises(ValueError):
+                planlint.validate(plan, '理由', self.state, self.cfg, root)
+            code.write_text("open('data/not-approved/prices.csv')\n")
+            with self.assertRaises(ValueError):
+                planlint.validate(plan, '理由', self.state, self.cfg, root)
+
+    def test_registered_plan_change_is_rejected_before_running(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='READY')},
+                {'type': 'round_opened', 'data': {'id': 'R001', 'line': 'trading', 'scope': 'common',
+                 'kind': 'strategy', 'fingerprint': 'fixed', 'review_limit': 2}}])
+            source, why = folder/'draft.json', folder/'WHY_CN.md'
+            source.write_text(json.dumps(self.plan))
+            why.write_text('理由', encoding='utf-8')
+            with patch.object(rounds.profile, 'load', return_value=self.cfg), \
+                 patch.object(rounds, 'fingerprint', return_value='fixed'):
+                rounds.plan(folder, source, why)
+                rounds.review(folder, True)
+                rounds.prereg(folder)
+                target = folder/'rounds/R001/plan.json'
+                target.write_text('{}')
+                with self.assertRaisesRegex(ValueError, 'plan changed'):
+                    runner.run(folder)
+                self.assertEqual(rounds.active(folder)[1]['step'], 'PREREGISTERED')
+                rounds.abort(folder, 'plan changed')
+                state = rounds.state(folder)
+                self.assertIsNone(state['active_round'])
+                self.assertEqual(state['history'][-1]['verdict'], 'aborted')
+
+    def test_journal_rejects_a_second_holdout_event(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='READY')},
+                {'type': 'round_opened', 'data': {'id': 'R001', 'kind': 'strategy'}},
+                {'type': 'plan_registered', 'data': {'round': 'R001'}},
+                {'type': 'review_passed', 'data': {'round': 'R001'}},
+                {'type': 'preregistered', 'data': {'round': 'R001', 'plan_sha256': 'a'}},
+                {'type': 'run_started', 'data': {'round': 'R001', 'plan_sha256': 'a'}},
+                {'type': 'holdout_used', 'data': {'round': 'R001'}}])
+            before = (folder/'events.jsonl').read_bytes()
+            with self.assertRaises(ValueError):
+                events.append(folder, [{'type': 'holdout_used', 'data': {'round': 'R001'}}])
+            self.assertEqual(before, (folder/'events.jsonl').read_bytes())
+
+    def test_failed_timing_test_prevents_preregistration(self):
+        from studies.trader_replication import datasets
+
+        plan = dict(self.plan, needs_code=True,
+                    code_paths=['studies/trader_replication/rflow/worker.py'],
+                    timing_tests=['studies/trader_replication/tests/test_rflow.py'])
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='READY')},
+                {'type': 'round_opened', 'data': {'id': 'R001', 'line': 'trading', 'scope': 'common',
+                 'kind': 'strategy', 'fingerprint': 'fixed', 'review_limit': 2}}])
+            source, why = folder/'draft.json', folder/'WHY_CN.md'
+            source.write_text(json.dumps(plan))
+            why.write_text('理由', encoding='utf-8')
+            with patch.object(rounds.profile, 'load', return_value=self.cfg), \
+                 patch.object(rounds, 'fingerprint', return_value='fixed'), \
+                 patch.object(datasets, 'scan', return_value={'ok': True}), \
+                 patch.object(runner, 'run_timing_tests', side_effect=subprocess.CalledProcessError(1, 'test')):
+                rounds.plan(folder, source, why)
+                rounds.review(folder, True)
+                with self.assertRaises(subprocess.CalledProcessError):
+                    rounds.prereg(folder)
+                self.assertEqual(rounds.active(folder)[1]['step'], 'REVIEWED')
+
+    def test_g1_requires_upstream_and_checked_win(self):
+        cuts = [{'cut': d, 'ok': True} for d in ('2024-09-30', '2025-09-30')]
+        g1 = {'data': {'ok': True}, 'fills': {'ok': True, 'executions': 1, 'n_bad': 0},
+              'win_rate': {'ok': True, 'status': 'checked', 'win': .2, 'trades': 30},
+              'lookahead': {'ok': True, 'upstream': {'ok': True, 'cuts': cuts},
+                            'downstream': {'ok': True, 'cuts': cuts}}}
+        self.assertTrue(runner.g1_passed(g1))
+        g1['lookahead'].pop('upstream')
+        self.assertFalse(runner.g1_passed(g1))
+        g1['lookahead']['upstream'] = {'ok': True, 'cuts': cuts}
+        g1['win_rate']['status'] = 'unchecked'
+        self.assertFalse(runner.g1_passed(g1))
+
+    def test_joint_round_runs_and_verifies_each_generated_ablation(self):
+        from studies.trader_replication import pipeline
+
+        plan = dict(self.plan, line='joint', worker='studies/trader_replication/rflow/worker.py',
+                    selection_rule='max_primary_then_first', candidates={
+                        'J1': {'trade': {'stop': 'close', 'trail': 3}, 'allocate': {'slots': 9}}})
+        controls = planlint.ablations(plan)
+        self.assertEqual(len(controls), 3)
+        self.assertEqual(controls['J1__ablation_1']['candidate'],
+                         {'trade': {'trail': 3}, 'allocate': {'slots': 9}})
+        calls, ref = [], {'frozen': True}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='READY')},
+                {'type': 'round_opened', 'data': {'id': 'R001', 'line': 'joint', 'scope': 'common',
+                 'kind': 'strategy', 'fingerprint': 'fixed', 'review_limit': 2}}])
+            source, why = folder/'draft.json', folder/'WHY_CN.md'
+            source.write_text(json.dumps(plan))
+            why.write_text('理由', encoding='utf-8')
+
+            def fake_worker(directory, current, expanded, settings, name, phase):
+                calls.append((name, phase, expanded['candidates'][name]))
+                value = {'record': {'name': name}, 'reference': ref}
+                work = directory/'rounds'/current['id']/'work'
+                (work/f'{phase}-{name}.json').write_text(json.dumps(value))
+                return value
+
+            with patch.object(rounds.profile, 'load', return_value=self.cfg), \
+                 patch.object(rounds, 'fingerprint', return_value='fixed'), \
+                 patch.object(rounds, 'reference', return_value=ref), \
+                 patch.object(runner, 'run_worker', side_effect=fake_worker), \
+                 patch.object(runner, 'choose', return_value=None), \
+                 patch.object(pipeline, 'accept', return_value={'status': 'branch'}):
+                rounds.plan(folder, source, why)
+                rounds.review(folder, True)
+                rounds.prereg(folder)
+                runner.run(folder)
+                expanded = folder/'rounds/R001/work/plan-expanded.json'
+                before = expanded.read_text()
+                expanded.write_text('{}')
+                with self.assertRaisesRegex(ValueError, 'ablation plan differs'):
+                    rounds.verify(folder)
+                expanded.write_text(before)
+                rounds.verify(folder)
+            self.assertEqual([name for name, _, _ in calls], ['J1', *controls])
+            self.assertTrue(all(phase == 'selection' for _, phase, _ in calls))
+            self.assertEqual(rounds.active(folder)[1]['step'], 'VERIFIED')
+
+    def test_worker_blocks_unapproved_data_and_writes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('data/allowed', 'data/denied', 'work', 'flow/behaviour'):
+                (root/name).mkdir(parents=True)
+            (root/'data/allowed/price.csv').write_text('allowed')
+            (root/'data/denied/price.csv').write_text('denied')
+            script = '''
+import sys
+from pathlib import Path
+from studies.trader_replication.rflow import worker
+root = Path(sys.argv[1])
+worker.ROOT = root
+cfg = {'datasets': {'items': [{'path': 'data/allowed'}]}, 'holdout': {'year': '2026'}}
+worker.install_guard(cfg, root/'work', 'selection', root/'flow')
+assert (root/'data/allowed/price.csv').read_text() == 'allowed'
+for action in (lambda: (root/'data/denied/price.csv').read_text(),
+               lambda: (root/'outside.txt').write_text('bad'),
+               lambda: (root/'flow/behaviour/2026.json').read_text()):
+    try:
+        action()
+    except PermissionError:
+        continue
+    raise AssertionError('guard did not reject the operation')
+'''
+            subprocess.run([sys.executable, '-c', script, str(root)], check=True)
+
+    def test_synthetic_round_runs_once_and_records_frozen_line(self):
+        cfg = deepcopy(self.cfg)
+        cfg.update(selection_years=['2024', '2025'], hard_lines={'behaviour_tolerance': .2, 'annual_return_min': 0},
+                   accept={'trading': {'min_extra_legs': 3}},
+                   checkpoint={'default_rounds': 3, 'no_progress_rounds': 2, 'review_failures': 2})
+        self.state['components']['conversion'] = {'version': 'C'}
+        version = {'version': 'v2', 'components': {'regime': 'B4', 'selection': 'S', 'trading': 'T', 'conversion': 'C'}}
+        self.state['versions'] = [version]
+        plan = dict(self.plan, worker='studies/trader_replication/rflow/worker.py',
+                    selection_rule='max_primary_then_first')
+        ref = {'annual': {'2024': {'peak_held': 1}, '2025': {'peak_held': 1}},
+               'selection': {'his_mean_r': 1, 'control_pnl': 1, 'behaviour_within': 0}}
+        candidate = {'annual': {'2024': {'peak_held': 3}, '2025': {'peak_held': 3}},
+                     'selection': {'his_mean_r': 2, 'control_pnl': 2, 'behaviour_within': 1}}
+        cuts = [{'cut': d, 'ok': True} for d in ('2024-09-30', '2025-09-30')]
+        g1 = {'data': {'ok': True}, 'fills': {'ok': True, 'executions': 1, 'n_bad': 0},
+              'win_rate': {'ok': True, 'status': 'checked', 'win': .2, 'trades': 30},
+              'lookahead': {'ok': True, 'upstream': {'ok': True, 'cuts': cuts},
+                            'downstream': {'ok': True, 'cuts': cuts}}}
+        calls = []
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='READY')},
+                {'type': 'round_opened', 'data': {'id': 'R001', 'line': 'trading', 'scope': 'common',
+                 'kind': 'strategy', 'fingerprint': 'fixed', 'review_limit': 2}}])
+            source, why = folder/'draft.json', folder/'WHY_CN.md'
+            source.write_text(json.dumps(plan))
+            why.write_text('理由', encoding='utf-8')
+
+            def fake_worker(directory, current, saved_plan, settings, name, phase):
+                calls.append((name, phase))
+                value = ({'record': candidate, 'reference': ref, 'g1': g1,
+                          'components': {'trading': {'version': 'T2', 'status': 'frozen_component'}}}
+                         if phase == 'selection' else {'return': .1})
+                work = directory/'rounds'/current['id']/'work'
+                work.mkdir(parents=True, exist_ok=True)
+                (work/f'{phase}-{name}.json').write_text(json.dumps(value))
+                return deepcopy(value)
+
+            with patch.object(rounds.profile, 'load', return_value=cfg), \
+                 patch.object(rounds, 'fingerprint', return_value='fixed'), \
+                 patch.object(rounds, 'reference', return_value=ref), \
+                 patch.object(runner, 'run_worker', side_effect=fake_worker), \
+                 patch.object(rounds.versions, 'render'):
+                rounds.plan(folder, source, why)
+                rounds.review(folder, True)
+                rounds.prereg(folder)
+                self.assertEqual(runner.run(folder)['selected'], 'T1')
+                rounds.verify(folder)
+                self.assertEqual(rounds.record(folder), 'accepted')
+            final = rounds.state(folder)
+            self.assertEqual(calls, [('T1', 'selection'), ('T1', 'holdout')])
+            self.assertIsNone(final['active_round'])
+            self.assertTrue(final['rounds']['R001']['holdout_used'])
+            self.assertTrue(machine.pending_merge(final))
+if __name__ == '__main__':
+    unittest.main()

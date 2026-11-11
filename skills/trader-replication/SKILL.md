@@ -13,7 +13,7 @@ description: 按公开交易员的流程复刻，分别评估行情、选股、�
 /opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow profile martin_luk
 ```
 
-当前实现提供状态、迁移、摘要、档案与历史查询。轮次命令尚待 R3；`flow init` 和起步命令属于后续步骤。旧 `WORKFLOW_CN.md` 与 WF 轮次保留为历史记录。
+当前实现提供状态、迁移、摘要、档案、历史查询和轮次命令。运行方式及已知限制见 [rflow 说明](../../studies/trader_replication/rflow/README_CN.md)；`flow init` 和起步命令属于后续步骤。旧 `WORKFLOW_CN.md` 与 WF 轮次保留为历史记录。
 
 遵守根目录和 `studies/AGENTS.md`，以及[核心规则](references/RULES_CORE_CN.md)：
 

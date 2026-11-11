@@ -16,7 +16,7 @@ ROUND_STEPS = {
 def initial():
     return {'lifecycle': 'NEW', 'rounds': {}, 'active_round': None,
             'components': {}, 'versions': [], 'current_version': None, 'history': [],
-            'approvals': {}}
+            'approvals': {}, 'run_history': []}
 
 
 def pending_merge(state):
@@ -102,8 +102,19 @@ def transition(state, event):
                 for line, component in payload.get('components', {}).items():
                     state['components'][line] = deepcopy(component)
                 if 'version' in payload:
+                    if payload['version']['version'] in {v['version'] for v in state['versions']}:
+                        raise ValueError('version already exists')
+                    if any(state['components'].get(line, {}).get('version') != value
+                           for line, value in payload['version']['components'].items()):
+                        raise ValueError('version does not match the frozen components')
                     state['versions'].append(deepcopy(payload['version']))
                     state['current_version'] = payload['version']['version']
+                    if 'g1' in payload:
+                        state.setdefault('g1', {})[state['current_version']] = deepcopy(payload['g1'])
+                if 'history' in payload:
+                    state['history'].append(deepcopy(payload['history']))
+                    if current['kind'] == 'strategy':
+                        state['run_history'].append(deepcopy(payload['history']))
         elif kind == 'review_rejected':
             if step != 'PLANNED':
                 raise ValueError('review requires a planned round')
@@ -121,6 +132,8 @@ def transition(state, event):
                 raise ValueError('abort requires a reason')
             current.update(step='ABORTED', reason=payload['reason'])
             state['active_round'] = None
+            if 'history' in payload:
+                state['history'].append(deepcopy(payload['history']))
     elif kind == 'checkpoint':
         if state['active_round'] or state['lifecycle'] not in ('READY', 'ITERATING'):
             raise ValueError('checkpoint requires no active round')
@@ -130,6 +143,7 @@ def transition(state, event):
         if state['lifecycle'] != 'CHECKPOINT' or state.get('required_decisions'):
             raise ValueError('checkpoint has unresolved user decisions')
         state['lifecycle'] = 'ITERATING'
+        state['run_history'] = []
     elif kind == 'success':
         if state['active_round'] or state['lifecycle'] not in ('READY', 'ITERATING', 'CHECKPOINT'):
             raise ValueError('success requires a completed round')

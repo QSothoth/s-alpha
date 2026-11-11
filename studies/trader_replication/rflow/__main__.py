@@ -1,8 +1,11 @@
 """Command line for the event-based workflow."""
 import argparse
 import json
+import math
+from pathlib import Path
+import subprocess
 
-from . import adopt, brief, events, machine
+from . import adopt, brief, events, machine, profile, rounds, versions
 
 
 def status(trader):
@@ -11,14 +14,19 @@ def status(trader):
     if not journal:
         raise ValueError('not adopted; run adopt first')
     state = machine.replay(journal)
+    cfg = profile.load(directory)
     print(f"交易员：{trader}；状态：{state['lifecycle']}；当前版本：{state['current_version']}")
     print('当前轮次：' + (state['active_round'] or '无') + '；待合并：' + ('是' if machine.pending_merge(state) else '否'))
     print('冻结线：' + '；'.join(f"{k}={v['version']}" for k, v in state['components'].items()))
-    for version in [v for v in state['versions'] if v['version'] in ('v1', state['current_version'])]:
+    numbered = [v for v in state['versions'] if v['version'].startswith('v') and v['version'][1:].isdigit()]
+    for version in numbered[-2:]:
         years = version['scorecard']['L2.8']
         print(version['version'] + ' L2.8：' + '；'.join(
             f"{y} 峰前 {row['peak_held']}/{row['segments']}，收益 {row['return']:+.1%}"
             for y, row in years.items()))
+    current = next((v for v in state['versions'] if v['version'] == state['current_version']), None)
+    if current:
+        print('复刻级别：' + versions.level(current, cfg, state.get('g1', {}).get(state['current_version'])))
     if state['history']:
         last = state['history'][-1]
         mechanism = str(last.get('mechanism') or '')
@@ -26,13 +34,23 @@ def status(trader):
         print(f"上一轮：{last.get('id')} {last.get('verdict')}；{summary}")
     labels = {'passed': '通过', 'failed': '未通过', 'unchecked': '未检查', 'pending': '待核对'}
     g1 = state.get('g1', {})
-    print('当前差距：2025 年账户收益远低于公开资料；G1：' + '；'.join(
+    gaps = []
+    if current:
+        rows = current['scorecard'][cfg['capital']['acceptance_profile']]
+        for year in map(str, cfg['selection_years']):
+            card, actual = cfg['behaviour_card'][year], rows[year]['return']
+            target = card.get('return')
+            if card.get('sources', {}).get('return') and target is not None and target > -1 and actual > -1:
+                gaps.append((abs(math.log1p(actual)-math.log1p(target)), year))
+    gap, year = max(gaps) if gaps else (None, None)
+    difference = f'{year} 年账户对数差 {gap:.2f}' if gaps else '账户差距资料不足'
+    print(f'当前差距：{difference}；G1：' + '；'.join(
         f"{v} {labels.get(row.get('status') if isinstance(row, dict) else row, '未知')}" for v, row in g1.items()))
     decisions = {'fidelity thresholds': '保真阈值', 'return gap threshold': '账户差距阈值',
                  'long/short behaviour': '多空比例', 'forward shadow recording': '前向影子记录'}
     print('待用户决定：' + '；'.join(decisions.get(x, x) for x in state.get('required_decisions', [])))
     if g1 and all(isinstance(row, dict) and row.get('status') == 'passed' for row in g1.values()):
-        print('下一步：运行 next 或 brief；轮次命令尚待 R3 实现。')
+        print('下一步：运行 next 查看当前步骤。')
     else:
         print('下一步：查看 G1 凭据；在当前版本通过 G1 前不开策略轮。')
     return state
@@ -40,10 +58,20 @@ def status(trader):
 
 def main():
     parser = argparse.ArgumentParser(description='交易员复刻流程')
-    parser.add_argument('command', choices=('status', 'next', 'adopt', 'brief', 'ledger', 'profile'))
+    parser.add_argument('command', choices=('status', 'next', 'adopt', 'brief', 'ledger', 'profile',
+                                           'open', 'plan', 'review', 'prereg', 'run', 'verify',
+                                           'record', 'checkpoint', 'abort', 'resume'))
     parser.add_argument('trader', nargs='?', default='martin_luk')
     parser.add_argument('--line', choices=('regime', 'selection', 'trading', 'conversion', 'merge', 'joint'))
     parser.add_argument('--mechanism', default=None)
+    parser.add_argument('--scope', default='common')
+    parser.add_argument('--kind', choices=('strategy', 'patch', 'bootstrap'), default='strategy')
+    parser.add_argument('--file')
+    parser.add_argument('--why')
+    review_group = parser.add_mutually_exclusive_group()
+    review_group.add_argument('--pass', dest='passed', action='store_true')
+    review_group.add_argument('--reject')
+    parser.add_argument('--reason')
     args = parser.parse_args()
     try:
         if args.command == 'adopt':
@@ -58,16 +86,59 @@ def main():
             print(brief.ledger(state, args.line, args.mechanism))
         elif args.command == 'profile':
             print(brief.profile_view(args.trader, args.line or 'merge'), end='')
-        else:
+        elif args.command == 'next':
             _, _, state = brief.state_for(args.trader)
             if state['active_round']:
-                print('继续轮次：' + json.dumps(state['rounds'][state['active_round']], ensure_ascii=False))
+                current = state['rounds'][state['active_round']]
+                commands = {'OPENED': 'plan --file <plan.json>', 'PLANNED': 'review --pass 或 review --reject <原因>',
+                            'REVIEWED': 'prereg', 'PREREGISTERED': 'run', 'RUNNING': '等待计算或 abort --reason <原因>',
+                            'RAN': 'verify', 'VERIFIED': 'record'}
+                print(f"{current['id']}：{current['step']}。下一步：{commands[current['step']]}")
             else:
                 print(f"{args.trader}：{state['current_version']}，无进行中轮次。")
-                print('运行 brief 和 profile 查看摘要与档案约束；轮次命令尚待 R3 实现。')
+                if state['lifecycle'] == 'CHECKPOINT':
+                    print('当前处于检查点；查看 checkpoint，待决事项解决后再 resume。')
+                else:
+                    print('运行 brief 和 profile 后，用 open --line <线> 开轮。')
                 for path in brief.design_sources():
                     print(f'{path.relative_to(adopt.ROOT)}：{path.stat().st_size} 字节')
-    except (ValueError, OSError, KeyError) as exc:
+        else:
+            _, directory = adopt.trader_paths(args.trader)
+            if args.command == 'open':
+                if not args.line:
+                    raise ValueError('open requires --line')
+                scope = json.loads(args.scope) if args.scope.startswith('{') else args.scope
+                print('已开轮：' + rounds.open_round(directory, args.line, scope, args.kind))
+            elif args.command == 'plan':
+                if not args.file:
+                    raise ValueError('plan requires --file')
+                why = args.why or str(Path(args.file).with_name('WHY_CN.md'))
+                print(json.dumps(rounds.plan(directory, args.file, why), ensure_ascii=False))
+            elif args.command == 'review':
+                if not args.passed and not args.reject:
+                    raise ValueError('review requires --pass or --reject')
+                rounds.review(directory, args.passed, args.reject)
+                print('审查已记录。')
+            elif args.command == 'prereg':
+                rounds.prereg(directory)
+                print('任务书已预登记。')
+            elif args.command == 'run':
+                from . import runner
+                print(json.dumps(runner.run(directory), ensure_ascii=False))
+            elif args.command == 'verify':
+                rounds.verify(directory)
+                print('核对已记录。')
+            elif args.command == 'record':
+                print('判定：' + rounds.record(directory))
+            elif args.command == 'checkpoint':
+                print(json.dumps(rounds.checkpoint(directory), ensure_ascii=False))
+            elif args.command == 'abort':
+                rounds.abort(directory, args.reason)
+                print('轮次已中止。')
+            elif args.command == 'resume':
+                events.append(directory, [{'type': 'resumed'}])
+                print('已恢复。')
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'错误：{exc}\n')
 
 
