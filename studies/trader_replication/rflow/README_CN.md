@@ -2,7 +2,7 @@
 
 入口是 `/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow`；下面用 `flow` 简称。先用 `flow status martin_luk` 和 `flow next martin_luk` 查看当前状态，再按 `next` 的提示操作。
 
-轮次命令依次为 `open --line <线> [--scope <范围>] [--kind strategy|patch|bootstrap]`、`plan --file <plan.json> [--why <WHY_CN.md>]`、`review --pass` 或 `review --reject <原因>`、`prereg`、`run`、`verify`、`record`。需要停下时用 `abort --reason <原因>`；无进行中轮次时可用 `checkpoint` 生成检查点报告。`open` 默认范围 `common`；联动轮用 `--line joint`，范围可传按线的 JSON 对象。
+轮次命令依次为 `open --line <线> [--scope <范围>] [--kind strategy|patch|bootstrap]`、`plan --file <plan.json> [--why <WHY_CN.md>]`、`review --pass` 或 `review --reject <原因>`、`prereg`、`run`、`verify`、`record`。需要停下时用 `abort --reason <原因>`；无进行中轮次时可用 `checkpoint` 生成报告并进入检查点，再用 `resume` 恢复。`record` 内部只在停止条件触发时自动进入检查点。`open` 默认范围 `common`；联动轮用 `--line joint`，范围可传按线的 JSON 对象。
 
 检查点将待决事项标为阻断或不阻断；只有阻断事项会挡住 `resume`。现有四项待决事项均不阻断，旧事件中的同名事项也按此分类。由用户运行 `flow approve '<事项>' --by user` 记录批准，或 `flow decision '<事项>' --value '<决定>' --by user` 记录其他决定；两者都要求明确声明 `by=user`，决策记录本身不等于批准。其他交易员可加 `--trader <交易员>`。保真接受只有在用户批准 `fidelity thresholds` 且档案中两项阈值与批准时一致时才可用；通常接受不受影响。`--by` 是调用者的声明，不是身份认证。
 
@@ -16,9 +16,9 @@ Martin 旧的冻结选股缓存没有保存 E8 行情缩放所需的候选池逐
 
 ## 当前边界
 
-- 目前配置评测器和独立 G1 只接 Martin 冻结 IE47 及固定选择年；自定义评测代码尚没有独立 G1 适配，因此不能接受其候选。尚未用真实候选完成整轮彩排。
-- 运行守卫阻止选择期读取原始面板、登记的数据源、原始段表和冻结目录，未改动选股/行情的已知原始来源也被阻止；评测器改读框架准备的截断副本。守卫基于 Python 审计钩子，无法构成操作系统级隔离，不能证明任意原生代码、文件描述符操作或利用共用市场数据重新计算未修改线都不可绕过。
+- 目前配置评测器和独立 G1 只接 Martin 冻结 IE47 及固定选择年；自定义评测代码尚没有独立 G1 适配，因此不能接受其候选。WF05 的历史候选已在隔离副本完成整轮彩排。
+- 运行守卫阻止选择期读取原始面板、登记的数据源、原始段表和冻结目录，未改动选股/行情的已知原始来源也被阻止；评测器改读框架准备的截断副本。可信准备层仍读取并核对原始快照，不能声称从准备开始就只读原冻结缓存。守卫基于 Python 审计钩子，无法构成操作系统级隔离，不能证明任意原生代码、文件描述符操作、在内存传递段表或利用共用市场数据重算未修改线都不可绕过。
 - 截断发生在前复权之后，无法验证后续公司行动对历史复权价的影响。旧交易线测试台使用了选择年末未完成的跨年段做归因；新测试台和比较基准只按年末已完成段归因，未完成段保留为未知，不能与旧交易线归因数值混为同一口径。
-- 所附 WF03/WF05 回放调用当轮引擎及固定判定规则，核对的是已有候选；轮次状态机的完整进出仅用合成单测验证。本次按要求没有开新策略轮或跑 WF06。
+- 所附 WF03/WF05 回放和副本彩排核对的是已有候选；没有开新的真实策略轮或跑 WF06。
 
 `REFACTOR_STATUS_CN.md` 列出迁移核对、实际输出与未完成事项。旧 `workflow/` 的配置和 WF00–WF06 是历史凭据，不能用新流程覆写。

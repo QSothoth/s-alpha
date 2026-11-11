@@ -380,7 +380,7 @@ def record(directory):
     return verdict
 
 
-def checkpoint(directory):
+def checkpoint(directory, *, manual=False):
     from studies.trader_replication import pipeline
 
     directory = Path(directory)
@@ -398,6 +398,6 @@ def checkpoint(directory):
               '待用户决定：' + ('、'.join(row['item'] + ('（阻断）' if row['blocking'] else '（不阻断）')
                                       for row in pending) if pending else '无') + '。', '', '## 结论', '']
     (directory/'CHECKPOINT_CN.md').write_text('\n'.join(report), encoding='utf-8')
-    if outcome['stop'] and current['lifecycle'] not in ('CHECKPOINT', 'SUCCESS'):
-        events.append(directory, [{'type': 'checkpoint', 'data': {'reasons': outcome['reasons']}}])
+    if (outcome['stop'] or manual) and current['lifecycle'] not in ('CHECKPOINT', 'SUCCESS'):
+        events.append(directory, [{'type': 'checkpoint', 'data': {'reasons': outcome['reasons'], 'manual': manual}}])
     return outcome

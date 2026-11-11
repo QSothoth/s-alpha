@@ -159,6 +159,20 @@ class PlanTests(unittest.TestCase):
                 events.append(folder, [{'type': 'holdout_used', 'data': {'round': 'R001'}}])
             self.assertEqual(before, (folder/'events.jsonl').read_bytes())
 
+    def test_manual_checkpoint_can_resume_with_nonblocking_decisions(self):
+        from studies.trader_replication import pipeline
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='ITERATING',
+                required_decisions=['fidelity thresholds', 'return gap threshold'])}])
+            with patch.object(rounds.profile, 'load', return_value=self.cfg), \
+                 patch.object(pipeline, 'checkpoint', return_value={'stop': False, 'reasons': []}):
+                rounds.checkpoint(folder, manual=True)
+            self.assertEqual(rounds.state(folder)['lifecycle'], 'CHECKPOINT')
+            events.append(folder, [{'type': 'resumed'}])
+            self.assertEqual(rounds.state(folder)['lifecycle'], 'ITERATING')
+
     def test_failed_timing_test_prevents_preregistration(self):
         from studies.trader_replication import datasets
 

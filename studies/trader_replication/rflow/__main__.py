@@ -151,7 +151,7 @@ def main():
             elif args.command == 'record':
                 print('判定：' + rounds.record(directory))
             elif args.command == 'checkpoint':
-                print(json.dumps(rounds.checkpoint(directory), ensure_ascii=False))
+                print(json.dumps(rounds.checkpoint(directory, manual=True), ensure_ascii=False))
             elif args.command == 'abort':
                 rounds.abort(directory, args.reason)
                 print('轮次已中止。')
