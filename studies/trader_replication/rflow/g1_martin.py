@@ -101,10 +101,10 @@ def data_check(directory):
     print(json.dumps(result, ensure_ascii=False), flush=True)
 
 
-def execution(cut, directory):
+def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, bench_inputs=None):
     import numpy as np
-    from dataclasses import asdict
-    from studies.martin_luk import ie47_e1 as IE, p3_research as P3, wf02_joint, wf05_engine, wf05_joint
+    from dataclasses import asdict, fields
+    from studies.martin_luk import ie47_e1 as IE, p3_research as P3, wf02_joint, wf03_trading, wf05_engine, wf05_joint
     from studies.martin_luk.workflow import adapter as D, capital
     from studies.trader_data import supplemental
     from studies.trader_replication import gate, panels
@@ -115,14 +115,21 @@ def execution(cut, directory):
     calendar = np.load(panel/'days.npy', mmap_mode='r')
     stop = int(np.searchsorted(calendar, cut, side='right'))
     A = P3.market(stop=stop)
-    for key in ('open', 'high', 'low', 'close'):
-        A[key] = np.load(panel/f'{key}.npy', mmap_mode='r')[:stop]
-    A['adr'] = np.full(A['close'].shape, np.nan)
-    for start in range(0, A['close'].shape[1], 64):
-        sl = slice(start, start+64)
-        with np.errstate(all='ignore'):
-            A['adr'][:, sl] = screens.rolling(
-                A['high'][:, sl].astype(float)/A['low'][:, sl].astype(float)-1, 20, 'mean')*100
+    if bench_inputs is None:
+        for key in ('open', 'high', 'low', 'close'):
+            A[key] = np.load(panel/f'{key}.npy', mmap_mode='r')[:stop]
+        A['adr'] = np.full(A['close'].shape, np.nan)
+        for start in range(0, A['close'].shape[1], 64):
+            sl = slice(start, start+64)
+            with np.errstate(all='ignore'):
+                A['adr'][:, sl] = screens.rolling(
+                    A['high'][:, sl].astype(float)/A['low'][:, sl].astype(float)-1, 20, 'mean')*100
+    else:
+        A['adr'] = np.full(A['close'].shape, np.nan)
+        for col in range(A['close'].shape[1]):
+            with np.errstate(all='ignore'):
+                spread = np.asarray(A['high'][:, col], float)/np.asarray(A['low'][:, col], float)-1
+            A['adr'][:, col] = P3.luk.rolling_mean(spread[:, None], 20)[:, 0]*100
     A['e9'], A['e21'] = (screens.ema(A['close'], n) for n in (9, 21))
     qqq, _ = supplemental.benchmark('US.QQQ', A['days'], 'frozen')
     A['e8_scale'] = IE.regime_scale(qqq, chosen['counts'], IE.E8['E8c'])
@@ -130,14 +137,29 @@ def execution(cut, directory):
     if days != chosen['days']:
         raise ValueError('market and native selection calendars differ')
     picks = {day: chosen['picks'].get(day, []) for day in days[:-1]}
-    cfg = D.read(D.FLOW/'config.json')
-    base = capital.candidate_rules(D.rules_for('C062'), cfg['capital'], 'L2.8', 'weakest_first')
-    book, _, base, metadata = wf02_joint.build(A, picks, base)
-    rules = {'v1': wf05_engine.Rules(**asdict(base)),
-             'v2': wf05_joint.rules(base, q2=True, m3=True, p30=True)}
+    cfg = cfg or D.read(D.FLOW/'config.json')
+    if base_rules is None:
+        base = D.rules_for('C062')
+    else:
+        known = {field.name for field in fields(wf05_engine.Rules)}
+        base = wf05_engine.Rules(**{key: value for key, value in base_rules.items() if key in known})
+    base = capital.candidate_rules(base, cfg['capital'], cfg['capital']['acceptance_profile'], 'weakest_first')
+    if bench_inputs is None:
+        book, _, base, metadata = wf02_joint.build(A, picks, base)
+    else:
+        offered = {int(t): names for t, names in bench_inputs['combined'].items() if int(t) < stop-1}
+        book, metadata = wf03_trading.entry_book(A, offered), {}
+    if candidate is None:
+        rules = {'v1': wf05_engine.Rules(**asdict(base)),
+                 'v2': wf05_joint.rules(base, q2=True, m3=True, p30=True)}
+    else:
+        from studies.martin_luk import rflow_evaluator
+        rules = {'candidate': rflow_evaluator.configured_rules(base, candidate)}
+    if any(policy.proof_confirm_signal == 'wf03_confirm' for policy in rules.values()):
+        A['wf03_confirm'] = wf03_trading.confirm_signal(A)
     snapshot = directory/f'execution-{cut}'
     snapshot.mkdir(exist_ok=True)
-    for key in ('e9', 'e21', 'e8_scale'):
+    for key in ('e9', 'e21', 'e8_scale', *(['wf03_confirm'] if 'wf03_confirm' in A else [])):
         np.save(snapshot/f'{key}.npy', A[key], allow_pickle=False)
     save(snapshot/'book.json', D.clean(book))
     save(snapshot/'inputs.json', dict(days=days, picks=[picks.get(day, []) for day in days],
@@ -146,6 +168,8 @@ def execution(cut, directory):
     if cut == '2025-12-31':
         for version, policy in rules.items():
             ema = {k: A[k] for k in ('e9', 'e21', 'e8_scale')}
+            if 'wf03_confirm' in A:
+                ema['wf03_confirm'] = A['wf03_confirm']
             ema['always'] = np.broadcast_to(True, A['close'].shape)
             track = {'entry_attempts': []}
             curve, dates, trades = wf05_engine.simulate(P3.px(A), ema, policy, book,
@@ -176,7 +200,10 @@ def compare_execution(directory):
             data = json.loads((folder/'inputs.json').read_text())
             data['days'] = np.asarray(data['days'])
             data['book'] = json.loads((folder/'book.json').read_text())
-            data['ema'] = {k: np.load(folder/f'{k}.npy', mmap_mode='r') for k in ('e9', 'e21', 'e8_scale')}
+            names = ['e9', 'e21', 'e8_scale']
+            if (folder/'wf03_confirm.npy').exists():
+                names.append('wf03_confirm')
+            data['ema'] = {k: np.load(folder/f'{k}.npy', mmap_mode='r') for k in names}
             data['chosen'] = json.loads((directory/f'selection-{upto or "2025-12-31"}.json').read_text())
             # The full native selection pool and all factor inputs are compared separately above.
             data['pool'] = np.asarray(data['chosen']['counts'])[:, None]

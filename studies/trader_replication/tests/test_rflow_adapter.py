@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import numpy as np
+
 from studies.martin_luk import rflow_adapter
 from studies.trader_replication.rflow import profile, rounds
 
@@ -51,6 +53,34 @@ class MartinReferenceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'dataset lock'):
                 rflow_adapter.frozen(self.cfg, 'merge', 'frozen')
 
+    def test_new_frozen_component_survives_threshold_changes_and_detects_tampering(self):
+        state = {'components': {'trading': {'version': 'base'}}}
+        component = {'version': 'candidate'}
+        reference = {'annual': {'2024': {'peak_held': 1}, '2025': {'peak_held': 1}},
+                     'selection': {'behaviour_within': 0, 'his_mean_r': 1, 'control_pnl': 2}}
+        stats = {year: {'win': .1} for year in ('2024', '2025')}
+        details = {'reference': reference, 'rules': {'risk': .005}, 'behaviour_stats': stats}
+        identity = rflow_adapter.data_identity(self.cfg)
+        base = {'account.json': {'rules': {'risk': .0025}}, 'inputs.json': {'selection_version': 'S'}}
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(rflow_adapter.F, 'identity', return_value=({}, identity)), \
+             patch.object(rflow_adapter.F, 'load', return_value=base), \
+             patch.object(rflow_adapter, 'cache_code_identity', return_value={'engine': 'fixed'}):
+            folder = Path(tmp)
+            component['cache'] = rflow_adapter.save_cache(folder, state, self.cfg, 'trading', component, details)
+            state['components']['trading'] = component
+            self.assertEqual(rflow_adapter.reference(state, self.cfg, 'trading', directory=folder), reference)
+            self.assertEqual(rflow_adapter.frozen_input(folder, state, self.cfg, 'trading')['account.json']['rules'],
+                             {'risk': .005})
+            self.cfg['hard_lines']['max_log_return_gap'] = .2
+            self.cfg['hard_lines']['behaviour_tolerance'] = .6
+            updated = rflow_adapter.reference(state, self.cfg, 'trading', directory=folder)
+            self.assertEqual(updated['selection']['behaviour_within'], 2)
+            self.assertEqual(updated['annual'], reference['annual'])
+            (folder/component['cache']['path']).write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'SHA mismatch'):
+                rflow_adapter.reference(state, self.cfg, 'trading', directory=folder)
+
     def test_flow_copy_has_same_fingerprint_and_registered_adapter(self):
         source = rounds.ROOT/'studies/martin_luk/flow'
         cfg = profile.load(source)
@@ -63,6 +93,62 @@ class MartinReferenceTests(unittest.TestCase):
             shutil.copytree(source/'behaviour', folder/'behaviour')
             self.assertEqual(profile.adapter(folder).__name__, 'studies.martin_luk.rflow_adapter')
             self.assertEqual(rounds.fingerprint(folder, profile.load(folder)), expected)
+
+    def test_selection_snapshot_removes_holdout_rows_until_holdout(self):
+        from studies.trader_data import supplemental
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            reports, data, work = root/'reports', root/'data', root/'inputs'
+            panel, source = reports/'u1_work/panel', reports/'e1_work/selection.npz'
+            bench = reports/'p3_work/market'
+            panel.mkdir(parents=True)
+            bench.mkdir(parents=True)
+            source.parent.mkdir(parents=True)
+            data.mkdir()
+            work.mkdir()
+            days = ['2024-01-02', '2025-12-31', '2026-01-02']
+            for key in ('days', 'codes', 'open', 'high', 'low', 'close'):
+                array = np.asarray(days if key == 'days' else ['US.A'] if key == 'codes' else [[1.], [2.], [3.]])
+                np.save(panel/f'{key}.npy', array)
+            for key in ('open', 'high', 'low', 'close', 'adr', 'e9', 'e21'):
+                np.save(bench/f'{key}.npy', np.array([[1.123456789], [2.], [3.]], dtype=np.float64))
+            np.savez(source, row_t=np.array([0, 1, 2]))
+            (data/'US.QQQ.csv').write_text('time_key,close\n2024-01-02,1\n2025-12-31,2\n2026-01-02,3\n')
+            legs = root/'legs.json'
+            legs.write_text(json.dumps({'legs': [{'first': 0, 'peak': 1}, {'first': 1, 'peak': 3},
+                                                 {'first': 2, 'peak': 3}]}))
+            sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+            artifacts = [{'path': str(path.relative_to(root)), 'sha256': sha(path)}
+                         for path in [source, *(panel/f'{key}.npy' for key in
+                                                ('days', 'codes', 'open', 'high', 'low', 'close')),
+                                      *(bench/f'{key}.npy' for key in
+                                        ('open', 'high', 'low', 'close', 'adr', 'e9', 'e21'))]]
+            cfg = {'selection_years': ['2024', '2025'], 'holdout': {'year': '2026'},
+                   'datasets': {'items': [{'path': 'data'}], 'artifacts': artifacts},
+                   'legs': {'path': 'legs.json', 'sha256': sha(legs)}}
+            state = {'components': {name: {'version': 'v'} for name in ('selection', 'regime', 'trading', 'merge')}}
+            numbered = {str(i): ['US.A'] for i in range(3)}
+            frozen = {'selection': {'inputs.json': {'calendar': days, 'source_picks': numbered,
+                                                     'upstream_order': numbered}},
+                      'regime': {'states.json': {'calendar': days, 'label': ['up']*3}},
+                      'trading': {'inputs.json': {'calendar': days, 'combined': numbered},
+                                  'account.json': {'rules': {}}, 'prices.json': {'open': {}, 'close': {}}},
+                      'merge': {'account.json': {'rules': {}}}}
+            with patch.object(rflow_adapter.D, 'ROOT', root), patch.object(rflow_adapter.D, 'REPORTS', reports), \
+                 patch.object(supplemental, 'BENCHMARKS', data), \
+                 patch.object(rflow_adapter, 'frozen', side_effect=lambda cfg, line, version: frozen[line]):
+                selected = json.loads(rflow_adapter.prepare(state, cfg, work, 'selection').read_text())
+                self.assertEqual(selected['calendar'], days[:2])
+                self.assertEqual(selected['counts'], [1, 1])
+                self.assertEqual(selected['qqq'], [1., 2.])
+                self.assertEqual(len(selected['legs']), 1)
+                self.assertEqual(selected['pending_legs']['2025']['up'], 1)
+                self.assertEqual(np.load(Path(selected['panel'])/'close.npy').tolist(), [[1.], [2.]])
+                self.assertEqual(np.load(Path(selected['bench_panel'])/'close.npy').tolist(), [[1.123456789], [2.]])
+                held = json.loads(rflow_adapter.prepare(state, cfg, work, 'holdout').read_text())
+                self.assertEqual(held['calendar'], days)
+                self.assertEqual(np.load(Path(held['panel'])/'close.npy').tolist(), [[1.], [2.], [3.]])
 
 
 if __name__ == '__main__':

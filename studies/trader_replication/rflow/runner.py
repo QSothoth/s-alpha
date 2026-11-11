@@ -17,7 +17,8 @@ def run_timing_tests(directory, current, plan, cfg):
     work.mkdir(parents=True, exist_ok=True)
     tag = next(item['name'] for item in cfg['datasets']['items'] if item['name'].startswith('trader-data-'))
     env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
-               TRADER_DATA_MODE='frozen', TRADER_DATA_TAG=tag, PYTHONUTF8='1', TMPDIR=str(work.resolve()))
+               TRADER_DATA_MODE='frozen', TRADER_DATA_TAG=tag, PYTHONUTF8='1',
+               PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(work.resolve()))
     lock_path = Path('/tmp/trader-replication-rflow.lock')
     with lock_path.open('a') as lock:
         try:
@@ -50,7 +51,7 @@ def g1_passed(g1):
         return False
 
 
-def choose(plan, candidates, cfg, allow_fidelity=False):
+def choose(plan, candidates, cfg, allow_fidelity=False, require_g1=True):
     from studies.trader_replication import pipeline
 
     if plan.get('selection_rule') != 'max_primary_then_first':
@@ -63,7 +64,7 @@ def choose(plan, candidates, cfg, allow_fidelity=False):
         item['decision'] = decision
         accepted = (decision['status'] in ('accepted', 'frozen') and
                     (decision.get('mode') != 'fidelity' or allow_fidelity))
-        if accepted and g1_passed(item.get('g1', {})):
+        if accepted and (not require_g1 or g1_passed(item.get('g1', {}))):
             if line == 'regime':
                 score = item['stability']['minimum']
             else:
@@ -71,6 +72,28 @@ def choose(plan, candidates, cfg, allow_fidelity=False):
                 score = sum(item['record']['annual'][str(year)][primary] for year in cfg['selection_years'])
             eligible.append((score, name))
     return max(eligible, key=lambda pair: pair[0])[1] if eligible else None
+
+
+def independent_g1(directory, current, plan, candidate, cfg):
+    destination = directory/'rounds'/current['id']/'g1'/candidate
+    destination.mkdir(parents=True, exist_ok=False)
+    steps = profile.adapter(directory).g1_steps(directory, candidate, destination, plan)
+    tag = next(item['name'] for item in cfg['datasets']['items'] if item['name'].startswith('trader-data-'))
+    env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
+               TRADER_DATA_MODE='frozen', TRADER_DATA_TAG=tag, PYTHONUTF8='1',
+               PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(destination.resolve()))
+    for index, step in enumerate(steps, 1):
+        if shutil.disk_usage(ROOT).free < 800*1024*1024:
+            raise OSError('less than 800 MiB disk space remains')
+        subprocess.run(['free', '-m'], check=True)
+        print(f'独立 G1 {candidate}：{index}/{len(steps)}', flush=True)
+        command = ['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=900M', '-q',
+                   sys.executable, '-m', *step]
+        with (destination/f'step-{index}.log').open('x', encoding='utf-8') as stream:
+            subprocess.run(command, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT, check=True)
+    path = destination/'g1.json'
+    checks = profile.read(path)['candidate']
+    return {'sha256': rounds.digest(path), 'passed': g1_passed(checks)}
 
 
 def expanded_plan(plan, controls, state_now, current, comparison, work):
@@ -81,7 +104,8 @@ def expanded_plan(plan, controls, state_now, current, comparison, work):
                    if row['version'].startswith('v') and row['version'][1:].isdigit()]
         expanded['_rflow'] = {'round': current['id'], 'version': f'v{max(numbers, default=-1)+1}',
                               'components': {key: row['version'] for key, row in state_now['components'].items()},
-                              'reference': comparison, 'work': str(work.resolve())}
+                              'reference': comparison, 'work': str(work.resolve()),
+                              'inputs': str((work.parent/'inputs').resolve())}
     return expanded
 
 
@@ -97,7 +121,8 @@ def run_worker(directory, current, plan, cfg, candidate, phase):
     worker_path = (ROOT/current.get('worker_path', plan.get('worker', ''))).resolve()
     tag = next(item['name'] for item in cfg['datasets']['items'] if item['name'].startswith('trader-data-'))
     env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
-               TRADER_DATA_MODE='frozen', TRADER_DATA_TAG=tag, PYTHONUTF8='1', TMPDIR=str(work.resolve()))
+               TRADER_DATA_MODE='frozen', TRADER_DATA_TAG=tag, PYTHONUTF8='1',
+               PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(work.resolve()))
     cmd = ['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=900M', '-q',
            sys.executable, '-m', 'studies.trader_replication.rflow.worker', str(directory.resolve()),
            str(worker_path), str((directory/current['plan_path']).resolve()), candidate, phase, str(output.resolve())]
@@ -139,14 +164,18 @@ def run(directory):
         work.mkdir(parents=True, exist_ok=True)
         evaluated_plan = expanded_plan(plan, controls, state_now, current, comparison, work)
         if '_rflow' in evaluated_plan:
-            profile.adapter(directory).prepare(state_now, cfg, work, 'selection')
+            inputs = Path(evaluated_plan['_rflow']['inputs'])
+            inputs.mkdir(parents=True, exist_ok=True)
+            profile.adapter(directory).prepare(state_now, cfg, inputs, 'selection')
         expanded_path = work/'plan-expanded.json'
         with expanded_path.open('x', encoding='utf-8') as stream:
             json.dump(evaluated_plan, stream, ensure_ascii=False, allow_nan=False)
             stream.write('\n')
         evaluated_current = dict(current, plan_path=str(expanded_path.relative_to(directory)))
-        events.append(directory, [{'type': 'run_started', 'data': {
-            'round': current['id'], 'plan_sha256': current['plan_sha256']}}])
+        started = {'round': current['id'], 'plan_sha256': current['plan_sha256']}
+        if '_rflow' in evaluated_plan:
+            started['input_sha256'] = rounds.input_fingerprints(inputs)
+        events.append(directory, [{'type': 'run_started', 'data': started}])
         candidates = {name: run_worker(directory, evaluated_current, evaluated_plan, cfg, name, 'selection')
                       for name in plan['candidates']}
         ablations = {}
@@ -161,17 +190,28 @@ def run(directory):
             for item in candidates.values():
                 if item.get('reference') != comparison:
                     raise ValueError('evaluator comparison differs from the frozen reference')
-        selected = choose(plan, candidates, cfg, machine.fidelity_approved(state_now, cfg))
+        evidence = {}
+        while True:
+            remaining = {name: item for name, item in candidates.items()
+                         if name not in evidence or evidence[name]['passed']}
+            selected = choose(plan, remaining, cfg, machine.fidelity_approved(state_now, cfg), require_g1=False)
+            if selected is None or selected in evidence:
+                break
+            evidence[selected] = independent_g1(directory, current, plan, selected, cfg)
         holdout = None
         if selected is not None and current['kind'] == 'strategy':
             events.append(directory, [{'type': 'holdout_used', 'data': {'round': current['id']}}])
             if '_rflow' in evaluated_plan:
-                profile.adapter(directory).prepare(state_now, cfg, work, 'holdout')
+                profile.adapter(directory).prepare(state_now, cfg, inputs, 'holdout')
             holdout = run_worker(directory, evaluated_current, evaluated_plan, cfg, selected, 'holdout')
-        result = {'selected': selected, 'candidates': candidates, 'ablations': ablations, 'holdout': holdout}
+        result = {'selected': selected, 'candidates': candidates, 'ablations': ablations,
+                  'holdout': holdout, 'g1': evidence}
         path = directory/'rounds'/current['id']/'result.json'
         with path.open('x', encoding='utf-8') as stream:
             json.dump(result, stream, ensure_ascii=False, allow_nan=False)
             stream.write('\n')
-        events.append(directory, [{'type': 'run_finished', 'data': {'round': current['id']}}])
+        finished = {'round': current['id'], 'g1_sha256': {name: proof['sha256'] for name, proof in evidence.items()}}
+        if '_rflow' in evaluated_plan:
+            finished['input_sha256'] = rounds.input_fingerprints(inputs)
+        events.append(directory, [{'type': 'run_finished', 'data': finished}])
     return {'selected': selected, 'result': str(path)}

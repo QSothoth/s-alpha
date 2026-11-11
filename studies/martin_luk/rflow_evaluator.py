@@ -6,10 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.martin_luk import ie47_e1 as IE, p3_research as P3, wf02_joint, wf03_engine, wf03_trading
+from studies.martin_luk import ie47_e1 as IE, p3_research as P3, rflow_adapter, wf02_joint, wf03_engine, wf03_trading
 from studies.martin_luk import wf05_engine, wf05_joint
 from studies.martin_luk.workflow import adapter as D, capital
-from studies.trader_data import supplemental
 from studies.trader_replication import funnel
 from studies.trader_replication.config import ALLOCATION_RULES
 from studies.trader_replication.rflow import replay
@@ -82,7 +81,7 @@ def configured_rules(base, change):
 
 
 def market(snapshot):
-    panel = D.REPORTS/'u1_work/panel'
+    panel = Path(snapshot['panel'])
     stop = len(snapshot['calendar'])
     A = {key: np.load(panel/f'{key}.npy', mmap_mode='r') for key in ('days', 'codes', 'open', 'high', 'low', 'close')}
     A = {key: value if key == 'codes' else value[:stop] for key, value in A.items()}
@@ -95,16 +94,8 @@ def market(snapshot):
             A['adr'][:, part] = screens.rolling(
                 A['high'][:, part].astype(float)/A['low'][:, part].astype(float)-1, 20, 'mean')*100
     A['e9'], A['e21'] = (screens.ema(A['close'], n) for n in (9, 21))
-    qqq, _ = supplemental.benchmark('US.QQQ', A['days'], 'frozen')
-    A['e8_scale'] = IE.regime_scale(qqq, snapshot['counts'], IE.E8['E8c'])
+    A['e8_scale'] = IE.regime_scale(snapshot['qqq'], snapshot['counts'], IE.E8['E8c'])
     return A
-
-
-def labels(cfg, calendar):
-    source = D.ROOT/cfg['legs']['path']
-    if D.sha(source) != cfg['legs']['sha256']:
-        raise ValueError('frozen segment SHA mismatch')
-    return [leg for leg in D.read(source)['legs'] if leg['peak']-1 < len(calendar)]
 
 
 def simulate(A, book, rules, metadata, end):
@@ -135,16 +126,22 @@ def measured_record(A, snapshot, picks, rules, book, record, legs, cfg):
         states=np.asarray(snapshot['states']), cards=cfg['behaviour_card'],
         tolerance=cfg['hard_lines']['behaviour_tolerance'], entry_delay=1)
     weights = [row['coverage']['peak_weight'] for row in measured['per_leg'] if row['coverage']['peak_held'] is True]
-    return D.clean({'annual': {year: {
+    result = D.clean({'annual': {year: {
                 'peak_held': sum(row['year'] == year and row['coverage']['peak_held'] is True
                                  for row in measured['per_leg']),
                 'return': measured['annual'][year]['account']['return']} for year in years},
         'selection': {'behaviour_within': sum(measured['annual'][year]['behaviour_gap']['within'] for year in years),
                       'peak_weight_median': float(np.median(weights)) if weights else None},
         'uses_bar_turnover_selection': False})
+    stats = {year: measured['annual'][year]['account'] for year in years}
+    return result, D.clean(stats)
 
 
 def bench_record(A, snapshot, change, legs, cfg):
+    A = dict(A)
+    panel = Path(snapshot['bench_panel'])
+    for key in ('open', 'high', 'low', 'close', 'adr', 'e9', 'e21'):
+        A[key] = np.load(panel/f'{key}.npy', mmap_mode='r')
     base = wf05_engine.Rules(**{key: value for key, value in snapshot['trading_rules'].items() if key in RULE_FIELDS})
     base = capital.candidate_rules(base, cfg['capital'], cfg['capital']['acceptance_profile'])
     rules = configured_rules(base, {'trade': change.get('trade', {})})
@@ -153,7 +150,11 @@ def bench_record(A, snapshot, change, legs, cfg):
     record, _ = simulate(A, book, rules, {}, snapshot['end'])
     inputs = {'calendar': snapshot['calendar'], 'legs': legs,
               'behaviour_card': cfg['behaviour_card'], 'tolerance': cfg['hard_lines']['behaviour_tolerance']}
-    return replay.bench_score(record, rules, inputs, snapshot['bench_prices'], {'label': snapshot['states']})
+    result = replay.bench_score(record, rules, inputs, snapshot['bench_prices'], {'label': snapshot['states']})
+    stats = {str(year): funnel.trade_stats([trade for trade in record['trades']
+                                           if trade['entry'].startswith(str(year))])
+             for year in cfg['selection_years']}
+    return rflow_adapter.add_pending(result, snapshot['pending_legs']), D.clean(asdict(rules)), D.clean(stats)
 
 
 def scorecard(A, record, rules, track, cfg, legs, end):
@@ -193,9 +194,9 @@ def scorecard(A, record, rules, track, cfg, legs, end):
 
 def evaluate(plan, candidate, phase, cfg):
     runtime, change = plan['_rflow'], plan['candidates'][candidate]
-    snapshot = D.read(Path(runtime['work'])/f'{phase}-inputs.json')
+    snapshot = D.read(Path(runtime['inputs'])/f'{phase}-inputs.json')
     A = market(snapshot)
-    legs = labels(cfg, snapshot['calendar'])
+    legs = snapshot['legs']
     picks = {snapshot['calendar'][int(key)]: value for key, value in snapshot['picks'].items()}
     base = wf05_engine.Rules(**{key: value for key, value in snapshot['merge_rules'].items() if key in RULE_FIELDS})
     base = capital.candidate_rules(base, cfg['capital'], cfg['capital']['acceptance_profile'])
@@ -203,10 +204,14 @@ def evaluate(plan, candidate, phase, cfg):
     rules = configured_rules(base, change)
     capital.check_rules(rules, cfg['capital'], cfg['capital']['acceptance_profile'])
     if phase == 'selection':
-        record, _ = simulate(A, book, rules, metadata, snapshot['end'])
-        result = {'record': (bench_record(A, snapshot, change, legs, cfg) if plan['line'] == 'trading' else
-                             measured_record(A, snapshot, picks, rules, book, record, legs, cfg)),
-                  'reference': runtime['reference']}
+        frozen_cache = {}
+        if plan['line'] == 'trading':
+            measured, bench_rules, stats = bench_record(A, snapshot, change, legs, cfg)
+            frozen_cache['trading'] = {'reference': measured, 'rules': bench_rules, 'behaviour_stats': stats}
+        else:
+            record, _ = simulate(A, book, rules, metadata, snapshot['end'])
+            measured, stats = measured_record(A, snapshot, picks, rules, book, record, legs, cfg)
+        result = {'record': measured, 'reference': runtime['reference']}
         identity = runtime['round']+'_'+candidate
         changed = {'trading' if section == 'trade' else 'conversion' for section in change}
         if plan['line'] == 'joint':
@@ -215,9 +220,14 @@ def evaluate(plan, candidate, phase, cfg):
         if plan['line'] == 'joint':
             result['line_references'] = {}
             if 'trading' in changed:
-                result['line_references']['trading'] = bench_record(A, snapshot, change, legs, cfg)
+                bench, bench_rules, bench_stats = bench_record(A, snapshot, change, legs, cfg)
+                result['line_references']['trading'] = bench
+                frozen_cache['trading'] = {'reference': bench, 'rules': bench_rules, 'behaviour_stats': bench_stats}
             if 'conversion' in changed:
                 result['line_references']['conversion'] = result['record']
+        for line in changed & {'conversion', 'merge'}:
+            frozen_cache[line] = {'reference': measured, 'rules': D.clean(asdict(rules)), 'behaviour_stats': stats}
+        result['frozen_cache'] = frozen_cache
         return result
     if phase != 'holdout':
         raise ValueError('unknown evaluation phase')

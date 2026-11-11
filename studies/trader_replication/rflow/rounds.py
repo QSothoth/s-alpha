@@ -18,6 +18,11 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def input_fingerprints(directory):
+    directory = Path(directory)
+    return {str(path.relative_to(directory)): digest(path) for path in sorted(directory.rglob('*')) if path.is_file()}
+
+
 def fingerprint(directory, cfg, root=ROOT):
     directory, root = Path(directory).resolve(), Path(root).resolve()
     manifest = profile.read(directory/'profile.json')
@@ -26,7 +31,8 @@ def fingerprint(directory, cfg, root=ROOT):
              *(directory/name for name in manifest['behaviour_card_files'].values()),
              root/'skills/trader-replication/references/RULES_CORE_CN.md',
              root/cfg['legs']['path'], Path(adapter.__file__), *adapter.fingerprint_paths(cfg),
-             *(root/'studies/trader_replication'/name for name in ('pipeline.py', 'funnel.py', 'mainleg.py'))]
+             *(root/'studies/trader_replication'/name for name in ('pipeline.py', 'funnel.py', 'mainleg.py', 'gate.py')),
+             *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'g1_martin.py'))]
     entries = []
     for path in paths:
         path = path.resolve()
@@ -53,6 +59,10 @@ def guard(directory, current, cfg):
     for name, expected in current.get('code_sha256', {}).items():
         if digest(ROOT/name) != expected:
             raise ValueError('preregistered evaluator code changed: '+name)
+    if 'input_sha256' in current:
+        inputs = Path(directory)/'rounds'/current['id']/'inputs'
+        if input_fingerprints(inputs) != current['input_sha256']:
+            raise ValueError('prepared frozen inputs changed during the round')
 
 
 def plan_bytes(directory, current):
@@ -67,7 +77,7 @@ def plan_bytes(directory, current):
 
 def reference(directory, state_now, cfg, line):
     """Build the comparison from the pinned current cache, never from candidate output."""
-    return profile.adapter(directory).reference(state_now, cfg, line)
+    return profile.adapter(directory).reference(state_now, cfg, line, directory=directory)
 
 
 def open_round(directory, line, scope='common', kind='strategy'):
@@ -232,8 +242,17 @@ def verify(directory):
             raise ValueError('candidate result differs from the worker output')
         if comparison is not None and item.get('reference') != comparison:
             raise ValueError('candidate comparison differs from the frozen reference')
-    recalculated = runner.choose(plan, json.loads(json.dumps(result['candidates'])), cfg,
-                                 machine.fidelity_approved(state_now, cfg))
+    proof = result.get('g1', {})
+    if {name: row['sha256'] for name, row in proof.items()} != current.get('g1_sha256', {}):
+        raise ValueError('independent G1 evidence differs from the journal')
+    for name, row in proof.items():
+        evidence_path = result_path.parent/'g1'/name/'g1.json'
+        if digest(evidence_path) != row['sha256'] or runner.g1_passed(profile.read(evidence_path)['candidate']) != row['passed']:
+            raise ValueError('independent G1 evidence changed or is invalid')
+    eligible = {name: item for name, item in result['candidates'].items()
+                if name not in proof or proof[name]['passed']}
+    recalculated = runner.choose(plan, json.loads(json.dumps(eligible)), cfg,
+                                 machine.fidelity_approved(state_now, cfg), require_g1=False)
     if recalculated != selected:
         raise ValueError('selected candidate differs from the preregistered selection rule')
     if selected is not None:
@@ -243,7 +262,7 @@ def verify(directory):
         if decision != item['decision']:
             raise ValueError('decision changed during verification')
         accepted = decision['status'] in ('accepted', 'frozen')
-        if accepted and not runner.g1_passed(item.get('g1', {})):
+        if accepted and (selected not in proof or not proof[selected]['passed']):
             raise ValueError('accepted candidate has not passed G1')
         if decision.get('mode') == 'fidelity' and not machine.fidelity_approved(state_now, cfg):
             raise ValueError('fidelity acceptance requires explicit user approval')
@@ -284,7 +303,11 @@ def record(directory):
             raise ValueError('decision changed after verification')
         if decision.get('mode') == 'fidelity' and not machine.fidelity_approved(state_now, cfg):
             raise ValueError('fidelity acceptance requires explicit user approval')
-        if decision['status'] in ('accepted', 'frozen') and not runner.g1_passed(item.get('g1', {})):
+        proof = result.get('g1', {}).get(selected, {})
+        evidence_path = result_path.parent/'g1'/selected/'g1.json'
+        if (decision['status'] in ('accepted', 'frozen') and
+                (not proof.get('passed') or digest(evidence_path) != current.get('g1_sha256', {}).get(selected) or
+                 not runner.g1_passed(profile.read(evidence_path)['candidate']))):
             raise ValueError('accepted candidate has not passed G1')
     accepted = bool(item and item['decision']['status'] in ('accepted', 'frozen'))
     verdict = 'accepted' if accepted else 'branch'
@@ -331,7 +354,8 @@ def record(directory):
             if any(payload['version']['components'].get(line) == bar.get(line)
                    for line in ('selection', 'trading', 'conversion') if line in bar):
                 raise ValueError('reference components cannot become the base of a new version')
-            payload['g1'] = {'version': payload['version']['version'], 'status': 'passed', 'checks': item['g1']}
+            payload['g1'] = {'version': payload['version']['version'], 'status': 'passed',
+                             'checks': profile.read(result_path.parent/'g1'/selected/'g1.json')['candidate']}
         allowed = {'merge'} if current['line'] == 'joint' else {current['line']}
         if current['line'] == 'joint':
             plan = json.loads(plan_bytes(directory, current))
@@ -339,6 +363,14 @@ def record(directory):
             allowed |= {line for line, names in planlint.SECTIONS.items() if set(sections) & names}
         if set(payload['components']) - allowed:
             raise ValueError('accepted candidate changes an undeclared component')
+        plan = json.loads(plan_bytes(directory, current))
+        if not plan['needs_code'] and not plan.get('worker'):
+            adapter = profile.adapter(directory)
+            for component_line, component in payload['components'].items():
+                details = item.get('frozen_cache', {}).get(component_line)
+                if not details or details['reference'] != component['accept_reference']:
+                    raise ValueError('accepted component lacks matching frozen reference inputs')
+                component['cache'] = adapter.save_cache(directory, state_now, cfg, component_line, component, details)
     updated = events.append(directory, [{'type': 'recorded', 'data': payload}])
     if 'version' in payload:
         profile.write(directory/'G1.json', {name: row['checks'] for name, row in updated['g1'].items()

@@ -101,7 +101,9 @@ class PlanTests(unittest.TestCase):
 
         self.state['versions'] = [{'version': 'v2', 'components': {'regime': 'B4', 'selection': 'S', 'trading': 'T'}}]
         plan = dict(self.plan, selection_rule='max_primary_then_first')
-        adapter = SimpleNamespace(validate_plan=Mock(), prepare=Mock())
+        def prepare_inputs(state, cfg, inputs, phase):
+            (inputs/f'{phase}-inputs.json').write_text('{"safe": true}')
+        adapter = SimpleNamespace(validate_plan=Mock(), prepare=Mock(side_effect=prepare_inputs))
         evaluator = 'studies/martin_luk/rflow_evaluator.py'
         ref = {'frozen': True}
         with tempfile.TemporaryDirectory() as tmp:
@@ -133,6 +135,11 @@ class PlanTests(unittest.TestCase):
                 rounds.prereg(folder)
                 self.assertEqual(rounds.active(folder)[1]['worker_path'], evaluator)
                 self.assertIsNone(runner.run(folder)['selected'])
+                snapshot = folder/'rounds/R001/inputs/selection-inputs.json'
+                snapshot.write_text('{}')
+                with self.assertRaisesRegex(ValueError, 'frozen inputs changed'):
+                    rounds.verify(folder)
+                snapshot.write_text('{"safe": true}')
                 rounds.verify(folder)
             adapter.validate_plan.assert_called_once()
             adapter.prepare.assert_called_once()
@@ -264,6 +271,79 @@ for action in (lambda: (root/'data/denied/price.csv').read_text(),
 '''
             subprocess.run([sys.executable, '-c', script, str(root)], check=True)
 
+    def test_worker_cannot_read_raw_panel_or_modify_prepared_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('data/allowed', 'raw-panel', 'inputs', 'work', 'flow/behaviour'):
+                (root/name).mkdir(parents=True)
+            (root/'raw-panel/prices.csv').write_text('2025,1\n2026,2\n')
+            (root/'inputs/prices.csv').write_text('2025,1\n')
+            script = '''
+import sys
+from pathlib import Path
+from studies.trader_replication.rflow import worker
+root = Path(sys.argv[1])
+worker.ROOT = root
+cfg = {'datasets': {'items': [{'path': 'data/allowed'}]}, 'holdout': {'year': '2026'}}
+worker.install_guard(cfg, root/'work', 'selection', root/'flow', [root/'raw-panel'])
+assert (root/'inputs/prices.csv').read_text() == '2025,1\\n'
+for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
+               lambda: (root/'inputs/prices.csv').write_text('modified'),
+               lambda: (root/'inputs/prices.csv').rename(root/'work/moved.csv')):
+    try:
+        action()
+    except PermissionError:
+        continue
+    raise AssertionError('guard did not reject access')
+'''
+            subprocess.run([sys.executable, '-c', script, str(root)], check=True)
+
+    def test_forged_worker_g1_cannot_trigger_holdout_or_acceptance(self):
+        from studies.trader_replication import pipeline
+
+        cfg = dict(self.cfg, selection_years=['2024'])
+        plan = dict(self.plan, worker='studies/trader_replication/rflow/worker.py',
+                    selection_rule='max_primary_then_first')
+        ref = {'frozen': True}
+        calls = []
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='READY')},
+                {'type': 'round_opened', 'data': {'id': 'R001', 'line': 'trading', 'scope': 'common',
+                 'kind': 'strategy', 'fingerprint': 'fixed', 'review_limit': 2}}])
+            source, why = folder/'draft.json', folder/'WHY_CN.md'
+            source.write_text(json.dumps(plan))
+            why.write_text('理由', encoding='utf-8')
+
+            def fake_worker(directory, current, saved_plan, settings, name, phase):
+                calls.append(phase)
+                value = {'record': {'annual': {'2024': {'peak_held': 4}}},
+                         'reference': ref, 'g1': {'ok': True}}
+                (directory/'rounds'/current['id']/'work'/f'{phase}-{name}.json').write_text(json.dumps(value))
+                return value
+
+            def failed_g1(directory, current, saved_plan, name, settings):
+                target = directory/'rounds'/current['id']/'g1'/name/'g1.json'
+                target.parent.mkdir(parents=True)
+                target.write_text(json.dumps({'candidate': {'data': {'ok': False}}}))
+                return {'sha256': rounds.digest(target), 'passed': False}
+
+            with patch.object(rounds.profile, 'load', return_value=cfg), \
+                 patch.object(rounds, 'fingerprint', return_value='fixed'), \
+                 patch.object(rounds, 'reference', return_value=ref), \
+                 patch.object(runner, 'run_worker', side_effect=fake_worker), \
+                 patch.object(runner, 'independent_g1', side_effect=failed_g1), \
+                 patch.object(pipeline, 'accept', return_value={'status': 'accepted', 'mode': 'standard'}), \
+                 patch.object(rounds.versions, 'render'), patch.object(rounds, 'checkpoint'):
+                rounds.plan(folder, source, why)
+                rounds.review(folder, True)
+                rounds.prereg(folder)
+                self.assertIsNone(runner.run(folder)['selected'])
+                rounds.verify(folder)
+                self.assertEqual(rounds.record(folder), 'branch')
+            self.assertEqual(calls, ['selection'])
+            self.assertFalse(rounds.state(folder)['rounds']['R001']['holdout_used'])
+
     def test_synthetic_round_runs_once_and_records_frozen_line(self):
         cfg = deepcopy(self.cfg)
         cfg.update(selection_years=['2024', '2025'], hard_lines={'behaviour_tolerance': .2, 'annual_return_min': 0},
@@ -295,7 +375,7 @@ for action in (lambda: (root/'data/denied/price.csv').read_text(),
 
             def fake_worker(directory, current, saved_plan, settings, name, phase):
                 calls.append((name, phase))
-                value = ({'record': candidate, 'reference': ref, 'g1': g1,
+                value = ({'record': candidate, 'reference': ref, 'g1': {'data': {'ok': True}},
                           'components': {'trading': {'version': 'T2', 'status': 'frozen_component'}}}
                          if phase == 'selection' else {'return': .1})
                 work = directory/'rounds'/current['id']/'work'
@@ -303,15 +383,28 @@ for action in (lambda: (root/'data/denied/price.csv').read_text(),
                 (work/f'{phase}-{name}.json').write_text(json.dumps(value))
                 return deepcopy(value)
 
+            def fake_independent_g1(directory, current, saved_plan, name, settings):
+                target = directory/'rounds'/current['id']/'g1'/name/'g1.json'
+                target.parent.mkdir(parents=True)
+                target.write_text(json.dumps({'candidate': g1}))
+                return {'sha256': rounds.digest(target), 'passed': True}
+
             with patch.object(rounds.profile, 'load', return_value=cfg), \
                  patch.object(rounds, 'fingerprint', return_value='fixed'), \
                  patch.object(rounds, 'reference', return_value=ref), \
                  patch.object(runner, 'run_worker', side_effect=fake_worker), \
+                 patch.object(runner, 'independent_g1', side_effect=fake_independent_g1), \
                  patch.object(rounds.versions, 'render'):
                 rounds.plan(folder, source, why)
                 rounds.review(folder, True)
                 rounds.prereg(folder)
                 self.assertEqual(runner.run(folder)['selected'], 'T1')
+                evidence = folder/'rounds/R001/g1/T1/g1.json'
+                original = evidence.read_text()
+                evidence.write_text('{}')
+                with self.assertRaisesRegex(ValueError, 'G1 evidence changed'):
+                    rounds.verify(folder)
+                evidence.write_text(original)
                 rounds.verify(folder)
                 self.assertEqual(rounds.record(folder), 'accepted')
             final = rounds.state(folder)
