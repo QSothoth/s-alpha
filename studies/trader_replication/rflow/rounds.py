@@ -19,16 +19,22 @@ def digest(path):
 
 
 def fingerprint(directory, cfg, root=ROOT):
-    directory, root = Path(directory), Path(root)
+    directory, root = Path(directory).resolve(), Path(root).resolve()
     manifest = profile.read(directory/'profile.json')
+    adapter = profile.adapter(directory)
     paths = [directory/'profile.json', directory/'datasets.lock.json',
              *(directory/name for name in manifest['behaviour_card_files'].values()),
              root/'skills/trader-replication/references/RULES_CORE_CN.md',
-             root/'studies/martin_luk/notes/RULES_CN.md', root/cfg['legs']['path'],
+             root/cfg['legs']['path'], Path(adapter.__file__), *adapter.fingerprint_paths(cfg),
              *(root/'studies/trader_replication'/name for name in ('pipeline.py', 'funnel.py', 'mainleg.py'))]
+    entries = []
+    for path in paths:
+        path = path.resolve()
+        label = 'flow/'+str(path.relative_to(directory)) if path.is_relative_to(directory) else str(path.relative_to(root))
+        entries.append((label, path))
     h = hashlib.sha256()
-    for path in sorted(paths, key=str):
-        h.update(str(path.relative_to(root)).encode())
+    for label, path in sorted(entries):
+        h.update(label.encode())
         h.update(digest(path).encode())
     return h.hexdigest()
 
@@ -61,40 +67,7 @@ def plan_bytes(directory, current):
 
 def reference(directory, state_now, cfg, line):
     """Build the comparison from the pinned current cache, never from candidate output."""
-    from studies.martin_luk.workflow import frozen_cache
-
-    old = ROOT/'studies/martin_luk/workflow'
-    legacy_config = profile.read(old/'config.json')
-    legacy_config.pop('components', None)
-    if legacy_config != cfg:
-        raise ValueError('legacy evaluator cannot yet use a changed profile')
-    legacy_state = profile.read(old/'state.json')
-    if line == 'regime':
-        return None
-    component = state_now['components'][line]
-    if 'accept_reference' in component:
-        return component['accept_reference']
-    required = {'selection': ('selection', 'regime'), 'trading': ('trading', 'selection', 'regime'),
-                'conversion': ('merge',), 'merge': ('merge',)}[line]
-    if any(state_now['components'][name]['version'] != legacy_state['components'][name]['version'] for name in required):
-        raise ValueError('new frozen component lacks its acceptance reference')
-    if line == 'selection':
-        result = frozen_cache.selection_score()
-        return {'annual': {str(year): result['annual'][str(year)] for year in cfg['selection_years']}}
-    if line == 'trading':
-        return frozen_cache.bench_score()['training']
-    import numpy as np
-    frozen = state_now['components']['merge']['version']
-    measured = frozen_cache.load('merge', frozen)['funnel.json']
-    rows = measured['per_leg']
-    weights = [row['coverage']['peak_weight'] for row in rows if row['coverage']['peak_held'] is True]
-    return {'annual': {str(year): {
-                'peak_held': sum(row['year'] == str(year) and row['coverage']['peak_held'] is True for row in rows),
-                'return': measured['annual'][str(year)]['account']['return']} for year in cfg['selection_years']},
-            'selection': {'behaviour_within': sum(measured['annual'][str(year)]['behaviour_gap']['within']
-                                                   for year in cfg['selection_years']),
-                          'peak_weight_median': float(np.median(weights)) if weights else None},
-            'uses_bar_turnover_selection': False}
+    return profile.adapter(directory).reference(state_now, cfg, line)
 
 
 def open_round(directory, line, scope='common', kind='strategy'):

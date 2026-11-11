@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "flow_adapter": "studies.martin_luk.rflow_adapter",
   "study": "martin_luk",
   "goal": [
     {

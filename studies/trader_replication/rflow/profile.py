@@ -1,5 +1,6 @@
 """Separate the user profile, behaviour cards, and approved dataset lock."""
 import json
+import importlib
 from pathlib import Path
 
 
@@ -40,6 +41,7 @@ def split(config, directory):
 def load(directory):
     directory = Path(directory)
     profile = read(directory/'profile.json')
+    profile.pop('flow_adapter', None)
     files = profile.pop('behaviour_card_files')
     cards, by_state = {}, {}
     for year, name in files.items():
@@ -55,3 +57,11 @@ def load(directory):
     profile['behaviour_card'] = cards
     profile['datasets'] = read(directory/'datasets.lock.json')
     return profile
+
+
+def adapter(directory):
+    name = read(Path(directory)/'profile.json').get('flow_adapter')
+    if not isinstance(name, str) or not name.startswith('studies.') or not all(
+            part.isidentifier() for part in name.split('.')):
+        raise ValueError('profile requires a registered studies adapter')
+    return importlib.import_module(name)
