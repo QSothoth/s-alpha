@@ -88,7 +88,7 @@ class MartinReferenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)/'flow'
             folder.mkdir()
-            for name in ('profile.json', 'datasets.lock.json', 'score_evidence.json'):
+            for name in ('profile.json', 'datasets.lock.json', 'score_evidence.json', 'selection_evidence.json'):
                 shutil.copyfile(source/name, folder/name)
             shutil.copytree(source/'behaviour', folder/'behaviour')
             self.assertEqual(profile.adapter(folder).__name__, 'studies.martin_luk.rflow_adapter')

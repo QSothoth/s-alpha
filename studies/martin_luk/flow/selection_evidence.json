@@ -1,0 +1,67 @@
+{
+  "cutoff": "2025-12-31",
+  "legs_sha256": "af4618772ad79596afbae54809f8180e34f73a8e81fbfe4f48eebfe1ec32bdf2",
+  "annual": {
+    "2024": {
+      "segment_ids": [
+        "US.AMC:2024-05-13:2024-05-14",
+        "US.COIN:2024-02-07:2024-03-25",
+        "US.COIN:2024-11-06:2024-12-06",
+        "US.GME:2024-05-13:2024-05-14",
+        "US.LMND:2024-11-19:2024-11-25",
+        "US.QUBT:2024-12-16:2024-12-18",
+        "US.SMCI:2024-01-05:2024-03-08",
+        "US.SOFI:2024-11-05:2025-01-24",
+        "US.SOUN:2024-11-21:2024-12-26"
+      ],
+      "peak_pending": 0
+    },
+    "2025": {
+      "segment_ids": [
+        "US.ACHR:2025-10-01:2025-10-15",
+        "US.AMD:2025-10-01:2025-10-29",
+        "US.AMPX:2025-09-11:2025-10-15",
+        "US.ASTS:2025-10-01:2025-10-16",
+        "US.BBAI:2025-02-04:2025-02-13",
+        "US.CRCL:2025-07-01:2025-07-18",
+        "US.FUTU:2025-07-07:2025-09-05",
+        "US.HOOD:2025-05-07:2025-07-18",
+        "US.IONQ:2025-05-08:2025-05-28",
+        "US.IONQ:2025-09-09:2025-10-13",
+        "US.OKLO:2025-05-01:2025-07-29",
+        "US.PL:2025-09-08:2025-10-08",
+        "US.QBTS:2025-09-08:2025-10-15",
+        "US.RGTI:2025-09-09:2025-10-14",
+        "US.RIVN:2025-11-25:2025-12-22",
+        "US.SMR:2025-01-02:2025-01-23",
+        "US.TEM:2025-01-02:2025-02-14",
+        "US.TSLA:2025-09-10:2025-11-03",
+        "US.UPST:2025-05-01:2025-07-29"
+      ],
+      "peak_pending": 3
+    }
+  },
+  "versions": {
+    "v0": {
+      "2024": 3,
+      "2025": 4
+    },
+    "v1": {
+      "2024": 4,
+      "2025": 7
+    },
+    "v2": {
+      "2024": 4,
+      "2025": 10
+    }
+  },
+  "sources": {
+    "studies/martin_luk/notes/legs_frozen.json": "af4618772ad79596afbae54809f8180e34f73a8e81fbfe4f48eebfe1ec32bdf2",
+    "studies/martin_luk/reports/p4_work/a1/master/trades.json": "5a3a167bdc61f0bf65ddb9fdd567ce85a24a2a265d93beba5afed74bc24dbf28",
+    "studies/martin_luk/reports/p4_work/a1/master/curve.json": "059795c2c3a51112d8c8d5985b52b8128aa37b96bca61abe7c56260ac6ecf1f3",
+    "studies/martin_luk/workflow/frozen/merge/C062/manifest.json": "238a0181a99a69f856ae7d5121f5d87ca92f4f7173b94582e44859a87e3384bb",
+    "studies/martin_luk/workflow/frozen/merge/C062/funnel.json": "c23b3c703cd4c594432bc10088e0cc5f0353c76fe3de511e04a8d5f53c5de317",
+    "studies/martin_luk/workflow/frozen/merge/WF05_J3/manifest.json": "1638905b71cb07259d0c1242a7ce672308265f971056d06d8eb69c4c4b65d3b8",
+    "studies/martin_luk/workflow/frozen/merge/WF05_J3/funnel.json": "9bd928cb30b65d0b20578eb60eb6f96491f831bd7c939bbe61706b7a4a7e2b3a"
+  }
+}

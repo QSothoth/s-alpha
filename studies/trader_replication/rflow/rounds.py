@@ -32,10 +32,12 @@ def fingerprint(directory, cfg, root=ROOT):
              root/'skills/trader-replication/references/RULES_CORE_CN.md',
              root/cfg['legs']['path'], Path(adapter.__file__), *adapter.fingerprint_paths(cfg),
              *(root/'studies/trader_replication'/name for name in ('pipeline.py', 'funnel.py', 'mainleg.py', 'gate.py')),
-             *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'g1_martin.py'))]
+             *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'g1_martin.py', 'versions.py'))]
     paths.append(root/'studies/trader_replication/rflow/scoring.py')
     if (directory/'score_evidence.json').exists():
         paths.append(directory/'score_evidence.json')
+    if (directory/'selection_evidence.json').exists():
+        paths.append(directory/'selection_evidence.json')
     entries = []
     for path in paths:
         path = path.resolve()
@@ -357,12 +359,17 @@ def record(directory):
             acceptance = cfg['capital']['acceptance_profile']
             for year in map(str, cfg['selection_years']):
                 actual, selected_row = scorecard[acceptance][year], item['record']['annual'][year]
-                for key in ('return', 'peak_held', 'segments', 'win', 'payoff', 'trades', 'closed', 'short_share'):
+                for key in ('return', 'win', 'payoff', 'trades', 'closed', 'short_share'):
                     a, b = actual.get(key), selected_row.get(key)
                     if a is None and b is None:
                         continue
                     if not isinstance(a, (int, float)) or not isinstance(b, (int, float)) or not math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-12):
                         raise ValueError('version scorecard differs from accepted selection evidence: '+year+' '+key)
+                pending = selected_row['peak_pending']
+                if (actual['segments'] != selected_row['segments'] + pending or
+                        not 0 <= actual['peak_held'] - selected_row['peak_held'] <= pending):
+                    raise ValueError('version coverage differs from accepted selection evidence: '+year)
+            payload['version']['selection_annual'] = item['record']['annual']
             payload['g1'] = {'version': payload['version']['version'], 'status': 'passed',
                              'checks': profile.read(result_path.parent/'g1'/selected/'g1.json')['candidate']}
         allowed = {'merge'} if current['line'] == 'joint' else {current['line'], 'merge'}

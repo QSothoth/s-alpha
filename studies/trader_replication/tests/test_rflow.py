@@ -196,6 +196,10 @@ class StateMachineTests(unittest.TestCase):
         self.assertNotIn('R2', result)
         self.assertNotIn('R3', result)
         self.assertNotIn('private holdout result', result)
+        self.assertNotIn('匹配度', result)
+        scored = brief.ledger(state, line='trading', mechanism='CLOSE',
+                              scores={'R1': {'match_score': 60.4}})
+        self.assertIn('完整年度口径匹配度 60.4', scored)
 
     def test_brief_omits_holdout_funnel(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -206,8 +210,12 @@ class StateMachineTests(unittest.TestCase):
             folder = old/'frozen/merge/frozen'
             folder.mkdir(parents=True)
             profile.write(folder/'funnel.json', {
-                'per_leg': [{'year': '2024', 'code': 'US.A', 'key': 'US.A:2024-01-01:2024-02-01', 'layer': 'L0'},
-                            {'year': '2026', 'code': 'US.HOLDOUT', 'key': 'US.HOLDOUT:2026-01-01:2026-02-01', 'layer': 'L1'}],
+                'per_leg': [{'year': '2024', 'code': 'US.A', 'key': 'US.A:2024-01-01:2024-02-01', 'layer': 'L0',
+                             'coverage': {'peak_eve': '2024-01-31'}},
+                            {'year': '2024', 'code': 'US.PENDING', 'key': 'US.PENDING:2024-12-01:2025-02-01',
+                             'layer': 'L1', 'coverage': {'peak_eve': '2025-01-31'}},
+                            {'year': '2026', 'code': 'US.HOLDOUT', 'key': 'US.HOLDOUT:2026-01-01:2026-02-01',
+                             'layer': 'L1', 'coverage': {'peak_eve': '2026-01-31'}}],
                 'annual': {'2024': {'n': 1, 'peak_held': 0, 'behaviour_gap': {'items': {}}}}})
             state = {'current_version': 'v2', 'components': {'merge': {'version': 'frozen'}},
                      'versions': [{'version': 'v2', 'scorecard': {'L2.8': {'2024': {'return': .1}}}}],
@@ -215,6 +223,7 @@ class StateMachineTests(unittest.TestCase):
             with patch.object(brief, 'state_for', return_value=(old, directory, state)):
                 result = brief.render('martin_luk')
             self.assertIn('US.A', result)
+            self.assertNotIn('US.PENDING', result)
             self.assertNotIn('US.HOLDOUT', result)
 
     def test_design_sources_include_trader_quotes(self):

@@ -338,7 +338,8 @@ for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
         plan = dict(self.plan, worker='studies/trader_replication/rflow/worker.py',
                     selection_rule='max_score_then_first')
         ref = {'annual': {'2024': {'return': 2., 'peak_held': 1, 'segments': 4, 'win': .2,
-                                    'payoff': 5., 'trades': 60, 'closed': 60}}}
+                                    'payoff': 5., 'trades': 60, 'closed': 60,
+                                    'segment_ids': ['a', 'b', 'c', 'd'], 'peak_pending': 0}}}
         calls = []
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -388,9 +389,11 @@ for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
         plan = dict(self.plan, worker='studies/trader_replication/rflow/worker.py',
                     selection_rule='max_score_then_first')
         base = {'return': 2., 'peak_held': 1, 'segments': 4, 'win': .2, 'payoff': 5.,
-                'trades': 60, 'closed': 60, 'short_share': 0., 'max_gross': 1.}
+                'trades': 60, 'closed': 60, 'short_share': 0., 'max_gross': 1.,
+                'segment_ids': ['a', 'b', 'c', 'd'], 'peak_pending': 0}
         ref = {'annual': {year: dict(base) for year in ('2024', '2025')}}
         candidate = {'annual': {year: dict(base, peak_held=3) for year in ('2024', '2025')}}
+        ref['annual']['2025']['peak_pending'] = candidate['annual']['2025']['peak_pending'] = 3
         cuts = [{'cut': d, 'ok': True} for d in ('2024-09-30', '2025-09-30')]
         g1 = {'data': {'ok': True}, 'fills': {'ok': True, 'executions': 1, 'n_bad': 0},
               'win_rate': {'ok': True, 'status': 'checked', 'win': .2, 'trades': 30},
@@ -408,9 +411,11 @@ for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
 
             def fake_worker(directory, current, saved_plan, settings, name, phase):
                 calls.append((name, phase))
+                full = deepcopy(candidate['annual'])
+                full['2025'].update(segments=7, peak_held=4)
                 version_entry = {'version': 'v3', 'components': {'regime': 'B4', 'selection': 'S',
                                  'trading': 'T2', 'conversion': 'C'}, 'scorecard': {
-                    leverage: {**deepcopy(candidate['annual']), '2026': dict(base, **{'return': .1})}
+                    leverage: {**deepcopy(full), '2026': dict(base, **{'return': .1})}
                     for leverage in ('L1', 'L2', 'L2.8')}}
                 value = ({'record': candidate, 'reference': ref, 'g1': {'data': {'ok': True}},
                           'components': {'trading': {'version': 'T2', 'status': 'frozen_component'},
@@ -450,6 +455,11 @@ for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
             self.assertIsNone(final['active_round'])
             self.assertTrue(final['rounds']['R001']['holdout_used'])
             self.assertEqual(final['current_version'], 'v3')
+            saved_version = final['versions'][-1]
+            self.assertEqual(saved_version['selection_annual']['2025']['segments'], 4)
+            self.assertEqual(saved_version['scorecard']['L2.8']['2025']['segments'], 7)
+            self.assertEqual(rounds.versions.selection_account(saved_version, cfg, folder)['annual'],
+                             candidate['annual'])
             self.assertFalse(machine.pending_merge(final))
 if __name__ == '__main__':
     unittest.main()

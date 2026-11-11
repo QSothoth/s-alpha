@@ -303,7 +303,7 @@ def reference(state, cfg, line, directory=None):
     if 'user' in cfg:
         from studies.trader_replication.rflow import versions
         current = next(v for v in state['versions'] if v['version'] == state['current_version'])
-        account = versions.account(current, cfg, directory)
+        account = versions.selection_account(current, cfg, directory)
         return {'annual': {str(year): account['annual'][str(year)] for year in cfg['selection_years']}}
     components = state['components']
     years = list(map(str, cfg['selection_years']))

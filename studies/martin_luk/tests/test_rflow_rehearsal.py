@@ -8,6 +8,13 @@ from studies.trader_replication.rflow import events, machine, planlint
 
 
 class RehearsalTests(unittest.TestCase):
+    def test_promotion_evidence_reproduces_from_pinned_accounts(self):
+        from studies.martin_luk import rflow_selection_evidence
+        from studies.trader_replication.rflow import profile
+
+        self.assertEqual(rflow_selection_evidence.build(), profile.read(
+            rflow_selection_evidence.FLOW/'selection_evidence.json'))
+
     def test_copy_rewinds_v1_without_mutating_the_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             source, destination = Path(tmp)/'real', Path(tmp)/'copy'

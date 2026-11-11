@@ -27,9 +27,9 @@ def ledger(state, line=None, mechanism=None, limit=5, text_limit=180, scores=Non
         text = str(row.get('mechanism') or '未标注')
         text = text[:text_limit] + ('…' if len(text) > text_limit else '')
         score = (scores or {}).get(row.get('id'), {}).get('match_score')
+        score_text = f"完整年度口径匹配度 {versions.format_score(score)} | " if scores is not None else ''
         output.append(f"{row.get('id') or '—'} | {row.get('line') or '—'} | {row.get('verdict') or '未标注'} | "
-                      f"匹配度 {versions.format_score(score)} | "
-                      f'{text}')
+                      f'{score_text}{text}')
     return '\n'.join(output)
 
 
@@ -59,7 +59,9 @@ def render(trader, line='merge', mechanism=None):
     version = next(v for v in state['versions'] if v['version'] == state['current_version'])
     frozen = state['components']['merge']['version']
     measured = json.loads((old/'frozen'/'merge'/frozen/'funnel.json').read_text())
-    rows = [row for row in measured['per_leg'] if row['year'] in years]
+    cutoff = max(years)+'-12-31'
+    rows = [row for row in measured['per_leg'] if row['year'] in years
+            and row.get('coverage', {}).get('peak_eve', '9999-12-31') <= cutoff]
     names = Counter(row['code'] for row in rows)
     anchors = Counter(row['key'].rsplit(':', 1)[0] for row in rows)
     layers = {f'L{i}': [] for i in range(7)}
@@ -72,15 +74,22 @@ def render(trader, line='merge', mechanism=None):
         cfg = profile.load(directory)
         for item in state['versions']:
             if item['version'].startswith('v') and item['version'][1:].isdigit():
-                score, holdout = versions.scores(item, cfg, directory)
-                lines.append(f"{item['version']} 匹配度 {versions.format_score(score['score'])}；最低年 {score['worst_year'] or '—'}。")
-                lines.extend(versions.format_year(y, row) for y, row in score['annual'].items())
-                lines.extend(versions.format_year(y+' 留出*', row) for y, row in holdout['annual'].items())
+                selected = versions.selection_score(item, cfg, directory)
+                evidence = versions.selection_account(item, cfg, directory)['annual']
+                lines.append(f"{item['version']} 转正口径匹配度 {versions.format_score(selected['score'])}；"
+                             f"最低年 {selected['worst_year'] or '—'}。")
+                lines.extend(versions.format_year(y, row) + f"；待定 {evidence.get(y, {}).get('peak_pending', '—')} 段"
+                             for y, row in selected['annual'].items())
     lines.append('同名多段附首锚日，完整段表见冻结凭据。')
     lines.extend(f"{layer}（{len(keys)}）：" + ('、'.join(keys) if keys else '—')
                  for layer, keys in layers.items())
     for year in years:
         annual = measured['annual'][year]
+        if 'user' in settings:
+            current = versions.selection_account(version, cfg, directory)['annual'].get(year, {})
+            lines.append(f"{year}：已完成段峰前 {current.get('peak_held', '—')}/{current.get('segments', '—')}；"
+                         f"待定 {current.get('peak_pending', '—')} 段。")
+            continue
         behaviour = annual['behaviour_gap']
         gaps = '；'.join(f"{key} {item['value']:.3g} / {item['target']:.3g}"
                         for key, item in behaviour['items'].items()
@@ -99,10 +108,7 @@ def render(trader, line='merge', mechanism=None):
         else:
             lines.append('当前冻结版本没有可用的历史上限量度。')
     history_line = 'joint' if line == 'merge' else line
-    scores_path = directory/'history_scores.json'
-    history_scores = profile.read(scores_path)['rounds'] if scores_path.exists() else {}
-    lines.append('同线历史：' + ledger(state, history_line, mechanism, limit=3, text_limit=35,
-                                scores=history_scores))
+    lines.append('同线历史：' + ledger(state, history_line, mechanism, limit=3, text_limit=35))
     backlog = directory/'backlog.jsonl'
     if backlog.exists():
         items = (json.loads(row) for row in backlog.read_text(encoding='utf-8').splitlines() if row.strip())

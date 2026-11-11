@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 from statistics import mean
 
-from studies.trader_replication.rflow import profile, rounds, runner, scoring, versions
+from studies.trader_replication.rflow import profile, rounds, scoring, versions
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -146,53 +146,14 @@ def build():
 
 
 def rehearsal():
-    cfg = profile.load(FLOW)
-    state = rounds.state(FLOW)
-    by_name = {row['version']: row for row in state['versions']}
-    reference = versions.account(by_name['v1'], cfg, FLOW)
-    candidates = {}
-    for name in ('J1', 'J2', 'J3'):
-        path = OLD/'rounds/WF05/work'/(name+'.json')
-        saved = read(path)
-        annual = {}
-        for year in map(str, cfg['selection_years']):
-            row = saved['annual'][year]['common']
-            trades = [trade for trade in saved['record']['trades'] if trade['entry'].startswith(year)]
-            if len(trades) != row['account']['n'] or any(t['side'] not in (-1, 1) for t in trades):
-                raise ValueError('candidate trade evidence differs: '+name+' '+year)
-            full = by_name['v2']['scorecard'][cfg['capital']['acceptance_profile']][year]['segments']
-            annual[year] = {'return': row['return'], 'peak_held': row['peak_held'], 'segments': full,
-                            'win': row['account']['win'], 'payoff': row['account']['payoff'],
-                            'trades': row['account']['n'], 'closed': row['account']['closed'],
-                            'short_share': sum(t['side'] == -1 for t in trades)/len(trades),
-                            'peak_pending': full-row['segments']}
-        if name == 'J3':
-            complete = versions.account(by_name['v2'], cfg, FLOW)
-            decision = scoring.accept_by_score(complete, reference, cfg,
-                        g1=runner.g1_passed(state['g1']['v2']['checks']))
-            bounds = None
-        else:
-            low, high = deepcopy_annual(annual), deepcopy_annual(annual)
-            for year in annual:
-                high[year]['peak_held'] += high[year]['peak_pending']
-                annual[year]['peak_held'] = None if annual[year]['peak_pending'] else annual[year]['peak_held']
-            decision = scoring.accept_by_score({'annual': annual}, reference, cfg)
-            bounds = [scoring.accept_by_score({'annual': values}, reference, cfg)['candidate']['score']
-                      for values in (low, high)]
-        candidates[name] = {'source': str(path.relative_to(ROOT)), 'sha256': sha(path),
-                            'selection_evidence': annual, 'decision': decision, 'score_bounds': bounds}
-    return {'reference': 'v1', 'candidates': candidates,
-            'note': 'J1/J2 lack completed cross-year segments and independent G1; bounds are not scores.'}
-
-
-def deepcopy_annual(annual):
-    return {year: dict(row) for year, row in annual.items()}
+    """Return the preserved pre-ruling result without rejudging or rewriting it."""
+    return read(FLOW/'replays/WF05_SCORE.json')
 
 
 def main():
     output = build()
-    profile.write(FLOW/'history_scores.json', output)
-    profile.write(FLOW/'replays/WF05_SCORE.json', rehearsal())
+    if output != read(FLOW/'history_scores.json'):
+        raise ValueError('historical scores differ from the preserved evidence')
     print(f"{len(output['rounds'])} rounds, {len(output['candidates'])} saved candidates")
 
 

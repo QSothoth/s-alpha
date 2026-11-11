@@ -1,4 +1,4 @@
-"""Score complete annual account evidence and judge a candidate against the current version."""
+"""Score annual account evidence and judge selection-period candidates."""
 import math
 
 
@@ -87,6 +87,16 @@ def accept_by_score(candidate, reference, cfg, *, g1=None):
     selected_rows = []
     for year in map(str, cfg['selection_years']):
         row = candidate.get('annual', {}).get(year, {})
+        base = reference.get('annual', {}).get(year, {})
+        ids, base_ids = row.get('segment_ids'), base.get('segment_ids')
+        def valid_segments(value, annual):
+            return (isinstance(value, list) and all(isinstance(key, str) and key for key in value)
+                    and len(value) == len(set(value)) == annual.get('segments')
+                    and isinstance(annual.get('peak_pending'), int)
+                    and not isinstance(annual['peak_pending'], bool) and annual['peak_pending'] >= 0)
+        same_segments = (valid_segments(ids, row) and valid_segments(base_ids, base)
+                         and set(ids) == set(base_ids) and row['peak_pending'] == base['peak_pending'])
+        checks.append({'rule': 'segment_set', 'year': year, 'ok': bool(same_segments)})
         selected_rows.append(row)
         for key, field in (('annual_return', 'return'), ('entries', 'trades')):
             value, threshold = row.get(field), rules['hard_lines'][key]
@@ -103,7 +113,8 @@ def accept_by_score(candidate, reference, cfg, *, g1=None):
     checks.append({'rule': 'win_rate', 'year': None, 'value': win, 'closed': closed,
                    'threshold': limit, 'ok': win is not None and win <= limit + 1e-12})
     a, b = candidate_score['score'], reference_score['score']
-    gain = a - b if a is not None and b is not None else None
+    comparable = all(check['ok'] for check in checks if check['rule'] == 'segment_set')
+    gain = a - b if comparable and a is not None and b is not None else None
     qualified = gain is not None and gain >= rules['min_gain'] - 1e-12 and all(c['ok'] for c in checks)
     return {'status': ('accepted' if g1 is True else 'eligible' if g1 is None else 'branch')
             if qualified else 'branch', 'candidate': candidate_score, 'reference': reference_score,

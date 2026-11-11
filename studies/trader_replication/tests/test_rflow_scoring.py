@@ -17,7 +17,8 @@ class MatchScoreTests(unittest.TestCase):
         self.cfg = {'user': {'matching': self.rules}, 'selection_years': ['2024'],
                     'behaviour_card': {'2024': self.card}}
         self.row = {'return': 1., 'peak_held': 7, 'segments': 15, 'win': .2, 'payoff': 5.,
-                    'short_share': .2, 'trades': 52, 'closed': 52}
+                    'short_share': .2, 'trades': 52, 'closed': 52,
+                    'segment_ids': [f'leg-{i}' for i in range(15)], 'peak_pending': 0}
 
     def score(self, row):
         return scoring.match_score({'annual': {'2024': row}}, self.cfg)
@@ -68,6 +69,26 @@ class MatchScoreTests(unittest.TestCase):
             changed['annual']['2024'][key] = invalid
             self.assertEqual(scoring.accept_by_score(changed, reference, self.cfg, g1=True)['status'], 'branch')
 
+    def test_pending_segments_are_excluded_and_matching_sets_can_be_accepted(self):
+        reference = {'annual': {'2024': dict(self.row, peak_pending=3)}}
+        candidate = {'annual': {'2024': dict(self.row, peak_held=9, peak_pending=3)}}
+        result = scoring.accept_by_score(candidate, reference, self.cfg, g1=True)
+        self.assertEqual(result['status'], 'accepted')
+        self.assertEqual(result['candidate']['annual']['2024']['parts']['coverage']['target'], 15)
+        self.assertEqual(result['candidate']['annual']['2024']['parts']['coverage']['actual'], 9)
+        self.assertAlmostEqual(result['gain'], 4.)
+
+    def test_same_count_with_different_or_missing_segment_ids_is_rejected(self):
+        reference = {'annual': {'2024': dict(self.row, peak_pending=3)}}
+        candidate = {'annual': {'2024': dict(self.row, peak_held=9, peak_pending=3)}}
+        for ids in (['different'] + self.row['segment_ids'][1:], None,
+                    [self.row['segment_ids'][0]] * 15):
+            candidate['annual']['2024']['segment_ids'] = ids
+            result = scoring.accept_by_score(candidate, reference, self.cfg, g1=True)
+            self.assertEqual(result['status'], 'branch')
+            self.assertIsNone(result['gain'])
+            self.assertFalse(next(check['ok'] for check in result['checks'] if check['rule'] == 'segment_set'))
+
     def test_highest_score_selected_after_independent_g1(self):
         ref = {'annual': {'2024': self.row}}
         plan = {'line': 'trading', 'selection_rule': 'max_score_then_first'}
@@ -107,9 +128,12 @@ class MatchScoreTests(unittest.TestCase):
         cfg = profile.load(root)
         state = rounds.state(root)
         rows = {v['version']: v for v in state['versions']}
-        for name, expected, equal in (('v0', 55.33, 57.79), ('v1', 40.47, 45.78), ('v2', 60.40, 69.72)):
+        for name, expected, equal, promotion in (('v0', 55.33, 57.79, 55.75815),
+                                                  ('v1', 40.47, 45.78, 39.85789),
+                                                  ('v2', 60.40, 69.72, 60.11751)):
             score, holdout = versions.scores(rows[name], cfg, root)
             self.assertAlmostEqual(score['score'], expected, delta=.02)
+            self.assertAlmostEqual(versions.selection_score(rows[name], cfg, root)['score'], promotion, places=4)
             self.assertEqual(score['worst_year'], '2025')
             self.assertIsNotNone(holdout['annual']['2026']['score'])
             alternate = deepcopy(cfg)
@@ -117,7 +141,7 @@ class MatchScoreTests(unittest.TestCase):
                                                          'win': 25, 'short': 0}
             self.assertAlmostEqual(versions.scores(rows[name], alternate, root)[0]['score'], equal, delta=.02)
 
-    def test_every_line_compares_the_current_full_version(self):
+    def test_every_line_compares_the_current_version_on_completed_segments(self):
         from studies.martin_luk import rflow_adapter
 
         root = Path(__file__).resolve().parents[2]/'martin_luk/flow'
@@ -127,8 +151,9 @@ class MatchScoreTests(unittest.TestCase):
                       for line in ('selection', 'trading', 'conversion', 'merge')]
         self.assertTrue(all(row == references[0] for row in references))
         self.assertEqual(set(references[0]['annual']), set(cfg['selection_years']))
-        self.assertEqual(references[0]['annual']['2025']['segments'], 22)
-        self.assertEqual(references[0]['annual']['2025']['peak_held'], 12)
+        self.assertEqual(references[0]['annual']['2025']['segments'], 19)
+        self.assertEqual(references[0]['annual']['2025']['peak_held'], 10)
+        self.assertEqual(references[0]['annual']['2025']['peak_pending'], 3)
 
 
 if __name__ == '__main__':

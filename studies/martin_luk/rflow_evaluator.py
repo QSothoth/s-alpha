@@ -130,12 +130,15 @@ def measured_record(A, snapshot, picks, rules, book, record, legs, cfg):
         stats = measured['annual'][year]['account']
         held = sum(row['year'] == year and row['coverage']['peak_held'] is True
                    for row in measured['per_leg'])
+        unknown = sum(row['year'] == year and row['coverage']['peak_held'] is None
+                      for row in measured['per_leg'])
         pending = sum(snapshot['pending_legs'].get(year, {}).values())
         trades = [trade for trade in record['trades'] if trade['entry'].startswith(year)]
         sides = [trade.get('side') for trade in trades]
-        return {'peak_held': held if not pending else None, 'peak_held_known': held,
-                'peak_pending': pending,
-                'segments': sum(row['year'] == year for row in measured['per_leg']) + pending,
+        segment_ids = sorted(row['key'] for row in measured['per_leg'] if row['year'] == year)
+        return {'peak_held': None if unknown else held, 'peak_unknown': unknown,
+                'peak_pending': pending, 'segment_ids': segment_ids,
+                'segments': len(segment_ids),
                 'return': stats['return'], 'win': stats['win'], 'payoff': stats['payoff'],
                 'trades': stats['n'], 'closed': stats['closed'],
                 'short_share': sum(side == -1 for side in sides)/len(sides)

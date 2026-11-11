@@ -21,13 +21,20 @@ def status(trader):
     numbered = [v for v in state['versions'] if v['version'].startswith('v') and v['version'][1:].isdigit()]
     for version in numbered:
         score, holdout = versions.scores(version, cfg, directory)
-        print(f"{version['version']} 匹配度：{versions.format_score(score['score'])}；最低年：{score['worst_year'] or '—'}")
+        selected = versions.selection_score(version, cfg, directory)
+        print(f"{version['version']} 匹配度：转正口径 {versions.format_score(selected['score'])}；"
+              f"完整年度口径 {versions.format_score(score['score'])}；最低年：{selected['worst_year'] or '—'}")
+        selection = versions.selection_account(version, cfg, directory)['annual']
+        for year, row in selected['annual'].items():
+            evidence = selection.get(year, {})
+            print('  转正 ' + versions.format_year(year, row) +
+                  f"；待定 {evidence.get('peak_pending', '—')} 段")
         for year, row in {**score['annual'], **holdout['annual']}.items():
             label = year + (' 留出*' if year == str(cfg['holdout']['year']) else '')
-            print('  ' + versions.format_year(label, row))
+            print('  完整年度 ' + versions.format_year(label, row))
     current = next((v for v in state['versions'] if v['version'] == state['current_version']), None)
     if current:
-        score, _ = versions.scores(current, cfg, directory)
+        score = versions.selection_score(current, cfg, directory)
         print('复刻成功分数标准：' + ('达到' if scoring.succeeded(score, cfg) else '未达到'))
     if state['history']:
         last = state['history'][-1]
