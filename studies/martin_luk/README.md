@@ -6,7 +6,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `flow/` | 复刻流程的事件日志、派生状态、[版本总表](flow/VERSIONS_CN.md)与 v1/v2 G1 核对；旧 `workflow/` 保留历史凭据 |
+| `flow/` | 复刻流程的用户档案、数据锁、事件日志、派生状态、[版本总表](flow/VERSIONS_CN.md)与 v1/v2 G1 核对；旧 `workflow/` 保留历史凭据 |
 | `notes/trades.csv`、`notes/RULES_CN.md` | 他的交易台账（访谈逐笔复盘 + 本人直播，2026-10-17 冻结）、按环节整理的原话与出处 |
 | `replicate.py` | R19–R74：股票池、强度、名单、形态、入场（含 5 分钟随机样本）、离场、仓位市况、空头、三市场完整系统；`round R42`… 运行 `notes/rounds/` 里的轮次，`diagnose` / `robust` / `final` 做逐笔诊断、稳健性和三市场复算；通用部分在 `studies/trader_replication/` |
 | `luk.py` | 日 K 引擎与 R1 / R4-B 规则（三市场） |

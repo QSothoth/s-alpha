@@ -4,7 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `rflow/` | Martin 复刻流程的事件日志与状态迁移；当前可用 `/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow status martin_luk` 查看迁移状态，重构进度见 [状态报告](rflow/REFACTOR_STATUS_CN.md) |
+| `rflow/` | Martin 复刻流程的事件日志、档案拆分、状态与选择年摘要；状态、摘要和查询入口见 [skill](../../skills/trader-replication/SKILL.md)，重构进度见[状态报告](rflow/REFACTOR_STATUS_CN.md) |
 | `ledger.py` | 交易台账 CSV 的读取、校验（日期精度 exact / chart / window）、按日期切选择段 / 验证段 |
 | `fidelity.py` | 某环节的输出（天 × 股票的布尔掩码）命中台账交易的比例、同宽随机命中率、提升倍数、名单宽度、累积漏斗 |
 | `edge.py` | 同一天、同一波动分组里选中 vs 没选中的同类事件的结果差（按日重抽样区间）；次日开盘起的远期收益 |

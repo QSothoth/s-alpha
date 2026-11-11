@@ -1,0 +1,402 @@
+{
+  "version": 1,
+  "study": "martin_luk",
+  "goal": [
+    {
+      "date": "2026-11-08",
+      "quote": "不要收益最高，要在框架内最像他，各项差距 ≤20%，每年不亏，收益也不能差太多（尤其 2025）",
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md",
+      "memory_reference": "replicate-like-him-not-best.md",
+      "verification": "任务书授权原话；本机对应记忆核对，非新收集的一手交易资料"
+    },
+    {
+      "date": "2026-11-07",
+      "quote": "大资金一定要花在他的票上",
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md",
+      "memory_reference": "coverage-needs-purity.md",
+      "verification": "任务书授权原话；本机对应记忆核对，非新收集的一手交易资料"
+    },
+    {
+      "date": "2026-11-08",
+      "quote": "只用日 K，不能撒网，瞄准盈亏比和低胜率",
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md",
+      "memory_reference": "replicate-like-him-not-best.md",
+      "verification": "任务书授权原话；本机对应记忆核对，非新收集的一手交易资料"
+    },
+    {
+      "date": "2026-11-08",
+      "quote": "最终追求对他持仓的覆盖",
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md",
+      "memory_reference": "replicate-like-him-not-best.md",
+      "verification": "任务书授权原话；本机对应记忆核对，非新收集的一手交易资料"
+    },
+    {
+      "date": "2026-11-08",
+      "quote": "可以放入单看是负向、但更像他的人性条件",
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md",
+      "memory_reference": "replicate-like-him-not-best.md",
+      "verification": "任务书授权原话；本机对应记忆核对，非新收集的一手交易资料"
+    },
+    {
+      "date": "2026-11-05",
+      "quote": "一套画像套所有行情不算拟合，要分行情，并且对得上他的原话、作为策略讲得通",
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md",
+      "memory_reference": "fit-regime-and-interpretability.md",
+      "verification": "任务书授权原话；本机对应记忆核对，非新收集的一手交易资料"
+    },
+    {
+      "date": "2026-11-09",
+      "quote": "选股和交易要拆开各自做成立，再合并",
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md",
+      "memory_reference": "replication-dynamic-workflow.md",
+      "verification": "任务书授权原话；本机对应记忆核对，非新收集的一手交易资料"
+    },
+    {
+      "quote": "你自己决定，通过尝试和验证之后决定是按什么开关来，可能针对这个交易员需要单独写一个类似的门禁功能",
+      "date": "2026-11-09",
+      "source": "用户 2026-11-09 会话回答（QQQ 开关）"
+    }
+  ],
+  "hard_lines": {
+    "annual_return_min": 0.0,
+    "max_win": 0.35,
+    "min_closed": 30,
+    "min_entries_per_year": 52,
+    "behaviour_tolerance": 0.2,
+    "max_log_return_gap": 0.3
+  },
+  "accept": {
+    "regime": {
+      "min_agreement": 0.9
+    },
+    "selection": {
+      "min_extra_legs": 3,
+      "max_unlimited_mean_new_names": 5.0,
+      "max_unique_growth": 0.2
+    },
+    "trading": {
+      "min_extra_legs": 3
+    },
+    "conversion": {
+      "min_extra_legs": 3
+    },
+    "merge": {
+      "min_extra_legs": 3,
+      "fidelity_min_log_gap_gain": 0.1,
+      "fidelity_max_year_gap_loss": 0.1
+    }
+  },
+  "checkpoint": {
+    "default_rounds": 3,
+    "no_progress_rounds": 2,
+    "review_failures": 2
+  },
+  "selection_years": [
+    "2024",
+    "2025"
+  ],
+  "holdout": {
+    "year": "2026",
+    "label": "留出*",
+    "independent": false,
+    "note": "已反复查看，只作历史留出；WF00只回放基线，不根据它选执行"
+  },
+  "legs": {
+    "path": "studies/martin_luk/notes/legs_frozen.json",
+    "sha256": "af4618772ad79596afbae54809f8180e34f73a8e81fbfe4f48eebfe1ec32bdf2"
+  },
+  "bar": "master",
+  "base": {
+    "selection": "IE47",
+    "trading": "C062",
+    "conversion": "C062",
+    "set_by": "user",
+    "date": "2026-11-09",
+    "note": "用户 2026-11-09：底座是过去一周的主线 IE47 选股 + C062 执行（含其分配）；master 只作底线参照，任何一条线都不以 master 的组件为起点",
+    "version": "v1",
+    "name": "上周最佳"
+  },
+  "capital": {
+    "set_by": "user",
+    "date": "2026-11-09",
+    "definition": "杠杆 = 多空持仓总市值 ÷ 账户权益。initial：买入/加仓后不得超过；maintenance：权益 ÷ 持仓市值的最低比例，收盘低于它（杠杆超过 1/maintenance）即追保，次日开盘减仓回到 initial 以内；两者之间不开新仓也不强制卖。margin_rate：超出权益的多头市值年融资利率",
+    "profiles": {
+      "L1": {
+        "initial": 1.0,
+        "maintenance": null,
+        "margin_rate": 0.07,
+        "note": "现金账户，不借钱"
+      },
+      "L2": {
+        "initial": 2.0,
+        "maintenance": 0.25,
+        "margin_rate": 0.07,
+        "note": "美国普通融资账户：Reg T 初始 50%、FINRA 4210 维持 25%（约 4 倍）"
+      },
+      "L2.8": {
+        "initial": 2.8,
+        "maintenance": 0.3,
+        "margin_rate": 0.07,
+        "note": "他的原话：比赛中孖展曝险 280%（notes/SOURCES.md ET fairy）；维持 30% 为券商常见内部要求（约 3.3 倍）"
+      }
+    },
+    "acceptance_profile": "L2.8",
+    "deleverage_methods": [
+      "weakest_first",
+      "pro_rata",
+      "largest_first"
+    ],
+    "deleverage_default": "weakest_first",
+    "optimizable": "档位内用多少杠杆、减仓方式（只能从 deleverage_methods 三选一）、单只仓位上限、同时持仓数，属于衔接线和交易线的可优化配置，可按行情状态设；档位、验收档和追保时点由用户定"
+  },
+  "regime": {
+    "enabled": true,
+    "set_by": "user",
+    "date": "2026-11-09",
+    "why": "他明确说过随市况改变做法",
+    "words": [
+      {
+        "text": "领涨名单里的只数越来越少、落后名单越来越多，就是市况变差",
+        "source": "notes/RULES_CN.md ③ 名单宽度当市况；lS9z@1:36:18、VKNE@3:50:41"
+      },
+      {
+        "text": "最看重自己新仓的反馈；其次看 QQQ、IWM 是否在均线上方、是否过度伸展；指数回调到 9/21 EMA 时最该进攻；IWM 跑赢 QQQ 时不容易深跌，少做空",
+        "source": "notes/RULES_CN.md ⑦ 市况；VKNE@3:47:36–3:50:11、3:58:32"
+      },
+      {
+        "text": "2025 年除 12 月外约三成利润来自空头；最好的空头是第一次跌破 50 EMA 后第一次反抽到 50 EMA",
+        "source": "notes/RULES_CN.md ⑧ 空头"
+      }
+    ],
+    "max_states": 3,
+    "max_switches": 2,
+    "max_overrides_per_line_state": 2,
+    "calendar": {
+      "version": "B4_PCT2",
+      "status": "frozen",
+      "note": "用户 2026-11-09 接受按原话可用，证据弱；仅对应 regime.words 第 0、1 句，不对应第 2 句；冻结拆账日历不等于接受任何执行开关。",
+      "source": "studies/martin_luk/workflow/rounds/WF00/regime_rejudge.json；用户 2026-11-09 接受",
+      "date": "2026-11-09",
+      "evidence_strength": "证据弱，按原话可用",
+      "words_index": [
+        0,
+        1
+      ]
+    }
+  },
+  "reference_accounts": [
+    "master",
+    "M3B"
+  ],
+  "systems": {
+    "master": {
+      "account": "studies/martin_luk/reports/p4_work/a1/master",
+      "prefix": false,
+      "picks": "studies/martin_luk/reports/s0_work/picks/master_filtered.json",
+      "recipe": "R74+S7真实台账；P4 A1与D1逐位一致",
+      "source": "frozen",
+      "replay": "adapter.load_account; funnel.run; registered systems are unchanged"
+    },
+    "M3B": {
+      "account": "studies/martin_luk/reports/m3_work/validation/continuous",
+      "prefix": false,
+      "picks": "studies/martin_luk/reports/s0_work/picks/M3B.json",
+      "recipe": "M3B连续账户、保存规则与逐笔准入JSONL",
+      "source": "frozen",
+      "replay": "adapter.load_account; funnel.run; registered systems are unchanged"
+    },
+    "X1_OPEN": {
+      "account": "studies/martin_luk/reports/p4_work/accounts/X1_OPEN",
+      "prefix": false,
+      "picks": "studies/martin_luk/reports/s0_work/picks/IE9.json",
+      "recipe": "P4固定IE9点名，次日开盘执行",
+      "source": "frozen",
+      "replay": "adapter.load_account; funnel.run; registered systems are unchanged"
+    },
+    "S1_NOBLOCK": {
+      "account": "studies/martin_luk/reports/p5_work/accounts/S1_NOBLOCK",
+      "prefix": false,
+      "picks": "studies/martin_luk/reports/p5_work/accounts/S1_NOBLOCK/nominations.json.gz",
+      "recipe": "P5保存连续账户；原始IE9排序，按各自冷却和首5日止损",
+      "source": "frozen",
+      "replay": "adapter.load_account; funnel.run; registered systems are unchanged"
+    },
+    "S2_CLOSESTOP": {
+      "account": "studies/martin_luk/reports/p5_work/accounts/S2_CLOSESTOP",
+      "prefix": false,
+      "picks": "studies/martin_luk/reports/p5_work/accounts/S2_CLOSESTOP/nominations.json.gz",
+      "recipe": "P5保存连续账户；原始IE9排序，按各自冷却和首5日止损",
+      "source": "frozen",
+      "replay": "adapter.load_account; funnel.run; registered systems are unchanged"
+    },
+    "S3_BOTH": {
+      "account": "studies/martin_luk/reports/p5_work/accounts/S3_BOTH",
+      "prefix": false,
+      "picks": "studies/martin_luk/reports/p5_work/accounts/S3_BOTH/nominations.json.gz",
+      "recipe": "P5保存连续账户；原始IE9排序，按各自冷却和首5日止损",
+      "source": "frozen",
+      "replay": "adapter.load_account; funnel.run; registered systems are unchanged"
+    },
+    "IE9_master": {
+      "account": "studies/martin_luk/reports/p4_work/a1/IE9_master",
+      "prefix": false,
+      "picks": "studies/martin_luk/reports/s0_work/picks/IE9.json",
+      "recipe": "P4 X3对照：IE9名单加master原触发；不是A2的X3_UNION",
+      "source": "frozen",
+      "replay": "adapter.load_account; funnel.run; registered systems are unchanged"
+    },
+    "C062": {
+      "account": "studies/martin_luk/reports/e21_work/BASE_full/C062_2024",
+      "prefix": true,
+      "picks": "studies/martin_luk/reports/s0_work/picks/IE47.json",
+      "recipe": "E15 C062原IE47账户（E21 BASE逐位沿用）；master换名版本另见历史报告",
+      "source": "frozen",
+      "replay": "adapter.load_account; funnel.run; registered systems are unchanged"
+    },
+    "K2": {
+      "account": "studies/martin_luk/reports/e15_work/full/K2_2024",
+      "prefix": true,
+      "picks": "studies/martin_luk/reports/s0_work/picks/IE47.json",
+      "recipe": "E15 K2连续账户；E10 AS+X1原执行",
+      "source": "frozen",
+      "replay": "adapter.load_account; funnel.run; registered systems are unchanged"
+    }
+  },
+  "profile_meta": {
+    "hard_lines": {
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md；用户 2026-11-08 批准（APPROVED）及 2026-11-09 决定",
+      "date": "2026-11-09"
+    },
+    "accept": {
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md；用户 2026-11-08 批准（APPROVED）及 2026-11-09 决定",
+      "date": "2026-11-09"
+    },
+    "checkpoint": {
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md；用户 2026-11-08 批准（APPROVED）及 2026-11-09 决定",
+      "date": "2026-11-09"
+    },
+    "bar": {
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md；用户 2026-11-08 批准（APPROVED）及 2026-11-09 决定",
+      "date": "2026-11-09"
+    },
+    "selection_years": {
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md；用户 2026-11-08 批准（APPROVED）及 2026-11-09 决定",
+      "date": "2026-11-09"
+    },
+    "holdout": {
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md；用户 2026-11-08 批准（APPROVED）及 2026-11-09 决定",
+      "date": "2026-11-09"
+    },
+    "legs": {
+      "source": "studies/martin_luk/workflow/rounds/WF00/PLAN_CN.md；用户 2026-11-08 批准（APPROVED）及 2026-11-09 决定",
+      "date": "2026-11-09"
+    },
+    "regime.words.0": {
+      "date": "2026-11-09"
+    },
+    "regime.words.1": {
+      "date": "2026-11-09"
+    },
+    "regime.words.2": {
+      "date": "2026-11-09"
+    },
+    "behaviour_card.2024.win": {
+      "date": "2026-11-09"
+    },
+    "behaviour_card.2024.payoff": {
+      "date": "2026-11-09"
+    },
+    "behaviour_card.2024.n": {
+      "date": "2026-11-09"
+    },
+    "behaviour_card.2024.return": {
+      "date": "2026-11-09"
+    },
+    "behaviour_card.2025.win": {
+      "date": "2026-11-09"
+    },
+    "behaviour_card.2025.payoff": {
+      "date": "2026-11-09"
+    },
+    "behaviour_card.2025.n": {
+      "date": "2026-11-09"
+    },
+    "behaviour_card.2025.return": {
+      "date": "2026-11-09"
+    },
+    "behaviour_card.2024.days": {
+      "source": "studies/martin_luk/notes/SOURCES.md",
+      "date": "2026-11-09",
+      "status": "证据弱，按原话",
+      "reason": "来源称平均约 5 天，但样本量和统计口径未详；作为证据弱的档案说明，不纳入现有数值 days 衡量（WF-025 未决）。"
+    },
+    "behaviour_card.2025.days": {
+      "source": "studies/martin_luk/notes/SOURCES.md",
+      "date": "2026-11-09",
+      "status": "证据弱，按原话",
+      "reason": "来源称赢家约 3 天、输家约 1 天，并非总体均值；样本量与天数口径未详，不纳入现有数值 days 衡量（WF-025 未决）。"
+    },
+    "behaviour_card.2026.return": {
+      "date": "2026-11-09",
+      "reason": "本人收益截至7月，不是全年；来源未提供交易笔数。",
+      "evidence_strength": "证据弱"
+    },
+    "behaviour_card.2026.win": {
+      "source": "studies/martin_luk/notes/SOURCES.md",
+      "date": "2026-11-09",
+      "status": "证据弱，按原话",
+      "reason": "未观测：限定来源没有2026年完整交易的此项统计。"
+    },
+    "behaviour_card.2026.payoff": {
+      "source": "studies/martin_luk/notes/SOURCES.md",
+      "date": "2026-11-09",
+      "status": "证据弱，按原话",
+      "reason": "未观测：限定来源没有2026年完整交易的此项统计。"
+    },
+    "behaviour_card.2026.n": {
+      "source": "studies/martin_luk/notes/SOURCES.md",
+      "date": "2026-11-09",
+      "status": "证据弱，按原话",
+      "reason": "未观测：限定来源没有2026年完整交易的此项统计。"
+    },
+    "behaviour_card.2026.days": {
+      "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+      "date": "2026-11-09",
+      "status": "证据弱，按原话",
+      "reason": "未观测：没有按此分组可核实的完整进出场和持有时长。"
+    },
+    "behaviour_card.by_state": {
+      "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md；rounds/WF00/regime.json；用户 2026-11-09 接受画像",
+      "date": "2026-11-09"
+    }
+  },
+  "change_log": [
+    {
+      "date": "2026-11-09",
+      "paths": [
+        "goal",
+        "regime.calendar",
+        "behaviour_card.2024",
+        "behaviour_card.2025",
+        "behaviour_card.2026",
+        "behaviour_card.by_state",
+        "profile_meta"
+      ],
+      "basis": "用户决定 1–3，详见 studies/martin_luk/workflow/rounds/WF00/PROFILE_FILL_TASK_CN.md：批准画像补齐、接受 B4 证据弱冻结、追加 QQQ 开关原话；不改既有数值衡量。"
+    },
+    {
+      "date": "2026-11-09",
+      "by": "leader per user 2026-11-09 (lead-dont-ask)",
+      "paths": [
+        "accept.merge.fidelity_min_log_gap_gain",
+        "accept.merge.fidelity_max_year_gap_loss"
+      ],
+      "why": "WF06 检查点：合并验收加“保真接受”（段数不降、收益更接近他），对应 goal“框架内最像他、收益不能差太多（尤其 2025）”；旧轮次判定不回改"
+    }
+  ],
+  "behaviour_card_files": {
+    "2024": "behaviour/2024.json",
+    "2025": "behaviour/2025.json",
+    "2026": "behaviour/2026.json"
+  }
+}

@@ -4,8 +4,9 @@ import json
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
-from studies.trader_replication.rflow import events, g1_martin, machine, versions
+from studies.trader_replication.rflow import brief, events, g1_martin, machine, profile, versions
 
 
 class StateMachineTests(unittest.TestCase):
@@ -102,6 +103,61 @@ class StateMachineTests(unittest.TestCase):
             table = path.read_text(encoding='utf-8')
             self.assertIn('| v1 | 2024 | L2.8 | +10.0% | 1.00 | 1/2 |', table)
             self.assertIn('| v1 | 待核对 | 待核对 | 待核对 | 待核对 | 未验证 |', table)
+
+    def test_profile_split_round_trips_without_obsolete_components(self):
+        source = {'hard_lines': {'max_log_return_gap': .3}, 'accept': {'merge': {'fidelity': .1}},
+                  'datasets': {'approved_by_user': '2026-01-01', 'items': []},
+                  'components': {'selection': 'old'},
+                  'behaviour_card': {'2024': {'win': .2}, '2025': {'win': .1},
+                                     'by_state': {'2024': {'up': 1}, '2025': {'weak': 2}}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            source_path = Path(tmp)/'old.json'
+            source_path.write_text(json.dumps(source))
+            directory = Path(tmp)/'flow'
+            profile.split(source_path, directory)
+            expected = {k: v for k, v in source.items() if k != 'components'}
+            self.assertEqual(profile.load(directory), expected)
+            self.assertEqual(len((directory/'datasets.lock.json').read_text().splitlines()), 1)
+            with self.assertRaises(ValueError):
+                profile.split(source_path, directory)
+
+    def test_ledger_filters_line_and_mechanism(self):
+        state = {'history': [
+            {'id': 'R1', 'line': 'trading', 'mechanism': 'close stop', 'verdict': 'branch',
+             'holdout': 'private holdout result'},
+            {'id': 'R2', 'line': 'joint', 'mechanism': 'close stop', 'verdict': 'branch'},
+            {'id': 'R3', 'line': 'trading', 'mechanism': 'retry', 'verdict': 'branch'},
+        ]}
+        result = brief.ledger(state, line='trading', mechanism='CLOSE')
+        self.assertIn('R1', result)
+        self.assertNotIn('R2', result)
+        self.assertNotIn('R3', result)
+        self.assertNotIn('private holdout result', result)
+
+    def test_brief_omits_holdout_funnel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old, directory = Path(tmp)/'old', Path(tmp)/'flow'
+            directory.mkdir()
+            profile.write(directory/'profile.json', {'selection_years': ['2024'],
+                           'capital': {'acceptance_profile': 'L2.8'}})
+            folder = old/'frozen/merge/frozen'
+            folder.mkdir(parents=True)
+            profile.write(folder/'funnel.json', {
+                'per_leg': [{'year': '2024', 'code': 'US.A', 'key': 'US.A:2024-01-01:2024-02-01', 'layer': 'L0'},
+                            {'year': '2026', 'code': 'US.HOLDOUT', 'key': 'US.HOLDOUT:2026-01-01:2026-02-01', 'layer': 'L1'}],
+                'annual': {'2024': {'n': 1, 'peak_held': 0, 'behaviour_gap': {'items': {}}}}})
+            state = {'current_version': 'v2', 'components': {'merge': {'version': 'frozen'}},
+                     'versions': [{'version': 'v2', 'scorecard': {'L2.8': {'2024': {'return': .1}}}}],
+                     'history': []}
+            with patch.object(brief, 'state_for', return_value=(old, directory, state)):
+                result = brief.render('martin_luk')
+            self.assertIn('US.A', result)
+            self.assertNotIn('US.HOLDOUT', result)
+
+    def test_design_sources_include_trader_quotes(self):
+        paths = brief.design_sources()
+        self.assertTrue(all(path.is_file() for path in paths))
+        self.assertTrue(any(path.as_posix().endswith('/martin_luk/notes/RULES_CN.md') for path in paths))
 
 
 if __name__ == '__main__':

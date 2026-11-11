@@ -1,6 +1,8 @@
 # 复刻动态流程（trader-replication-loop）
 
-本文件是 `.claude/workflows/trader-replication-loop.js` 的规则来源。脚本只管编排，判断标准都写在这里；两边冲突时以本文件为准。
+> 历史资料：以下保留 WF 轮次所用的动态流程。当前规则入口见 [核心规则](RULES_CORE_CN.md)；历史轮次按当轮固定的 Git 版本和配置重放。
+
+以下内容描述原 `.claude/workflows/trader-replication-loop.js` 的规则来源，不再作为新流程的当前状态。
 
 ## 一、防漂移
 

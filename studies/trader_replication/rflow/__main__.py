@@ -2,7 +2,7 @@
 import argparse
 import json
 
-from . import adopt, events, machine
+from . import adopt, brief, events, machine
 
 
 def status(trader):
@@ -21,7 +21,9 @@ def status(trader):
             for y, row in years.items()))
     if state['history']:
         last = state['history'][-1]
-        print(f"上一轮：{last.get('id')} {last.get('verdict')}；{str(last.get('mechanism', ''))[:100]}")
+        mechanism = str(last.get('mechanism') or '')
+        summary = mechanism[:75] + ('…' if len(mechanism) > 75 else '')
+        print(f"上一轮：{last.get('id')} {last.get('verdict')}；{summary}")
     labels = {'passed': '通过', 'failed': '未通过', 'unchecked': '未检查', 'pending': '待核对'}
     g1 = state.get('g1', {})
     print('当前差距：2025 年账户收益远低于公开资料；G1：' + '；'.join(
@@ -29,14 +31,19 @@ def status(trader):
     decisions = {'fidelity thresholds': '保真阈值', 'return gap threshold': '账户差距阈值',
                  'long/short behaviour': '多空比例', 'forward shadow recording': '前向影子记录'}
     print('待用户决定：' + '；'.join(decisions.get(x, x) for x in state.get('required_decisions', [])))
-    print('下一步：查看迁移状态及 G1 凭据；在 G1 未通过前不开策略轮。')
+    if g1 and all(isinstance(row, dict) and row.get('status') == 'passed' for row in g1.values()):
+        print('下一步：运行 next 或 brief；轮次命令尚待 R3 实现。')
+    else:
+        print('下一步：查看 G1 凭据；在当前版本通过 G1 前不开策略轮。')
     return state
 
 
 def main():
     parser = argparse.ArgumentParser(description='交易员复刻流程')
-    parser.add_argument('command', choices=('status', 'next', 'adopt'))
+    parser.add_argument('command', choices=('status', 'next', 'adopt', 'brief', 'ledger', 'profile'))
     parser.add_argument('trader', nargs='?', default='martin_luk')
+    parser.add_argument('--line', choices=('regime', 'selection', 'trading', 'conversion', 'merge', 'joint'))
+    parser.add_argument('--mechanism', default=None)
     args = parser.parse_args()
     try:
         if args.command == 'adopt':
@@ -44,10 +51,22 @@ def main():
             print(f"已迁移 {args.trader}：{len(state['history'])} 条历史，总版本 {state['current_version']}")
         elif args.command == 'status':
             status(args.trader)
+        elif args.command == 'brief':
+            print(brief.render(args.trader, args.line or 'merge', args.mechanism), end='')
+        elif args.command == 'ledger':
+            _, _, state = brief.state_for(args.trader)
+            print(brief.ledger(state, args.line, args.mechanism))
+        elif args.command == 'profile':
+            print(brief.profile_view(args.trader, args.line or 'merge'), end='')
         else:
-            state = status(args.trader)
+            _, _, state = brief.state_for(args.trader)
             if state['active_round']:
                 print('继续轮次：' + json.dumps(state['rounds'][state['active_round']], ensure_ascii=False))
+            else:
+                print(f"{args.trader}：{state['current_version']}，无进行中轮次。")
+                print('运行 brief 和 profile 查看摘要与档案约束；轮次命令尚待 R3 实现。')
+                for path in brief.design_sources():
+                    print(f'{path.relative_to(adopt.ROOT)}：{path.stat().st_size} 字节')
     except (ValueError, OSError, KeyError) as exc:
         parser.exit(1, f'错误：{exc}\n')
 
