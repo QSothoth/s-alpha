@@ -169,7 +169,8 @@ def transition(state, event):
         if state['lifecycle'] != 'CHECKPOINT' or any(row['blocking'] for row in pending_decisions(state)):
             raise ValueError('checkpoint has unresolved blocking user decisions')
         state['lifecycle'] = 'ITERATING'
-        state['run_history'] = []
+        if not payload.get('preserve_run_history'):
+            state['run_history'] = []
     elif kind == 'success':
         if state['active_round'] or state['lifecycle'] not in ('READY', 'ITERATING', 'CHECKPOINT'):
             raise ValueError('success requires a completed round')

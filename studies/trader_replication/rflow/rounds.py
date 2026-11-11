@@ -409,7 +409,7 @@ def checkpoint(directory, *, manual=False):
     for row in history:
         row['progress'] = row.get('status') == 'accepted'
     latest = dict(history[-1], rounds_in_run=len(history)) if history else {'rounds_in_run': 0}
-    outcome = pipeline.checkpoint(history, latest, checkpoint_config(cfg))
+    outcome = pipeline.checkpoint(history[:-1], latest, checkpoint_config(cfg))
     outcome['pending_merge'] = machine.pending_merge(current)
     pending = machine.pending_decisions(current)
     report = ['# 检查点', '', f"当前版本：{current['current_version']}。", '',
@@ -420,3 +420,12 @@ def checkpoint(directory, *, manual=False):
     if (outcome['stop'] or manual) and current['lifecycle'] not in ('CHECKPOINT', 'SUCCESS'):
         events.append(directory, [{'type': 'checkpoint', 'data': {'reasons': outcome['reasons'], 'manual': manual}}])
     return outcome
+
+
+def resume(directory):
+    current = state(directory)
+    if current['lifecycle'] != 'CHECKPOINT':
+        raise ValueError('resume requires a checkpoint')
+    recovered = current.get('checkpoint', {}).get('manual') is False and not checkpoint(directory)['stop']
+    data = {'preserve_run_history': True, 'reason': 'automatic checkpoint no longer meets stopping conditions'} if recovered else {}
+    return events.append(directory, [{'type': 'resumed', 'data': data}])

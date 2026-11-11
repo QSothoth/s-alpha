@@ -170,7 +170,7 @@ def main():
                 rounds.abort(directory, args.reason)
                 print('轮次已中止。')
             elif args.command == 'resume':
-                events.append(directory, [{'type': 'resumed'}])
+                rounds.resume(directory)
                 print('已恢复。')
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'错误：{exc}\n')

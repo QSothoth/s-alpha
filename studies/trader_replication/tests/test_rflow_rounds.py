@@ -198,6 +198,53 @@ class PlanTests(unittest.TestCase):
             self.assertIn('same_cell_no_progress', reasons)
             self.assertIn('holdout_loss', reasons)
 
+    def test_one_branch_does_not_trigger_two_round_checkpoint(self):
+        cfg = deepcopy(self.cfg)
+        cfg['checkpoint'] = {'default_rounds': 3, 'no_progress_rounds': 2, 'review_failures': 2}
+        history = [{'id': 'R001', 'line': 'joint', 'cell': 'joint:common', 'status': 'branch'}]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='ITERATING',
+                                                                    run_history=history)}])
+            with patch.object(rounds.profile, 'load', return_value=cfg):
+                result = rounds.checkpoint(folder)
+            self.assertFalse(result['stop'], result['reasons'])
+            self.assertEqual(rounds.state(folder)['lifecycle'], 'ITERATING')
+
+    def test_resume_after_false_automatic_checkpoint_preserves_streak(self):
+        cfg = deepcopy(self.cfg)
+        cfg['checkpoint'] = {'default_rounds': 3, 'no_progress_rounds': 2, 'review_failures': 2}
+        first = {'id': 'R001', 'line': 'joint', 'cell': 'joint:common', 'status': 'branch'}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='CHECKPOINT',
+                checkpoint={'manual': False, 'reasons': [{'rule': 'same_cell_no_progress'}]},
+                run_history=[first])}])
+            with patch.object(rounds.profile, 'load', return_value=cfg):
+                rounds.resume(folder)
+                restored = rounds.state(folder)
+                self.assertEqual(restored['lifecycle'], 'ITERATING')
+                self.assertEqual(restored['run_history'], [first])
+                events.append(folder, [{'type': 'checkpoint', 'data': {'manual': False}}])
+                events.append(folder, [{'type': 'resumed'}])
+                self.assertEqual(rounds.state(folder)['run_history'], [])
+
+    def test_resume_after_genuine_automatic_checkpoint_starts_new_run(self):
+        cfg = deepcopy(self.cfg)
+        cfg['checkpoint'] = {'default_rounds': 3, 'no_progress_rounds': 2, 'review_failures': 2}
+        history = [{'id': f'R{i:03d}', 'line': 'joint', 'cell': 'joint:common', 'status': 'branch'}
+                   for i in (1, 2)]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='CHECKPOINT',
+                checkpoint={'manual': False, 'reasons': [{'rule': 'same_cell_no_progress'}]},
+                run_history=history)}])
+            with patch.object(rounds.profile, 'load', return_value=cfg):
+                rounds.resume(folder)
+            restored = rounds.state(folder)
+            self.assertEqual(restored['lifecycle'], 'ITERATING')
+            self.assertEqual(restored['run_history'], [])
+
     def test_failed_timing_test_prevents_preregistration(self):
         from studies.trader_replication import datasets
 
