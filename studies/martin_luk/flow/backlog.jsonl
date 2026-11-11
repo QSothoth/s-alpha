@@ -1,0 +1,2 @@
+{"id": "WF06-T1", "mechanism": "holding_position_cap", "line": "trading", "direction": "持仓期间收盘超过单只上限时减仓", "status": "parked", "source": "studies/martin_luk/workflow/rounds/WF06/PLAN_CN.md", "requires_user_approval": true, "estimated_legs": null}
+{"id": "WF06-T2", "mechanism": "add_hard_stop_risk_cap", "line": "trading", "direction": "证实加仓按硬止损限制全仓亏损", "status": "parked", "source": "studies/martin_luk/workflow/rounds/WF06/PLAN_CN.md", "requires_user_approval": true, "estimated_legs": null}
