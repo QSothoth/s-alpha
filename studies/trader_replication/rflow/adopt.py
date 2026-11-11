@@ -51,8 +51,9 @@ def adopt(trader):
                 'WF06': {'id': 'WF06', 'kind': 'strategy', 'step': 'ABORTED',
                          'reason': 'refactor; historical plan retained in workflow/rounds/WF06'}},
             'active_round': None, 'history': [],
-            'required_decisions': ['fidelity thresholds', 'return gap threshold',
-                                   'long/short behaviour', 'forward shadow recording'],
+            'required_decisions': [{'item': item, 'blocking': False} for item in
+                                   ('fidelity thresholds', 'return gap threshold',
+                                    'long/short behaviour', 'forward shadow recording')],
             'g1': {'v1': 'pending', 'v2': 'pending'}}
     if machine.pending_merge(machine.transition(machine.initial(), {'type': 'adopted', 'data': data})) != state['pending_merge']:
         raise ValueError('derived pending_merge differs from historical state')

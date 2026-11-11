@@ -4,6 +4,8 @@
 
 轮次命令依次为 `open --line <线> [--scope <范围>] [--kind strategy|patch|bootstrap]`、`plan --file <plan.json> [--why <WHY_CN.md>]`、`review --pass` 或 `review --reject <原因>`、`prereg`、`run`、`verify`、`record`。需要停下时用 `abort --reason <原因>`；无进行中轮次时可用 `checkpoint` 生成检查点报告。`open` 默认范围 `common`；联动轮用 `--line joint`，范围可传按线的 JSON 对象。
 
+检查点将待决事项标为阻断或不阻断；只有阻断事项会挡住 `resume`。现有四项待决事项均不阻断，旧事件中的同名事项也按此分类。由用户运行 `flow approve '<事项>' --by user` 记录批准，或 `flow decision '<事项>' --value '<决定>' --by user` 记录其他决定；两者都要求明确声明 `by=user`，决策记录本身不等于批准。其他交易员可加 `--trader <交易员>`。保真接受只有在用户批准 `fidelity thresholds` 且档案中两项阈值与批准时一致时才可用；通常接受不受影响。`--by` 是调用者的声明，不是身份认证。
+
 任务书填写线、范围、轮次类型、机制、原话、档案项、比较版本、可达上限、候选和 `needs_code`。`WHY_CN.md` 写理由和重试差别。当前 `run` 还要求任务书显式指定已审查的 `worker` Python 文件，以及 `selection_rule: "max_primary_then_first"`。评测代码实现 `evaluate(plan, candidate, phase, cfg)`，返回候选凭据；`phase` 分别为 `selection` 和 `holdout`。新增代码需要登记 `code_paths` 和 `timing_tests`；预登记前会实际运行测试。任务书、理由及代码的摘要在预登记后受检查。
 
 运行逐个候选启动独立的冻结数据进程，限制内存、CPU 和线程，运行前检查可用磁盘及内存；满足条件的选择年候选最多触发一次留出。联动轮会从每个候选逐项去掉一个配置值，生成只在选择年计算的消融对照；评测代码通过同一 `plan.candidates` 读取这些生成项，它们不参与候选选择。当前固定配置对应的比较记录由冻结缓存构造，脚本调用既有 `pipeline.accept` 复算判定。未经用户确认，保真方式不会被用来接受版本。版本级别是展示读数，不参与接受判定。

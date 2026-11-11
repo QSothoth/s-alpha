@@ -256,7 +256,8 @@ def verify(directory):
             raise ValueError('candidate result differs from the worker output')
         if comparison is not None and item.get('reference') != comparison:
             raise ValueError('candidate comparison differs from the frozen reference')
-    recalculated = runner.choose(plan, json.loads(json.dumps(result['candidates'])), cfg)
+    recalculated = runner.choose(plan, json.loads(json.dumps(result['candidates'])), cfg,
+                                 machine.fidelity_approved(state_now, cfg))
     if recalculated != selected:
         raise ValueError('selected candidate differs from the preregistered selection rule')
     if selected is not None:
@@ -268,7 +269,7 @@ def verify(directory):
         accepted = decision['status'] in ('accepted', 'frozen')
         if accepted and not runner.g1_passed(item.get('g1', {})):
             raise ValueError('accepted candidate has not passed G1')
-        if decision.get('mode') == 'fidelity':
+        if decision.get('mode') == 'fidelity' and not machine.fidelity_approved(state_now, cfg):
             raise ValueError('fidelity acceptance requires explicit user approval')
         if accepted and not item.get('components'):
             raise ValueError('accepted candidate lacks frozen components')
@@ -304,7 +305,7 @@ def record(directory):
                     pipeline.accept(line, item['record'], item['reference'], cfg))
         if decision != item['decision']:
             raise ValueError('decision changed after verification')
-        if decision.get('mode') == 'fidelity':
+        if decision.get('mode') == 'fidelity' and not machine.fidelity_approved(state_now, cfg):
             raise ValueError('fidelity acceptance requires explicit user approval')
         if decision['status'] in ('accepted', 'frozen') and not runner.g1_passed(item.get('g1', {})):
             raise ValueError('accepted candidate has not passed G1')
@@ -382,10 +383,11 @@ def checkpoint(directory):
                for row in current.get('run_history', [])]
     latest = dict(history[-1], rounds_in_run=len(history)) if history else {'rounds_in_run': 0}
     outcome = pipeline.checkpoint(history, latest, cfg)
-    pending = current.get('required_decisions', [])
+    pending = machine.pending_decisions(current)
     report = ['# 检查点', '', f"当前版本：{current['current_version']}。", '',
               f"停止条件：{json.dumps(outcome['reasons'], ensure_ascii=False)}。",
-              f"待用户决定：{'、'.join(pending) if pending else '无'}。", '', '## 结论', '']
+              '待用户决定：' + ('、'.join(row['item'] + ('（阻断）' if row['blocking'] else '（不阻断）')
+                                      for row in pending) if pending else '无') + '。', '', '## 结论', '']
     (directory/'CHECKPOINT_CN.md').write_text('\n'.join(report), encoding='utf-8')
     if outcome['stop'] and current['lifecycle'] not in ('CHECKPOINT', 'SUCCESS'):
         events.append(directory, [{'type': 'checkpoint', 'data': {'reasons': outcome['reasons']}}])

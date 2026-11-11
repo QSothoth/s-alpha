@@ -48,7 +48,9 @@ def status(trader):
         f"{v} {labels.get(row.get('status') if isinstance(row, dict) else row, '未知')}" for v, row in g1.items()))
     decisions = {'fidelity thresholds': '保真阈值', 'return gap threshold': '账户差距阈值',
                  'long/short behaviour': '多空比例', 'forward shadow recording': '前向影子记录'}
-    print('待用户决定：' + '；'.join(decisions.get(x, x) for x in state.get('required_decisions', [])))
+    pending = machine.pending_decisions(state)
+    print('待用户决定：' + ('；'.join(decisions.get(row['item'], row['item']) +
+          ('（阻断）' if row['blocking'] else '（不阻断）') for row in pending) if pending else '无'))
     if g1 and all(isinstance(row, dict) and row.get('status') == 'passed' for row in g1.values()):
         print('下一步：运行 next 查看当前步骤。')
     else:
@@ -60,7 +62,7 @@ def main():
     parser = argparse.ArgumentParser(description='交易员复刻流程')
     parser.add_argument('command', choices=('status', 'next', 'adopt', 'brief', 'ledger', 'profile',
                                            'open', 'plan', 'review', 'prereg', 'run', 'verify',
-                                           'record', 'checkpoint', 'abort', 'resume'))
+                                           'record', 'checkpoint', 'abort', 'resume', 'approve', 'decision'))
     parser.add_argument('trader', nargs='?', default='martin_luk')
     parser.add_argument('--line', choices=('regime', 'selection', 'trading', 'conversion', 'merge', 'joint'))
     parser.add_argument('--mechanism', default=None)
@@ -72,9 +74,25 @@ def main():
     review_group.add_argument('--pass', dest='passed', action='store_true')
     review_group.add_argument('--reject')
     parser.add_argument('--reason')
+    parser.add_argument('--by')
+    parser.add_argument('--value')
+    parser.add_argument('--trader', dest='decision_trader', default='martin_luk')
     args = parser.parse_args()
     try:
-        if args.command == 'adopt':
+        if args.command in ('approve', 'decision'):
+            item = args.trader
+            if item == 'martin_luk' or not args.by:
+                raise ValueError('specify an item and --by user')
+            _, directory = adopt.trader_paths(args.decision_trader)
+            payload = {'item': item, 'by': args.by}
+            if args.command == 'decision':
+                payload['value'] = args.value
+            elif item == 'fidelity thresholds':
+                payload['values'] = machine.fidelity_values(profile.load(directory))
+            events.append(directory, [{'type': 'approved' if args.command == 'approve' else 'decision_recorded',
+                                       'data': payload}])
+            print('用户决定已记录。')
+        elif args.command == 'adopt':
             state = adopt.adopt(args.trader)
             print(f"已迁移 {args.trader}：{len(state['history'])} 条历史，总版本 {state['current_version']}")
         elif args.command == 'status':
@@ -97,7 +115,7 @@ def main():
             else:
                 print(f"{args.trader}：{state['current_version']}，无进行中轮次。")
                 if state['lifecycle'] == 'CHECKPOINT':
-                    print('当前处于检查点；查看 checkpoint，待决事项解决后再 resume。')
+                    print('当前处于检查点；查看 checkpoint，解决阻断事项后可 resume。')
                 else:
                     print('运行 brief 和 profile 后，用 open --line <线> 开轮。')
                 for path in brief.design_sources():

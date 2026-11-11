@@ -6,7 +6,8 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from studies.trader_replication.rflow import brief, events, g1_martin, machine, profile, versions
+from studies.trader_replication.rflow import __main__ as cli
+from studies.trader_replication.rflow import brief, events, g1_martin, machine, profile, runner, versions
 
 
 class StateMachineTests(unittest.TestCase):
@@ -71,6 +72,76 @@ class StateMachineTests(unittest.TestCase):
         self.assertEqual(state['lifecycle'], 'APPROVED')
         state = machine.transition(state, {'type': 'bootstrap_completed'})
         self.assertEqual(state['lifecycle'], 'READY')
+
+    def test_only_blocking_decisions_prevent_resume(self):
+        self.state['required_decisions'] = ['fidelity thresholds', 'return gap threshold',
+                                            'long/short behaviour', 'forward shadow recording',
+                                            {'item': 'data scope', 'blocking': True}]
+        self.apply('checkpoint')
+        with self.assertRaisesRegex(ValueError, 'blocking'):
+            self.apply('resumed')
+        with self.assertRaisesRegex(ValueError, 'only the user'):
+            self.apply('decision_recorded', item='data scope', value='no change', by='leader')
+        self.apply('decision_recorded', item='data scope', value='no change', by='user')
+        self.apply('resumed')
+        self.assertEqual(self.state['lifecycle'], 'ITERATING')
+        self.assertEqual(len(machine.pending_decisions(self.state)), 4)
+        self.assertTrue(all(not row['blocking'] for row in machine.pending_decisions(self.state)))
+        self.assertEqual(self.state['decisions']['data scope']['by'], 'user')
+
+    def test_fidelity_needs_user_approval_of_current_values(self):
+        cfg = {'accept': {'merge': {'fidelity_min_log_gap_gain': .1,
+                                    'fidelity_max_year_gap_loss': .1}}, 'selection_years': ['2024']}
+        self.state['required_decisions'] = ['fidelity thresholds']
+        plan = {'line': 'joint', 'selection_rule': 'max_primary_then_first'}
+        candidates = {'J': {'record': {'annual': {'2024': {'peak_held': 4}}}, 'reference': {}, 'g1': {}}}
+        decision = {'status': 'accepted', 'mode': 'fidelity'}
+        with patch('studies.trader_replication.pipeline.accept', return_value=decision), \
+             patch.object(runner, 'g1_passed', return_value=True):
+            self.assertIsNone(runner.choose(plan, candidates, cfg, machine.fidelity_approved(self.state, cfg)))
+            with self.assertRaisesRegex(ValueError, 'only the user'):
+                self.apply('approved', item='fidelity thresholds', by='leader', values=machine.fidelity_values(cfg))
+            self.apply('approved', item='fidelity thresholds', by='user', values=machine.fidelity_values(cfg))
+            self.assertEqual(runner.choose(plan, candidates, cfg, machine.fidelity_approved(self.state, cfg)), 'J')
+            cfg['accept']['merge']['fidelity_min_log_gap_gain'] = .2
+            self.assertIsNone(runner.choose(plan, candidates, cfg, machine.fidelity_approved(self.state, cfg)))
+            self.apply('approved', item='fidelity thresholds', by='user', values=machine.fidelity_values(cfg))
+            self.assertEqual(runner.choose(plan, candidates, cfg, machine.fidelity_approved(self.state, cfg)), 'J')
+
+    def test_decision_cli_requires_user_and_persists_event(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': {
+                'lifecycle': 'CHECKPOINT', 'required_decisions': [{'item': 'data scope', 'blocking': True}]}}])
+            with patch.object(cli.adopt, 'trader_paths', return_value=(folder, folder)), \
+                 patch('sys.argv', ['flow', 'decision', 'data scope', '--value', 'no change', '--by', 'leader']), \
+                 redirect_stdout(StringIO()):
+                with self.assertRaises(SystemExit):
+                    cli.main()
+            self.assertEqual(len(events.read(folder/'events.jsonl')), 1)
+            with patch.object(cli.adopt, 'trader_paths', return_value=(folder, folder)), \
+                 patch('sys.argv', ['flow', 'decision', 'data scope', '--value', 'no change', '--by', 'user']), \
+                 redirect_stdout(StringIO()):
+                cli.main()
+            journal = events.read(folder/'events.jsonl')
+            self.assertEqual(journal[-1]['data'], {'item': 'data scope', 'value': 'no change', 'by': 'user'})
+            self.assertFalse(machine.pending_decisions(machine.replay(journal)))
+
+    def test_approval_cli_records_current_thresholds(self):
+        cfg = {'accept': {'merge': {'fidelity_min_log_gap_gain': .1,
+                                    'fidelity_max_year_gap_loss': .1}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': {
+                'lifecycle': 'CHECKPOINT', 'required_decisions': ['fidelity thresholds']}}])
+            with patch.object(cli.adopt, 'trader_paths', return_value=(folder, folder)), \
+                 patch.object(cli.profile, 'load', return_value=cfg), \
+                 patch('sys.argv', ['flow', 'approve', 'fidelity thresholds', '--by', 'user']), \
+                 redirect_stdout(StringIO()):
+                cli.main()
+            journal = events.read(folder/'events.jsonl')
+            self.assertEqual(journal[-1]['data']['by'], 'user')
+            self.assertTrue(machine.fidelity_approved(machine.replay(journal), cfg))
 
     def test_upstream_cut_compares_factor_evidence_and_picks(self):
         with tempfile.TemporaryDirectory() as tmp:

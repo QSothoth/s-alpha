@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 
-from . import events, planlint, profile, rounds
+from . import events, machine, planlint, profile, rounds
 from .adopt import ROOT
 
 
@@ -50,7 +50,7 @@ def g1_passed(g1):
         return False
 
 
-def choose(plan, candidates, cfg):
+def choose(plan, candidates, cfg, allow_fidelity=False):
     from studies.trader_replication import pipeline
 
     if plan.get('selection_rule') != 'max_primary_then_first':
@@ -61,7 +61,8 @@ def choose(plan, candidates, cfg):
         decision = (pipeline.freeze_switch(item['stability'], item['split'], cfg) if line == 'regime' else
                     pipeline.accept(line, item['record'], item['reference'], cfg))
         item['decision'] = decision
-        accepted = decision['status'] in ('accepted', 'frozen') and decision.get('mode') != 'fidelity'
+        accepted = (decision['status'] in ('accepted', 'frozen') and
+                    (decision.get('mode') != 'fidelity' or allow_fidelity))
         if accepted and g1_passed(item.get('g1', {})):
             if line == 'regime':
                 score = item['stability']['minimum']
@@ -146,7 +147,7 @@ def run(directory):
             for item in candidates.values():
                 if item.get('reference') != comparison:
                     raise ValueError('evaluator comparison differs from the frozen reference')
-        selected = choose(plan, candidates, cfg)
+        selected = choose(plan, candidates, cfg, machine.fidelity_approved(state_now, cfg))
         holdout = None
         if selected is not None and current['kind'] == 'strategy':
             events.append(directory, [{'type': 'holdout_used', 'data': {'round': current['id']}}])

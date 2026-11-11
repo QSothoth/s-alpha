@@ -12,6 +12,10 @@ ROUND_STEPS = {
     'recorded': ('VERIFIED', 'RECORDED'),
 }
 
+NONBLOCKING_DECISIONS = frozenset(('fidelity thresholds', 'return gap threshold',
+                                   'long/short behaviour', 'forward shadow recording'))
+FIDELITY_FIELDS = ('fidelity_min_log_gap_gain', 'fidelity_max_year_gap_loss')
+
 
 def initial():
     return {'lifecycle': 'NEW', 'rounds': {}, 'active_round': None,
@@ -25,6 +29,25 @@ def pending_merge(state):
         return False
     return any(state['components'].get(line, {}).get('version') != version
                for line, version in current['components'].items())
+
+
+def pending_decisions(state):
+    """Normalize legacy names; unknown legacy decisions remain blocking."""
+    return [dict(item=row, blocking=row not in NONBLOCKING_DECISIONS) if isinstance(row, str) else row
+            for row in state.get('required_decisions', [])]
+
+
+def fidelity_values(cfg):
+    rules = cfg['accept']['merge']
+    return {key: rules[key] for key in FIDELITY_FIELDS}
+
+
+def fidelity_approved(state, cfg):
+    approval = state.get('approvals', {}).get('fidelity thresholds', {})
+    try:
+        return approval.get('by') == 'user' and approval.get('values') == fidelity_values(cfg)
+    except KeyError:
+        return False
 
 
 def transition(state, event):
@@ -42,15 +65,28 @@ def transition(state, event):
         if state['lifecycle'] != 'NEW':
             raise ValueError('trader already initialized')
         state['lifecycle'] = 'DRAFTED'
-    elif kind == 'approved':
+    elif kind in ('approved', 'decision_recorded'):
         if payload.get('by') != 'user':
-            raise ValueError('only the user can approve profile, data, or rules')
+            raise ValueError('only the user can approve or record a user decision')
         item = payload.get('item')
-        if state['lifecycle'] == 'NEW' or item not in ('profile', 'datasets', 'rules', 'thresholds'):
-            raise ValueError('invalid approval')
+        pending = pending_decisions(state)
+        names = {row['item'] for row in pending}
+        if state['lifecycle'] == 'NEW' or (item not in names and
+                (kind != 'approved' or item not in NONBLOCKING_DECISIONS |
+                 {'profile', 'datasets', 'rules', 'thresholds'})):
+            raise ValueError('invalid approval or pending decision')
         if state['active_round'] and state['rounds'][state['active_round']]['step'] == 'RUNNING':
             raise ValueError('cannot approve changes during a run')
-        state['approvals'][item] = deepcopy(payload)
+        if kind == 'decision_recorded':
+            if not isinstance(payload.get('value'), str) or not payload['value'].strip():
+                raise ValueError('decision requires a value')
+            state.setdefault('decisions', {})[item] = deepcopy(payload)
+        else:
+            if item == 'fidelity thresholds' and (not isinstance(payload.get('values'), dict) or
+                    set(payload['values']) != set(FIDELITY_FIELDS)):
+                raise ValueError('fidelity approval requires both current threshold values')
+            state['approvals'][item] = deepcopy(payload)
+        state['required_decisions'] = [row for row in pending if row['item'] != item]
         if state['lifecycle'] == 'DRAFTED' and all(k in state['approvals'] for k in ('profile', 'datasets')):
             state['lifecycle'] = 'APPROVED'
     elif kind == 'bootstrap_completed':
@@ -140,8 +176,8 @@ def transition(state, event):
         state['lifecycle'] = 'CHECKPOINT'
         state['checkpoint'] = deepcopy(payload)
     elif kind == 'resumed':
-        if state['lifecycle'] != 'CHECKPOINT' or state.get('required_decisions'):
-            raise ValueError('checkpoint has unresolved user decisions')
+        if state['lifecycle'] != 'CHECKPOINT' or any(row['blocking'] for row in pending_decisions(state)):
+            raise ValueError('checkpoint has unresolved blocking user decisions')
         state['lifecycle'] = 'ITERATING'
         state['run_history'] = []
     elif kind == 'success':
