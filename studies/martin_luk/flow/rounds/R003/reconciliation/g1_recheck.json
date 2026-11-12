@@ -1,0 +1,24 @@
+{
+  "candidates": {
+    "S1": {
+      "passed": true,
+      "selection_matches_original": true,
+      "execution_matches_original": true,
+      "g1_sha256": "839a5be842d859b86054292d9c11da231633f286488232ea0623fa30b3af4ce9",
+      "cuts": [
+        "2024-09-30",
+        "2025-09-30"
+      ]
+    },
+    "S2": {
+      "passed": true,
+      "selection_matches_original": true,
+      "execution_matches_original": true,
+      "g1_sha256": "013887c12fe1d9803117339227a175f3e9dbb34182b5ed8f1c846680f08645b5",
+      "cuts": [
+        "2024-09-30",
+        "2025-09-30"
+      ]
+    }
+  }
+}
