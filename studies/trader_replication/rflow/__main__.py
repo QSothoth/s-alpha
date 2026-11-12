@@ -71,7 +71,8 @@ def main():
     parser = argparse.ArgumentParser(description='交易员复刻流程')
     parser.add_argument('command', choices=('status', 'next', 'adopt', 'brief', 'ledger', 'profile',
                                            'open', 'plan', 'review', 'prereg', 'run', 'verify',
-                                           'record', 'repair-cache', 'checkpoint', 'abort', 'resume', 'approve', 'decision'))
+                                           'record', 'repair-cache', 'checkpoint', 'abort', 'resume', 'approve', 'decision',
+                                           'clean', 'auto'))
     parser.add_argument('trader', nargs='?', default='martin_luk')
     parser.add_argument('--line', choices=('regime', 'selection', 'trading', 'conversion', 'merge', 'joint'))
     parser.add_argument('--mechanism', default=None)
@@ -79,6 +80,8 @@ def main():
     parser.add_argument('--kind', choices=('strategy', 'patch', 'bootstrap'), default='strategy')
     parser.add_argument('--file')
     parser.add_argument('--why')
+    parser.add_argument('--resume-why')
+    parser.add_argument('--apply', action='store_true')
     review_group = parser.add_mutually_exclusive_group()
     review_group.add_argument('--pass', dest='passed', action='store_true')
     review_group.add_argument('--reject')
@@ -121,7 +124,10 @@ def main():
         elif args.command == 'profile':
             _, directory = adopt.trader_paths(args.trader)
             try:
-                context.validate_profile(directory, profile.load(directory), rounds.state(directory))
+                settings = profile.load(directory)
+                context.validate_profile(directory, settings, rounds.state(directory))
+                if not settings['stage'].get('identity'):
+                    raise ValueError('context profile has no data and code identity')
             except ValueError:
                 if rounds.state(directory)['active_round']:
                     raise ValueError('cannot regenerate a context profile during a round')
@@ -150,7 +156,15 @@ def main():
         else:
             _, default_directory = adopt.trader_paths(args.trader)
             directory = Path(args.directory).resolve() if args.directory else default_directory
-            if args.command == 'open':
+            if args.command == 'clean':
+                from . import clean
+                clean.run(directory, args.apply)
+            elif args.command == 'auto':
+                from . import auto
+                if not args.file or not args.why:
+                    raise ValueError('auto requires --file and --why')
+                auto.run(directory, args.file, args.why, args.resume_why)
+            elif args.command == 'open':
                 if not args.line:
                     raise ValueError('open requires --line')
                 scope = json.loads(args.scope) if args.scope.startswith('{') else args.scope

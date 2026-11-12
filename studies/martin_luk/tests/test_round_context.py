@@ -35,13 +35,16 @@ class RoundContextTests(unittest.TestCase):
             (root/'rounds/R004').mkdir(parents=True)
             (root/'rounds/R004/diagnostic-evidence.json').write_text(json.dumps(diagnosis))
             (root/'stage-profile-selection.json').write_text(json.dumps(summary))
+            (root/'profile.json').write_text(json.dumps({'stage': {'distribution': {
+                'summary': 'stage-profile-selection.json'}}}))
             plan = {'compare': 'v4', 'candidates': {'E1': {}, 'D1': {}}}
             (folder/'plan.json').write_text(json.dumps(plan))
             (folder/'result.json').write_text(json.dumps({'selected': None, 'g1': {}, 'ablations': {},
                                                         'candidates': {'E1': candidate, 'D1': candidate}}))
             for name in plan['candidates']:
                 (folder/f'context-{name}.json').write_text(json.dumps(summary))
-            with patch.object(round_context, 'FLOW', root):
+            with patch.object(round_context, 'FLOW', root), \
+                 patch.object(round_context, 'baseline_summary', return_value=summary):
                 round_context.main('R005')
             context.validate_report(folder/'REPORT_CN.md', plan)
             text = (folder/'REPORT_CN.md').read_text(encoding='utf-8')

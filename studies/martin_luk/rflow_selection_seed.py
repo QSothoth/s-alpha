@@ -25,7 +25,8 @@ def run(directory, work):
     cfg = profile.load(directory, selection_only=True)
     job = profile.read(work/'selection-job.json')
     source = Path(job['source']).resolve()
-    if not source.is_relative_to(directory/'rounds') or set(job['sha256']) != set(NAMES):
+    if (not (source.is_relative_to(directory/'rounds') or source.is_relative_to(directory/'cache/inputs'))
+            or set(job['sha256']) != set(NAMES)):
         raise ValueError('selection seed is outside the recorded rounds or has missing files')
     support = directory/'selection_support'
     manifest = profile.read(support/'manifest.json')

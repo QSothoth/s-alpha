@@ -24,6 +24,53 @@ def build_context_profile(directory):
     stage_refresh.build(directory, rounds.state(directory))
 
 
+def context_identity(directory, state):
+    from studies.martin_luk import stage_refresh
+
+    return stage_refresh.identity(directory, state)
+
+
+def round_report(directory, rid):
+    from studies.martin_luk import round_context, stage_profile
+    from studies.trader_replication.rflow import profile
+
+    directory = Path(directory).resolve()
+    folder = directory/'rounds'/rid
+    plan = profile.read(folder/'plan.json')
+    env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
+               PYTHONDONTWRITEBYTECODE='1')
+    for candidate in plan['candidates']:
+        account = folder/'work'/f'selection-account-{candidate}.json'
+        output = folder/f'context-{candidate}.json'
+        if not account.is_file() or output.exists():
+            raise ValueError('missing candidate account or context output already exists: '+candidate)
+        inputs = [stage_profile.indicator_identity(directory), D.sha(account), D.sha(stage_profile.LEDGER),
+                  D.sha(directory/'rounds/R003/work/selection-account-S1.json'),
+                  D.sha(directory/'rounds/R004/diagnostic-evidence.json'),
+                  D.sha(directory/'behaviour/2024.json')]
+        key = hashlib.sha256(json.dumps(inputs).encode()).hexdigest()
+        cache = directory/'cache/context_summary'/f'{key}.json'
+        pin = cache.with_suffix('.sha256')
+        if cache.exists() or pin.exists():
+            if not cache.is_file() or not pin.is_file() or D.sha(cache) != pin.read_text().strip():
+                raise ValueError('context summary cache is incomplete or changed: '+str(cache))
+            shutil.copyfile(cache, output)
+        else:
+            subprocess.run(['free', '-m'], check=True)
+            subprocess.run(['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=850M', '-q',
+                            sys.executable, '-m', 'studies.martin_luk.stage_profile', '--flow', str(directory),
+                            '--account', str(account), '--output', str(output)], cwd=D.ROOT, env=env, check=True)
+            summary = profile.read(output)
+            if summary['sources']['account_sha256'] != D.sha(account):
+                raise ValueError('candidate context does not match the account')
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            with cache.open('xb') as stream:
+                stream.write(output.read_bytes())
+            with pin.open('x', encoding='utf-8') as stream:
+                stream.write(D.sha(cache)+'\n')
+    round_context.main(rid, directory)
+
+
 def fingerprint_paths(cfg):
     return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py',
                                      'rflow_evaluator.py', 'rflow_daily.py', 'rflow_g1.py', 'rflow_g1_support.py', 'rflow_shorts.py', 'rflow_selection_seed.py',
@@ -127,7 +174,7 @@ def save_cache(directory, state, cfg, line, component, details):
 
 def selection_seed(state, cfg, directory):
     """Find a recorded, physically truncated input with the same frozen upstream."""
-    from studies.trader_replication.rflow import events, machine
+    from studies.trader_replication.rflow import events, machine, rounds
 
     journal = events.read(Path(directory)/'events.jsonl')
     current = state['components']
@@ -159,7 +206,7 @@ def selection_seed(state, cfg, directory):
                 not any(old_caches.values()) or
                 any(old_bases[line] != bases[line] for line in ('trading', 'merge'))):
             continue
-        source = Path(directory)/'rounds'/rid/'inputs'
+        source = rounds.input_path(directory, recorded)
         pins = recorded.get('input_sha256', {})
         names = ['selection-inputs.json'] + [f'selection-panel/{name}.npy' for name in
                  ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'raw_close', 'turnover')] + [
@@ -204,14 +251,48 @@ def benchmark_ohlcv(cfg, calendar):
                                 ('v', 'volume'), ('t', 'turnover'))}
 
 
-def prepare_selection(state, cfg, work):
-    directory = Path(work).resolve().parents[2]
+def selection_job(state, cfg, directory):
     job = selection_seed(state, cfg, directory)
     seed = Path(job['source'])/'selection-inputs.json'
     if D.sha(seed) != job['sha256']['selection-inputs.json']:
         raise ValueError('selection seed changed before benchmark slicing')
     calendar = D.read(seed)['calendar']
     job['qqq_ohlcv'] = benchmark_ohlcv(cfg, calendar)
+    return job
+
+
+def selection_cache(state, cfg, directory):
+    """Reuse identical pinned inputs; the manifest also checks every cached byte."""
+    from studies.trader_replication.rflow import profile, rounds
+
+    directory = Path(directory).resolve()
+    job = selection_job(state, cfg, directory)
+    snapshot = D.read(Path(job['source'])/'selection-inputs.json')
+    for key in ('panel', 'bench_panel', 'daily_support'):
+        snapshot.pop(key, None)
+    identity_job = {key: value for key, value in job.items() if key not in ('source', 'round', 'sha256')}
+    identity_job['sha256'] = {key: value for key, value in job['sha256'].items() if key != 'selection-inputs.json'}
+    identity = {'snapshot': snapshot, 'job': identity_job, 'data': data_identity(cfg),
+                'support': D.sha(directory/'selection_support/manifest.json'),
+                'preparation': {name: D.sha(D.HOME/name) for name in ('rflow_adapter.py', 'rflow_selection_seed.py')},
+                'selection_profile': D.sha(D.HOME/'reports/ie47_profile.json')}
+    encoded = json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+    key = hashlib.sha256(encoded).hexdigest()
+    path = directory/'cache'/'inputs'/key
+    manifest = path.parent/(key+'.json')
+    if path.exists() or manifest.exists():
+        if not path.is_dir() or not manifest.is_file() or rounds.input_fingerprints(path) != profile.read(manifest):
+            raise ValueError('input cache is incomplete or changed: '+str(path))
+        return path
+    path.mkdir(parents=True)
+    prepare_selection(state, cfg, path, job=job)
+    profile.write(manifest, rounds.input_fingerprints(path), compact=True)
+    return path
+
+
+def prepare_selection(state, cfg, work, *, job=None):
+    directory = Path(work).resolve().parents[2]
+    job = job or selection_job(state, cfg, directory)
     path = work/'selection-job.json'
     generated = [path, work/'selection-panel', work/'selection-bench', work/'daily', work/'selection-inputs.json',
                  work/'selection-isolation.json']

@@ -51,6 +51,11 @@ def validate_profile(directory, cfg, state=None):
         raise ValueError('context profile mapping needs a basis')
     if state is not None and section.get('reference') != reference(state):
         raise ValueError('context profile does not describe the current version and components; run rflow profile')
+    if state is not None and section.get('identity') is not None:
+        from . import profile
+        adapter = profile.adapter(directory)
+        if not hasattr(adapter, 'context_identity') or section['identity'] != adapter.context_identity(directory, state):
+            raise ValueError('context profile data or code changed; run rflow profile')
     validate_factors(section.get('factors'))
     name, expected = section.get('report'), section.get('sha256')
     if not isinstance(name, str) or not isinstance(expected, str):

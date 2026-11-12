@@ -29,7 +29,11 @@ class StageRefreshTests(unittest.TestCase):
                 annual[year] = {'trades': trades, 'return': math.prod(1+x for x in months)-1}
             old_report = folder/'STAGE_PROFILE_CN.md'
             old_report.write_text('历史画像', encoding='utf-8')
-            (folder/'profile.json').write_text(json.dumps({'regime': {'words': [
+            (folder/'datasets.lock.json').write_text('{}', encoding='utf-8')
+            (folder/'rounds/R004').mkdir(parents=True)
+            (folder/'rounds/R004/diagnostic-evidence.json').write_text('{}', encoding='utf-8')
+            (folder/'profile.json').write_text(json.dumps({'flow_adapter': 'studies.martin_luk.rflow_adapter',
+                'regime': {'words': [
                 {'text': '原话', 'source': '出处'}]}}), encoding='utf-8')
             components = {'regime': 'market', 'trading': 'R099_A', 'merge': 'R099_A'}
             state = {'current_version': 'v5', 'components': {k: {'version': v} for k, v in components.items()},

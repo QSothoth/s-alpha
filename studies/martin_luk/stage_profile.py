@@ -1,5 +1,5 @@
 """Build Martin's selection-period context profile from frozen daily bars."""
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 import argparse
 import csv
 from datetime import date
@@ -43,6 +43,7 @@ def install_market_guard(account_path=ACCOUNT):
     allowed_evaluation = {path.resolve() for path in (LEDGER, ACCOUNT, account_path, DIAGNOSIS, FLOW/'datasets.lock.json')}
     allowed_evaluation |= {(FLOW/'behaviour'/f'{y}.json').resolve() for y in ('2024', '2025')}
     data_root, studies_root = DATA.resolve(), (ROOT/'studies').resolve()
+    indicator_cache = (FLOW/'cache/context_indicators').resolve()
 
     def guard(event, args):
         if event != 'open' or isinstance(args[0], int):
@@ -55,7 +56,7 @@ def install_market_guard(account_path=ACCOUNT):
         if path.is_relative_to(data_root) and path not in allowed_data:
             raise PermissionError('context profile may read approved daily market files only')
         if (path.is_relative_to(studies_root) and path.suffix in ('.csv', '.json', '.jsonl', '.npy', '.npz', '.gz')
-                and path not in allowed_evaluation):
+                and path not in allowed_evaluation and not path.is_relative_to(indicator_cache)):
             raise PermissionError('context profile may read registered evaluation inputs only')
     sys.addaudithook(guard)
 
@@ -182,6 +183,35 @@ def equity_months(curve):
     return result
 
 
+def indicator_identity(flow):
+    paths = (Path(flow)/'datasets.lock.json', Path(__file__), Path(stage.__file__),
+             ROOT/'studies/trader_replication/standard_indicators.py',
+             *(ROOT/'studies/trader_data'/name for name in ('__init__.py', 'dataset.py', 'panel.py')))
+    value = {'data_and_code': [sha(path) for path in paths], 'names': NAMES,
+             'cutoff': '2025-12-31'}
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def cached_indicators(folder, identity, key, calculate):
+    folder = Path(folder)/identity
+    folder.mkdir(parents=True, exist_ok=True)
+    filename = hashlib.sha256(str(key).encode()).hexdigest()
+    path, pin = folder/(filename+'.npz'), folder/(filename+'.json')
+    if path.exists() or pin.exists():
+        if not path.is_file() or not pin.is_file() or json.loads(pin.read_text())['sha256'] != sha(path):
+            raise ValueError('indicator cache is incomplete or changed: '+str(path))
+        with np.load(path, allow_pickle=False) as data:
+            if set(data.files) != set(NAMES):
+                raise ValueError('indicator cache has unexpected columns: '+str(path))
+            return {name: data[name] for name in NAMES}
+    values = calculate()
+    with path.open('xb') as stream:
+        np.savez(stream, **values)
+    with pin.open('x', encoding='utf-8') as stream:
+        json.dump({'sha256': sha(path)}, stream)
+    return values
+
+
 def run(account_path=ACCOUNT):
     # Keep one process below the requested 900 MB even if a future input grows.
     cap = 850 * 1024 * 1024
@@ -235,7 +265,10 @@ def run(account_path=ACCOUNT):
             if t is not None:
                 previous[row['code']] = t
 
-    pool_cache, values_cache, object_cache, peer_cache, factors_cache, feedback_cache = {}, {}, {}, {}, {}, {}
+    pool_cache, object_cache, peer_cache, factors_cache, feedback_cache = {}, {}, {}, {}, {}
+    values_cache = OrderedDict()
+    indicator_cache = FLOW/'cache/context_indicators'
+    indicator_key = indicator_identity(FLOW)
     def stock_arrays(j):
         return {key: panel[field][:, j] for key, field in
                 (('o', 'open'), ('h', 'high'), ('l', 'low'), ('c', 'close'),
@@ -243,7 +276,13 @@ def run(account_path=ACCOUNT):
 
     def object_values(arrays, t, key, benchmark):
         if key not in values_cache:
-            values_cache[key] = stage.indicators(arrays, benchmark, names=NAMES)
+            label = codes[key] if isinstance(key, int) else key
+            values_cache[key] = cached_indicators(indicator_cache, indicator_key, label,
+                                                  lambda: stage.indicators(arrays, benchmark, names=NAMES))
+            if len(values_cache) > 128:
+                values_cache.popitem(last=False)
+        else:
+            values_cache.move_to_end(key)
         values = values_cache[key]
         return {name: finite(values[name][t]) for name in NAMES}
 
@@ -476,9 +515,13 @@ def run(account_path=ACCOUNT):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
+    parser.add_argument('--flow', type=Path, default=FLOW)
     parser.add_argument('--account', type=Path, default=ACCOUNT)
     parser.add_argument('--output', type=Path, default=FLOW/'stage-profile-selection.json')
     args = parser.parse_args()
+    FLOW = args.flow.resolve()
+    ACCOUNT = FLOW/'rounds/R003/work/selection-account-S1.json'
+    DIAGNOSIS = FLOW/'rounds/R004/diagnostic-evidence.json'
     path = args.output.resolve()
     if args.account.resolve() != ACCOUNT.resolve() and not path.is_relative_to(args.account.resolve().parent.parent):
         raise ValueError('candidate summary must stay in its round directory')

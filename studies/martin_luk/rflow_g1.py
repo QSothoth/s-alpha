@@ -5,7 +5,7 @@ from pathlib import Path
 
 from studies.martin_luk import rflow_adapter
 from studies.martin_luk.workflow import adapter as D
-from studies.trader_replication.rflow import g1_martin, profile, worker
+from studies.trader_replication.rflow import g1_martin, profile, rounds, worker
 
 
 def execution(directory, candidate, destination, cut):
@@ -15,7 +15,7 @@ def execution(directory, candidate, destination, cut):
     if plan.get('worker'):
         raise ValueError('independent G1 cannot verify a custom evaluator')
     selected = json.loads((destination/f'selection-{cut}.json').read_text())
-    prepared = json.loads((directory/'rounds'/manifest['round']/'inputs/selection-inputs.json').read_text())
+    prepared = json.loads((rounds.input_path(directory, {'id': manifest['round'], 'input_path': manifest.get('input_path')})/'selection-inputs.json').read_text())
     if manifest['selection_version'] != 'IE47' and not prepared.get('selection_gate'):
         raise ValueError('independent G1 does not support this frozen selection')
     change = plan['candidates'][candidate]

@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -52,6 +53,15 @@ class ContextTests(unittest.TestCase):
                        'reference': context.reference(current), 'report': report.name,
                        'sha256': hashlib.sha256(report.read_bytes()).hexdigest()}
             context.validate_profile(directory, {'stage': section}, current)
+            section['identity'] = {'data': 'one', 'code': 'one'}
+            with patch.object(profile, 'adapter', return_value=SimpleNamespace(
+                    context_identity=lambda *_: {'data': 'one', 'code': 'one'})):
+                context.validate_profile(directory, {'stage': section}, current)
+            with patch.object(profile, 'adapter', return_value=SimpleNamespace(
+                    context_identity=lambda *_: {'data': 'changed', 'code': 'one'})):
+                with self.assertRaisesRegex(ValueError, 'data or code changed'):
+                    context.validate_profile(directory, {'stage': section}, current)
+            section.pop('identity')
             changed = {'current_version': 'v4', 'components': {'trading': {'version': 'R006_T1'}}}
             with self.assertRaisesRegex(ValueError, 'current version and components'):
                 context.validate_profile(directory, {'stage': section}, changed)

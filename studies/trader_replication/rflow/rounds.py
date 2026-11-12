@@ -23,6 +23,17 @@ def input_fingerprints(directory):
     return {str(path.relative_to(directory)): digest(path) for path in sorted(directory.rglob('*')) if path.is_file()}
 
 
+def input_path(directory, current):
+    directory = Path(directory).resolve()
+    name = current.get('input_path')
+    if name is None:
+        return directory/'rounds'/current['id']/'inputs'
+    path = (directory/name).resolve()
+    if not path.is_relative_to(directory/'cache'/'inputs'):
+        raise ValueError('prepared input reference is outside the input cache')
+    return path
+
+
 def fingerprint(directory, cfg, root=ROOT):
     directory, root = Path(directory).resolve(), Path(root).resolve()
     manifest = profile.read(directory/'profile.json')
@@ -74,9 +85,13 @@ def guard(directory, current, cfg):
         if digest(ROOT/name) != expected:
             raise ValueError('preregistered evaluator code changed: '+name)
     if 'input_sha256' in current:
-        inputs = Path(directory)/'rounds'/current['id']/'inputs'
+        inputs = input_path(directory, current)
         if input_fingerprints(inputs) != current['input_sha256']:
             raise ValueError('prepared frozen inputs changed during the round')
+    if 'holdout_input_sha256' in current:
+        inputs = Path(directory)/'rounds'/current['id']/'holdout-inputs'
+        if input_fingerprints(inputs) != current['holdout_input_sha256']:
+            raise ValueError('prepared holdout inputs changed during the round')
 
 
 def plan_bytes(directory, current):
@@ -439,7 +454,7 @@ def repair_cache(directory, rid):
     for name, expected in {**current.get('code_sha256', {}), **plan.get('framework_sha256', {})}.items():
         if digest(ROOT/name) != expected:
             raise ValueError('preregistered evaluator code changed: '+name)
-    inputs = directory/'rounds'/rid/'inputs'
+    inputs = input_path(directory, current)
     if input_fingerprints(inputs) != current.get('input_sha256'):
         raise ValueError('prepared frozen inputs changed since the round')
     result_path = directory/'rounds'/rid/'result.json'
@@ -521,10 +536,15 @@ def checkpoint(directory, *, manual=False):
     return outcome
 
 
-def resume(directory):
+def resume(directory, reason=None):
     current = state(directory)
     if current['lifecycle'] != 'CHECKPOINT':
         raise ValueError('resume requires a checkpoint')
     recovered = current.get('checkpoint', {}).get('manual') is False and not checkpoint(directory)['stop']
     data = {'preserve_run_history': True, 'reason': 'automatic checkpoint no longer meets stopping conditions'} if recovered else {}
+    if reason is not None:
+        if not isinstance(reason, str) or not reason.strip() or len(reason.encode('utf-8')) > 4096:
+            raise ValueError('resume rationale must contain 1 to 4096 bytes')
+        data['reason'] = reason
+        data['reason_sha256'] = hashlib.sha256(reason.encode('utf-8')).hexdigest()
     return events.append(directory, [{'type': 'resumed', 'data': data}])

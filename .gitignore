@@ -63,6 +63,8 @@ studies/**/*_work/
 studies/**/*_logs/
 studies/**/*_attempt/
 studies/**/logs/
+studies/**/flow/cache/
+studies/**/flow/tmp/
 studies/**/*.partial.json
 studies/martin_luk/reports/e15_train.json
 studies/trader_replication/reports/gap_review/ie12_aborted_run1/

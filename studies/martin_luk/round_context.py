@@ -1,11 +1,43 @@
 """Render a round's required context comparisons from selection-only summaries."""
 import argparse
+from copy import deepcopy
+import hashlib
 import json
+import math
 from pathlib import Path
 
 from studies.trader_replication.rflow import context
 
 FLOW = Path(__file__).resolve().parent/'flow'
+
+
+def score_text(value, *, signed=False):
+    if not isinstance(value, (int, float)) or not math.isfinite(value):
+        return '缺失'
+    return f'{value:+.2f}' if signed else f'{value:.2f}'
+
+
+def baseline_summary(flow, path):
+    from studies.martin_luk import stage_profile, stage_refresh
+    from studies.trader_replication.rflow import rounds
+
+    _, account = stage_refresh.recorded_account(flow, rounds.state(flow))
+    data = path.read_bytes()
+    summary = json.loads(data)
+    account_hash = stage_refresh.digest(account)
+    if summary['sources']['account_sha256'] != account_hash:
+        raise ValueError('context baseline does not match the current account')
+    identity = hashlib.sha256((account_hash+stage_profile.indicator_identity(flow)+
+                               hashlib.sha256(data).hexdigest()).encode()).hexdigest()
+    cache = flow/'cache/context_baseline'/f'{identity}.json'
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    if cache.exists():
+        if cache.read_bytes() != data:
+            raise ValueError('context baseline cache changed: '+str(cache))
+    else:
+        with cache.open('xb') as stream:
+            stream.write(data)
+    return summary
 
 
 def value(row, name, scale=1):
@@ -52,44 +84,55 @@ def factor(summary, name):
     return '证据不足：新增因素尚无可核实画像'
 
 
-def main(round_id):
+def main(round_id, flow=None):
     if not round_id.startswith('R') or not round_id[1:].isdigit():
         raise ValueError('expected a numbered round')
-    folder=FLOW/'rounds'/round_id
+    flow = Path(flow) if flow is not None else FLOW
+    folder=flow/'rounds'/round_id
     plan=json.loads((folder/'plan.json').read_text(encoding='utf-8'))
     result=json.loads((folder/'result.json').read_text(encoding='utf-8'))
     candidates=list(plan['candidates'])
-    base=json.loads((FLOW/'stage-profile-selection.json').read_text(encoding='utf-8'))
+    settings=json.loads((flow/'profile.json').read_text(encoding='utf-8'))
+    base_path=flow/settings['stage']['distribution']['summary']
+    base=baseline_summary(flow, base_path)
+    if 'system' in base['sample']:
+        base=deepcopy(base)
+        for group in base['groups'].values():
+            group['v4'], group['v4_base'] = group.pop('system'), group.pop('system_base')
+        monthly=base['monthly']
+        monthly['v4'], monthly['v4_equity_return'] = monthly.pop('system'), monthly.pop('system_equity_return')
+        base['sample']['v4']=base['sample'].pop('system')
+    reference=plan['compare']
     summaries={name:json.loads((folder/f'context-{name}.json').read_text(encoding='utf-8')) for name in candidates}
     lines=[f'# {round_id}：选择期结果与情境对照','',
            '本人公开交易偏向赢单且不完整；下表只比较 2024–25 已知数据。'
            '每笔已知日交易各配一只同池同日股票，样本量和缺失随因素分列。'
            '数值括号是有效数 / 总数；本表不改变五项匹配度。','',
-           '| 版本 | 两年平均匹配度 | 相对 v4 | 2024 匹配度 | 2025 匹配度 | 独立 G1 |',
+           f'| 版本 | 两年平均匹配度 | 相对 {reference} | 2024 匹配度 | 2025 匹配度 | 独立 G1 |',
            '|---|---:|---:|---:|---:|---|']
     first=result['candidates'][candidates[0]]['decision']['reference']
-    lines.append(f"| v4 | {first['score']:.2f} | — | {first['annual']['2024']['score']:.2f} | "
-                 f"{first['annual']['2025']['score']:.2f} | 既有版本通过 |")
+    lines.append(f"| {reference} | {score_text(first['score'])} | — | {score_text(first['annual']['2024']['score'])} | "
+                 f"{score_text(first['annual']['2025']['score'])} | 既有版本通过 |")
     for name in candidates:
         decision=result['candidates'][name]['decision']; score=decision['candidate']; g1=result.get('g1',{}).get(name,{})
         qualified = (decision.get('gain') is not None and decision['gain'] >= decision['min_gain'] - 1e-12
                      and all(check['ok'] for check in decision['checks']))
         missing_g1 = ('未核验（诊断候选）' if name in plan.get('diagnostic_candidates', []) else
                       '未核验（未被选中）' if qualified else '未核验（未达转正门槛）')
-        lines.append(f"| {name} | {score['score']:.2f} | {decision['gain']:+.2f} | "
-                     f"{score['annual']['2024']['score']:.2f} | {score['annual']['2025']['score']:.2f} | "
+        lines.append(f"| {name} | {score_text(score['score'])} | {score_text(decision['gain'], signed=True)} | "
+                     f"{score_text(score['annual']['2024']['score'])} | {score_text(score['annual']['2025']['score'])} | "
                      f"{'通过' if g1.get('passed') else '未通过' if g1 else missing_g1} |")
-    lines += ['', '| 消融 | 去掉的组件 | 两年平均匹配度 | 相对 v4 |', '|---|---|---:|---:|']
+    lines += ['', f'| 消融 | 去掉的组件 | 两年平均匹配度 | 相对 {reference} |', '|---|---|---:|---:|']
     for name, row in result.get('ablations', {}).items():
         decision=row['decision']
         note = '（等同当前版本，未重跑）' if row.get('equivalent_to_reference') else ''
         lines.append(f"| {name} | {'.'.join(row['without'])}{note} | "
-                     f"{decision['candidate']['score']:.2f} | {decision['gain']:+.2f} |")
+                     f"{score_text(decision['candidate']['score'])} | {score_text(decision['gain'], signed=True)} |")
     diagnostics = plan.get('diagnostic_candidates', [])
     diagnostic_note = (f"诊断候选 {'、'.join(diagnostics)} 不自动转正；诊断结果不代表否定相应方向。"
                        if diagnostics else '')
     lines += ['', f"流程选中：{result.get('selected') or '无'}。" + diagnostic_note, '',
-              '| 因素 | 当前 v4 | '+' | '.join(candidates)+' |',
+              '| 因素 | 当前 '+reference+' | '+' | '.join(candidates)+' |',
               '|---|'+'---|'*(len(candidates)+1)]
     for name in context.factor_ids():
         cells=[name, factor(base,name), *(factor(summaries[c],name) for c in candidates)]
@@ -98,7 +141,7 @@ def main(round_id):
               '本人无可核实的完整止损、持仓和月收益，不能补值。F1 同伴为相关走势近似，'
               '不是行业分类；市场对象同日配对无法识别偏好。', '',
               '下表每格为笔数 / 同票月内重复数 / 同票相邻入场间隔中位（交易日） / 月收益。', '',
-              '| 月份 | v4 | '+' | '.join(candidates)+' |',
+              '| 月份 | '+reference+' | '+' | '.join(candidates)+' |',
               '|---|'+'---:|'*(len(candidates)+1)]
     base_months=base['monthly']['v4_equity_return']
     for month in base_months:
@@ -111,7 +154,7 @@ def main(round_id):
                           f"{interval if interval is not None else '缺失'} / "
                           f"{f'{ret:+.1%}' if ret is not None else '缺失'}")
         lines.append('| '+month+' | '+' | '.join(values)+' |')
-    diagnosis=json.loads((FLOW/'rounds/R004/diagnostic-evidence.json').read_text(encoding='utf-8'))
+    diagnosis=json.loads((flow/'rounds/R004/diagnostic-evidence.json').read_text(encoding='utf-8'))
     leg_maps={c:{row['key']:row for row in result['candidates'][c]['record']['per_leg_diagnostic']}
               for c in candidates}
     lines += ['', '| R004 段 | v4 首要原因 | '+' | '.join(candidates)+' |',
@@ -136,5 +179,6 @@ def main(round_id):
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('round')
+    parser.add_argument('--flow', type=Path, default=FLOW)
     args=parser.parse_args()
-    main(args.round)
+    main(args.round, args.flow)

@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 from . import events, machine, planlint, profile, rounds, scoring
 from .adopt import ROOT
@@ -117,21 +118,33 @@ def guarded_choose(plan, candidates, cfg, *, directory, work, index, require_g1=
 def independent_g1(directory, current, plan, candidate, cfg):
     destination = directory/'rounds'/current['id']/'g1'/candidate
     destination.mkdir(parents=True, exist_ok=False)
+    scratch_root = directory/'tmp'/'g1'/current['id']/candidate
+    scratch_root.mkdir(parents=True, exist_ok=True)
+    scratch = Path(tempfile.mkdtemp(prefix='run-', dir=scratch_root))
+    try:
+        return _independent_g1(directory, current, plan, candidate, cfg, destination, scratch)
+    except Exception:
+        print(f'独立 G1 失败，临时文件保留于：{scratch}', flush=True)
+        raise
+
+
+def _independent_g1(directory, current, plan, candidate, cfg, destination, scratch):
     state_now, active = rounds.active(directory)
     rounds.guard(directory, active, cfg)
     if active['id'] != current['id'] or json.loads(rounds.plan_bytes(directory, active)) != plan:
         raise ValueError('G1 round or plan changed')
-    profile.write(destination/'manifest.json', {'round': active['id'], 'plan': plan, 'candidate': candidate,
+    profile.write(scratch/'manifest.json', {'round': active['id'], 'plan': plan, 'candidate': candidate,
+                  'input_path': active.get('input_path'),
                   'selection_version': state_now['components']['selection']['version']}, compact=True)
-    steps = profile.adapter(directory).g1_steps(directory, candidate, destination, plan)
+    steps = profile.adapter(directory).g1_steps(directory, candidate, scratch, plan)
     tag = next(item['name'] for item in cfg['datasets']['items'] if item['name'].startswith('trader-data-'))
     env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
                TRADER_DATA_MODE='frozen', TRADER_DATA_TAG=tag, PYTHONUTF8='1',
-               PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(destination.resolve()))
-    inputs = directory/'rounds'/active['id']/'inputs'
+               PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(scratch.resolve()))
+    inputs = rounds.input_path(directory, active)
     subprocess.run(['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=850M', '-q',
                     sys.executable, '-m', 'studies.martin_luk.rflow_g1_support', 'stage',
-                    str(directory.resolve()), str(inputs.resolve()), str(destination.resolve())],
+                    str(directory.resolve()), str(inputs.resolve()), str(scratch.resolve())],
                    cwd=ROOT, env=env, check=True)
     for index, step in enumerate(steps, 1):
         if shutil.disk_usage(ROOT).free < 800*1024*1024:
@@ -140,11 +153,25 @@ def independent_g1(directory, current, plan, candidate, cfg):
         print(f'独立 G1 {candidate}：{index}/{len(steps)}', flush=True)
         command = ['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=850M', '-q',
                    sys.executable, '-m', *step]
-        with (destination/f'step-{index}.log').open('x', encoding='utf-8') as stream:
+        with (scratch/f'step-{index}.log').open('x', encoding='utf-8') as stream:
             subprocess.run(command, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT, check=True)
+    checks = profile.read(scratch/'g1.json')['candidate']
+    passed = g1_passed(checks)
+    for name in ('manifest.json', 'g1.json', 'data-check.json', 'selection-comparison.json'):
+        source = scratch/name
+        if source.is_file():
+            shutil.copyfile(source, destination/name)
+    for source in scratch.rglob('checks.json'):
+        target = destination/source.relative_to(scratch)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
     path = destination/'g1.json'
-    checks = profile.read(path)['candidate']
-    return {'sha256': rounds.digest(path), 'passed': g1_passed(checks)}
+    proof = {'sha256': rounds.digest(path), 'passed': passed}
+    if passed:
+        shutil.rmtree(scratch)
+    else:
+        print(f'独立 G1 未通过，临时文件保留于：{scratch}', flush=True)
+    return proof
 
 
 def expanded_plan(plan, controls, state_now, current, comparison, work):
@@ -156,7 +183,7 @@ def expanded_plan(plan, controls, state_now, current, comparison, work):
         expanded['_rflow'] = {'round': current['id'], 'version': f'v{max(numbers, default=-1)+1}',
                               'components': {key: row['version'] for key, row in state_now['components'].items()},
                               'reference': comparison, 'work': str(work.resolve()),
-                              'inputs': str((work.parent/'inputs').resolve())}
+                              'inputs': str(rounds.input_path(work.parents[2], current).resolve())}
     return expanded
 
 
@@ -221,11 +248,16 @@ def run(directory):
         controls = planlint.ablations(plan)
         work = directory/'rounds'/current['id']/'work'
         work.mkdir(parents=True, exist_ok=True)
+        adapter = profile.adapter(directory) if not plan.get('worker') else None
+        if adapter is not None and hasattr(adapter, 'selection_cache'):
+            inputs = adapter.selection_cache(state_now, cfg, directory)
+            current = dict(current, input_path=str(inputs.relative_to(directory.resolve())))
         evaluated_plan = expanded_plan(plan, controls, state_now, current, comparison, work)
         if '_rflow' in evaluated_plan:
             inputs = Path(evaluated_plan['_rflow']['inputs'])
-            inputs.mkdir(parents=True, exist_ok=True)
-            profile.adapter(directory).prepare(state_now, cfg, inputs, 'selection')
+            if 'input_path' not in current:
+                inputs.mkdir(parents=True, exist_ok=True)
+                adapter.prepare(state_now, cfg, inputs, 'selection')
         expanded_path = work/'plan-expanded.json'
         with expanded_path.open('x', encoding='utf-8') as stream:
             json.dump(evaluated_plan, stream, ensure_ascii=False, allow_nan=False)
@@ -234,6 +266,8 @@ def run(directory):
         started = {'round': current['id'], 'plan_sha256': current['plan_sha256']}
         if '_rflow' in evaluated_plan:
             started['input_sha256'] = rounds.input_fingerprints(inputs)
+            if 'input_path' in current:
+                started['input_path'] = current['input_path']
         events.append(directory, [{'type': 'run_started', 'data': started}])
         candidates = {name: run_worker(directory, evaluated_current, evaluated_plan, cfg, name, 'selection')
                       for name in plan['candidates']}
@@ -273,7 +307,14 @@ def run(directory):
         if selected is not None and current['kind'] == 'strategy':
             events.append(directory, [{'type': 'holdout_used', 'data': {'round': current['id']}}])
             if '_rflow' in evaluated_plan:
-                profile.adapter(directory).prepare(state_now, cfg, inputs, 'holdout')
+                holdout_inputs = directory/'rounds'/current['id']/'holdout-inputs'
+                holdout_inputs.mkdir(parents=True, exist_ok=False)
+                adapter.prepare(state_now, cfg, holdout_inputs, 'holdout')
+                holdout_plan = deepcopy(evaluated_plan)
+                holdout_plan['_rflow']['inputs'] = str(holdout_inputs.resolve())
+                holdout_path = work/'plan-holdout.json'
+                profile.write(holdout_path, holdout_plan, compact=True)
+                evaluated_current = dict(evaluated_current, plan_path=str(holdout_path.relative_to(directory)))
             holdout = run_worker(directory, evaluated_current, evaluated_plan, cfg, selected, 'holdout')
         result = {'selected': selected, 'candidates': candidates, 'ablations': ablations,
                   'holdout': holdout, 'g1': evidence}
@@ -284,5 +325,7 @@ def run(directory):
         finished = {'round': current['id'], 'g1_sha256': {name: proof['sha256'] for name, proof in evidence.items()}}
         if '_rflow' in evaluated_plan:
             finished['input_sha256'] = rounds.input_fingerprints(inputs)
+            if holdout is not None:
+                finished['holdout_input_sha256'] = rounds.input_fingerprints(holdout_inputs)
         events.append(directory, [{'type': 'run_finished', 'data': finished}])
     return {'selected': selected, 'result': str(path)}

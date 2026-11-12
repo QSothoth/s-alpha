@@ -21,6 +21,19 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def identity(directory, state):
+    from studies.martin_luk import stage_profile
+
+    _, account = recorded_account(directory, state)
+    inputs = [Path(directory)/'datasets.lock.json', account, stage_profile.LEDGER,
+              Path(directory)/'rounds/R004/diagnostic-evidence.json', Path(__file__),
+              Path(stage_profile.__file__), Path(stage_report.__file__), context.CHECKLIST,
+              ROOT/'studies/trader_replication/stage.py',
+              ROOT/'studies/trader_replication/standard_indicators.py',
+              *(ROOT/'studies/trader_data'/name for name in ('__init__.py', 'dataset.py', 'panel.py'))]
+    return {'reference': context.reference(state), 'sha256': [digest(path) for path in inputs]}
+
+
 def recorded_account(directory, state):
     reference = context.reference(state)
     version = next((row for row in state['versions'] if row['version'] == reference['version']), None)
@@ -123,6 +136,7 @@ def build(directory, state):
     factors['F0'] = {'decision': '本轮使用', 'basis': '公开样本不完整且偏向赢单，需报告来源和样本量。'}
     profile['stage'] = {
         'reference': reference,
+        'identity': identity(directory, state),
         'quotes': profile['regime']['words'],
         'distribution': {'selection': selected, 'summary': summary_name, 'sha256': digest(summary_path)},
         'mapping': {'objects': ['QQQ', 'IWM', 'same-day peers', 'stock', 'daily scope', 'own feedback'],

@@ -24,10 +24,10 @@ def selection(cut, directory, flow=None):
 
     settings = None
     if flow is not None:
-        from . import profile, worker
+        from . import profile, rounds, worker
         cfg = profile.load(flow, selection_only=True)
         manifest = profile.read(directory/'manifest.json')
-        prepared_path = flow/'rounds'/manifest['round']/'inputs/selection-inputs.json'
+        prepared_path = rounds.input_path(flow, {'id': manifest['round'], 'input_path': manifest.get('input_path')})/'selection-inputs.json'
         prepared = json.loads(prepared_path.read_text())
         candidate = manifest.get('candidate')
         change = manifest.get('plan', {}).get('candidates', {}).get(candidate, {})
@@ -262,11 +262,11 @@ def data_check(directory, flow=None):
     from studies.trader_replication import datasets, panels
 
     if flow is not None:
-        from . import profile, worker
+        from . import profile, rounds, worker
         cfg = profile.load(flow, selection_only=True)
         manifest = profile.read(directory/'manifest.json')
         change = manifest.get('plan', {}).get('candidates', {}).get(manifest.get('candidate'), {})
-        prepared = json.loads((flow/'rounds'/manifest['round']/'inputs/selection-inputs.json').read_text())
+        prepared = json.loads((rounds.input_path(flow, {'id': manifest['round'], 'input_path': manifest.get('input_path')})/'selection-inputs.json').read_text())
         daily_only = bool(change.get('selection', {}).get('gate') or prepared.get('selection_gate'))
         original_breadth = change.get('selection', {}).get('breadth') == 'v4'
         pin = panels.pinned()
