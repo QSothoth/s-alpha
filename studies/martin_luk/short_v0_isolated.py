@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 import resource
+import shutil
 
 import numpy as np
 
@@ -79,47 +80,66 @@ def source_rules(path):
     return json.JSONDecoder().raw_decode(''.join(lines).lstrip())[0]
 
 
+def install_guard(cfg, destination):
+    denied = rflow_adapter.guarded_sources(cfg, {'candidates': {'preflight': {}}}, 'selection')
+    worker.install_guard(cfg, destination, 'selection', FLOW, denied)
+    blocked = {}
+    for name, path in {
+        'IE9_order': REPORTS/'p2a_work/market/IE9_order.json',
+        'inside': REPORTS/'p3_work/market/inside.json',
+        'master_book': REPORTS/SOURCES['book'],
+        'historical_trades': REPORTS/SOURCES['reference'],
+    }.items():
+        try:
+            with path.open('rb'):
+                pass
+        except PermissionError:
+            blocked[name] = True
+        else:
+            raise ValueError('worker can read a forbidden source: '+name)
+    return blocked
+
+
 def prepare(destination):
-    """Trusted preparation reads locked sources and emits only selection-period inputs."""
+    """Copy the retained, already-truncated preflight inputs under the worker guard."""
     cfg = profile.load(FLOW)
     pins = {item['path']: item['sha256'] for item in cfg['datasets']['artifacts']}
-    paths = {key: REPORTS/name for key, name in SOURCES.items()}
-    for path in paths.values():
-        if pins.get(str(path.relative_to(ROOT))) != rounds.digest(path):
-            raise ValueError('v0 source differs from the approved data lock')
-    source = FLOW/'rounds/R002/inputs'
-    expected = rounds.state(FLOW)['rounds']['R002']['input_sha256']
-    for path in source.rglob('selection-*'):
-        if path.is_file() and rounds.digest(path) != expected.get(str(path.relative_to(source))):
-            raise ValueError('R002 selection input differs from its recorded fingerprint')
-        if path.is_dir():
-            for child in path.rglob('*'):
-                if child.is_file() and rounds.digest(child) != expected.get(str(child.relative_to(source))):
-                    raise ValueError('R002 selection array differs from its recorded fingerprint')
-    snapshot = read(source/'selection-inputs.json')
-    if snapshot['end'] != CUT:
-        raise ValueError('wrong selection cutoff')
+    expected_panel = rounds.state(FLOW)['rounds']['R002']['input_sha256']
+    evidence = read(FLOW/'short_v0_isolated_preflight.json')['manifest']
+    source = FLOW/'rounds/R002/work/short-v0-isolated-2'
+    names = {'book.json', 'shorts.json', 'reference.json', 'rules.json', 'market.json',
+             'raw.npy', 'to20.npy', 'long_pool.npy'}
+    if (evidence.get('cut') != CUT or set(evidence.get('prepared_sha256', {})) != names or
+            any(pins.get(str((REPORTS/SOURCES[name]).relative_to(ROOT))) != sha
+                for name, sha in evidence.get('source_sha256', {}).items()) or
+            set(evidence.get('source_sha256', {})) != set(SOURCES)):
+        raise ValueError('retained selection inputs do not match the recorded data lock')
     destination.mkdir(parents=True, exist_ok=False)
-    save(destination/'market.json', {key: snapshot[key] for key in ('end', 'calendar', 'panel', 'qqq', 'counts')})
-    stop = len(snapshot['calendar'])
+    blocked = install_guard(cfg, destination)
+    for name in sorted(names):
+        if rounds.digest(source/name) != evidence['prepared_sha256'][name]:
+            raise ValueError('retained selection input changed: '+name)
+    market = read(source/'market.json')
+    if market['end'] != CUT or not market['calendar'] or any(day > CUT for day in market['calendar']):
+        raise ValueError('retained market input exceeds the selection cutoff')
+    stop = len(market['calendar'])
+    if (any(row['day'] > CUT for name in ('book.json', 'shorts.json') for row in read(source/name)) or
+            any(row['entry'] > CUT or row['exit'] > CUT for row in read(source/'reference.json'))):
+        raise ValueError('retained trade input exceeds the selection cutoff')
     for name in ('raw', 'to20', 'long_pool'):
-        values = np.load(paths[name], mmap_mode='r')[:stop]
-        output = np.lib.format.open_memmap(destination/(name+'.npy'), mode='w+', dtype=values.dtype,
-                                           shape=values.shape)
-        for start in range(0, stop, 64):
-            output[start:start+64] = values[start:start+64]
-        output.flush()
-        del output
-    for name in ('book', 'shorts'):
-        save(destination/(name+'.json'), selection_rows(paths[name], 'day'))
-    reference = [row for row in selection_rows(paths['reference'], 'exit') if row['side'] == -1
-                 and row['entry'][:4] in ('2024', '2025') and row['exit'] <= CUT]
-    save(destination/'reference.json', reference)
-    save(destination/'rules.json', source_rules(paths['metadata']))
-    save(destination/'manifest.json', {'source_sha256': {name: pins[str(path.relative_to(ROOT))]
-                                                        for name, path in paths.items()},
-                                       'prepared_sha256': rounds.input_fingerprints(destination),
-                                       'cut': CUT})
+        if len(np.load(source/(name+'.npy'), mmap_mode='r', allow_pickle=False)) != stop:
+            raise ValueError('retained array exceeds the selection cutoff: '+name)
+    panel = Path(market['panel'])
+    for name in ('days', 'codes', 'open', 'high', 'low', 'close'):
+        path = panel/(name+'.npy')
+        if rounds.digest(path) != expected_panel.get('selection-panel/'+name+'.npy'):
+            raise ValueError('retained market panel differs from its recorded fingerprint: '+name)
+    if list(map(str, np.load(panel/'days.npy', mmap_mode='r', allow_pickle=False))) != market['calendar']:
+        raise ValueError('retained market panel has a different calendar')
+    for name in sorted(names):
+        shutil.copyfile(source/name, destination/name)
+    save(destination/'manifest.json', evidence)
+    save(destination/'prepare-guard.json', {'blocked': blocked, 'source': str(source.relative_to(ROOT))})
 
 
 def identity(trade):
@@ -161,24 +181,7 @@ def replay(destination):
     if any(rounds.digest(destination/name) != digest for name, digest in expected.items()):
         raise ValueError('prepared selection inputs changed')
     cfg = profile.load(FLOW)
-    denied = rflow_adapter.guarded_sources(cfg, {'candidates': {'preflight': {}}}, 'selection')
-    worker.install_guard(cfg, destination, 'selection', FLOW, denied)
-    blocked = {}
-    for name, path in {
-        'IE9_order': REPORTS/'p2a_work/market/IE9_order.json',
-        'inside': REPORTS/'p3_work/market/inside.json',
-        'master_book': REPORTS/SOURCES['book'],
-        'historical_trades': REPORTS/SOURCES['reference'],
-    }.items():
-        try:
-            with path.open('rb'):
-                pass
-        except PermissionError:
-            blocked[name] = True
-        else:
-            blocked[name] = False
-    if not all(blocked.values()):
-        raise ValueError('worker can read a forbidden source')
+    blocked = install_guard(cfg, destination)
     snapshot = read(destination/'market.json')
     A = rflow_evaluator.market(snapshot)
     A.update({name: np.load(destination/(name+'.npy'), mmap_mode='r') for name in ('raw', 'to20')})

@@ -1,5 +1,8 @@
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -7,6 +10,18 @@ from studies.martin_luk.short_v0_isolated import compare, selection_rows
 
 
 class ReplayReconciliationTest(unittest.TestCase):
+    def test_preparation_guard_blocks_full_period_caches(self):
+        code = ('import json,sys; from pathlib import Path; '
+                'from studies.martin_luk import short_v0_isolated as s; '
+                'from studies.trader_replication.rflow import profile; '
+                'print(json.dumps(s.install_guard(profile.load(s.FLOW),Path(sys.argv[1]))))')
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run([sys.executable, '-c', code, tmp], check=True, capture_output=True, text=True,
+                                    env=dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1'))
+        blocked = json.loads(result.stdout)
+        self.assertEqual(set(blocked), {'IE9_order', 'inside', 'master_book', 'historical_trades'})
+        self.assertTrue(all(blocked.values()))
+
     def test_selection_rows_stop_before_future_records(self):
         rows = [{'day': '2025-12-31', 'price': 1}, {'day': '2026-01-02', 'price': 2}]
         with tempfile.TemporaryDirectory() as tmp:
