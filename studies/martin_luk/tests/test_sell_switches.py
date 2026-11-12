@@ -113,21 +113,19 @@ class MoreSellTests(unittest.TestCase):
         self.assertEqual((r.winner_ema_stop, r.drawdown_aggressive, r.climax_exit, r.climax_next_open,
                           r.position_trim), ('e21', True, True, True, True))
 
-    def test_market_run_matches_r74_and_ignores_today(self):
-        from unittest.mock import patch
-        from studies.martin_luk import replicate, rflow_evaluator
-        a, _ = fixture(n=130, columns=2)
-        a.update(market='us', raw=np.full_like(a['close'], 20.),
-                 to20=np.full_like(a['close'], 1e8), adr=np.full_like(a['close'], 5.))
-        for d in range(len(a['days'])):
-            a['close'][d] *= 1.01 ** d
-        with patch.object(replicate, 'chosen', return_value='U0'):
-            expected = replicate.named_signal(a, replicate.pool_for(a), 'idx_run60')
-            actual = rflow_evaluator.market_run60(a)
-            np.testing.assert_array_equal(actual, expected)
-            self.assertTrue(actual[-1])
-            a['close'][-1] *= .01
-            self.assertEqual(rflow_evaluator.market_run60(a)[-1], actual[-1])
+    def test_market_run_uses_60_qqq_closes_through_yesterday(self):
+        from studies.martin_luk import rflow_evaluator
+        close = list(range(100, 163))
+        a = {'_qqq_ohlcv': {'c': close}}
+        actual = rflow_evaluator.market_run60(a)
+        self.assertFalse(actual[60])
+        self.assertTrue(actual[61])
+        close[61] = 1
+        actual = rflow_evaluator.market_run60(a)
+        self.assertTrue(actual[61])
+        self.assertFalse(actual[62])
+        close[30] = None
+        self.assertFalse(rflow_evaluator.market_run60(a)[61])
 
     def test_position_below_threshold_is_untouched(self):
         a, book = fixture(n=3, columns=1)

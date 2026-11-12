@@ -204,26 +204,13 @@ def proof_signal(A, name):
 
 
 def market_run60(A):
-    """R74 pool index, computed one day at a time to bound memory use."""
-    from studies.martin_luk import replicate
-    price, turnover, adr = replicate.POOLS[replicate.chosen('r20_pool.json', 'U0')]
-    days = len(A['days'])
-    above = np.zeros(days, dtype=bool)
-    index, average = 1., 1.
-    for d in range(1, days):
-        pool = ((A['raw'][d-1] >= price) & (A['to20'][d-1] >= turnover) &
-                (A['adr'][d-1] >= adr))
-        previous, current = A['close'][d-1], A['close'][d]
-        with np.errstate(invalid='ignore', divide='ignore'):
-            returns = np.where(pool & np.isfinite(previous), current / previous - 1, np.nan)
-        valid = ~np.isnan(returns)
-        change = np.mean(returns[valid]) if valid.any() else 0.
-        index *= 1 + change
-        average = (2 / 51) * index + (49 / 51) * average
-        above[d] = index > average
-    result = np.zeros(days, dtype=bool)
+    """QQQ above its EMA50 for 60 sessions through the previous close."""
+    from studies.trader_replication import standard_indicators as SI
+    close = np.array([np.nan if v is None else v for v in A['_qqq_ohlcv']['c']], dtype=float)
+    above = close > SI.ema(close, 50)
+    result = np.zeros(len(close), dtype=bool)
     count = 0
-    for d in range(1, days):
+    for d in range(1, len(close)):
         count = count + 1 if above[d-1] else 0
         result[d] = count >= 60
     return result
@@ -249,7 +236,7 @@ def simulate(A, book, rules, metadata, end):
     try:
         px = P3.px(A)
         if rules.climax_exit:
-            px['turnover'] = A['turnover']
+            px['turnover'] = A['_stage_panel']['turnover']
         if '_entry_rank' in A:
             px['entry_rank'] = A['_entry_rank']
         curve, days, trades = wf05_engine.simulate(px, ema, rules, book,
