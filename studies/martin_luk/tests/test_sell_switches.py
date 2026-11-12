@@ -46,6 +46,18 @@ class SellSwitchTests(unittest.TestCase):
             self.assertEqual(trade['exit'], a['days'][253 if next_open else 252])
             self.assertEqual(trade['executions'][-1]['price'], 145. if next_open else 150.)
 
+    def test_climax_maturity_thresholds(self):
+        a, book = fixture(n=254, columns=1)
+        book[240] = [entry(0)]
+        a['turnover'] = np.ones_like(a['close'])
+        a['close'][250:, 0], a['high'][250:, 0], a['low'][250:, 0] = 150., 151., 140.
+        a['turnover'][252, 0] = 2.
+        for days, r, expected in [(0, 0, 'climax'), (12, 5, 'climax'),
+                                  (13, 5, 'end'), (12, 5.01, 'end')]:
+            with self.subTest(days=days, r=r):
+                trade = run(a, book, policy(climax_exit=True, climax_min_days=days, climax_min_r=r))[2][0]
+                self.assertEqual(trade['why'], expected)
+
     def test_position_trim_after_cost(self):
         a, book = fixture(n=3, columns=1)
         book[0] = [((0,), 0, 1, 100., 90., 'close', None, None, .3)]
@@ -109,7 +121,8 @@ class MoreSellTests(unittest.TestCase):
     def test_configuration_validation(self):
         from studies.martin_luk import rflow_evaluator as ev
         r = ev.configured_rules(policy(), {'trade': {'winner_ema_stop': 'e21', 'drawdown_aggressive': True,
-            'climax_exit': True, 'climax_next_open': True, 'position_trim': True}})
+            'climax_exit': True, 'climax_next_open': True, 'climax_min_days': 10, 'climax_min_r': 10., 'position_trim': True}})
+        self.assertEqual((r.climax_min_days, r.climax_min_r), (10, 10.))
         self.assertEqual((r.winner_ema_stop, r.drawdown_aggressive, r.climax_exit, r.climax_next_open,
                           r.position_trim), ('e21', True, True, True, True))
 

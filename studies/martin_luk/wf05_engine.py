@@ -41,6 +41,8 @@ class Rules:
     drawdown_aggressive: bool = False
     climax_exit: bool = False
     climax_next_open: bool = False
+    climax_min_days: int = 0
+    climax_min_r: float = 0.0
     position_trim: bool = False
     trail: str = 'e9'               # EMA name for the close trail ('' = none); armed after a close on the right side
     trail_next_open: bool = False   # execute a confirmed close-through trail at the next valid open
@@ -1624,7 +1626,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             for q in list(pos.values()):
                 j = q.j
                 history = turnover[d-252:d, j]
-                if (q.side > 0 and np.isfinite(history).all() and np.isfinite(turnover[d, j])
+                if (q.side > 0 and (rules.climax_min_days <= 0 or session[d] - session[q.d0] >= rules.climax_min_days)
+                        and (rules.climax_min_r <= 0 or c[d, j] >= q.fill + rules.climax_min_r * abs(q.fill-q.stop0))
+                        and np.isfinite(history).all() and np.isfinite(turnover[d, j])
                         and turnover[d, j] > np.max(history) and c[d, j] >= 1.5 * c[d-10, j]):
                     if rules.climax_next_open:
                         q.climax_pending = True
