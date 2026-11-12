@@ -41,14 +41,16 @@ def run():
     _, hard = resource.getrlimit(resource.RLIMIT_AS)
     resource.setrlimit(resource.RLIMIT_AS,(min(cap,hard) if hard != resource.RLIM_INFINITY else cap,hard))
     S.install_market_guard(ACCOUNT)
-    S.verify_inputs()
+    etf_available = S.verify_inputs()
     panel = panel_module.assemble(FolderDataset(S.DATA/'trader-data-v1','us'))
     days = list(map(str,panel['days']))
     di = {d:i for i,d in enumerate(days)}
     original_count = len(panel['codes'])
     market = {'market':daily_csv(S.BENCH/'US.QQQ.csv',days), 'iwm':daily_csv(S.BENCH/'US.IWM.csv',days)}
     additional = {'US.QQQ':market['market']}
-    additional.update({code:daily_csv(S.ETF/(code+'.csv'),days) for code in ETFS})
+    if etf_available:
+        additional.update({code:daily_csv(S.ETF/(code+'.csv'),days) for code in ETFS})
+    etf_codes = set(ETFS) | {'US.QQQ'}
     extra = [(code,arr) for code,arr in additional.items() if code not in panel['codes']]
     for field,key in (('open','o'),('high','h'),('low','l'),('close','c'),('volume','v'),('turnover','t')):
         panel[field] = np.column_stack([panel[field],*(arr[key] for _,arr in extra)]).astype(np.float32,copy=False)
@@ -144,7 +146,7 @@ def run():
         d,t=di[day],di[day]-1
         scope=pool(t);row['scope_width']=len(scope)
         for name,series in market.items():add(row,name,state(series,t,name))
-        j=ci.get(code);row['is_etf']=code in additional;row['in_snapshot']=j is not None and j<original_count
+        j=ci.get(code);row['is_etf']=code in etf_codes;row['in_snapshot']=j is not None and j<original_count
         if j is None:
             row['missing_reason']='missing daily data'
             return row
@@ -158,7 +160,7 @@ def run():
         row['relative_volume']=current_volume*previous/volume if current_volume is not None and previous and volume else None
         key=(t,j)
         if key not in peer_cache:
-            basket,n=stage.peer_basket(panel,t,j,scope)
+            basket,n=stage.peer_basket(panel,t,j,scope,**S.PEER)
             if basket is None:peer_cache[key]=(None,n)
             else:
                 local=qqq[t-len(basket['c'])+1:t+1]
@@ -220,11 +222,11 @@ def run():
     return {'groups':groups,'monthly':{'trader':S.monthly(h),'v4':S.monthly(o),
                                         'v4_equity_return':{k:v for k,v in returns.items() if k.startswith('2026')}},
             'sample':{'trader':len(his),'v4':len(ours),'precision':dict(Counter(r['precision'] for r in his)),
-                      'etf_trades':dict(Counter(r['code'] for r in his if r['code'] in additional))},
+                      'etf_trades':dict(Counter(r['code'] for r in his if r['code'] in etf_codes))},
             'sources':{'ledger_sha256':S.sha(S.LEDGER),'account_sha256':S.sha(ACCOUNT),
                        'daily_manifest_sha256':S.sha(S.DAILY.parent/'CHECKSUMS.sha256'),
                        'benchmark_manifest_sha256':S.sha(S.BENCH/'CHECKSUMS.sha256'),
-                       'etf_manifest_sha256':S.sha(S.ETF/'CHECKSUMS.sha256')},
+                       'etf_manifest_sha256':S.sha(S.ETF/'CHECKSUMS.sha256') if etf_available else None},
             'max_rss_kib':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}
 
 
@@ -246,7 +248,9 @@ def render(summary):
     lines += ['', 'F0 公开样本有偏；F1 同伴为相关走势代理，不是行业；F2 半年分布见摘要。'
               'F3 以 2024 年初为 1，按此前公开年度收益估算 2026 年初约 40.97 倍，不是实际资金流水。'
               'F4 日 K 无法证明止损先后；F5 月度笔数、重复及间隔见摘要。'
-              'F6 ETF 有获批日线，但仍不属于原股票名单；F7 只用跳空和相对量代理。'
+              + ('F6 补充 ETF 有获批日线，但仍不属于原股票名单；' if summary['sources']['etf_manifest_sha256']
+                 else 'F6 补充 ETF 日线未取得，相关标的记为数据不可达；')
+              + 'F7 只用跳空和相对量代理。'
               'F8 本人月收益无出处，以下只报 v4。','',
               '| 月份 | v4 笔数 | 月收益 |','|---|---:|---:|']
     for month,ret in summary['monthly']['v4_equity_return'].items():

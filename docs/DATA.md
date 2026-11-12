@@ -317,7 +317,7 @@ ZIP SHA256 `94b137be27757635c4271a299c59d14b0750580610435d7b6ccb8ae29c2488e7`；
 - `data/martin-luk-k5-r8`：按当时领涨条件随机抽出的 200 只（`sample.json` 记录候选池、种子与名单）常规时段前复权 5 分钟 K，2023-10-02 → 2026-10-16，`request_history_kline` 扣历史额度 200（18/282 → 218/82），212MB。R8 已评测一次（样本外，未通过）。2026-10-25 随 `trader-pack-20261025` 发布。
 - `data/martin-luk-cache`：本研究的 npz 缓存，可由上述及既有 5 分钟数据重建。
 - `data/martin-luk-benchmarks-v1`：2026-10-18前台重取已占用额度的QQQ/IWM前复权日线，各1202根，2022-01-03→2026-10-16；用于核查用股票池等权指数代替本人指数观察的输入差距。前后历史额度218/82不变；metadata.json登记文件SHA256；2026-11-09经用户同意补CHECKSUMS.sha256（只列两个日K文件）。未发布，不进Git。
-- `data/martin-luk-etf-v1`：用户 2026-11-11 说“ETF可以去拉日k行情 这个我觉得ok的”，据此前台取得 GLD、SLV、USO、GDX、TQQQ 的前复权日 K，各 951 根，2023-01-03→2026-10-16。来源、额度前后值、授权原话和文件 SHA256 见 `metadata.json` 与 `CHECKSUMS.sha256`；只供情境评测。未发布，不进 Git，Release 留给 owner。
+- `data/martin-luk-etf-v1`：用户 2026-11-11 说“ETF可以去拉日k行情 这个我觉得ok的”，据此前台取得 GLD、SLV、USO、GDX、TQQQ 的前复权日 K，各 951 根，2023-01-03→2026-10-16。来源、额度前后值、授权原话和文件 SHA256 见 `metadata.json` 与 `CHECKSUMS.sha256`；只供情境评测。此补充数据可缺席，缺席时 ETF 记为数据不可达；若目录存在但校验错误则停止。未发布，不进 Git，Release 留给 owner。
 - `data/martin-luk-cache/r77/verify`：五只已占用股票的异常日期日线/5分钟/1分钟原始响应，用于R77数据核验，前后额度218/82不变；不作为新增独立验证段。
 
 ### 交易员小时线 trader-hourly-v1

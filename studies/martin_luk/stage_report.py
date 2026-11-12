@@ -1,10 +1,4 @@
-"""Render the recorded selection-period context summary and pin it in the profile."""
-import hashlib
-import json
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
-FLOW = ROOT/'studies/martin_luk/flow'
+"""Render Martin selection-period context summaries."""
 
 
 def number(item, scale=1, digits=2):
@@ -16,7 +10,7 @@ def share(value, total):
     return f'{value}/{total} ({value/total:.0%})' if total else '—'
 
 
-def render(summary):
+def render(summary, reference='v4', summary_name='stage-profile-selection.json'):
     sample = summary['sample']
     lines = [
         '# Martin 的情境画像：2024–25 选择期', '',
@@ -142,50 +136,24 @@ def render(summary):
               '原始模拟账户只留本机，复算需 R003 的选择期逐笔凭据。',
               f"程序峰值 RSS {summary['max_rss_kib']/1024:.1f} MiB。"
               '首版将一条月份窗口误作入场日，其摘要保留为 `stage-profile-selection-before-feedback.json`，不用于选择。', '']
-    return '\n'.join(lines)
-
-
-def write_profile():
-    from studies.trader_replication.rflow import context
-
-    summary_path = FLOW/'stage-profile-selection.json'
-    summary = json.loads(summary_path.read_text(encoding='utf-8'))
-    report = FLOW/'STAGE_PROFILE_CN.md'
-    report.write_text(render(summary), encoding='utf-8')
-    path = FLOW/'profile.json'
-    profile = json.loads(path.read_text(encoding='utf-8'))
-    sources = profile['regime']['words']
-    factors = {
-        'F0': ('本轮使用','公开资料偏向赢单，逐表列来源与样本量。'),
-        'F1': ('不使用','个股延伸两年方向一致，作为后续候选线索；当前没有新增阶段规则。'),
-        'F2': ('证据不足','分年分半年公开笔数太少，不能假定本人做法静态。'),
-        'F3': ('不使用','本人两年偏向高 ADR；v4 已同方向，成交额年度差距不一致。'),
-        'F4': ('证据不足','本人缺成交价或止损价；日 K 无法识别盘中先后。'),
-        'F5': ('证据不足','本人公开交易不完整，且缺逐日出场；承接 R004。'),
-        'F6': ('不使用','R004 九段逐一核对，缺失或暖机不足不补行情。'),
-        'F7': ('证据不足','跳空和放量只作代理，当日值不能当作入场前已知。'),
-        'F8': ('证据不足','本人没有可核实的同期月度收益。'),
-    }
-    for key in context.factor_ids():
-        factors.setdefault(key, ('证据不足', '新增清单尚无可核实的画像。'))
-    selected = {}
-    for year in ('2024', '2025'):
-        group = summary['groups'][f'{year}/year/long']
-        selected[year] = {key: {'n': group[key]['n'],
-                                'stock_ema21_adr': group[key]['stock']['ext_ema21_adr'],
-                                'peer_coverage': group[key]['peer']['available']}
-                          for key in ('trader','trader_base','v4','v4_base')}
-    profile['stage'] = {'quotes': sources,
-                        'distribution': {'selection': selected, 'summary': summary_path.name,
-                                         'sha256': hashlib.sha256(summary_path.read_bytes()).hexdigest()},
-                        'mapping': {'objects': ['QQQ', 'IWM', 'same-day peers', 'stock', 'daily scope', 'own feedback'],
-                                    'indicators': ['ext_ema21_adr','ext_ema50_adr','smc_bos','smc_choch'],
-                                    'basis': '原话及选择年台账与配对样本对照；四档只为试算复核，无新增硬线。'},
-                        'factors': {key: {'decision': value[0], 'basis': value[1]} for key,value in factors.items()},
-                        'report': report.name, 'sha256': hashlib.sha256(report.read_bytes()).hexdigest()}
-    path.write_text(json.dumps(profile,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')
-    print('wrote',report)
-
-
-if __name__ == '__main__':
-    write_profile()
+    result = '\n'.join(lines)
+    if reference != 'v4':
+        result = result.replace('个股上升比例与试算方向相近；同伴采用更严格的完整历史和扫描范围，覆盖较低，2024 年的比较只作弱线索。',
+                                '与旧试算比较时须区分定义、时点和同伴覆盖范围。')
+        result = result.replace(
+            '年度个股延伸的本人－配对差异两年同向，v4 的中位延伸两年均高于本人；',
+            '年度个股延伸的本人、配对和当前版本差异见上表；')
+        result = result.replace('2024 年无公开空单，2025 年仅三笔，空头阶段不能用两年一致性筛选。',
+                                '空头样本及覆盖见摘要，须按两年分别核对。')
+        result = result.replace('v4 许多多头按收盘入场：', '对于按收盘入场的多头，')
+        result = result.replace('个股距 EMA21 的连续值是下一轮候选线索。',
+                                '是否存在可用候选，须按当前画像逐年核对。')
+        result = result.replace('原话中的市况表述是偏好，不新增绝对硬线；',
+                                '本画像所引市况表述是偏好；')
+        result = result.replace('名单宽度和新仓反馈的具体口径在其他指标首次计算后补充，单独作为描述，不用于本轮候选选择。',
+                                '名单宽度和新仓反馈的口径此前补充登记，候选须按当前证据和计划判断。')
+        result = result.replace('v4', reference)
+        result = result.replace('状态取实际首次成交', '下表保留 R004 中 v4 的历史诊断；状态取实际首次成交')
+    if summary['sources'].get('etf_available') is False:
+        result += '\n补充 ETF 日线未取得，相关标的记为数据不可达。\n'
+    return result.replace('stage-profile-selection.json', summary_name)

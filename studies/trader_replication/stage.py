@@ -32,7 +32,38 @@ def snapshot(arrays, benchmark, at, extras=None, *, names=DEFAULT_NAMES):
     return {key: float(value[-1]) if np.isfinite(value[-1]) else None for key, value in values.items()}
 
 
-def peer_basket(panel, at, target, pool, *, correlation=0.5, lookback=60, history=200, minimum=3):
+def basket(panel, at, members, *, history):
+    """Construct an equal-return daily series from supplied panel column indices."""
+    if history < 1:
+        raise ValueError('basket history must be positive')
+    columns = np.asarray(list(members), dtype=int)
+    if at < history or not len(columns):
+        return None
+    if np.any(columns < 0) or np.any(columns >= panel['close'].shape[1]):
+        raise IndexError('basket member outside the panel')
+    if len(np.unique(columns)) != len(columns):
+        raise ValueError('basket members must be distinct')
+    start = at-history
+    closes = np.asarray(panel['close'][start:at+1, columns], dtype=float)
+    if len(closes) != history+1 or not np.all(np.isfinite(closes) & (closes > 0)):
+        return None
+    for field in ('open', 'high', 'low', 'volume', 'turnover'):
+        if not np.all(np.isfinite(panel[field][start:at+1, columns])):
+            return None
+    relative_close = np.mean(closes[1:] / closes[:-1], axis=1)
+    basket_close = np.r_[100., 100. * np.cumprod(relative_close)]
+    out = {'c': basket_close}
+    for key, field in (('o', 'open'), ('h', 'high'), ('l', 'low')):
+        values = np.asarray(panel[field][start+1:at+1, columns], dtype=float)
+        out[key] = np.r_[100., basket_close[:-1] * np.mean(values / closes[:-1], axis=1)]
+    for key, field in (('v', 'volume'), ('t', 'turnover')):
+        out[key] = np.sum(np.asarray(panel[field][start:at+1, columns], dtype=float), axis=1)
+    if 'days' in panel:
+        out['days'] = np.asarray(panel['days'][start:at+1])
+    return out
+
+
+def peer_basket(panel, at, target, pool, *, correlation, lookback, history, minimum):
     """Build a fixed-membership, equal-return basket using only the supplied night's pool."""
     if at < history or at < lookback:
         return None, 0
@@ -60,18 +91,7 @@ def peer_basket(panel, at, target, pool, *, correlation=0.5, lookback=60, histor
     count = len(selected)
     if count < minimum:
         return None, count
-    columns, closes = columns[selected], closes[:, selected]
-    relative_close = np.mean(closes[1:] / closes[:-1], axis=1)
-    basket_close = np.r_[100., 100. * np.cumprod(relative_close)]
-    out = {'c': basket_close}
-    for key, field in (('o', 'open'), ('h', 'high'), ('l', 'low')):
-        values = np.asarray(panel[field][start+1:at+1, columns], dtype=float)
-        out[key] = np.r_[100., basket_close[:-1] * np.mean(values / closes[:-1], axis=1)]
-    for key, field in (('v', 'volume'), ('t', 'turnover')):
-        out[key] = np.sum(np.asarray(panel[field][start:at+1, columns], dtype=float), axis=1)
-    if 'days' in panel:
-        out['days'] = np.asarray(panel['days'][start:at+1])
-    return out, count
+    return basket(panel, at, columns[selected], history=history), count
 
 
 def distribution(rows, field):

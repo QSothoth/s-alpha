@@ -25,6 +25,7 @@ ACCOUNT = FLOW / 'rounds/R003/work/selection-account-S1.json'
 DIAGNOSIS = FLOW / 'rounds/R004/diagnostic-evidence.json'
 NAMES = stage.DEFAULT_NAMES + ('adr20_pct', 'dollar_vol20_M', 'gap_today_adr', 'rvol20')
 LABELS = ('上升', '松动', '下跌', '修复')
+PEER = {'correlation': 0.5, 'lookback': 60, 'history': 200, 'minimum': 3}
 
 
 def sha(path):
@@ -62,9 +63,11 @@ def install_market_guard(account_path=ACCOUNT):
 def verify_inputs():
     with (FLOW/'datasets.lock.json').open(encoding='utf-8') as stream:
         items = {row['name']: row for row in json.load(stream)['items']}
-    specs = ((DAILY.parent, 'trader-data-v1', ('us/bars_raw.csv.gz', 'us/actions.csv.gz', 'us/universe.json')),
-             (BENCH, 'martin-luk-benchmarks-v1', ('US.QQQ.csv', 'US.IWM.csv')),
-             (ETF, 'martin-luk-etf-v1', tuple('US.'+s+'.csv' for s in ('GLD', 'SLV', 'USO', 'GDX', 'TQQQ'))))
+    specs = [(DAILY.parent, 'trader-data-v1', ('us/bars_raw.csv.gz', 'us/actions.csv.gz', 'us/universe.json')),
+             (BENCH, 'martin-luk-benchmarks-v1', ('US.QQQ.csv', 'US.IWM.csv'))]
+    etf_available = 'martin-luk-etf-v1' in items and ETF.is_dir()
+    if etf_available:
+        specs.append((ETF, 'martin-luk-etf-v1', tuple('US.'+s+'.csv' for s in ('GLD', 'SLV', 'USO', 'GDX', 'TQQQ'))))
     for folder, name, files in specs:
         manifest = folder/'CHECKSUMS.sha256'
         if sha(manifest) != items[name]['checksums_sha256']:
@@ -76,6 +79,7 @@ def verify_inputs():
         for filename in files:
             if filename not in expected or sha(folder/filename) != expected[filename]:
                 raise ValueError(name+': daily source checksum mismatch: '+filename)
+    return etf_available
 
 
 def read_series(path, days):
@@ -190,7 +194,7 @@ def run(account_path=ACCOUNT):
             account_path.suffix != '.json'):
         raise ValueError('candidate account must be a selection-period round account')
     install_market_guard(account_path)
-    verify_inputs()
+    etf_available = verify_inputs()
     panel = panel_module.assemble(FolderDataset(DATA/'trader-data-v1', 'us'))
     end = int(np.searchsorted(panel['days'], '2025-12-31', side='right'))
     for key in panel:
@@ -359,7 +363,7 @@ def run(account_path=ACCOUNT):
                                      if current_volume is not None and previous_volume and previous else None)
         peer_key = (t, j)
         if peer_key not in peer_cache:
-            basket, n = stage.peer_basket(panel, t, j, scope)
+            basket, n = stage.peer_basket(panel, t, j, scope, **PEER)
             if basket is None:
                 peer_cache[peer_key] = (None, n)
             else:
@@ -454,6 +458,7 @@ def run(account_path=ACCOUNT):
             'segment_context': segment_tags,
             'account_multiple_estimate': {'2024': 1., '2025': 1+return24},
             'sources': {'ledger_sha256': sha(LEDGER), 'account_sha256': sha(account_path),
+                        'etf_available': etf_available,
                         'diagnosis_sha256': sha(DIAGNOSIS)},
             'sample': {'trader': len(his), 'v4': len(ours),
                        'trader_precision': dict(Counter(row['precision'] for row in his)),

@@ -121,7 +121,7 @@ def main():
         elif args.command == 'profile':
             _, directory = adopt.trader_paths(args.trader)
             try:
-                context.validate_profile(directory, profile.load(directory))
+                context.validate_profile(directory, profile.load(directory), rounds.state(directory))
             except ValueError:
                 if rounds.state(directory)['active_round']:
                     raise ValueError('cannot regenerate a context profile during a round')
@@ -129,7 +129,7 @@ def main():
                 if not hasattr(adapter, 'build_context_profile'):
                     raise ValueError('this trader has no context profile generator')
                 adapter.build_context_profile(directory)
-                context.validate_profile(directory, profile.load(directory))
+                context.validate_profile(directory, profile.load(directory), rounds.state(directory))
             print(brief.profile_view(args.trader, args.line or 'merge'), end='')
         elif args.command == 'next':
             _, _, state = brief.state_for(args.trader)

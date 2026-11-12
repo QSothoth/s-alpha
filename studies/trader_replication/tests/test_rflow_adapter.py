@@ -287,13 +287,16 @@ class MartinReferenceTests(unittest.TestCase):
             folder = Path(tmp)/'flow'
             folder.mkdir()
             for name in ('profile.json', 'datasets.lock.json', 'score_evidence.json', 'selection_evidence.json',
-                         'STAGE_PROFILE_CN.md'):
+                         'STAGE_PROFILE_CN.md', 'stage-profile-selection.json'):
                 shutil.copyfile(source/name, folder/name)
             shutil.copytree(source/'behaviour', folder/'behaviour')
             (folder/'selection_support').mkdir()
             shutil.copyfile(source/'selection_support/manifest.json', folder/'selection_support/manifest.json')
             self.assertEqual(profile.adapter(folder).__name__, 'studies.martin_luk.rflow_adapter')
             self.assertEqual(rounds.fingerprint(folder, profile.load(folder)), expected)
+            (folder/'stage-profile-selection.json').write_text('{}')
+            self.assertNotEqual(rounds.fingerprint(folder, profile.load(folder)), expected)
+            shutil.copyfile(source/'stage-profile-selection.json', folder/'stage-profile-selection.json')
             (folder/'score_evidence.json').write_text('{}')
             self.assertNotEqual(rounds.fingerprint(folder, profile.load(folder)), expected)
 

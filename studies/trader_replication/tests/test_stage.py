@@ -32,20 +32,35 @@ class StageTests(unittest.TestCase):
         panel = {field: np.column_stack([data[key] * scale for scale in (1., 1.1, .9, 1.2, 1.3)])
                  for field, key in (('open', 'o'), ('high', 'h'), ('low', 'l'), ('close', 'c'),
                                     ('volume', 'v'), ('turnover', 't'))}
-        basket, count = stage.peer_basket(panel, 240, 0, [0, 1, 2, 3], history=200)
+        options = {'correlation': .5, 'lookback': 60, 'history': 200, 'minimum': 3}
+        basket, count = stage.peer_basket(panel, 240, 0, [0, 1, 2, 3], **options)
         self.assertEqual(count, 3)
         self.assertEqual(len(basket['c']), 201)
         altered = {key: value.copy() for key, value in panel.items()}
         for value in altered.values():
             value[241:] *= 100
             value[:, 4] *= 100
-        again, count_again = stage.peer_basket(altered, 240, 0, [0, 1, 2, 3], history=200)
+        again, count_again = stage.peer_basket(altered, 240, 0, [0, 1, 2, 3], **options)
         self.assertEqual(count_again, count)
         np.testing.assert_allclose(again['c'], basket['c'])
         short = {key: value[:241] for key, value in panel.items()}
-        truncated, _ = stage.peer_basket(short, 240, 0, [0, 1, 2, 3], history=200)
+        truncated, _ = stage.peer_basket(short, 240, 0, [0, 1, 2, 3], **options)
         np.testing.assert_allclose(truncated['c'], basket['c'])
-        self.assertIsNone(stage.peer_basket(panel, 240, 0, [0, 1, 2], history=200)[0])
+        self.assertIsNone(stage.peer_basket(panel, 240, 0, [0, 1, 2], **options)[0])
+
+    def test_any_explicit_basket_uses_only_its_members_and_cutoff(self):
+        close = np.array([[10., 20., 100.], [11., 24., 900.], [12.1, 24., 5.], [999., 999., 1.]])
+        panel = {name: close.copy() for name in ('open', 'high', 'low', 'close')}
+        panel.update({name: np.ones_like(close) for name in ('volume', 'turnover')})
+        actual = stage.basket(panel, 2, [0, 1], history=2)
+        np.testing.assert_allclose(actual['c'], [100., 115., 120.75])
+        truncated = {name: values[:3, :2] for name, values in panel.items()}
+        for name, values in stage.basket(truncated, 2, [0, 1], history=2).items():
+            np.testing.assert_allclose(values, actual[name])
+        panel['volume'][1, 1] = np.nan
+        self.assertIsNone(stage.basket(panel, 2, [0, 1], history=2))
+        with self.assertRaisesRegex(ValueError, 'distinct'):
+            stage.basket(panel, 2, [0, 0], history=2)
 
     def test_other_standard_indicators_are_available_without_a_fixed_stage_list(self):
         data = series()

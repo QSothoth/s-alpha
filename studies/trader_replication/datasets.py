@@ -101,6 +101,9 @@ def check(config, *, checksums_only=False):
         name, path = item['name'], root/item['path']
         before = len(errors)
         if not path.is_dir():
+            if item.get('optional') and item.get('scope') == 'evaluation_only':
+                checked.append(dict(name=name, ok=True, status='unavailable_optional'))
+                continue
             errors.append(name+': local path missing')
             continue
         manifest = path/'CHECKSUMS.sha256'

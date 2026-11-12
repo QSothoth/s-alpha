@@ -22,9 +22,14 @@ class ContextTests(unittest.TestCase):
             report = directory/'STAGE_PROFILE_CN.md'
             report.write_text('画像', encoding='utf-8')
             section = {'quotes': [{'text': '原话', 'source': '出处'}], 'distribution': {'n': 2},
-                       'mapping': {'object': 'price'}, 'factors': self.factors(), 'report': report.name,
+                       'mapping': {'object': 'price', 'basis': '原话'}, 'factors': self.factors(), 'report': report.name,
                        'sha256': hashlib.sha256(report.read_bytes()).hexdigest()}
             self.assertEqual(context.validate_profile(directory, {'stage': section}), report)
+            section['quotes'] = [{'text': '原话'}]
+            with self.assertRaisesRegex(ValueError, 'sourced quotes'):
+                context.validate_profile(directory, {'stage': section})
+            section['quotes'] = {'status': '证据不足', 'basis': '未找到相关原话'}
+            context.validate_profile(directory, {'stage': section})
             report.write_text('改变', encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'changed'):
                 context.validate_profile(directory, {'stage': section})
@@ -33,6 +38,26 @@ class ContextTests(unittest.TestCase):
             with patch.object(context, 'CHECKLIST', checklist):
                 with self.assertRaisesRegex(ValueError, 'F9'):
                     context.validate_factors({'F0': {'decision': '不使用', 'basis': '无证据'}})
+
+    def test_profile_tracks_current_components_and_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            report, summary = directory/'report.md', directory/'summary.json'
+            report.write_text('画像', encoding='utf-8')
+            summary.write_text('{}', encoding='utf-8')
+            current = {'current_version': 'v4', 'components': {'trading': {'version': 'R003_S1'}}}
+            section = {'quotes': [{'text': '原话', 'source': '出处'}],
+                       'distribution': {'summary': summary.name, 'sha256': hashlib.sha256(summary.read_bytes()).hexdigest()},
+                       'mapping': {'object': 'stock', 'basis': '原话'}, 'factors': self.factors(),
+                       'reference': context.reference(current), 'report': report.name,
+                       'sha256': hashlib.sha256(report.read_bytes()).hexdigest()}
+            context.validate_profile(directory, {'stage': section}, current)
+            changed = {'current_version': 'v4', 'components': {'trading': {'version': 'R006_T1'}}}
+            with self.assertRaisesRegex(ValueError, 'current version and components'):
+                context.validate_profile(directory, {'stage': section}, changed)
+            summary.write_text('{"changed": true}', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'summary changed'):
+                context.validate_profile(directory, {'stage': section}, current)
 
     def test_open_and_review_reject_missing_context(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -63,7 +88,14 @@ class ContextTests(unittest.TestCase):
             rows = ''.join(f'| {name} | 1 | 2 | 缺失 |\n' for name in context.factor_ids())
             report.write_text(header+rows, encoding='utf-8')
             context.validate_report(report, plan)
+            report.write_text(header.replace('当前 v4', '当前 v40')+rows, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'factor table'):
+                context.validate_report(report, plan)
             report.write_text(header+rows.replace('| F1 | 1 | 2 | 缺失 |\n', ''), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'F1'):
+                context.validate_report(report, plan)
+            with report.open('a', encoding='utf-8') as stream:
+                stream.write('\n| 另一张表 | 当前 v4 | A | B |\n| F1 | 1 | 2 | 3 |\n')
             with self.assertRaisesRegex(ValueError, 'F1'):
                 context.validate_report(report, plan)
 
@@ -82,10 +114,10 @@ for path in (ROOT/'data'/('trader-'+'options-v1')/'us'/'earnings.csv',
         subprocess.run([sys.executable, '-c', source], check=True)
 
     def test_context_module_has_no_specialty_imports_or_paths(self):
-        from studies.martin_luk import stage_holdout, stage_profile
+        from studies.martin_luk import stage_holdout, stage_profile, stage_refresh
         from studies.trader_replication import stage
         prohibited = ('trader-'+'options', 'load_'+'hourly', 'earnings'+'.csv')
-        for module in (stage, stage_profile, stage_holdout):
+        for module in (stage, stage_profile, stage_holdout, stage_refresh):
             content = Path(module.__file__).read_text(encoding='utf-8')
             for token in prohibited:
                 self.assertNotIn(token, content)

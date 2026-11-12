@@ -37,6 +37,9 @@ def fingerprint(directory, cfg, root=ROOT):
     stage_report = manifest.get('stage', {}).get('report')
     if stage_report:
         paths.append(directory/stage_report)
+    stage_summary = manifest.get('stage', {}).get('distribution', {}).get('summary')
+    if stage_summary:
+        paths.append(directory/stage_summary)
     paths.append(root/'studies/trader_replication/rflow/scoring.py')
     if (directory/'score_evidence.json').exists():
         paths.append(directory/'score_evidence.json')
@@ -104,7 +107,7 @@ def open_round(directory, line, scope='common', kind='strategy'):
     directory = Path(directory)
     cfg = profile.load(directory)
     current = state(directory)
-    context.validate_profile(directory, cfg)
+    context.validate_profile(directory, cfg, current)
     if line not in (*planlint.SECTIONS, 'joint') or kind not in ('strategy', 'patch', 'bootstrap'):
         raise ValueError('invalid line or round kind')
     if kind == 'strategy' and machine.pending_merge(current) and line != 'joint':

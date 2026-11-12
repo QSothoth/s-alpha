@@ -13,7 +13,7 @@ description: 按公开交易员的流程复刻，用情境画像评估选股、�
 /opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow profile martin_luk
 ```
 
-`rflow profile` 在画像缺失时调用该交易员登记的画像生成器；目前只接入 Martin。开轮前先生成情境画像，按[情境因素清单](references/CONTEXT_FACTORS_CN.md)逐项对照本人、系统与同池同日基准。当前实现提供状态、迁移、摘要、档案、历史查询和轮次命令。运行方式及已知限制见 [rflow 说明](../../studies/trader_replication/rflow/README_CN.md)；`flow init` 和完整起步命令尚未实现。旧 `WORKFLOW_CN.md` 与 WF 轮次保留为历史记录。
+`rflow profile` 在画像缺失、摘要不符或当前版本与组件变化时调用该交易员登记的画像生成器；目前只接入 Martin。开轮前先生成情境画像，按[情境因素清单](references/CONTEXT_FACTORS_CN.md)逐项对照本人、系统与同池同日基准。当前实现提供状态、迁移、摘要、档案、历史查询和轮次命令。运行方式及已知限制见 [rflow 说明](../../studies/trader_replication/rflow/README_CN.md)；`flow init` 和完整起步命令尚未实现。旧 `WORKFLOW_CN.md` 与 WF 轮次保留为历史记录。
 
 遵守根目录和 `studies/AGENTS.md`，以及[核心规则](references/RULES_CORE_CN.md)：
 

@@ -13,21 +13,21 @@ from studies.trader_replication import funnel, regime
 
 
 def build_context_profile(directory):
+    from studies.martin_luk import stage_refresh
+    from studies.trader_replication.rflow import rounds
+
     if Path(directory).resolve() != (D.HOME/'flow').resolve():
         raise ValueError('Martin context profile requires the registered flow directory')
     if shutil.disk_usage(D.ROOT).free < 800*1024*1024:
         raise OSError('less than 800 MiB disk space remains')
     subprocess.run(['free', '-m'], check=True)
-    env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
-               PYTHONDONTWRITEBYTECODE='1')
-    for module in ('studies.martin_luk.stage_profile', 'studies.martin_luk.stage_report'):
-        subprocess.run([sys.executable, '-m', module], cwd=D.ROOT, env=env, check=True)
+    stage_refresh.build(directory, rounds.state(directory))
 
 
 def fingerprint_paths(cfg):
     return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py',
                                      'rflow_evaluator.py', 'rflow_daily.py', 'rflow_g1.py', 'rflow_g1_support.py', 'rflow_shorts.py', 'rflow_selection_seed.py',
-                                     'stage_profile.py', 'stage_report.py', 'round_context.py',
+                                     'stage_profile.py', 'stage_report.py', 'stage_refresh.py', 'round_context.py',
                                      'replicate.py', 'luk.py', 'selection.py', 'e16_research.py', 'wf03_trading.py',
                                      'wf03_engine.py', 'wf01_joint.py', 'wf02_joint.py',
                                      'wf05_joint.py', 'wf05_engine.py')] + [D.ROOT/name for name in (

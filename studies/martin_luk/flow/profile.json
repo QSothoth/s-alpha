@@ -586,6 +586,16 @@
       }
     },
     "report": "STAGE_PROFILE_CN.md",
-    "sha256": "551b04a487e783bf0f74da9932aaa468d7b37450bb0f425e6108e48d39fbfb1c"
+    "sha256": "551b04a487e783bf0f74da9932aaa468d7b37450bb0f425e6108e48d39fbfb1c",
+    "reference": {
+      "version": "v4",
+      "components": {
+        "regime": "B4_PCT2",
+        "selection": "IE47",
+        "trading": "R003_S1",
+        "conversion": "WF05_J3",
+        "merge": "R003_S1"
+      }
+    }
   }
 }

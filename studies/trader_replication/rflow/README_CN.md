@@ -2,11 +2,11 @@
 
 入口是 `/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow`，下文简称 `flow`。先用 `flow status martin_luk`、`flow next martin_luk` 和 `flow brief martin_luk` 查看版本匹配度、下一步及历史。
 
-`flow profile` 在画像缺失或摘要不符时调用交易员登记的生成器；当前生成器只接入 Martin。画像含原话、选择期分布、映射依据和 [F0–F8 情境因素](../../../skills/trader-replication/references/CONTEXT_FACTORS_CN.md)。`open` 核对画像和报告摘要。`plan` 与 `review --pass` 检查 `context_factors`：每项包含 `decision`（`本轮使用`、`不使用` 或 `证据不足`）和非空 `basis`。清单新增一行后检查自动覆盖新项；机器检查不能替代对依据的审查。
+`flow profile` 在画像缺失、摘要不符或版本与组件变化时调用交易员登记的生成器；当前生成器只接入 Martin。画像含原话、选择期分布、映射依据和 [F0–F8 情境因素](../../../skills/trader-replication/references/CONTEXT_FACTORS_CN.md)；没有找到原话时，`quotes` 用 `status: 证据不足` 和非空 `basis` 写明。`open` 核对当前版本、组件、画像和报告摘要。Martin 的刷新使用该版本已记账候选的选择期成交，核对笔数及收益后保存新摘要，不覆盖历史画像；若对应成交缺失或当前组件与该版本不符，刷新报错，需先重建匹配的选择期成交。`plan` 与 `review --pass` 检查 `context_factors`：每项包含 `decision`（`本轮使用`、`不使用` 或 `证据不足`）和非空 `basis`。清单新增一行后检查自动覆盖新项；机器检查不能替代对依据的审查。
 
 轮次命令依次为 `open --line <线> [--scope <范围>] [--kind strategy|patch|bootstrap]`、`plan --file <plan.json> --why <WHY_CN.md>`、`review --pass` 或 `review --reject <原因>`、`prereg`、`run`、`verify`、`record`。需要停下时用 `abort --reason <原因>`；无进行中轮次时可用 `checkpoint` 和 `resume`。`open` 默认范围为 `common`；联动轮使用 `--line joint`。
 
-任务书声明线、范围、机制、原话、档案项、当前完整版本、可达上限、候选和 `needs_code`。`WHY_CN.md` 写设计理由和重试差别。选股、交易、衔接和联动轮的 `selection_rule` 为 `max_score_then_first`；行情层仍用 `max_primary_then_first` 和原冻结规则。
+任务书声明线、范围、机制、原话、档案项、当前完整版本、可达上限、候选和 `needs_code`。`WHY_CN.md` 写设计理由和重试差别。选股、交易、衔接和联动轮的 `selection_rule` 为 `max_score_then_first`；旧行情日历仍用 `max_primary_then_first` 和原冻结规则。
 
 `REPORT_CN.md` 在记账前写入。报告须有以“因素”为首列的表，列出当前版本和每个候选，并覆盖清单全部因素。`diagnostic_candidates` 可登记只作测量、不自动晋升的候选。阶段本身不进入五项匹配度；历史行情日历的状态数和稳定性门槛只用于原日历，不限制通用阶段画像。
 

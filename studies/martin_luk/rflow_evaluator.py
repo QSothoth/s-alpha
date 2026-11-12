@@ -318,8 +318,8 @@ def evaluate(plan, candidate, phase, cfg):
         if baseline is not None:
             result['diagnostics'] = rflow_shorts.diagnostics(A, baseline, record)
             result['short_input_diagnostics'] = short_inputs
-            with (Path(runtime['work'])/f'selection-account-{candidate}.json').open('x', encoding='utf-8') as stream:
-                json.dump({'baseline': baseline, 'candidate': record}, stream, ensure_ascii=False, allow_nan=False)
+        with (Path(runtime['work'])/f'selection-account-{candidate}.json').open('x', encoding='utf-8') as stream:
+            json.dump({'baseline': baseline, 'candidate': record}, stream, ensure_ascii=False, allow_nan=False)
         identity = runtime['round']+'_'+candidate
         changed = {{'trade': 'trading', 'allocate': 'conversion', 'selection': 'selection'}[section]
                    for section in change}
@@ -359,7 +359,7 @@ def evaluate(plan, candidate, phase, cfg):
     identity = runtime['round']+'_'+candidate
     components = {key: value for key, value in runtime['components'].items() if key != 'merge'}
     for section in change:
-        components['trading' if section == 'trade' else 'conversion'] = identity
+        components[{'trade': 'trading', 'allocate': 'conversion', 'selection': 'selection'}[section]] = identity
     version = {'version': runtime['version'], 'name': identity, 'role': '合并通过', 'components': components,
                'capital_profile': cfg['capital']['acceptance_profile'], 'scorecard': annual}
     return {'return': annual[cfg['capital']['acceptance_profile']][str(cfg['holdout']['year'])]['return'],

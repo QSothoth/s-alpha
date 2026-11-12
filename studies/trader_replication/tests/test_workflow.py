@@ -212,6 +212,22 @@ class DatasetBoundary(unittest.TestCase):
             p.write_text(p.read_text().replace('10.5', '11.5'))
             self.assertFalse(datasets.check(cfg)['ok'])
 
+    def test_optional_evaluation_data_may_be_missing_but_not_corrupt(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg, _ = self.fixture(d)
+            cfg['datasets']['approved_by_user'] = 'test'
+            item = {'name': 'optional', 'path': 'optional', 'scope': 'evaluation_only', 'optional': True,
+                    'schema': cfg['datasets']['items'][0]['schema']}
+            cfg['datasets']['items'].append(item)
+            result = datasets.check(cfg)
+            self.assertTrue(result['can_start_round'])
+            self.assertEqual(result['datasets'][-1]['status'], 'unavailable_optional')
+            (Path(d)/'optional').mkdir()
+            self.assertFalse(datasets.check(cfg)['can_start_round'])
+            (Path(d)/'optional').rmdir()
+            item['scope'] = 'strategy'
+            self.assertFalse(datasets.check(cfg)['can_start_round'])
+
     def test_removed_column_is_blocked_even_after_local_checksums_are_replaced(self):
         with tempfile.TemporaryDirectory() as d:
             cfg, path = self.fixture(d)
