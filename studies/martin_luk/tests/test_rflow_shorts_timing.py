@@ -89,6 +89,21 @@ class ShortExecutionTimingTests(unittest.TestCase):
         self.assertEqual(rules.management_by_kind['s_Z15']['max_position'], .5)
         self.assertEqual(fifty.management_by_kind['s_Z50']['max_position'], .35)
 
+    def test_daily_short_limit_is_applied_after_qualifying_orders(self):
+        B = dict(self.A, e9=np.full((4, 1), 10.), e21=np.full((4, 1), 10.),
+                 e50=np.full((4, 1), 10.), rank_pool=np.ones((4, 1), bool), pr21=np.ones((4, 1)))
+        entries = [[], [(3., 0, -1, 10., 10.5, 's_Z15'), (1., 0, -1, 10., 10.5, 's_Z15'),
+                         (2., 0, -1, 10., 10.5, 's_Z15')], [], []]
+        with patch.object(rflow_shorts, 'features', return_value=B), \
+             patch.object(rflow_shorts.replicate, 'pool_for', return_value=np.ones((4, 1), bool)), \
+             patch.object(rflow_shorts.shorts, 'gate_days', return_value=np.ones(4, bool)), \
+             patch.object(rflow_shorts, 'level_z15', return_value={'armed': self.armed, 'level': self.level}), \
+             patch.object(rflow_shorts.shorts, 'short_entries', return_value=entries):
+            one, _ = rflow_shorts.build(self.A, '.', [[] for _ in self.days], self.rules, 'Z15')
+            two, _ = rflow_shorts.build(self.A, '.', [[] for _ in self.days], self.rules, 'Z15', max_daily=2)
+        self.assertEqual([entry[0][1] for entry in one[1]], [1.])
+        self.assertEqual([entry[0][1] for entry in two[1]], [1., 2.])
+
     def test_diagnostics_count_short_pnl_and_gross_exposure(self):
         trade = {'entry': self.days[0], 'exit': self.days[1], 'code': 'US.A', 'side': -1,
                  'kind': 's_Z15', 'why': 'stop', 'pnl': -.01,

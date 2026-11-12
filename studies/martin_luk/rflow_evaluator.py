@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.martin_luk import ie47_e1 as IE, p3_research as P3, rflow_adapter, rflow_shorts, wf02_joint, wf03_engine, wf03_trading
+from studies.martin_luk import e16_research, ie47_e1 as IE, p3_research as P3, rflow_adapter, rflow_shorts, wf02_joint, wf03_engine, wf03_trading
 from studies.martin_luk import wf05_engine, wf05_joint
 from studies.martin_luk.workflow import adapter as D, capital
 from studies.trader_replication import funnel
@@ -19,6 +19,15 @@ TRADE_SWITCHES = frozenset(('q1', 'q2', 'q3'))
 ALLOCATE_SWITCHES = frozenset(('c2', 'm3', 'p30'))
 ALLOCATE_FIELDS = ALLOCATION_RULES | {'max_position', 'rotate_rmax_r'}
 RULE_FIELDS = frozenset(field.name for field in fields(wf05_engine.Rules))
+WATCH_RETRIES = {'trend': None, 'trend30': 30}
+
+
+def watch_book(A, book, picks, mode):
+    if not mode or mode == 'off':
+        return book
+    if mode not in WATCH_RETRIES:
+        raise ValueError('unsupported persistent watch')
+    return e16_research.overlay_book(A, book, picks, A['e21'], width=WATCH_RETRIES[mode])[0]
 
 
 def validate_plan(plan, cfg):
@@ -31,7 +40,8 @@ def validate_plan(plan, cfg):
         if set(change)-{'trade', 'allocate'}:
             raise ValueError('Martin configuration evaluator supports trade and allocate sections')
         trade, allocate = change.get('trade', {}), change.get('allocate', {})
-        if set(trade)-((RULE_FIELDS-ALLOCATE_FIELDS) | TRADE_SWITCHES | {'max_position', 'short_mode'}):
+        if set(trade)-((RULE_FIELDS-ALLOCATE_FIELDS) | TRADE_SWITCHES |
+                       {'max_position', 'short_mode', 'short_daily_limit', 'watch_retry'}):
             raise ValueError('unsupported trading rule or switch')
         if set(allocate)-((RULE_FIELDS & ALLOCATE_FIELDS) | ALLOCATE_SWITCHES):
             raise ValueError('unsupported allocation rule or switch')
@@ -44,8 +54,13 @@ def validate_plan(plan, cfg):
         if 'short_mode' in trade and (not isinstance(trade['short_mode'], str) or
                                       trade['short_mode'] not in rflow_shorts.MODES):
             raise ValueError('unsupported short setup')
+        if 'watch_retry' in trade and trade['watch_retry'] not in (*WATCH_RETRIES, 'off'):
+            raise ValueError('unsupported persistent watch')
+        if 'short_daily_limit' in trade and (type(trade['short_daily_limit']) is not int or
+                                             trade['short_daily_limit'] < 1):
+            raise ValueError('daily short limit must be a positive integer')
         for key, value in {**trade, **allocate}.items():
-            if key in TRADE_SWITCHES | ALLOCATE_SWITCHES | {'short_mode'}:
+            if key in TRADE_SWITCHES | ALLOCATE_SWITCHES | {'short_mode', 'short_daily_limit', 'watch_retry'}:
                 continue
             default = getattr(defaults, key)
             if isinstance(default, bool) and not isinstance(value, bool):
@@ -65,6 +80,8 @@ def validate_plan(plan, cfg):
 def configured_rules(base, change):
     trade, allocate = dict(change.get('trade', {})), dict(change.get('allocate', {}))
     trade.pop('short_mode', None)
+    trade.pop('short_daily_limit', None)
+    trade.pop('watch_retry', None)
     trade_flags = {key: trade.pop(key) for key in TRADE_SWITCHES if key in trade}
     allocate_flags = {key: allocate.pop(key) for key in ALLOCATE_SWITCHES if key in allocate}
     wf03_fields = {field.name for field in fields(wf03_engine.Rules)}
@@ -165,6 +182,9 @@ def bench_record(A, snapshot, change, legs, cfg):
     rules = configured_rules(base, {'trade': change.get('trade', {})})
     offered = {int(key): names for key, names in snapshot['combined'].items()}
     book = wf03_trading.entry_book(A, offered)
+    picks = {snapshot['calendar'][index]: names for index, names in offered.items()}
+    watch = change.get('trade', {}).get('watch_retry', snapshot.get('trading_watch_retry'))
+    book = watch_book(A, book, picks, watch)
     record, _ = simulate(A, book, rules, {}, snapshot['end'])
     inputs = {'calendar': snapshot['calendar'], 'legs': legs,
               'behaviour_card': cfg['behaviour_card'], 'tolerance': cfg['hard_lines']['behaviour_tolerance']}
@@ -221,22 +241,29 @@ def evaluate(plan, candidate, phase, cfg):
     base = wf05_engine.Rules(**{key: value for key, value in snapshot['merge_rules'].items() if key in RULE_FIELDS})
     base = capital.candidate_rules(base, cfg['capital'], cfg['capital']['acceptance_profile'])
     long_book, _, base, metadata = wf02_joint.build(A, picks, base)
+    prior_watch = snapshot.get('merge_watch_retry')
+    watch = change.get('trade', {}).get('watch_retry', prior_watch)
+    baseline_long_book = watch_book(A, long_book, picks, prior_watch)
+    candidate_long_book = baseline_long_book if watch == prior_watch else watch_book(A, long_book, picks, watch)
     long_rules = configured_rules(base, change)
     rules = long_rules
     mode = change.get('trade', {}).get('short_mode', snapshot.get('short_mode'))
-    book = long_book
+    prior_limit = snapshot.get('short_daily_limit', 1)
+    short_limit = change.get('trade', {}).get('short_daily_limit', prior_limit)
+    book = candidate_long_book
     if mode:
-        book, rules = rflow_shorts.build(A, snapshot['panel'], long_book, rules, mode)
+        book, rules = rflow_shorts.build(A, snapshot['panel'], candidate_long_book, rules, mode,
+                                        max_daily=short_limit)
     short_inputs = A.get('_short_input_diagnostics')
     capital.check_rules(rules, cfg['capital'], cfg['capital']['acceptance_profile'])
     if phase == 'selection':
         frozen_cache = {}
         baseline = None
         if mode:
-            baseline_book, baseline_rules = long_book, base
+            baseline_book, baseline_rules = baseline_long_book, base
             if snapshot.get('short_mode'):
                 baseline_book, baseline_rules = rflow_shorts.build(
-                    A, snapshot['panel'], long_book, base, snapshot['short_mode'])
+                    A, snapshot['panel'], baseline_long_book, base, snapshot['short_mode'], max_daily=prior_limit)
             baseline, _ = simulate(A, baseline_book, baseline_rules, metadata, snapshot['end'])
             replayed, _ = measured_record(A, snapshot, picks, baseline_rules, baseline_book, baseline, legs, cfg)
             for year, expected in runtime['reference']['annual'].items():
@@ -276,6 +303,13 @@ def evaluate(plan, candidate, phase, cfg):
         for line in changed & {'conversion', 'merge'}:
             frozen_cache[line] = {'reference': measured, 'rules': D.clean(asdict(long_rules)), 'behaviour_stats': stats,
                                   'short_mode': mode}
+        for line, details in frozen_cache.items():
+            stored_watch = (change.get('trade', {}).get('watch_retry', snapshot.get('trading_watch_retry'))
+                            if line == 'trading' else watch)
+            if stored_watch and stored_watch != 'off':
+                details['watch_retry'] = stored_watch
+            if short_limit != 1:
+                details['short_daily_limit'] = short_limit
         result['frozen_cache'] = frozen_cache
         return result
     if phase != 'holdout':

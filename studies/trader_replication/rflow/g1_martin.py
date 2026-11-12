@@ -284,7 +284,7 @@ def data_check(directory, flow=None):
 
 
 def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, bench_inputs=None,
-              panel_dir=None, short_mode=None, blocked=None):
+              panel_dir=None, short_mode=None, watch_retry=None, short_daily_limit=1, blocked=None):
     import numpy as np
     from dataclasses import asdict, fields
     from studies.martin_luk import ie47_e1 as IE, p3_research as P3, wf02_joint, wf03_trading, wf05_engine, wf05_joint
@@ -344,14 +344,18 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     else:
         from studies.martin_luk import rflow_evaluator
         rules = {'candidate': rflow_evaluator.configured_rules(base, candidate)}
+        watch = candidate.get('trade', {}).get('watch_retry', watch_retry)
+        book = rflow_evaluator.watch_book(A, book, picks, watch)
     short_trace = {}
     if candidate is not None:
         mode = candidate.get('trade', {}).get('short_mode', short_mode)
+        limit = candidate.get('trade', {}).get('short_daily_limit', short_daily_limit)
         if mode:
             if panel_dir is None:
                 raise ValueError('short G1 requires an isolated date-sliced panel')
             from studies.martin_luk import rflow_shorts
-            book, rules['candidate'] = rflow_shorts.build(A, panel_dir, book, rules['candidate'], mode, short_trace)
+            book, rules['candidate'] = rflow_shorts.build(A, panel_dir, book, rules['candidate'], mode,
+                                                          short_trace, max_daily=limit)
     if any(policy.proof_confirm_signal == 'wf03_confirm' for policy in rules.values()):
         A['wf03_confirm'] = wf03_trading.confirm_signal(A)
     snapshot = directory/f'execution-{cut}'

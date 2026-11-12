@@ -100,7 +100,9 @@ def run(directory, work):
     for line in ('trading', 'merge'):
         if job['rules'][line] is not None:
             snapshot[line+'_rules'] = job['rules'][line]
+        snapshot[line+'_watch_retry'] = job['watch_retry'][line]
     snapshot['short_mode'] = job['short_mode']
+    snapshot['short_daily_limit'] = job['short_daily_limit']
     profile.write(work/'selection-inputs.json', snapshot, compact=True)
     profile.write(work/'selection-isolation.json', {'source_round': job['round'], 'blocked': blocked}, compact=True)
 

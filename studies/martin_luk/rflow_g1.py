@@ -42,7 +42,8 @@ def execution(directory, candidate, destination, cut):
         raise ValueError('G1 worker can read a forbidden derived cache')
     g1_martin.execution(cut, destination, candidate=plan['candidates'][candidate],
                         base_rules=prepared['merge_rules'], cfg=cfg, panel_dir=destination/f'panel-{cut}',
-                        short_mode=prepared.get('short_mode'), blocked=blocked)
+                        short_mode=prepared.get('short_mode'), watch_retry=prepared.get('merge_watch_retry'),
+                        short_daily_limit=prepared.get('short_daily_limit', 1), blocked=blocked)
 
 
 def main():

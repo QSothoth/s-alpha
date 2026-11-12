@@ -171,7 +171,8 @@ class MartinReferenceTests(unittest.TestCase):
 
         days = ['2024-01-02', '2024-01-03']
         plan = {'line': 'trading', 'needs_code': True,
-                'candidates': {'risk': {'trade': {'risk': .005}}}}
+                'candidates': {'risk': {'trade': {'risk': .005, 'watch_retry': 'trend30',
+                                                   'short_daily_limit': 2}}}}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             cfg = {'datasets': {'artifacts': [], 'items': []}}
@@ -197,6 +198,8 @@ class MartinReferenceTests(unittest.TestCase):
             guard.assert_called_once()
             self.assertIsNone(replay.call_args.kwargs.get('bench_inputs'))
             self.assertEqual(replay.call_args.kwargs['base_rules']['risk'], .0025)
+            self.assertEqual(replay.call_args.kwargs['candidate']['trade']['watch_retry'], 'trend30')
+            self.assertEqual(replay.call_args.kwargs['candidate']['trade']['short_daily_limit'], 2)
             self.assertEqual(replay.call_args.kwargs['blocked'], {'IE9_order': True, 'inside': True})
 
     def setUp(self):
@@ -245,7 +248,8 @@ class MartinReferenceTests(unittest.TestCase):
         reference = {'annual': {'2024': {'peak_held': 1}, '2025': {'peak_held': 1}},
                      'selection': {'behaviour_within': 0, 'his_mean_r': 1, 'control_pnl': 2}}
         stats = {year: {'win': .1} for year in ('2024', '2025')}
-        details = {'reference': reference, 'rules': {'risk': .005}, 'behaviour_stats': stats, 'short_mode': 'Z15'}
+        details = {'reference': reference, 'rules': {'risk': .005}, 'behaviour_stats': stats, 'short_mode': 'Z15',
+                   'watch_retry': 'trend30', 'short_daily_limit': 2}
         identity = rflow_adapter.data_identity(self.cfg)
         base = {'account.json': {'rules': {'risk': .0025}}, 'inputs.json': {'selection_version': 'S'}}
         with tempfile.TemporaryDirectory() as tmp, \
@@ -259,6 +263,8 @@ class MartinReferenceTests(unittest.TestCase):
             self.assertEqual(rflow_adapter.frozen_input(folder, state, self.cfg, 'trading')['account.json']['rules'],
                              {'risk': .005})
             self.assertEqual(rflow_adapter.frozen_input(folder, state, self.cfg, 'trading')['short_mode'], 'Z15')
+            self.assertEqual(rflow_adapter.frozen_input(folder, state, self.cfg, 'trading')['watch_retry'], 'trend30')
+            self.assertEqual(rflow_adapter.frozen_input(folder, state, self.cfg, 'trading')['short_daily_limit'], 2)
             # A later, separately pinned evaluator may change; the recorded cache remains
             # authenticated by its own event-pinned SHA and retains its original provenance.
             with patch.object(rflow_adapter, 'cache_code_identity', return_value={'engine': 'later'}):
@@ -326,7 +332,7 @@ class MartinReferenceTests(unittest.TestCase):
                 path.parent.mkdir(parents=True)
                 path.write_text(json.dumps({'line': line, 'version': line, 'input_version': line,
                     'data_identity': rflow_adapter.data_identity(cfg), 'code_identity': {'fixture': 'fixed'},
-                    'rules': {'risk': .005}}))
+                    'rules': {'risk': .005}, 'watch_retry': 'trend30', 'short_daily_limit': 2}))
                 components[line]['cache'] = {'path': str(path.relative_to(flow)), 'sha256': rounds.digest(path)}
             events.append(flow, [
                 {'type': 'adopted', 'data': {'lifecycle': 'READY', 'components': components}},
@@ -344,6 +350,8 @@ class MartinReferenceTests(unittest.TestCase):
             with patch.object(rflow_adapter, 'frozen', side_effect=AssertionError('full cache was read')):
                 selected = json.loads(rflow_adapter.prepare(state, cfg, work, 'selection').read_text())
             self.assertEqual(selected['calendar'], days)
+            self.assertEqual((selected['trading_watch_retry'], selected['merge_watch_retry'],
+                              selected['short_daily_limit']), ('trend30', 'trend30', 2))
             self.assertEqual(np.load(Path(selected['panel'])/'close.npy').tolist(), [[1.], [2.]])
             blocked = profile.read(work/'selection-isolation.json')['blocked']
             self.assertEqual(set(blocked), {'IE9_order', 'inside', 'frozen', 'holdout', 'other_round_holdout'})

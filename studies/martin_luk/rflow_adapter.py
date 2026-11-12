@@ -15,7 +15,7 @@ from studies.trader_replication import funnel, regime
 def fingerprint_paths(cfg):
     return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py',
                                      'rflow_evaluator.py', 'rflow_g1.py', 'rflow_g1_support.py', 'rflow_shorts.py', 'rflow_selection_seed.py',
-                                     'replicate.py', 'luk.py', 'selection.py', 'wf03_trading.py',
+                                     'replicate.py', 'luk.py', 'selection.py', 'e16_research.py', 'wf03_trading.py',
                                      'wf03_engine.py', 'wf01_joint.py', 'wf02_joint.py',
                                      'wf05_joint.py', 'wf05_engine.py')] + [D.ROOT/name for name in (
         'studies/trader_replication/shorts.py', 'studies/trader_replication/compare.py',
@@ -37,8 +37,8 @@ def data_identity(cfg):
 
 def cache_code_identity():
     code = dict(F.identity()[0])
-    for name in ('wf03_trading.py', 'wf03_engine.py', 'wf01_joint.py', 'wf02_joint.py',
-                 'wf05_joint.py', 'wf05_engine.py', 'rflow_evaluator.py', 'rflow_adapter.py'):
+    for name in ('wf03_trading.py', 'wf03_engine.py', 'wf01_joint.py', 'wf02_joint.py', 'e16_research.py',
+                 'wf05_joint.py', 'wf05_engine.py', 'rflow_evaluator.py', 'rflow_adapter.py', 'rflow_shorts.py'):
         path = D.HOME/name
         code[str(path.relative_to(D.ROOT))] = D.sha(path)
     replay = D.ROOT/'studies/trader_replication/rflow/replay.py'
@@ -74,8 +74,9 @@ def frozen_input(directory, state, cfg, line):
         return frozen(cfg, line, component['version'])
     result = deepcopy(frozen(cfg, line, cache['input_version']))
     result['account.json']['rules'] = cache['rules']
-    if cache.get('short_mode'):
-        result['short_mode'] = cache['short_mode']
+    for key in ('short_mode', 'watch_retry', 'short_daily_limit'):
+        if key in cache:
+            result[key] = cache[key]
     return result
 
 
@@ -140,6 +141,9 @@ def selection_seed(state, cfg, directory):
             return {'source': str(source.resolve()), 'round': rid, 'sha256': {name: pins[name] for name in names},
                     'rules': {line: cache['rules'] if cache else None for line, cache in caches.items()},
                     'short_mode': caches['merge'].get('short_mode') if caches['merge'] else None,
+                    'watch_retry': {line: cache.get('watch_retry') if cache else None
+                                    for line, cache in caches.items()},
+                    'short_daily_limit': caches['merge'].get('short_daily_limit', 1) if caches['merge'] else 1,
                     'end': max(map(str, cfg['selection_years']))+'-12-31'}
     raise ValueError('no compatible recorded selection-only input is available')
 
@@ -236,6 +240,9 @@ def prepare(state, cfg, work, phase):
                 'trading_rules': trading['account.json']['rules'],
                 'merge_rules': merge['account.json']['rules'],
                 'short_mode': merge.get('short_mode'),
+                'trading_watch_retry': trading.get('watch_retry'),
+                'merge_watch_retry': merge.get('watch_retry'),
+                'short_daily_limit': merge.get('short_daily_limit', 1),
                 'source_sha256': pins[name]}
     path = work/f'{phase}-inputs.json'
     with path.open('x', encoding='utf-8') as stream:

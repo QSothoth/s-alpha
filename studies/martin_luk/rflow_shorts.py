@@ -37,9 +37,13 @@ def features(A, panel):
     return B
 
 
-def build(A, panel, longs, rules, mode, trace=None):
+def build(A, panel, longs, rules, mode, trace=None, max_daily=1):
     if mode not in MODES:
         raise ValueError('unknown short setup')
+    if isinstance(max_daily, bool) or not isinstance(max_daily, int) or max_daily < 1:
+        raise ValueError('daily short limit must be a positive integer')
+    if mode != 'Z15' and max_daily != 1:
+        raise ValueError('daily short limit is supported only for Z15')
     B = features(A, panel)
     pool = replicate.pool_for(B, SHORT_CONFIG['pool'])
     market_gate = shorts.gate_days(B, SHORT_CONFIG['gate'])
@@ -47,7 +51,7 @@ def build(A, panel, longs, rules, mode, trace=None):
         setup = level_z15(B, pool)
         armed = setup['armed'] & market_gate[:, None]
         rows = shorts.short_entries(B, {'Z15': dict(setup, armed=armed)}, SHORT_CONFIG)
-        rows = [sorted(row, key=lambda entry: entry[0])[:1] for row in rows]
+        rows = [sorted(row, key=lambda entry: entry[0])[:max_daily] for row in rows]
         level = setup['level']
         kind = 's_Z15'
     else:
