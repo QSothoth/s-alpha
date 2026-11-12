@@ -28,10 +28,12 @@ def issue(rows, key, text, impact):
     rows.append({'id': key, 'text': text, 'impact': round(max(0, impact), 1)})
 
 
-def account_detail(directory, evidence, current):
+def account_detail(directory, evidence, current, account_path=None, input_round="R004"):
     """Attribute recorded executions and daily marks, leaving financing in the residual."""
-    account_path = directory/'rounds/R004_DIAGNOSE/work/original-account.json'
-    panel = directory/'rounds/R004/inputs/selection-panel'
+    from studies.trader_replication.rflow import rounds
+    account_path = account_path or directory/'rounds/R004_DIAGNOSE/work/original-account.json'
+    record = current.get('rounds', {}).get(input_round, {})
+    panel = rounds.input_path(directory, record)/'selection-panel' if record.get('input_path') else directory/f'rounds/{input_round}/inputs/selection-panel'
     cache_info = current.get('components', {}).get('merge', {}).get('cache', {})
     rules_path = (directory/cache_info.get('path', '')).resolve()
     if not rules_path.is_relative_to(directory.resolve()) or not rules_path.is_file() or sha(rules_path) != cache_info.get('sha256'):
@@ -39,11 +41,11 @@ def account_detail(directory, evidence, current):
     rules = read(rules_path)['rules']
     buy_cost, sell_cost = rules['buy_cost'], rules['sell_cost']
     files = [account_path, *(panel/(name+'.npy') for name in ('days', 'codes', 'close')), rules_path]
-    expected = evidence.get('source_sha256', {}).get('studies/martin_luk/flow/rounds/R004_DIAGNOSE/work/original-account.json')
+    expected = evidence.get('source_sha256', {}).get(str(account_path.relative_to(directory))) or evidence.get('source_sha256', {}).get('studies/martin_luk/flow/rounds/R004_DIAGNOSE/work/original-account.json')
     if not all(p.is_file() for p in files) or not expected or sha(account_path) != expected:
         return None
     digests = [sha(p) for p in files]
-    pinned = current.get('rounds', {}).get('R004', {}).get('input_sha256', {})
+    pinned = record.get('input_sha256', {})
     if any(digests[i] != pinned.get(f'selection-panel/{name}.npy')
            for i, name in enumerate(('days', 'codes', 'close'), 1)):
         return None
@@ -252,7 +254,7 @@ def funnel(evidence, current, years, holdout_year, version_row, issues, start_po
     start_pools = start_pools or {}
     lines = ['选择年口径为截至 2025-12-31 已完成段。起涨日可用池取前一交易日收盘后的过滤池；段内曾在池、信号与买入可以发生在之后，并非同日漏斗。三段待定不计分母。',
              '| 年份 | 已知已完成段 | 起涨日可用池 | 段内曾在池 | 段内有固定信号 | 实际买入 | 峰前持有 |', '|---|---:|---:|---:|---:|---:|---:|']
-    data = evidence.get('segments') if current == 'v4' else None
+    data = evidence.get('segments') if current else None
     for year in years:
         rows = [r for r in data or [] if r['key'].split(':')[1].startswith(year)]
         if not rows:
@@ -351,14 +353,14 @@ def yearly_b(directory, cfg, version_row, account, daily, stages, issues):
         groups[(t['entry'][:4], t.get('why', '未量'))].append(t['pnl'])
     for (year, why), values in sorted(groups.items()):
         lines.append(f'| {year} | {why} | {len(values)} | {sum(values):+.4f} |')
-    lines += ['', '### 前夜大盘、同伴、个股阶段', '新多按入场前夜归类，不含空头；盈亏为初始权益单位，分年数值与 R015 两年合计核对一致。空头阶段盈亏未量。',
+    lines += ['', '### 前夜大盘、同伴、个股阶段', '新多按入场前夜归类，不含空头；盈亏为初始权益单位。空头阶段盈亏未量。',
               '| 年份 | 层级 | 阶段 | 笔数 | 盈亏 |', '|---|---|---|---:|---:|']
     path = directory/'rounds/R015/REPORT_CN.md'
     rows = re.findall(r'^\| v4 \| (个股|同伴|大盘) \| ([^|]+) \|\s*(\d+) \|\s*([+-][\d.]+) \|', path.read_text(encoding='utf-8'), re.M) if path.is_file() else []
     if stages:
         lines += [f"| {r['year']} | {r['level']} | {r['stage']} | {r['count']} | {r['pnl']:+.4f} |" for r in stages]
     else:
-        lines += ['分年未量。'] + [f'| 两年合计 | {level} | {label.strip()} | {n} | {pnl} |' for level, label, n, pnl in rows]
+        lines += ['分年未量。']
     return lines
 
 
@@ -541,6 +543,12 @@ def tried(directory, current, cfg, version_row):
     return lines
 
 
+def summary_matches(summary, version, components, years, cache_ok, cache_sha):
+    return (summary.get('version') == version and summary.get('components') == components and
+            summary.get('cutoff') == max(years)+'-12-31' and cache_ok and
+            summary.get('merge_sha256') == cache_sha)
+
+
 def overview(directory, current, cfg):
     directory = Path(directory).resolve()
     version = current.get('current_version')
@@ -564,9 +572,20 @@ def overview(directory, current, cfg):
     account = read(account_path)['candidate'] if valid_v4 and account_path.exists() and expected and sha(account_path) == expected else None
     daily = account_detail(directory, evidence, current) if account else None
     stages = stage_detail(directory, current, account) if account else None
-    sections = {}
     start_pools = start_pool(directory, evidence) if valid_v4 else {}
-    sections['A'] = funnel(evidence, version if valid_v4 else None, selection_years, holdout, row, issues, start_pools)
+    summary_path = directory/'overview-account-v5.json'
+    valid_summary = False
+    if summary_path.is_file():
+        summary = read(summary_path)
+        valid_summary = summary_matches(summary, version, components, selection_years, cache_ok,
+                                        sha(cache_path) if cache_ok else None)
+        if valid_summary:
+            account, daily = summary['account'], summary['daily']
+            evidence = {**evidence, 'segments': summary['segments']}
+            start_pools = summary['start_pools']
+            stages = None
+    sections = {}
+    sections['A'] = funnel(evidence, version if valid_v4 or valid_summary else None, selection_years, holdout, row, issues, start_pools)
     sections['B'] = yearly_b(directory, cfg, row, account, daily, stages, issues)
     sections['C'] = profile_section(cfg, row, account, daily, issues)
     sections['D'] = rules_section(directory, version if valid_v4 else None, issues)

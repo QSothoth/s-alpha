@@ -234,6 +234,17 @@ class OverviewTests(unittest.TestCase):
             (panel/'close.npy').write_bytes(b'changed')
             self.assertIsNone(rflow_overview.account_detail(folder, evidence, current))
 
+    def test_account_summary_rejects_stale_version_components_and_cache(self):
+        from studies.martin_luk.rflow_overview import summary_matches
+
+        summary = {'version': 'v5', 'components': {'merge': 'M2'},
+                   'cutoff': '2025-12-31', 'merge_sha256': 'abc'}
+        args = ('v5', {'merge': 'M2'}, ['2024', '2025'], True, 'abc')
+        self.assertTrue(summary_matches(summary, *args))
+        for changed in [('v6', *args[1:]), (args[0], {'merge': 'M3'}, *args[2:]),
+                        (*args[:3], False, args[4]), (*args[:4], 'changed')]:
+            self.assertFalse(summary_matches(summary, *changed))
+
     def test_start_day_pool_uses_the_previous_night(self):
         from studies.martin_luk import rflow_overview
 
