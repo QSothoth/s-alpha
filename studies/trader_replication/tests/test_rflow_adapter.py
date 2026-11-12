@@ -13,6 +13,36 @@ from studies.trader_replication.rflow import profile, rounds
 
 
 class MartinReferenceTests(unittest.TestCase):
+    def test_trading_candidate_g1_checks_the_complete_account(self):
+        from studies.martin_luk import rflow_g1
+
+        days = ['2024-01-02', '2024-01-03']
+        state = {'components': {'selection': {'version': 'IE47'}}}
+        plan = {'line': 'trading', 'needs_code': False,
+                'candidates': {'risk': {'trade': {'risk': .005}}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root/'reports/e1_work/selection.npz'
+            source.parent.mkdir(parents=True)
+            np.savez(source, row_t=np.array([0]))
+            cfg = {'datasets': {'artifacts': [{'path': str(source.relative_to(root)),
+                                               'sha256': hashlib.sha256(source.read_bytes()).hexdigest()}]}}
+            (root/'selection-2024-01-03.json').write_text(json.dumps(
+                {'days': days, 'picks': {days[0]: ['US.A']}, 'counts': [1, 0]}))
+            selection = {'inputs.json': {'calendar': days, 'source_picks': {'0': ['US.A']}}}
+            with patch.object(rflow_g1.rounds, 'active', return_value=(state, {})), \
+                 patch.object(rflow_g1.rounds, 'guard'), \
+                 patch.object(rflow_g1.rounds, 'plan_bytes', return_value=json.dumps(plan).encode()), \
+                 patch.object(rflow_g1.profile, 'load', return_value=cfg), \
+                 patch.object(rflow_g1.D, 'ROOT', root), patch.object(rflow_g1.D, 'REPORTS', root/'reports'), \
+                 patch.object(rflow_adapter, 'frozen', return_value=selection), \
+                 patch.object(rflow_adapter, 'frozen_input', return_value={'inputs.json': {}, 'account.json': {'rules': {'risk': .0025}}}) as cache, \
+                 patch.object(rflow_g1.g1_martin, 'execution') as replay:
+                rflow_g1.execution(root, 'risk', root, days[-1])
+            self.assertEqual(cache.call_args.args[-1], 'merge')
+            self.assertIsNone(replay.call_args.kwargs.get('bench_inputs'))
+            self.assertEqual(replay.call_args.kwargs['base_rules']['risk'], .0025)
+
     def setUp(self):
         self.cfg = {'selection_years': ['2024', '2025'], 'datasets': {'items': []},
                     'hard_lines': {'behaviour_tolerance': .2, 'max_log_return_gap': .3},

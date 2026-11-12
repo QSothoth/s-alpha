@@ -38,11 +38,9 @@ def execution(directory, candidate, destination, cut):
         counts = np.bincount(rows[rows < len(calendar)], minlength=len(calendar)).tolist()
     if counts[:-1] != selected['counts'][:-1]:
         raise ValueError('independent G1 pool counts differ from the frozen source')
-    line = 'trading' if plan['line'] == 'trading' else 'merge'
-    cache = rflow_adapter.frozen_input(directory, state, cfg, line)
-    bench = cache['inputs.json'] if line == 'trading' else None
+    cache = rflow_adapter.frozen_input(directory, state, cfg, 'merge')
     g1_martin.execution(cut, destination, candidate=plan['candidates'][candidate],
-                        base_rules=cache['account.json']['rules'], cfg=cfg, bench_inputs=bench)
+                        base_rules=cache['account.json']['rules'], cfg=cfg)
 
 
 def main():
