@@ -2,7 +2,7 @@
 
 当前版本：v4。
 
-<!-- rflow-overview: {"body_sha256": "fdcafb3fdfa7f178176d1bea4130df95320bac344c1c322c2c4eedf53b1523d8", "diagnosis_evidence": [{"path": "rounds/R013_DIAGNOSE/results.json", "sha256": "23bff8981d711ad3c6961927cd3f3523f91e28d741feda3a87cede7b00fd7f04"}, {"path": "rounds/R014/d0-result.json", "sha256": "408f5f705417db59624ccdf7bbede8d59f860835e94c9d1f47655a4d2b599575"}, {"path": "frozen/merge/R003_S1.json", "sha256": "d067b2a12e21bc6314d8cd4016e53fdbfab38f702cae89329306cfc4f5b5c896"}], "diagnosis_version": "v4", "identity": "6ace9bb135874395d7d61c00f61b9472bb3e31fa17f7c7a65c1446dbc1e51c64", "version": "v4"} -->
+<!-- rflow-overview: {"body_sha256": "2290c2f55848c9f3eca95b80899428bcfce295167cd37c8e85267144d39f2b3c", "diagnosis_evidence": [{"path": "rounds/R013_DIAGNOSE/results.json", "sha256": "23bff8981d711ad3c6961927cd3f3523f91e28d741feda3a87cede7b00fd7f04"}, {"path": "rounds/R014/d0-result.json", "sha256": "408f5f705417db59624ccdf7bbede8d59f860835e94c9d1f47655a4d2b599575"}, {"path": "frozen/merge/R003_S1.json", "sha256": "d067b2a12e21bc6314d8cd4016e53fdbfab38f702cae89329306cfc4f5b5c896"}], "diagnosis_version": "v4", "identity": "5eecc1d6bbcd318a962d47349ce5c4b22576a5bfa44d9913528e6ae30e42b955", "version": "v4"} -->
 
 ## A 覆盖漏斗
 
@@ -244,8 +244,8 @@ R013 的 O5 改变了交易样本，不能把差距全归因于选股；O3 不�
 |---|---:|---:|---|---|
 | 选股 | 5 | 62 | R004/W2 57.60（原判 branch） | R013 有在池无信号段；段内先知选股同时受原执行影响。 |
 | 入场 | 6 | 75 | R012/X5 70.16（原判 branch） | 日线确认与本人盘中入场不等同，R013 仍有信号缺口。 |
-| 止损离场 | 6 | 59 | R012/X5 70.16（原判 branch） | 回撤中带入持仓回吐明显，高位放量全卖未实现。 |
-| 仓位市况 | 25 | 58 | R012/X5 70.16（原判 branch） | R015 的 B3 未达到增分门槛，原判为分支。 |
+| 止损离场 | 11 | 59 | R012/X5 70.16（原判 branch） | 回撤中带入持仓回吐明显，高位放量全卖未实现。 |
+| 仓位市况 | 30 | 58 | R012/X5 70.16（原判 branch） | R015 的 B3 未达到增分门槛，原判为分支。 |
 | 名额 | 6 | 10 | R012/X5 70.16（原判 branch） | R013 放宽名额改善覆盖，但不是数学最优或单独因果收益。 |
 | 空头 | 3 | 4 | R004/S2 67.91（原判 branch） | R004 观察到固定空单日限会缩小信号，放宽后的收益未必提高。 |
 

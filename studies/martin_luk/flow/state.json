@@ -1,5 +1,5 @@
 {
-  "lifecycle": "ITERATING",
+  "lifecycle": "CHECKPOINT",
   "rounds": {
     "WF04": {
       "id": "WF04",
@@ -1884,6 +1884,64 @@
         "selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198"
       },
       "input_path": "cache/inputs/928972f258a80744285fe4b22375f0bc40711c56097a8dd3dab4b9fe48306f75"
+    },
+    "R018": {
+      "id": "R018",
+      "line": "joint",
+      "scope": "common",
+      "kind": "strategy",
+      "review_limit": 2,
+      "fingerprint": "74db3ecda98f013ee13d338484a4ec7660e8dc440ada83b1b9b8b7d4844f34fb",
+      "step": "RECORDED",
+      "reviews": 0,
+      "holdout_used": false,
+      "plan_path": "rounds/R018/plan.json",
+      "plan_sha256": "52990347704fea3ab35bc88a811bc98fdeda5b480e96654b49118e9adebd1af8",
+      "why_sha256": "d42d7f8f1641f79738f9119460b524ab8328fb228e77dd2f4c07fd2607789bb0",
+      "reason": null,
+      "code_sha256": {
+        "studies/martin_luk/rflow_evaluator.py": "67f578b9237154299bfd6c6abbc0a596e739780e37cd764cafcca1d6ac4468ad"
+      },
+      "worker_path": "studies/martin_luk/rflow_evaluator.py",
+      "worker_sha256": "67f578b9237154299bfd6c6abbc0a596e739780e37cd764cafcca1d6ac4468ad",
+      "input_sha256": {
+        "daily/us/actions.csv.gz": "f7e98e700dd213e968a9a72560c09d508602b6ea803f68ee48a8b52a257d9bb5",
+        "daily/us/bars_raw.csv.gz": "1cf065412b686492b62d1555111a8c50f241ad0c7f253dfe1f6deb1d12fe915a",
+        "selection-bench/adr.npy": "384e5c08ebb18807bab734daad0a92610e636d119f6533a2ddff523be433b135",
+        "selection-bench/close.npy": "0bf319dd50bd307560ceb8f019ed813730babd5b78ce1f6f72586d975a2d6652",
+        "selection-bench/e21.npy": "7b88499d19c9eef485f8c672dc2886aa5a4c657d0601dc8cbbe908426ff2612d",
+        "selection-bench/e9.npy": "664c5285e448c2f38ee203d9e984a62e6df7a96048394ef73d1af66aaf57448d",
+        "selection-bench/high.npy": "7e27ff90bc0b0140f2e20d147b32ea1fe37d4e08a0f80d0fe5da570cf19bc421",
+        "selection-bench/low.npy": "14a11e61509295a293f8884fabf1426ee88659aacf458eaf507c410bcd2ee2a1",
+        "selection-bench/open.npy": "df28aa58e3a81bedb742dec13235ceabf1a11140e74f82a729ab89e0d36e910c",
+        "selection-inputs.json": "68757170a1e47c516c1ea072bfd5e2d7a746d94828a02ad3903f755e02df754a",
+        "selection-isolation.json": "db46ac2242c9ccc515e726d4756f37757ba09fed5ac6a45ae35bcdcfda2ea0a0",
+        "selection-job.json": "499ed212fdf4ee59744db6dd27f7c048502a838d8a24231d1ad5df19fba5e593",
+        "selection-panel/close.npy": "3afbe9fad65cd6cab69317b2af2b5531b72e1574e386380eaabbbebda5cb4d70",
+        "selection-panel/codes.npy": "58bbe987038c4702ef4ff7cdf5ae687b1b15adb22653c8332f3e30ab33340ee3",
+        "selection-panel/days.npy": "00bae788eb86d08af17871402cc7dc04cebd59f2471a4e574bdc35e5228f8b0a",
+        "selection-panel/high.npy": "c65e9d3d0cf0981c971639aedb41429cfb497f7c112aac5c9ed992a05c5ac486",
+        "selection-panel/low.npy": "47553f3de46368c29ffaff373ad05f06976eab16f087e368beef672a3877651f",
+        "selection-panel/open.npy": "40ce98adcf49978e9fd93cce0d09900cd6a8e1465bfb61e7263b0ac22e77082d",
+        "selection-panel/raw_close.npy": "8130c65846044b35a0a5f65f93bc41a048c819989a18af5aa827e0598be7bc24",
+        "selection-panel/turnover.npy": "8edbbb06d171d095d437b1f41e91575b064f9f5c1d4fda2feb1bdc3cb04b8f10",
+        "selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198"
+      },
+      "input_path": "cache/inputs/928972f258a80744285fe4b22375f0bc40711c56097a8dd3dab4b9fe48306f75",
+      "g1_sha256": {},
+      "result_sha256": "51c5730d2d0587b3fa029eac900ba2fbf5ead9ef54c8082e116d451a98f1fc75",
+      "history": {
+        "id": "R018",
+        "line": "joint",
+        "status": "branch",
+        "progress": false,
+        "cell": "joint:common",
+        "holdout_return": null,
+        "review_failures": 0,
+        "mechanism": "winner_intraday_stop, drawdown_exit, climactic_turnover, position_reduction",
+        "verdict": "branch",
+        "selected": null
+      }
     }
   },
   "active_round": null,
@@ -8667,6 +8725,18 @@
       "verdict": "aborted",
       "mechanism": "winner_intraday_stop, drawdown_exit, climactic_turnover, position_reduction",
       "reason": "drawdown_aggressive read a non-whitelisted pool report; redefine market run on QQQ and reopen"
+    },
+    {
+      "id": "R018",
+      "line": "joint",
+      "status": "branch",
+      "progress": false,
+      "cell": "joint:common",
+      "holdout_return": null,
+      "review_failures": 0,
+      "mechanism": "winner_intraday_stop, drawdown_exit, climactic_turnover, position_reduction",
+      "verdict": "branch",
+      "selected": null
     }
   ],
   "approvals": {},
@@ -8680,6 +8750,18 @@
       "holdout_return": null,
       "review_failures": 0,
       "mechanism": "market_stage_brake, feedback_cap, confirmed_pyramid, peer_brake, tailwind_position_cap",
+      "verdict": "branch",
+      "selected": null
+    },
+    {
+      "id": "R018",
+      "line": "joint",
+      "status": "branch",
+      "progress": false,
+      "cell": "joint:common",
+      "holdout_return": null,
+      "review_failures": 0,
+      "mechanism": "winner_intraday_stop, drawdown_exit, climactic_turnover, position_reduction",
       "verdict": "branch",
       "selected": null
     }
