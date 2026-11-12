@@ -1,0 +1,1047 @@
+{
+  "v4": {
+    "annual": {
+      "2024": {
+        "entries": 388,
+        "long_entries": 356,
+        "short_entries": 32,
+        "watch_retry_entries": 0,
+        "recorded_budget_losses": {
+          "count": 273,
+          "at_most_1": 189,
+          "over_1_to_2": 49,
+          "over_2": 35,
+          "median": 0.5103308896252364,
+          "p90_nearest_rank": 2.1782519474664546,
+          "max": 6.759201355920834
+        },
+        "no_recorded_budget_losses_by_side": {
+          "short": 24
+        },
+        "exposure": {
+          "max_gross": 2.8001537582712,
+          "max_gross_day": "2024-07-08",
+          "max_single": 0.594298568294815,
+          "max_single_day": "2024-12-30",
+          "max_single_code": "US.RGTI",
+          "short_entries": 32,
+          "entries": 388,
+          "short_share": 0.08247422680412371,
+          "short_closed": 32,
+          "short_closed_pnl": -0.009184593289597098,
+          "long_entries_baseline": 361,
+          "long_entries": 356,
+          "baseline_long_entries_missing": 5,
+          "new_long_entries": 0,
+          "long_entry_notional_baseline": 31.312909815721703,
+          "long_entry_notional": 31.02235018943161,
+          "long_blocks_with_short_held": {
+            "max_open": 20,
+            "same_code": 6
+          }
+        }
+      },
+      "2025": {
+        "entries": 415,
+        "long_entries": 361,
+        "short_entries": 54,
+        "watch_retry_entries": 0,
+        "recorded_budget_losses": {
+          "count": 279,
+          "at_most_1": 183,
+          "over_1_to_2": 56,
+          "over_2": 40,
+          "median": 0.5136048628244781,
+          "p90_nearest_rank": 2.3122811738236417,
+          "max": 6.470636543937908
+        },
+        "no_recorded_budget_losses_by_side": {
+          "short": 35
+        },
+        "exposure": {
+          "max_gross": 2.542865918283889,
+          "max_gross_day": "2025-05-16",
+          "max_single": 0.6456607225629115,
+          "max_single_day": "2025-01-02",
+          "max_single_code": "US.RGTI",
+          "short_entries": 54,
+          "entries": 415,
+          "short_share": 0.13012048192771083,
+          "short_closed": 54,
+          "short_closed_pnl": -0.017730619991042015,
+          "long_entries_baseline": 365,
+          "long_entries": 361,
+          "baseline_long_entries_missing": 9,
+          "new_long_entries": 5,
+          "long_entry_notional_baseline": 78.32189680621357,
+          "long_entry_notional": 84.577515353876,
+          "long_blocks_with_short_held": {
+            "same_code": 6,
+            "max_open": 8
+          }
+        }
+      }
+    },
+    "account_sha256": "2e6a5916b7d9279b66c3c217a77fce11f017d0a8b8be8c7438071f9dcc61d512"
+  },
+  "W1": {
+    "annual": {
+      "2024": {
+        "entries": 507,
+        "long_entries": 482,
+        "short_entries": 25,
+        "watch_retry_entries": 168,
+        "recorded_budget_losses": {
+          "count": 363,
+          "at_most_1": 269,
+          "over_1_to_2": 57,
+          "over_2": 37,
+          "median": 0.5100373016472226,
+          "p90_nearest_rank": 2.0127546751091554,
+          "max": 6.7592013559208395
+        },
+        "no_recorded_budget_losses_by_side": {
+          "short": 17
+        },
+        "exposure": {
+          "max_gross": 2.8005280465873015,
+          "max_gross_day": "2024-01-25",
+          "max_single": 0.3921224787269602,
+          "max_single_day": "2024-05-23",
+          "max_single_code": "US.YMM",
+          "short_entries": 25,
+          "entries": 507,
+          "short_share": 0.04930966469428008,
+          "short_closed": 25,
+          "short_closed_pnl": 0.006198358472793212,
+          "long_entries_baseline": 356,
+          "long_entries": 482,
+          "baseline_long_entries_missing": 61,
+          "new_long_entries": 187,
+          "long_entry_notional_baseline": 31.02235018943161,
+          "long_entry_notional": 42.61227390969258,
+          "long_blocks_with_short_held": {
+            "same_code": 69,
+            "max_open": 85
+          }
+        }
+      },
+      "2025": {
+        "entries": 506,
+        "long_entries": 454,
+        "short_entries": 52,
+        "watch_retry_entries": 134,
+        "recorded_budget_losses": {
+          "count": 331,
+          "at_most_1": 233,
+          "over_1_to_2": 58,
+          "over_2": 40,
+          "median": 0.5100235219818767,
+          "p90_nearest_rank": 2.2196989070118835,
+          "max": 5.45179492071162
+        },
+        "no_recorded_budget_losses_by_side": {
+          "short": 35
+        },
+        "exposure": {
+          "max_gross": 2.789787024792927,
+          "max_gross_day": "2025-07-02",
+          "max_single": 0.4794043078857097,
+          "max_single_day": "2025-02-24",
+          "max_single_code": "US.HIMS",
+          "short_entries": 52,
+          "entries": 506,
+          "short_share": 0.10276679841897234,
+          "short_closed": 52,
+          "short_closed_pnl": -0.017129241317575303,
+          "long_entries_baseline": 361,
+          "long_entries": 454,
+          "baseline_long_entries_missing": 64,
+          "new_long_entries": 157,
+          "long_entry_notional_baseline": 84.577515353876,
+          "long_entry_notional": 60.64322165279825,
+          "long_blocks_with_short_held": {
+            "max_open": 22,
+            "same_code": 45
+          }
+        }
+      }
+    },
+    "account_sha256": "fadcad9fff9ebba7298ccc716bed264f8ea34060da1061b055be28f42f675ff5",
+    "decision": {
+      "status": "branch",
+      "candidate": {
+        "score": 55.12846309740476,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 66.10924602326246,
+            "parts": {
+              "return": {
+                "actual": 0.8402556919059274,
+                "target": 2.83,
+                "score": 48.048451485794445,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 6,
+                "target": 9,
+                "score": 66.66666666666666,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 3.4536839496261855,
+                "target": 5.0,
+                "score": 69.07367899252371,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.2504930966469428,
+                "target": 0.2458628841607565,
+                "score": 98.15156084212877,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.04930966469428008,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 44.14768017154707,
+            "parts": {
+              "return": {
+                "actual": 0.8309031232282791,
+                "target": 9.698,
+                "score": 17.11444310364815,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 8,
+                "target": 19,
+                "score": 42.10526315789473,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 4.554263782387537,
+                "target": 6.7142857142857135,
+                "score": 67.82946058875055,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.2694610778443114,
+                "target": 0.22234042553191488,
+                "score": 82.5130023640662,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.10276679841897234,
+                "target": 0.2682926829268293,
+                "score": 38.303988501616956,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "reference": {
+        "score": 66.26848837396003,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 79.79434500698623,
+            "parts": {
+              "return": {
+                "actual": 2.8256061192914372,
+                "target": 2.83,
+                "score": 99.88527726609496,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 4,
+                "target": 9,
+                "score": 44.44444444444444,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 5.279073725002454,
+                "target": 5.0,
+                "score": 94.71358538372516,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.2345360824742268,
+                "target": 0.2458628841607565,
+                "score": 95.39304123711341,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.08247422680412371,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 52.7426317409338,
+            "parts": {
+              "return": {
+                "actual": 0.6516232702827311,
+                "target": 9.698,
+                "score": 15.43861722081446,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 10,
+                "target": 19,
+                "score": 52.63157894736842,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 5.971418800108632,
+                "target": 6.7142857142857135,
+                "score": 88.936024682469,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.2360097323600973,
+                "target": 0.22234042553191488,
+                "score": 94.20815968414125,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.13012048192771083,
+                "target": 0.2682926829268293,
+                "score": 48.49945235487404,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "gain": -11.140025276555264,
+      "min_gain": 2,
+      "checks": [
+        {
+          "rule": "segment_set",
+          "year": "2024",
+          "ok": true
+        },
+        {
+          "rule": "annual_return",
+          "year": "2024",
+          "value": 0.8402556919059274,
+          "threshold": 0.0,
+          "ok": true
+        },
+        {
+          "rule": "entries",
+          "year": "2024",
+          "value": 507,
+          "threshold": 52,
+          "ok": true
+        },
+        {
+          "rule": "segment_set",
+          "year": "2025",
+          "ok": true
+        },
+        {
+          "rule": "annual_return",
+          "year": "2025",
+          "value": 0.8309031232282791,
+          "threshold": 0.0,
+          "ok": true
+        },
+        {
+          "rule": "entries",
+          "year": "2025",
+          "value": 506,
+          "threshold": 52,
+          "ok": true
+        },
+        {
+          "rule": "win_rate",
+          "year": null,
+          "value": 0.25992063492063494,
+          "closed": 1008,
+          "threshold": 0.35,
+          "ok": true
+        }
+      ],
+      "g1": null,
+      "holdout_used_for_selection": false
+    }
+  },
+  "W2": {
+    "annual": {
+      "2024": {
+        "entries": 477,
+        "long_entries": 453,
+        "short_entries": 24,
+        "watch_retry_entries": 147,
+        "recorded_budget_losses": {
+          "count": 340,
+          "at_most_1": 248,
+          "over_1_to_2": 50,
+          "over_2": 42,
+          "median": 0.5101228224573355,
+          "p90_nearest_rank": 2.1397794800097008,
+          "max": 6.759201355920838
+        },
+        "no_recorded_budget_losses_by_side": {
+          "short": 16
+        },
+        "exposure": {
+          "max_gross": 2.8005280465873015,
+          "max_gross_day": "2024-01-25",
+          "max_single": 0.3914496783045071,
+          "max_single_day": "2024-04-16",
+          "max_single_code": "US.ATMU",
+          "short_entries": 24,
+          "entries": 477,
+          "short_share": 0.050314465408805034,
+          "short_closed": 24,
+          "short_closed_pnl": 0.011394852025537711,
+          "long_entries_baseline": 356,
+          "long_entries": 453,
+          "baseline_long_entries_missing": 64,
+          "new_long_entries": 161,
+          "long_entry_notional_baseline": 31.02235018943161,
+          "long_entry_notional": 39.17090979452565,
+          "long_blocks_with_short_held": {
+            "same_code": 49,
+            "max_open": 61
+          }
+        }
+      },
+      "2025": {
+        "entries": 489,
+        "long_entries": 437,
+        "short_entries": 52,
+        "watch_retry_entries": 116,
+        "recorded_budget_losses": {
+          "count": 319,
+          "at_most_1": 225,
+          "over_1_to_2": 56,
+          "over_2": 38,
+          "median": 0.5101575397559175,
+          "p90_nearest_rank": 2.219698907011879,
+          "max": 5.451836853120816
+        },
+        "no_recorded_budget_losses_by_side": {
+          "short": 35
+        },
+        "exposure": {
+          "max_gross": 2.689996654596554,
+          "max_gross_day": "2025-07-10",
+          "max_single": 0.5035573097696391,
+          "max_single_day": "2025-11-12",
+          "max_single_code": "US.SNDK",
+          "short_entries": 52,
+          "entries": 489,
+          "short_share": 0.10633946830265849,
+          "short_closed": 52,
+          "short_closed_pnl": -0.021416898800266343,
+          "long_entries_baseline": 361,
+          "long_entries": 437,
+          "baseline_long_entries_missing": 59,
+          "new_long_entries": 135,
+          "long_entry_notional_baseline": 84.577515353876,
+          "long_entry_notional": 69.69852591636588,
+          "long_blocks_with_short_held": {
+            "same_code": 46,
+            "max_open": 30
+          }
+        }
+      }
+    },
+    "account_sha256": "a7ca4b8f8131cddb9b75b72e2e5d43fb05f58f894ef141f1d014fe9d4eed7530",
+    "decision": {
+      "status": "branch",
+      "candidate": {
+        "score": 56.051394198239905,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 68.0371918536247,
+            "parts": {
+              "return": {
+                "actual": 1.095037651642246,
+                "target": 2.83,
+                "score": 54.70072197499337,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 6,
+                "target": 9,
+                "score": 66.66666666666666,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 3.4282783718932723,
+                "target": 5.0,
+                "score": 68.56556743786545,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.25366876310272535,
+                "target": 0.2458628841607565,
+                "score": 96.92280640056269,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.050314465408805034,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 44.065596542855104,
+            "parts": {
+              "return": {
+                "actual": 0.9873383739894726,
+                "target": 9.698,
+                "score": 18.576728117306715,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 7,
+                "target": 19,
+                "score": 36.84210526315789,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 4.950454906093863,
+                "target": 6.7142857142857135,
+                "score": 73.7301794524618,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.26859504132231404,
+                "target": 0.22234042553191488,
+                "score": 82.77905073649754,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.10633946830265849,
+                "target": 0.2682926829268293,
+                "score": 39.63562000371817,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "reference": {
+        "score": 66.26848837396003,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 79.79434500698623,
+            "parts": {
+              "return": {
+                "actual": 2.8256061192914372,
+                "target": 2.83,
+                "score": 99.88527726609496,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 4,
+                "target": 9,
+                "score": 44.44444444444444,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 5.279073725002454,
+                "target": 5.0,
+                "score": 94.71358538372516,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.2345360824742268,
+                "target": 0.2458628841607565,
+                "score": 95.39304123711341,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.08247422680412371,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 52.7426317409338,
+            "parts": {
+              "return": {
+                "actual": 0.6516232702827311,
+                "target": 9.698,
+                "score": 15.43861722081446,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 10,
+                "target": 19,
+                "score": 52.63157894736842,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 5.971418800108632,
+                "target": 6.7142857142857135,
+                "score": 88.936024682469,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.2360097323600973,
+                "target": 0.22234042553191488,
+                "score": 94.20815968414125,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.13012048192771083,
+                "target": 0.2682926829268293,
+                "score": 48.49945235487404,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "gain": -10.21709417572012,
+      "min_gain": 2,
+      "checks": [
+        {
+          "rule": "segment_set",
+          "year": "2024",
+          "ok": true
+        },
+        {
+          "rule": "annual_return",
+          "year": "2024",
+          "value": 1.095037651642246,
+          "threshold": 0.0,
+          "ok": true
+        },
+        {
+          "rule": "entries",
+          "year": "2024",
+          "value": 477,
+          "threshold": 52,
+          "ok": true
+        },
+        {
+          "rule": "segment_set",
+          "year": "2025",
+          "ok": true
+        },
+        {
+          "rule": "annual_return",
+          "year": "2025",
+          "value": 0.9873383739894726,
+          "threshold": 0.0,
+          "ok": true
+        },
+        {
+          "rule": "entries",
+          "year": "2025",
+          "value": 489,
+          "threshold": 52,
+          "ok": true
+        },
+        {
+          "rule": "win_rate",
+          "year": null,
+          "value": 0.2611862643080125,
+          "closed": 961,
+          "threshold": 0.35,
+          "ok": true
+        }
+      ],
+      "g1": null,
+      "holdout_used_for_selection": false
+    }
+  },
+  "S2": {
+    "annual": {
+      "2024": {
+        "entries": 412,
+        "long_entries": 359,
+        "short_entries": 53,
+        "watch_retry_entries": 0,
+        "recorded_budget_losses": {
+          "count": 275,
+          "at_most_1": 190,
+          "over_1_to_2": 48,
+          "over_2": 37,
+          "median": 0.5100277982828741,
+          "p90_nearest_rank": 2.1970661047964857,
+          "max": 6.75920135592084
+        },
+        "no_recorded_budget_losses_by_side": {
+          "short": 39
+        },
+        "exposure": {
+          "max_gross": 2.8001523278675857,
+          "max_gross_day": "2024-07-08",
+          "max_single": 0.6021440257121835,
+          "max_single_day": "2024-12-30",
+          "max_single_code": "US.RGTI",
+          "short_entries": 53,
+          "entries": 412,
+          "short_share": 0.12864077669902912,
+          "short_closed": 53,
+          "short_closed_pnl": -0.03511167858569987,
+          "long_entries_baseline": 356,
+          "long_entries": 359,
+          "baseline_long_entries_missing": 4,
+          "new_long_entries": 7,
+          "long_entry_notional_baseline": 31.02235018943161,
+          "long_entry_notional": 30.55119324281209,
+          "long_blocks_with_short_held": {
+            "max_open": 24,
+            "same_code": 8
+          }
+        }
+      },
+      "2025": {
+        "entries": 456,
+        "long_entries": 357,
+        "short_entries": 99,
+        "watch_retry_entries": 0,
+        "recorded_budget_losses": {
+          "count": 274,
+          "at_most_1": 182,
+          "over_1_to_2": 54,
+          "over_2": 38,
+          "median": 0.5117223309144953,
+          "p90_nearest_rank": 2.2922094739272674,
+          "max": 6.470636543937923
+        },
+        "no_recorded_budget_losses_by_side": {
+          "short": 62
+        },
+        "exposure": {
+          "max_gross": 2.5374979081325573,
+          "max_gross_day": "2025-05-16",
+          "max_single": 0.646786540539536,
+          "max_single_day": "2025-01-02",
+          "max_single_code": "US.RGTI",
+          "short_entries": 99,
+          "entries": 456,
+          "short_share": 0.21710526315789475,
+          "short_closed": 99,
+          "short_closed_pnl": 0.022901722173682207,
+          "long_entries_baseline": 361,
+          "long_entries": 357,
+          "baseline_long_entries_missing": 7,
+          "new_long_entries": 3,
+          "long_entry_notional_baseline": 84.577515353876,
+          "long_entry_notional": 83.82943084252737,
+          "long_blocks_with_short_held": {
+            "same_code": 8,
+            "max_open": 18
+          }
+        }
+      }
+    },
+    "account_sha256": "96e0df9271ad2e6fc881013fca3a1cf3500f2c16feadc708fb50ce31eeaad587",
+    "decision": {
+      "status": "branch",
+      "candidate": {
+        "score": 66.52149568984153,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 78.76550694595042,
+            "parts": {
+              "return": {
+                "actual": 2.607092058102087,
+                "target": 2.83,
+                "score": 94.17994929770461,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 4,
+                "target": 9,
+                "score": 44.44444444444444,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 5.071116582938958,
+                "target": 5.0,
+                "score": 98.59761490835727,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.23786407766990292,
+                "target": 0.2458628841607565,
+                "score": 96.74663928304706,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.12864077669902912,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 54.27748443373263,
+            "parts": {
+              "return": {
+                "actual": 0.7667098694894072,
+                "target": 9.698,
+                "score": 16.514393994105507,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 10,
+                "target": 19,
+                "score": 52.63157894736842,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 5.571143997939144,
+                "target": 6.7142857142857135,
+                "score": 82.97448507568939,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.25663716814159293,
+                "target": 0.22234042553191488,
+                "score": 86.63609684519442,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.21710526315789475,
+                "target": 0.2682926829268293,
+                "score": 80.92105263157895,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "reference": {
+        "score": 66.26848837396003,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 79.79434500698623,
+            "parts": {
+              "return": {
+                "actual": 2.8256061192914372,
+                "target": 2.83,
+                "score": 99.88527726609496,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 4,
+                "target": 9,
+                "score": 44.44444444444444,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 5.279073725002454,
+                "target": 5.0,
+                "score": 94.71358538372516,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.2345360824742268,
+                "target": 0.2458628841607565,
+                "score": 95.39304123711341,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.08247422680412371,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 52.7426317409338,
+            "parts": {
+              "return": {
+                "actual": 0.6516232702827311,
+                "target": 9.698,
+                "score": 15.43861722081446,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 10,
+                "target": 19,
+                "score": 52.63157894736842,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 5.971418800108632,
+                "target": 6.7142857142857135,
+                "score": 88.936024682469,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.2360097323600973,
+                "target": 0.22234042553191488,
+                "score": 94.20815968414125,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.13012048192771083,
+                "target": 0.2682926829268293,
+                "score": 48.49945235487404,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "gain": 0.25300731588150427,
+      "min_gain": 2,
+      "checks": [
+        {
+          "rule": "segment_set",
+          "year": "2024",
+          "ok": true
+        },
+        {
+          "rule": "annual_return",
+          "year": "2024",
+          "value": 2.607092058102087,
+          "threshold": 0.0,
+          "ok": true
+        },
+        {
+          "rule": "entries",
+          "year": "2024",
+          "value": 412,
+          "threshold": 52,
+          "ok": true
+        },
+        {
+          "rule": "segment_set",
+          "year": "2025",
+          "ok": true
+        },
+        {
+          "rule": "annual_return",
+          "year": "2025",
+          "value": 0.7667098694894072,
+          "threshold": 0.0,
+          "ok": true
+        },
+        {
+          "rule": "entries",
+          "year": "2025",
+          "value": 456,
+          "threshold": 52,
+          "ok": true
+        },
+        {
+          "rule": "win_rate",
+          "year": null,
+          "value": 0.24768518518518517,
+          "closed": 864,
+          "threshold": 0.35,
+          "ok": true
+        }
+      ],
+      "g1": null,
+      "holdout_used_for_selection": false
+    }
+  }
+}
