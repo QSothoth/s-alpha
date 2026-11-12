@@ -427,6 +427,9 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
         if policy.proof_add_signal:
             from studies.martin_luk import rflow_evaluator
             A[policy.proof_add_signal] = rflow_evaluator.proof_signal(A, policy.proof_add_signal)
+        if policy.stage_accelerator:
+            from studies.martin_luk import r14_stage
+            A['stage_accelerator'] = r14_stage.acceleration(A, A['_stage_panel'], book)
     snapshot = directory/f'execution-{cut}'
     snapshot.mkdir(exist_ok=True)
     for key in ('e9', 'e21', 'e8_scale', *(['wf03_confirm'] if 'wf03_confirm' in A else [])):
@@ -434,6 +437,8 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     for policy in rules.values():
         if policy.proof_add_signal:
             np.save(snapshot/f'{policy.proof_add_signal}.npy', A[policy.proof_add_signal], allow_pickle=False)
+        if policy.stage_accelerator:
+            np.save(snapshot/'stage-accelerator.npy', A['stage_accelerator'], allow_pickle=False)
     for key, value in short_trace.items():
         np.save(snapshot/f'short-{key}.npy', value, allow_pickle=False)
     if stage_trace is not None:
@@ -452,6 +457,8 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
                 ema['wf03_confirm'] = A['wf03_confirm']
             if policy.proof_add_signal:
                 ema[policy.proof_add_signal] = A[policy.proof_add_signal]
+            if policy.stage_accelerator:
+                ema['stage_accelerator'] = A['stage_accelerator']
             ema['always'] = np.broadcast_to(True, A['close'].shape)
             track = {'entry_attempts': []}
             px = P3.px(A)
@@ -500,6 +507,8 @@ def compare_execution(directory):
                 if (folder/f'{name}.npy').exists():
                     names.append(name)
             data['ema'] = {k: np.load(folder/f'{k}.npy', mmap_mode='r') for k in names}
+            if (folder/'stage-accelerator.npy').exists():
+                data['ema']['stage_accelerator'] = np.load(folder/'stage-accelerator.npy', mmap_mode='r')
             data['ema'].update({f'short-{k}': np.load(folder/f'short-{k}.npy', mmap_mode='r')
                                 for k in data.get('short_trace', [])})
             data['chosen'] = json.loads((directory/f'selection-{upto or "2025-12-31"}.json').read_text())

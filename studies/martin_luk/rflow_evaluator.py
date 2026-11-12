@@ -79,6 +79,8 @@ def validate_plan(plan, cfg):
             raise ValueError('unsupported market decline risk')
         if 'proof_pyramid' in trade and trade['proof_pyramid'] not in ('A1', 'A2', 'B2'):
             raise ValueError('unsupported proof pyramid')
+        if trade.get('progressive_feedback', '') not in ('', 'A1', 'A2'):
+            raise ValueError('unsupported progressive feedback')
         if 'entry_priority' in trade and trade['entry_priority'] != 'ema21_adr':
             raise ValueError('unsupported entry priority')
         for key, value in {**trade, **allocate}.items():
@@ -179,6 +181,8 @@ def market(snapshot):
                 A['high'][:, part].astype(float)/A['low'][:, part].astype(float)-1, 20, 'mean')*100
     A['e9'], A['e21'] = (screens.ema(A['close'], n) for n in (9, 21))
     A['e8_scale'] = IE.regime_scale(snapshot['qqq'], snapshot['counts'], IE.E8['E8c'])
+    A['_stage_panel'] = {key: np.load(panel/f'{key}.npy', mmap_mode='r')[:stop]
+                         for key in ('open', 'high', 'low', 'close', 'volume', 'turnover')}
     return A
 
 
@@ -198,6 +202,9 @@ def proof_signal(A, name):
 
 def simulate(A, book, rules, metadata, end):
     ema = {key: A[key] for key in ('e9', 'e21', 'e8_scale')}
+    if rules.stage_accelerator:
+        from studies.martin_luk import r14_stage
+        ema['stage_accelerator'] = r14_stage.acceleration(A, A['_stage_panel'], book)
     if rules.proof_confirm_signal == 'wf03_confirm':
         ema['wf03_confirm'] = wf03_trading.confirm_signal(A)
     if rules.proof_add_signal:
@@ -420,7 +427,7 @@ def evaluate(plan, candidate, phase, cfg):
             result['diagnostics'] = rflow_shorts.diagnostics(A, baseline, record)
             result['short_input_diagnostics'] = short_inputs
         with (Path(runtime['work'])/f'selection-account-{candidate}.json').open('x', encoding='utf-8') as stream:
-            json.dump({'baseline': baseline, 'candidate': record, 'risk_track': {key: risk_track[key] for key in ('long_risks', 'risk_defense')}}, stream, ensure_ascii=False, allow_nan=False)
+            json.dump({'baseline': baseline, 'candidate': record, 'risk_track': {key: risk_track[key] for key in ('long_risks', 'risk_defense', 'progressive_tier', 'gross') if key in risk_track}}, stream, ensure_ascii=False, allow_nan=False)
         identity = runtime['round']+'_'+candidate
         changed = {{'trade': 'trading', 'allocate': 'conversion', 'selection': 'selection'}[section]
                    for section in change}

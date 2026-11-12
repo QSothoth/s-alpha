@@ -46,6 +46,8 @@ class Rules:
     max_days_next_open: bool = False  # confirm one session before max_days; exit at the deadline's open
     nft_days: int = 0               # > 0: exit at that day's close if the trade is still on the wrong side of its fill
     trial_feedback: str = ''       # 'halve' or 'limit' after four early stops in five mature longs
+    progressive_feedback: str = ''
+    stage_accelerator: bool = False
     drawdown_throttle: bool = False
     block_double_weak: bool = False
     feedback: int = 0               # > 0: risk_low per trade while the last `feedback` closed trades sum to < 0 R
@@ -712,6 +714,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if braked:
             frac *= rules.dd_risk_mult
         if side > 0:
+            if rules.progressive_feedback or rules.stage_accelerator:
+                feedback = progressive_factor
+                stage_factor = 2. if rules.stage_accelerator and ema['stage_accelerator'][d, j] else 1.
+                frac *= min(3., feedback * stage_factor)
             if trial_braked and rules.trial_feedback == 'halve':
                 frac *= .5
             elif trial_braked and rules.trial_feedback == 'limit':
@@ -793,10 +799,15 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if (rules.probe_hard_mult or rules.proof_risk) and side > 0:
             pos[j].risk_budget = 2 * frac * equity
             pos[j].k2_size = min(frac * equity / risk, .25 * equity, room) / fill
-        if side > 0 and rules.trial_feedback:
+        if side > 0 and (rules.trial_feedback or rules.progressive_feedback):
             trial_positions.append(pos[j])
         if track is not None and side > 0:
-            track.setdefault('long_risks', []).append(dict(day=str(dates[d]), risk=float(val * risk / equity)))
+            item = dict(day=str(dates[d]), risk=float(val * risk / equity))
+            if rules.progressive_feedback or rules.stage_accelerator:
+                item.update(code=str(px['codes'][j]), feedback=float(progressive_factor),
+                            stage=float(stage_factor), multiplier=float(min(3., progressive_factor*stage_factor)),
+                            requested_risk=float(frac))
+            track.setdefault('long_risks', []).append(item)
         month_trades.append(pos[j])
         if rules.feedback_opened:
             recent_positions.append(pos[j])
@@ -1249,21 +1260,33 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             month_blocked = month_blocked or now <= month_open * (1 - month_cap)
         equity_prior = equity
         peak = max(peak, equity)
-        if rules.trial_feedback:
+        progressive_factor = 1.
+        if rules.trial_feedback or rules.progressive_feedback:
             mature = []
+            winners = []
             for q in trial_positions:
                 closed = q.size <= 1e-12 * q.size0
                 if closed or session[d] - session[q.d0] > 2:
                     stopped = any(why in ('stop', 'gap_stop', 'close_stop', 'stop_day0', 'add_stop_open') and
                                   session[x] - session[q.d0] <= 2 for x, _, _, why in q.exits)
                     mature.append(stopped)
+                    close = c[d-1, q.j] if d > 0 else np.nan
+                    winners.append(q.cash > 0 if closed else bool(np.isfinite(close) and
+                                   close >= q.fill + abs(q.fill-q.stop0)))
             if len(mature) >= 5:
                 count = sum(mature[-5:])
                 trial_braked = count >= 4 if not trial_braked else count > 2
+            wins = sum(winners[-5:])
+            if rules.progressive_feedback == 'A1' and wins >= 2:
+                progressive_factor = 2.
+            elif rules.progressive_feedback == 'A2':
+                progressive_factor = 3. if wins >= 3 else 2. if wins >= 2 else .5 if sum(mature[-5:]) >= 4 else 1.
         if track is not None:
             defense = (trial_braked or (rules.drawdown_throttle and equity_prior <= peak * .9) or
                        (rules.block_double_weak and scale is not None and scale[d] <= .25))
             track.setdefault('risk_defense', []).append(dict(day=str(dates[d]), active=bool(defense)))
+            if rules.progressive_feedback or rules.stage_accelerator:
+                track.setdefault('progressive_tier', []).append(dict(day=str(dates[d]), feedback=progressive_factor))
         if rules.equity_state_days:
             state_risk = rules.risk
             if equity < peak*(1-rules.equity_state_drawdown):

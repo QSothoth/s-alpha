@@ -41,6 +41,18 @@ def rot_rules(**changes):
 
 
 class WF05Tests(unittest.TestCase):
+    def test_progressive_feedback_uses_only_prior_close(self):
+        a, book = fixture(n=6, columns=7)
+        book[0] = [entry(j) for j in range(5)]
+        book[3] = [entry(5)]
+        book[4] = [entry(6)]
+        a['close'][3:, :3] = 111.
+        a['high'][3:, :3] = 112.
+        _, _, _, track = run(a, book, policy(max_open=10, progressive_feedback='A2'))
+        risk = {row['day']: row['risk'] for row in track['long_risks'] if row['day'] in a['days'][3:5]}
+        self.assertAlmostEqual(risk[a['days'][3]], .005)
+        self.assertAlmostEqual(risk[a['days'][4]], .015)
+
     def test_default_copy_matches_old_engine_with_q2_and_c2(self):
         a, book = fixture()
         book[0] = [entry(0), entry(1)]
