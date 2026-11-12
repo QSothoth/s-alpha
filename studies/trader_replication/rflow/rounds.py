@@ -32,7 +32,7 @@ def fingerprint(directory, cfg, root=ROOT):
              root/'skills/trader-replication/references/RULES_CORE_CN.md',
              root/cfg['legs']['path'], Path(adapter.__file__), *adapter.fingerprint_paths(cfg),
              *(root/'studies/trader_replication'/name for name in ('pipeline.py', 'funnel.py', 'mainleg.py', 'gate.py')),
-             *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'g1_martin.py', 'versions.py'))]
+             *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'g1_martin.py', 'versions.py', 'planlint.py'))]
     paths.append(root/'studies/trader_replication/rflow/scoring.py')
     if (directory/'score_evidence.json').exists():
         paths.append(directory/'score_evidence.json')
@@ -198,7 +198,7 @@ def prereg(directory):
     names.extend(plan.get('timing_tests') or [])
     code = planlint._paths(ROOT, names)
     for path in code:
-        if 'load_hourly' in path.read_text(encoding='utf-8'):
+        if planlint.has_hourly_reference(path):
             raise ValueError('hourly data is not allowed')
     scan = datasets.scan(cfg, files=[str(path.relative_to(ROOT)) for path in code])
     if not scan['ok']:

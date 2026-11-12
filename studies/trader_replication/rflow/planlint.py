@@ -59,6 +59,10 @@ def _paths(root, names, *, tests=False):
     return result
 
 
+def has_hourly_reference(path):
+    return ('load_' + 'hourly') in path.read_text(encoding='utf-8')
+
+
 def validate(plan, why, state, cfg, root=ROOT):
     root = Path(root)
     if '_rflow' in plan:
@@ -144,7 +148,7 @@ def validate(plan, why, state, cfg, root=ROOT):
             if not re.search(r'\bdef test_', text) or not re.search(r'\bassert\b|\.assert\w+\(', text):
                 raise ValueError('execution timing test must contain a test and an assertion')
         for path in code:
-            if 'load_hourly' in path.read_text(encoding='utf-8'):
+            if has_hourly_reference(path):
                 raise ValueError('hourly data is not allowed')
         from studies.trader_replication import datasets
         scan = datasets.scan(dict(cfg, root=str(root)), files=[str(p.relative_to(root.resolve())) for p in code])

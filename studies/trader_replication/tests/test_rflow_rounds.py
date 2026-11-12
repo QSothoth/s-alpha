@@ -94,6 +94,25 @@ class PlanTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 planlint.validate(plan, '理由', self.state, self.cfg, root)
 
+    def test_plan_can_register_the_workflow_scanner_itself(self):
+        from studies.trader_replication import datasets
+
+        plan = dict(self.plan, needs_code=True,
+                    code_paths=['studies/trader_replication/rflow/planlint.py',
+                                'studies/trader_replication/rflow/rounds.py'],
+                    timing_tests=['studies/martin_luk/tests/test_rflow_shorts_timing.py'])
+        with patch.object(datasets, 'scan', return_value={'ok': True}):
+            self.assertTrue(planlint.validate(plan, '理由', self.state, self.cfg)['ok'])
+
+    def test_workflow_fingerprint_includes_the_plan_scanner(self):
+        folder = rounds.ROOT/'studies/martin_luk/flow'
+        cfg = rounds.profile.load(folder)
+        before = rounds.fingerprint(folder, cfg)
+        original = rounds.digest
+        scanner = rounds.ROOT/'studies/trader_replication/rflow/planlint.py'
+        with patch.object(rounds, 'digest', side_effect=lambda path: '0'*64 if Path(path) == scanner else original(path)):
+            self.assertNotEqual(before, rounds.fingerprint(folder, cfg))
+
     def test_registered_plan_change_is_rejected_before_running(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
