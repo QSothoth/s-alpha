@@ -184,6 +184,19 @@ class StateMachineTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 profile.split(source_path, directory)
 
+    def test_selection_profile_does_not_read_holdout_card(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder/'profile.json').write_text(json.dumps({'selection_years': ['2025'],
+                'behaviour_card_files': {'2025': 'selection.json', '2026': 'holdout.json'}}))
+            (folder/'datasets.lock.json').write_text('{"items": []}')
+            (folder/'selection.json').write_text('{"annual": {"win": 0.2}, "by_state": null}')
+            (folder/'holdout.json').write_text('not valid json')
+            actual = profile.load(folder, selection_only=True)
+            self.assertEqual(actual['behaviour_card'], {'2025': {'win': .2}})
+            with self.assertRaises(json.JSONDecodeError):
+                profile.load(folder)
+
     def test_ledger_filters_line_and_mechanism(self):
         state = {'history': [
             {'id': 'R1', 'line': 'trading', 'mechanism': 'close stop', 'verdict': 'branch',

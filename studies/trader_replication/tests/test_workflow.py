@@ -228,6 +228,14 @@ class DatasetBoundary(unittest.TestCase):
             (path/'extra.csv').write_text('close\n1\n')
             self.assertFalse(datasets.check(cfg)['ok'])
 
+    def test_checksum_only_does_not_inventory_future_rows(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg, path = self.fixture(d)
+            with patch.object(datasets, 'inventory', side_effect=AssertionError('rows were inventoried')):
+                self.assertTrue(datasets.check(cfg, checksums_only=True)['ok'])
+                (path/'extra.csv').write_text('close\n1\n')
+                self.assertFalse(datasets.check(cfg, checksums_only=True)['ok'])
+
     def test_unregistered_path_and_cache_prefix_spoof_are_blocked(self):
         with tempfile.TemporaryDirectory() as d:
             cfg, _ = self.fixture(d)

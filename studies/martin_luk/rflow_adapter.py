@@ -14,7 +14,7 @@ from studies.trader_replication import funnel, regime
 
 def fingerprint_paths(cfg):
     return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py',
-                                     'rflow_evaluator.py', 'rflow_g1.py', 'rflow_shorts.py', 'rflow_selection_seed.py',
+                                     'rflow_evaluator.py', 'rflow_g1.py', 'rflow_g1_support.py', 'rflow_shorts.py', 'rflow_selection_seed.py',
                                      'replicate.py', 'luk.py', 'selection.py', 'wf03_trading.py',
                                      'wf03_engine.py', 'wf01_joint.py', 'wf02_joint.py',
                                      'wf05_joint.py', 'wf05_engine.py')] + [D.ROOT/name for name in (
@@ -158,7 +158,7 @@ def prepare_selection(state, cfg, work):
     env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
                PYTHONDONTWRITEBYTECODE='1')
     try:
-        subprocess.run(['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=900M', '-q',
+        subprocess.run(['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=850M', '-q',
                         sys.executable, '-m', 'studies.martin_luk.rflow_selection_seed',
                         str(directory), str(work.resolve())], cwd=D.ROOT, env=env, check=True)
     except (OSError, subprocess.CalledProcessError):

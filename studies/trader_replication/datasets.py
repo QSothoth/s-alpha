@@ -93,7 +93,7 @@ def _config(config):
     return json.loads(Path(config).read_text()) if isinstance(config, (str, Path)) else config
 
 
-def check(config):
+def check(config, *, checksums_only=False):
     cfg, errors, checked = _config(config), [], []
     root = Path(cfg.get('root', ROOT))
     section = cfg['datasets']
@@ -123,10 +123,16 @@ def check(config):
                 elif sha(target) != digest.lower():
                     errors.append(name+': file SHA mismatch: '+relative)
         try:
-            actual = inventory(path, item['schema'].get('type_sample_rows', 32))
-            for key in ('files', 'markets', 'date_range', 'symbols'):
-                if actual[key] != item['schema'][key]:
-                    errors.append(name+': schema mismatch: '+key)
+            if checksums_only:
+                actual_files = {p.relative_to(path).as_posix() for p in path.rglob('*')
+                                if p.is_file() and p != manifest}
+                if actual_files != set(item['schema']['files']):
+                    errors.append(name+': schema mismatch: files')
+            else:
+                actual = inventory(path, item['schema'].get('type_sample_rows', 32))
+                for key in ('files', 'markets', 'date_range', 'symbols'):
+                    if actual[key] != item['schema'][key]:
+                        errors.append(name+': schema mismatch: '+key)
         except (OSError, ValueError, csv.Error, EOFError) as exc:
             errors.append(name+': schema unreadable: '+str(exc))
         checked.append(dict(name=name, ok=len(errors) == before))

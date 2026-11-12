@@ -31,6 +31,10 @@ class MartinReferenceTests(unittest.TestCase):
             inputs.mkdir(parents=True)
             panel.mkdir()
             dest.mkdir()
+            (dest/'support').mkdir()
+            (dest/'manifest.json').write_text('{"round": "R1"}')
+            (dest/'support/manifest.json').write_text('{"dataset_digest": "pin"}')
+            np.save(dest/'support/options.npy', np.array([[1.], [999.]], dtype=np.float32))
             days = ['2024-09-30', '2025-12-31']
             for key in ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'raw_close', 'turnover'):
                 values = days if key == 'days' else ['US.A'] if key == 'codes' else [[1.], [2.]]
@@ -46,15 +50,57 @@ class MartinReferenceTests(unittest.TestCase):
                 self.assertEqual(p['days'].tolist(), days[:1])
                 values, _ = ie47_e1.SP.benchmark('US.QQQ', p['days'], 'frozen')
                 self.assertEqual(values.tolist(), [111.])
+                options, _ = ie47_e1.SP.option_volume(p['codes'], p['days'], 'frozen')
+                self.assertEqual(options.tolist(), [[1.]])
                 return {'night_indices': [], 'scopes': [], 'kept': [], 'raw': [],
                         'row_t': np.array([], dtype=int), 'picks': {}, 'qqq': np.array([1.])}
             with patch.object(flow_profile, 'load', return_value=cfg), \
-                 patch.object(rounds, 'active', return_value=({}, {'id': 'R1'})), \
-                 patch.object(worker, 'install_guard'), patch.object(trader_data, 'dataset', return_value=ds), \
+                 patch.object(worker, 'install_guard'), patch.object(trader_data, 'FolderDataset', return_value=ds), \
                  patch.object(trader_data.panel, 'build', side_effect=AssertionError('full cache requested')), \
                  patch.object(ie47_e1, 'PROFILE', settings), patch.object(ie47_e1, 'selection', side_effect=select):
                 g1_martin.selection(days[0], dest, flow)
             self.assertEqual(np.load(dest/'panel-2024-09-30/close.npy').shape, (1, 1))
+
+    def test_g1_support_contains_only_selection_rows(self):
+        from studies.martin_luk import rflow_g1_support as support
+
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            root = Path(tmp)
+            daily, options = root/'daily', root/'options'
+            (daily/'us').mkdir(parents=True)
+            (options/'us/stat').mkdir(parents=True)
+            for name, text in {
+                'bars_raw.csv.gz': 'code,date,open,high,low,close,volume,turnover\n'
+                    'US.A,2024-01-02,1,1,1,1,1,1\nUS.A,2025-01-02,9,9,9,9,9,9\n',
+                'actions.csv.gz': 'code,ex_date,factor_a,factor_b\n'
+                    'US.A,2024-01-02,1,0\nUS.A,2025-01-02,9,9\n',
+            }.items():
+                with gzip.open(daily/'us'/name, 'wt') as stream:
+                    stream.write(text)
+            (options/'us/stat/US.A.csv').write_text(
+                'time,option_volume\n2024-01-02,1\n2025-01-02,9\n')
+            for folder in (daily, options):
+                files = sorted(p for p in folder.rglob('*') if p.is_file())
+                (folder/'CHECKSUMS.sha256').write_text(''.join(
+                    f'{support.sha(path)}  {path.relative_to(folder)}\n' for path in files))
+            cfg = {'selection_years': ['2024'], 'datasets': {'items': [
+                {'name': 'trader-data-v1', 'path': 'daily', 'checksums_sha256': support.sha(daily/'CHECKSUMS.sha256')},
+                {'name': 'trader-options-v1', 'path': 'options', 'checksums_sha256': support.sha(options/'CHECKSUMS.sha256')}]}}
+            inputs, panel = root/'inputs', root/'panel'
+            inputs.mkdir(); panel.mkdir()
+            np.save(panel/'days.npy', np.array(['2024-01-02']))
+            np.save(panel/'codes.npy', np.array(['US.A']))
+            (inputs/'selection-inputs.json').write_text(json.dumps({'end': '2024-12-31',
+                'calendar': ['2024-01-02'], 'panel': str(panel)}))
+            with patch.object(support, 'ROOT', root), patch.object(support.profile, 'load', return_value=cfg), \
+                 patch.object(support.panels, 'pinned', return_value={'markets': {'us': 'pin'}}):
+                support.build(root, inputs, root/'support')
+                support.build(root, inputs, root/'support-copy')
+            for name in ('bars_raw.csv.gz', 'actions.csv.gz'):
+                with gzip.open(root/'support/us'/name, 'rt') as stream:
+                    self.assertNotIn('2025-', stream.read())
+            self.assertEqual(np.load(root/'support/options.npy').tolist(), [[1.]])
+            self.assertEqual(profile.read(root/'support/manifest.json'), profile.read(root/'support-copy/manifest.json'))
 
     def test_g1_checks_selection_period_raw_prices_and_turnover(self):
         from studies.trader_replication.rflow.g1_martin import compare_benchmark, compare_source
@@ -124,7 +170,6 @@ class MartinReferenceTests(unittest.TestCase):
         from studies.martin_luk import rflow_g1
 
         days = ['2024-01-02', '2024-01-03']
-        state = {'components': {'selection': {'version': 'IE47'}}}
         plan = {'line': 'trading', 'needs_code': True,
                 'candidates': {'risk': {'trade': {'risk': .005}}}}
         with tempfile.TemporaryDirectory() as tmp:
@@ -132,6 +177,8 @@ class MartinReferenceTests(unittest.TestCase):
             cfg = {'datasets': {'artifacts': [], 'items': []}}
             (root/'selection-2024-01-03.json').write_text(json.dumps(
                 {'days': days, 'picks': {days[0]: ['US.A']}, 'counts': [1, 0]}))
+            (root/'manifest.json').write_text(json.dumps({'round': 'R1', 'plan': plan,
+                                                          'selection_version': 'IE47'}))
             inputs = root/'rounds/R1/inputs'
             inputs.mkdir(parents=True)
             (inputs/'selection-inputs.json').write_text(json.dumps(
@@ -142,10 +189,7 @@ class MartinReferenceTests(unittest.TestCase):
                 if path.name in ('IE9_order.json', 'inside.json'):
                     raise PermissionError('blocked')
                 return real_open(path, *args, **kwargs)
-            with patch.object(rflow_g1.rounds, 'active', return_value=(state, {'id': 'R1'})), \
-                 patch.object(rflow_g1.rounds, 'guard'), \
-                 patch.object(rflow_g1.rounds, 'plan_bytes', return_value=json.dumps(plan).encode()), \
-                 patch.object(rflow_g1.profile, 'load', return_value=cfg), \
+            with patch.object(rflow_g1.profile, 'load', return_value=cfg), \
                  patch.object(rflow_g1.D, 'ROOT', root), patch.object(rflow_g1.D, 'REPORTS', root/'reports'), \
                  patch.object(rflow_g1.worker, 'install_guard') as guard, patch.object(Path, 'open', guarded), \
                  patch.object(rflow_g1.g1_martin, 'execution') as replay:
@@ -239,6 +283,8 @@ class MartinReferenceTests(unittest.TestCase):
             for name in ('profile.json', 'datasets.lock.json', 'score_evidence.json', 'selection_evidence.json'):
                 shutil.copyfile(source/name, folder/name)
             shutil.copytree(source/'behaviour', folder/'behaviour')
+            (folder/'selection_support').mkdir()
+            shutil.copyfile(source/'selection_support/manifest.json', folder/'selection_support/manifest.json')
             self.assertEqual(profile.adapter(folder).__name__, 'studies.martin_luk.rflow_adapter')
             self.assertEqual(rounds.fingerprint(folder, profile.load(folder)), expected)
             (folder/'score_evidence.json').write_text('{}')

@@ -1,5 +1,6 @@
 from copy import deepcopy
 from pathlib import Path
+import tempfile
 import unittest
 
 from studies.trader_replication.rflow import profile, rounds, runner, scoring, versions
@@ -97,6 +98,26 @@ class MatchScoreTests(unittest.TestCase):
         self.assertEqual(runner.choose(plan, candidates, self.cfg, require_g1=False), 'B')
         self.assertEqual(runner.choose(plan, candidates, self.cfg, proofs={'A': {'passed': True},
                                                                           'B': {'passed': False}}), 'A')
+
+    def test_guarded_choice_receives_only_selection_cards(self):
+        reference = {'annual': {'2024': self.row}}
+        candidates = {name: {'record': {'annual': {'2024': dict(self.row, peak_held=held)}}, 'reference': reference}
+                      for name, held in (('A', 8), ('B', 10))}
+        plan = {'line': 'trading', 'selection_rule': 'max_score_then_first'}
+        self.cfg['behaviour_card']['2026'] = {'private_holdout': 98765}
+        self.cfg['holdout'] = {'year': '2026'}
+        candidates['A']['record']['annual']['2026'] = {'private_holdout': 98765}
+        with tempfile.TemporaryDirectory() as tmp:
+            flow = Path(tmp)/'flow'
+            work = flow/'rounds/R1/work'
+            work.mkdir(parents=True)
+            self.assertEqual(runner.guarded_choose(plan, candidates, self.cfg, directory=flow, work=work,
+                                                   index=1, require_g1=False), 'B')
+            saved = profile.read(work/'choice-1.json')['cfg']
+            self.assertNotIn('2026', saved['behaviour_card'])
+            self.assertNotIn('holdout', saved)
+            request = profile.read(work/'choice-1.json')
+            self.assertNotIn('2026', request['candidates']['A']['record']['annual'])
 
     def test_win_hard_line_uses_all_selection_period_closed_trades(self):
         self.cfg['selection_years'].append('2025')

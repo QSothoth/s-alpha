@@ -9,7 +9,7 @@ from . import profile, worker
 def main():
     directory, name, work = sys.argv[1:]
     directory, work = Path(directory), Path(work)
-    cfg = profile.load(directory)
+    cfg = profile.load(directory, selection_only=True)
     sys.dont_write_bytecode = True
     worker.install_guard(cfg, work, 'selection', directory)
     module = '.'.join(Path(name).with_suffix('').parts)

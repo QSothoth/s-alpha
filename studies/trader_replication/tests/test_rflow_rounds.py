@@ -500,6 +500,39 @@ for action in (lambda: (root/'raw-panel/prices.csv').read_text(),
 '''
             subprocess.run([sys.executable, '-c', script, str(root)], check=True)
 
+    def test_selection_guard_only_allows_its_selection_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inputs = root/'flow/rounds/R2/inputs'
+            work = root/'flow/rounds/R2/work'
+            old = root/'flow/rounds/R1/inputs'
+            for folder in (inputs/'selection-panel', work, old):
+                folder.mkdir(parents=True)
+            (inputs/'selection-inputs.json').write_text('selection')
+            (inputs/'selection-panel/close.npy').write_text('selection')
+            (inputs/'holdout-inputs.json').write_text('holdout')
+            (old/'holdout-inputs.json').write_text('holdout')
+            (root/'flow/other-evidence.json').write_text('holdout')
+            script = '''
+import sys
+from pathlib import Path
+from studies.trader_replication.rflow import worker
+root = Path(sys.argv[1]); flow = root/'flow'; inputs = flow/'rounds/R2/inputs'
+cfg = {'datasets': {'items': []}, 'holdout': {'year': '2026'}}
+worker.install_guard(cfg, flow/'rounds/R2/work', 'selection', flow,
+                     selection_reads=[inputs/'selection-inputs.json', inputs/'selection-panel'])
+assert (inputs/'selection-inputs.json').read_text() == 'selection'
+assert (inputs/'selection-panel/close.npy').read_text() == 'selection'
+for path in (inputs/'holdout-inputs.json', flow/'rounds/R1/inputs/holdout-inputs.json',
+             flow/'other-evidence.json'):
+    try:
+        path.read_text()
+    except PermissionError:
+        continue
+    raise AssertionError('selection guard read a holdout file')
+'''
+            subprocess.run([sys.executable, '-c', script, str(root)], check=True)
+
     def test_forged_worker_g1_cannot_trigger_holdout_or_acceptance(self):
         cfg = dict(self.cfg, selection_years=['2024'])
         plan = dict(self.plan, worker='studies/trader_replication/rflow/worker.py',

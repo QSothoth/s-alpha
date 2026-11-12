@@ -29,7 +29,7 @@ def run_timing_tests(directory, current, plan, cfg):
             if shutil.disk_usage(ROOT).free < 800*1024*1024:
                 raise OSError('less than 800 MiB disk space remains')
             subprocess.run(['free', '-m'], check=True)
-            cmd = ['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=900M', '-q',
+            cmd = ['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=850M', '-q',
                    sys.executable, '-m', 'studies.trader_replication.rflow.timing', str(directory.resolve()),
                    name, str(work.resolve())]
             subprocess.run(cmd, cwd=ROOT, env=env, check=True)
@@ -75,20 +75,69 @@ def choose(plan, candidates, cfg, require_g1=True, proofs=None):
     return max(eligible, key=lambda pair: pair[0])[1] if eligible else None
 
 
+def guarded_choose(plan, candidates, cfg, *, directory, work, index, require_g1=True, proofs=None):
+    years = set(map(str, cfg['selection_years']))
+    settings = {key: deepcopy(cfg[key]) for key in ('user', 'accept', 'reference_accounts', 'selection_years')
+                if key in cfg}
+    cards = cfg['behaviour_card']
+    settings['behaviour_card'] = {key: value for key, value in cards.items() if key in years}
+    if 'by_state' in cards:
+        settings['behaviour_card']['by_state'] = {key: value for key, value in cards['by_state'].items() if key in years}
+    settings['datasets'] = {'items': []}
+    selection = {}
+    for name, row in candidates.items():
+        if plan['line'] == 'regime':
+            item = {'stability': {key: row['stability'].get(key) for key in ('minimum', 'lookahead_ok')},
+                    'split': {account: {year: value for year, value in rows.items() if year in years}
+                              for account, rows in row['split'].items()}}
+        else:
+            item = {key: {'annual': {year: value for year, value in row[key].get('annual', {}).items()
+                                     if year in years}} for key in ('record', 'reference')}
+        if 'g1' in row:
+            item['g1'] = row['g1']
+        selection[name] = item
+    request = work/f'choice-{index}.json'
+    response = work/f'choice-{index}-result.json'
+    profile.write(request, {'plan': {'line': plan['line'], 'selection_rule': plan['selection_rule']},
+                            'candidates': selection, 'cfg': settings,
+                            'require_g1': require_g1, 'proofs': proofs}, compact=True)
+    env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
+               PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(work.resolve()))
+    subprocess.run(['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=850M', '-q',
+                    sys.executable, '-m', 'studies.trader_replication.rflow.choice',
+                    str(directory.resolve()), str(request.resolve()), str(response.resolve())],
+                   cwd=ROOT, env=env, check=True)
+    chosen = profile.read(response)
+    for name, decision in chosen['decisions'].items():
+        candidates[name]['decision'] = decision
+    return chosen['selected']
+
+
 def independent_g1(directory, current, plan, candidate, cfg):
     destination = directory/'rounds'/current['id']/'g1'/candidate
     destination.mkdir(parents=True, exist_ok=False)
+    state_now, active = rounds.active(directory)
+    rounds.guard(directory, active, cfg)
+    if active['id'] != current['id'] or json.loads(rounds.plan_bytes(directory, active)) != plan:
+        raise ValueError('G1 round or plan changed')
+    profile.write(destination/'manifest.json', {'round': active['id'], 'plan': plan,
+                  'selection_version': state_now['components']['selection']['version']}, compact=True)
     steps = profile.adapter(directory).g1_steps(directory, candidate, destination, plan)
     tag = next(item['name'] for item in cfg['datasets']['items'] if item['name'].startswith('trader-data-'))
     env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
                TRADER_DATA_MODE='frozen', TRADER_DATA_TAG=tag, PYTHONUTF8='1',
                PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(destination.resolve()))
+    inputs = directory/'rounds'/active['id']/'inputs'
+    subprocess.run(['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=850M', '-q',
+                    sys.executable, '-m', 'studies.martin_luk.rflow_g1_support', 'stage',
+                    str(directory.resolve()), str(inputs.resolve()), str(destination.resolve())],
+                   cwd=ROOT, env=env, check=True)
     for index, step in enumerate(steps, 1):
         if shutil.disk_usage(ROOT).free < 800*1024*1024:
             raise OSError('less than 800 MiB disk space remains')
         subprocess.run(['free', '-m'], check=True)
         print(f'独立 G1 {candidate}：{index}/{len(steps)}', flush=True)
-        command = ['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=900M', '-q',
+        command = ['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=850M', '-q',
                    sys.executable, '-m', *step]
         with (destination/f'step-{index}.log').open('x', encoding='utf-8') as stream:
             subprocess.run(command, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT, check=True)
@@ -124,7 +173,7 @@ def run_worker(directory, current, plan, cfg, candidate, phase):
     env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
                TRADER_DATA_MODE='frozen', TRADER_DATA_TAG=tag, PYTHONUTF8='1',
                PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(work.resolve()))
-    cmd = ['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=900M', '-q',
+    cmd = ['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=850M', '-q',
            sys.executable, '-m', 'studies.trader_replication.rflow.worker', str(directory.resolve()),
            str(worker_path), str((directory/current['plan_path']).resolve()), candidate, phase, str(output.resolve())]
     subprocess.run(cmd, cwd=ROOT, env=env, check=True)
@@ -197,14 +246,18 @@ def run(directory):
         if plan.get('g1_all'):
             for name in candidates:
                 evidence[name] = independent_g1(directory, current, plan, name, cfg)
+        choice_index = 0
         while True:
             remaining = {name: item for name, item in candidates.items()
                          if name not in evidence or evidence[name]['passed']}
-            selected = choose(plan, remaining, cfg, require_g1=False)
+            choice_index += 1
+            selected = guarded_choose(plan, remaining, cfg, directory=directory, work=work,
+                                      index=choice_index, require_g1=False)
             if selected is None or selected in evidence:
                 break
             evidence[selected] = independent_g1(directory, current, plan, selected, cfg)
-        choose(plan, candidates, cfg, require_g1=True, proofs=evidence)
+        guarded_choose(plan, candidates, cfg, directory=directory, work=work,
+                       index=choice_index+1, require_g1=True, proofs=evidence)
         holdout = None
         if selected is not None and current['kind'] == 'strategy':
             events.append(directory, [{'type': 'holdout_used', 'data': {'round': current['id']}}])

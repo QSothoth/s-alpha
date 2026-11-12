@@ -21,7 +21,7 @@ NAMES = ('selection-inputs.json',) + tuple(f'selection-panel/{name}.npy' for nam
 
 def run(directory, work):
     directory, work = Path(directory).resolve(), Path(work).resolve()
-    cfg = profile.load(directory)
+    cfg = profile.load(directory, selection_only=True)
     job = profile.read(work/'selection-job.json')
     source = Path(job['source']).resolve()
     if not source.is_relative_to(directory/'rounds') or set(job['sha256']) != set(NAMES):
@@ -31,7 +31,7 @@ def run(directory, work):
         raise ValueError('selection seed contains a path outside its directory')
     denied = rflow_adapter.guarded_sources(cfg, {'candidates': {'selection': {}}}, 'selection')
     denied.append(source/'holdout-inputs.json')
-    worker.install_guard(cfg, work, 'selection', directory, denied)
+    worker.install_guard(cfg, work, 'selection', directory, denied, allowed)
 
     def guard_seed(event, args):
         if event == 'open' and not isinstance(args[0], int):

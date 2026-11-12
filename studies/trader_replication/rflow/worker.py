@@ -9,7 +9,7 @@ from . import profile
 from .adopt import ROOT
 
 
-def install_guard(cfg, work, phase, directory, denied=()):
+def install_guard(cfg, work, phase, directory, denied=(), selection_reads=()):
     from studies.trader_replication import funnel
 
     data_root = (ROOT/'data').resolve()
@@ -21,6 +21,8 @@ def install_guard(cfg, work, phase, directory, denied=()):
     holdout = str(cfg.get('holdout', {}).get('year', ''))
     holdout_card = (directory/'behaviour'/f'{holdout}.json').resolve() if holdout else None
     work = work.resolve()
+    directory = directory.resolve()
+    selection_reads = [Path(path).resolve() for path in selection_reads]
     denied = [Path(path).resolve() for path in denied]
     if phase == 'selection':
         denied += [(directory/name).resolve() for name in
@@ -48,6 +50,10 @@ def install_guard(cfg, work, phase, directory, denied=()):
             raise PermissionError('worker writes are limited to its work directory')
         if not writing and any(path == root or path.is_relative_to(root) for root in denied):
             raise PermissionError('unavailable phase or frozen-line source')
+        if (not writing and phase == 'selection' and path.is_relative_to(directory)
+                and not path.is_relative_to(work)
+                and not any(path == root or path.is_relative_to(root) for root in selection_reads)):
+            raise PermissionError('only the approved selection inputs are available from the flow')
         if not writing and path.is_relative_to(data_root) and not any(path.is_relative_to(p) for p in allowed):
             raise PermissionError('data path is outside the approved whitelist')
         if (not writing and path.is_relative_to(ROOT/'studies') and 'reports' in path.parts
@@ -63,12 +69,14 @@ def install_guard(cfg, work, phase, directory, denied=()):
 def main():
     directory, worker_path, plan_path, candidate, phase, output = map(Path, sys.argv[1:])
     candidate, phase = str(candidate), str(phase)
-    cfg = profile.load(directory)
+    cfg = profile.load(directory, selection_only=phase == 'selection')
     plan = profile.read(plan_path)
     work = output.parent
     sys.dont_write_bytecode = True
     adapter = profile.adapter(directory)
-    install_guard(cfg, work, phase, directory, adapter.guarded_sources(cfg, plan, phase))
+    inputs = Path(plan.get('_rflow', {}).get('inputs', work))
+    selection_reads = [inputs/'selection-inputs.json', inputs/'selection-panel', inputs/'selection-bench']
+    install_guard(cfg, work, phase, directory, adapter.guarded_sources(cfg, plan, phase), selection_reads)
     if phase == 'selection':
         years = set(map(str, cfg['selection_years']))
         cards = cfg['behaviour_card']

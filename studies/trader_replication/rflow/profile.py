@@ -38,7 +38,7 @@ def split(config, directory):
     return profile
 
 
-def load(directory):
+def load(directory, *, selection_only=False):
     directory = Path(directory)
     profile = read(directory/'profile.json')
     profile.pop('flow_adapter', None)
@@ -46,6 +46,8 @@ def load(directory):
     files = profile.pop('behaviour_card_files')
     cards, by_state = {}, {}
     for year, name in files.items():
+        if selection_only and str(year) not in set(map(str, profile['selection_years'])):
+            continue
         path = (directory/name).resolve()
         if not path.is_relative_to(directory.resolve()):
             raise ValueError('behaviour card outside profile directory')

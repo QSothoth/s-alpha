@@ -32,12 +32,14 @@ def fingerprint(directory, cfg, root=ROOT):
              root/'skills/trader-replication/references/RULES_CORE_CN.md',
              root/cfg['legs']['path'], Path(adapter.__file__), *adapter.fingerprint_paths(cfg),
              *(root/'studies/trader_replication'/name for name in ('pipeline.py', 'funnel.py', 'mainleg.py', 'gate.py')),
-             *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'g1_martin.py', 'versions.py', 'planlint.py'))]
+             *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'choice.py', 'g1_martin.py', 'versions.py', 'planlint.py'))]
     paths.append(root/'studies/trader_replication/rflow/scoring.py')
     if (directory/'score_evidence.json').exists():
         paths.append(directory/'score_evidence.json')
     if (directory/'selection_evidence.json').exists():
         paths.append(directory/'selection_evidence.json')
+    if (directory/'selection_support/manifest.json').exists():
+        paths.append(directory/'selection_support/manifest.json')
     entries = []
     for path in paths:
         path = path.resolve()

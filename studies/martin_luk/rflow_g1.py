@@ -5,21 +5,19 @@ from pathlib import Path
 
 from studies.martin_luk import rflow_adapter
 from studies.martin_luk.workflow import adapter as D
-from studies.trader_replication.rflow import g1_martin, profile, rounds, worker
+from studies.trader_replication.rflow import g1_martin, profile, worker
 
 
 def execution(directory, candidate, destination, cut):
-    state, current = rounds.active(directory)
-    cfg = profile.load(directory)
-    rounds.guard(directory, current, cfg)
-    plan = json.loads(rounds.plan_bytes(directory, current))
+    cfg = profile.load(directory, selection_only=True)
+    manifest = profile.read(destination/'manifest.json')
+    plan = manifest['plan']
     if plan.get('worker'):
         raise ValueError('independent G1 cannot verify a custom evaluator')
-    components = state['components']
-    if components['selection']['version'] != 'IE47':
+    if manifest['selection_version'] != 'IE47':
         raise ValueError('independent G1 currently supports frozen IE47 selection')
     selected = json.loads((destination/f'selection-{cut}.json').read_text())
-    prepared = json.loads((directory/'rounds'/current['id']/'inputs/selection-inputs.json').read_text())
+    prepared = json.loads((directory/'rounds'/manifest['round']/'inputs/selection-inputs.json').read_text())
     calendar = selected['days']
     if calendar != prepared['calendar'][:len(calendar)]:
         raise ValueError('independent G1 calendar differs from frozen selection')

@@ -24,19 +24,22 @@ def selection(cut, directory, flow=None):
 
     settings = None
     if flow is not None:
-        from . import profile, rounds, worker
-        cfg = profile.load(flow)
-        _, current = rounds.active(flow)
-        prepared_path = flow/'rounds'/current['id']/'inputs/selection-inputs.json'
+        from . import profile, worker
+        cfg = profile.load(flow, selection_only=True)
+        manifest = profile.read(directory/'manifest.json')
+        prepared_path = flow/'rounds'/manifest['round']/'inputs/selection-inputs.json'
         settings = json.loads(IE.PROFILE.read_text(encoding='utf-8'))
         denied = [ROOT/item['path'] for item in cfg['datasets'].get('artifacts', [])]
         denied += [ROOT/item['path'] for item in cfg['datasets'].get('derived_caches', [])]
-        worker.install_guard(cfg, directory, 'selection', flow, denied)
+        denied += [ROOT/item['path'] for item in cfg['datasets']['items']]
+        worker.install_guard(cfg, directory, 'selection', flow, denied,
+                             [prepared_path, prepared_path.parent/'selection-panel'])
 
-    ds = TD.dataset('us', 'frozen', version='trader-data-v1')
     if flow is None:
+        ds = TD.dataset('us', 'frozen', version='trader-data-v1')
         p = panel.build(ds, upto=cut, write_cache=False)
     else:
+        ds = TD.FolderDataset(directory/'support', 'us')
         prepared = json.loads(prepared_path.read_text())
         panel_dir = directory/f'panel-{cut}'
         panel_dir.mkdir()
@@ -47,7 +50,8 @@ def selection(cut, directory, flow=None):
             values = np.load(source_panel/f'{key}.npy', mmap_mode='r')
             np.save(panel_dir/f'{key}.npy', values if key == 'codes' else values[:stop], allow_pickle=False)
             p[key] = np.load(panel_dir/f'{key}.npy', mmap_mode='r')
-        p.update(digest=ds.digest(), dataset=ds.id)
+        support = json.loads((directory/'support/manifest.json').read_text())
+        p.update(digest=support['dataset_digest'], dataset=ds.id)
     if flow is None:
         result = IE.selection(p, ds, 'frozen', profile=settings, progress=lambda message: print(message, flush=True))
     else:
@@ -59,13 +63,23 @@ def selection(cut, directory, flow=None):
             if code != 'US.QQQ' or list(map(str, days)) != prepared['calendar'][:stop]:
                 raise ValueError('unexpected selection benchmark request')
             return np.asarray(prepared['qqq'][:stop], float), {source: pins[source]}
+        def selection_options(codes, days, mode):
+            if list(map(str, codes)) != list(map(str, p['codes'])) or list(map(str, days)) != prepared['calendar'][:stop]:
+                raise ValueError('unexpected selection options request')
+            values = np.load(directory/'support/options.npy', mmap_mode='r', allow_pickle=False)
+            if values.shape != (len(prepared['calendar']), len(codes)):
+                raise ValueError('selection options dimensions differ')
+            return values[:stop], {}
         previous = IE.SP.benchmark
+        previous_options = IE.SP.option_volume
         IE.SP.benchmark = selection_benchmark
+        IE.SP.option_volume = selection_options
         try:
             result = IE.selection(p, ds, 'frozen', profile=settings,
                                   progress=lambda message: print(message, flush=True))
         finally:
             IE.SP.benchmark = previous
+            IE.SP.option_volume = previous_options
     daily, offset = {}, 0
     for t, scope, kept, raw in zip(result['night_indices'], result['scopes'], result['kept'], result['raw']):
         stop = offset + len(kept)
@@ -205,18 +219,17 @@ def data_check(directory, flow=None):
     from studies.trader_replication import datasets, panels
 
     if flow is not None:
-        from . import profile, rounds, worker
-        cfg = profile.load(flow)
-        _, current = rounds.active(flow)
-        rounds.guard(flow, current, cfg)
-        prepared = json.loads((flow/'rounds'/current['id']/'inputs/selection-inputs.json').read_text())
+        from . import profile, worker
+        cfg = profile.load(flow, selection_only=True)
+        manifest = profile.read(directory/'manifest.json')
+        prepared = json.loads((flow/'rounds'/manifest['round']/'inputs/selection-inputs.json').read_text())
         pin = panels.pinned()
         sources = [(ROOT/item['path']).resolve() for item in cfg['datasets']['items']]
         denied = [ROOT/item['path'] for item in cfg['datasets'].get('artifacts', [])
                   if not any((ROOT/item['path']).resolve().is_relative_to(source) for source in sources)]
         denied += [ROOT/item['path'] for item in cfg['datasets'].get('derived_caches', [])]
-        worker.install_guard(cfg, directory, 'selection', flow, denied)
         folder = Path(prepared['panel'])
+        worker.install_guard(cfg, directory, 'selection', flow, denied, [folder])
         market = {key: np.load(folder/f'{key}.npy', mmap_mode='r') for key in
                   ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'turnover', 'raw_close')}
         ds = TD.dataset('us', 'frozen', version='trader-data-v1')
@@ -228,7 +241,7 @@ def data_check(directory, flow=None):
                                       ROOT/'data/martin-luk-benchmarks-v1/US.QQQ.csv')
         print('checking frozen dataset checksums', flush=True)
         clean_cfg = dict(cfg, datasets=dict(cfg['datasets'], artifacts=[], evaluation=[]))
-        whitelist = datasets.check(clean_cfg)
+        whitelist = datasets.check(clean_cfg, checksums_only=True)
         digest = ds.digest()
         result = {'ok': raw['ok'] and adjusted['ok'] and benchmark['ok'] and whitelist['ok']
                         and digest == pin['markets']['us'],
