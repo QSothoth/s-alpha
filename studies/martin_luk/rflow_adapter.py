@@ -10,7 +10,7 @@ from studies.trader_replication import funnel, regime
 
 
 def fingerprint_paths(cfg):
-    return [D.HOME/name for name in ('notes/RULES_CN.md', 'rflow_evaluator.py', 'rflow_g1.py', 'wf03_trading.py',
+    return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py', 'rflow_evaluator.py', 'rflow_g1.py', 'wf03_trading.py',
                                      'wf03_engine.py', 'wf01_joint.py', 'wf02_joint.py',
                                      'wf05_joint.py', 'wf05_engine.py')]
 
@@ -149,7 +149,7 @@ def prepare(state, cfg, work, phase):
                 copy.flush()
                 del copy
         target = work/'selection-panel'
-        copy_panel(panel, target, ('days', 'codes', 'open', 'high', 'low', 'close'))
+        copy_panel(panel, target, ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'raw_close', 'turnover'))
         bench_panel = work/'selection-bench'
         copy_panel(D.REPORTS/'p3_work/market', bench_panel, ('open', 'high', 'low', 'close', 'adr', 'e9', 'e21'))
         panel = target
@@ -217,8 +217,8 @@ def g1_steps(directory, candidate, destination, plan):
     candidate_module = 'studies.martin_luk.rflow_g1'
     dest, flow = str(destination.resolve()), str(directory.resolve())
     cuts = ('2024-09-30', '2025-09-30', '2025-12-31')
-    return ([[common, 'data-check', dest]] +
-            [[common, 'selection', dest, '--cut', cut] for cut in cuts] +
+    return ([[common, 'data-check', dest, '--flow', flow]] +
+            [[common, 'selection', dest, '--cut', cut, '--flow', flow] for cut in cuts] +
             [[common, 'compare-selection', dest]] +
             [[candidate_module, flow, candidate, dest, '--cut', cut] for cut in cuts] +
             [[common, 'compare-execution', dest]])

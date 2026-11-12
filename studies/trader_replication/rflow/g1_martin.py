@@ -16,15 +16,56 @@ def save(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False) + '\n', encoding='utf-8')
 
 
-def selection(cut, directory):
+def selection(cut, directory, flow=None):
     import numpy as np
     from studies import trader_data as TD
     from studies.trader_data import panel
     from studies.martin_luk import ie47_e1 as IE
 
+    settings = None
+    if flow is not None:
+        from . import profile, rounds, worker
+        cfg = profile.load(flow)
+        _, current = rounds.active(flow)
+        prepared_path = flow/'rounds'/current['id']/'inputs/selection-inputs.json'
+        settings = json.loads(IE.PROFILE.read_text(encoding='utf-8'))
+        denied = [ROOT/item['path'] for item in cfg['datasets'].get('artifacts', [])]
+        denied += [ROOT/item['path'] for item in cfg['datasets'].get('derived_caches', [])]
+        worker.install_guard(cfg, directory, 'selection', flow, denied)
+
     ds = TD.dataset('us', 'frozen', version='trader-data-v1')
-    p = panel.build(ds, upto=cut, write_cache=False)
-    result = IE.selection(p, ds, 'frozen', progress=lambda message: print(message, flush=True))
+    if flow is None:
+        p = panel.build(ds, upto=cut, write_cache=False)
+    else:
+        prepared = json.loads(prepared_path.read_text())
+        panel_dir = directory/f'panel-{cut}'
+        panel_dir.mkdir()
+        source_panel = Path(prepared['panel'])
+        stop = sum(day <= cut for day in prepared['calendar'])
+        p = {}
+        for key in ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'raw_close', 'turnover'):
+            values = np.load(source_panel/f'{key}.npy', mmap_mode='r')
+            np.save(panel_dir/f'{key}.npy', values if key == 'codes' else values[:stop], allow_pickle=False)
+            p[key] = np.load(panel_dir/f'{key}.npy', mmap_mode='r')
+        p.update(digest=ds.digest(), dataset=ds.id)
+    if flow is None:
+        result = IE.selection(p, ds, 'frozen', profile=settings, progress=lambda message: print(message, flush=True))
+    else:
+        source = 'data/martin-luk-benchmarks-v1/US.QQQ.csv'
+        pins = {item['path']: item['sha256'] for item in cfg['datasets'].get('artifacts', [])}
+        if source not in pins:
+            raise ValueError('the selection benchmark is not pinned')
+        def selection_benchmark(code, days, mode):
+            if code != 'US.QQQ' or list(map(str, days)) != prepared['calendar'][:stop]:
+                raise ValueError('unexpected selection benchmark request')
+            return np.asarray(prepared['qqq'][:stop], float), {source: pins[source]}
+        previous = IE.SP.benchmark
+        IE.SP.benchmark = selection_benchmark
+        try:
+            result = IE.selection(p, ds, 'frozen', profile=settings,
+                                  progress=lambda message: print(message, flush=True))
+        finally:
+            IE.SP.benchmark = previous
     daily, offset = {}, 0
     for t, scope, kept, raw in zip(result['night_indices'], result['scopes'], result['kept'], result['raw']):
         stop = offset + len(kept)
@@ -36,10 +77,17 @@ def selection(cut, directory):
         daily[str(p['days'][t])] = h.hexdigest()
         offset = stop
     counts = np.bincount(result['row_t'], minlength=len(p['days'])).tolist()
-    saved = json.loads((ROOT/'studies/martin_luk/reports/s0_work/picks/IE47.json').read_text())
-    mismatches = [day for day, names in result['picks'].items() if saved.get(day, []) != names]
+    if flow is None:
+        saved = json.loads((ROOT/'studies/martin_luk/reports/s0_work/picks/IE47.json').read_text())
+    else:
+        # The round's prepared copy contains only selection-period picks and no later cache.
+        saved = {prepared['calendar'][int(i)]: names for i, names in prepared['picks'].items()}
+    mismatches = [day for day, names in result['picks'].items()
+                  if day < str(p['days'][-1]) and saved.get(day, []) != names]
     output = dict(cut=cut, digest=p['digest'], days=list(map(str, p['days'])),
-                  picks=result['picks'], counts=counts, daily=daily, historical_pick_mismatches=mismatches,
+                  picks=result['picks'], counts=counts,
+                  qqq=[float(x) if np.isfinite(x) else None for x in result['qqq']], daily=daily,
+                  historical_pick_mismatches=mismatches,
                   peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     save(directory/f'selection-{cut}.json', output)
     print(json.dumps({'cut': cut, 'nights': len(daily), 'historical_pick_mismatches': mismatches[:10],
@@ -65,11 +113,132 @@ def compare_selection(directory):
     print(json.dumps(result, ensure_ascii=False), flush=True)
 
 
-def data_check(directory):
+def selection_actions(path, cut):
+    import csv
+    import gzip
+    from collections import defaultdict
+
+    result = defaultdict(set)
+    with gzip.open(path, 'rt', encoding='utf-8', newline='') as stream:
+        rows = csv.reader(stream)
+        if next(rows) != ['code', 'ex_date', 'factor_a', 'factor_b']:
+            raise ValueError('unexpected frozen actions header')
+        for code, day, a, b in rows:
+            if day <= cut:
+                result[code].add((day, float(a), float(b)))
+    return {code: sorted(values) for code, values in result.items()}
+
+
+def compare_benchmark(calendar, expected, path):
+    import csv
+    import math
+
+    wanted, values = set(calendar), {}
+    with path.open(encoding='utf-8', newline='') as stream:
+        for row in csv.DictReader(stream):
+            day = row['time_key'][:10]
+            if day in wanted:
+                values[day] = float(row['close'])
+    mismatches = [day for day, value in zip(calendar, expected, strict=True)
+                  if (value is None) != (day not in values) or
+                  (value is not None and not math.isclose(value, values[day], rel_tol=1e-12, abs_tol=0))]
+    return {'ok': not mismatches, 'mismatches': mismatches[:5], 'count': len(mismatches)}
+
+
+def compare_source(panel, path, adjusted, actions=None):
+    """Compare one source symbol at a time without loading future bars into arrays."""
+    import csv
+    import gzip
+    from itertools import groupby
+    import numpy as np
+    from studies.trend_breakout.panel import factors
+
+    days = {str(day): i for i, day in enumerate(panel['days'])}
+    codes = {str(code): j for j, code in enumerate(panel['codes'])}
+    fields = ('open', 'high', 'low', 'close', 'volume', 'turnover') if adjusted else ('raw_close', 'turnover')
+    mismatches, count, examples = {name: 0 for name in fields}, 0, []
+    with gzip.open(path, 'rt', encoding='utf-8', newline='') as stream:
+        rows = csv.reader(stream)
+        if next(rows) != ['code', 'date', 'open', 'high', 'low', 'close', 'volume', 'turnover']:
+            raise ValueError('unexpected frozen source header')
+        for code, group in groupby(rows, key=lambda row: row[0]):
+            if code not in codes:
+                continue
+            selected = [row for row in group if row[1] in days]
+            if not selected:
+                continue
+            indices = np.array([days[row[1]] for row in selected])
+            values = np.array([[float(x) for x in row[2:]] for row in selected])
+            if adjusted:
+                factor = factors(values[:, 3], np.array([row[1] for row in selected]), (actions or {}).get(code, []))
+                close = panel['close'][indices, codes[code]]
+                valid = np.flatnonzero(np.isfinite(close) & np.isfinite(values[:, 3]) & (values[:, 3] > 0))
+                if not len(valid):
+                    raise ValueError('no adjustment anchor for '+code)
+                first = valid[0]
+                scale = close[first]/(values[first, 3]*factor[first])
+                factor *= scale
+                values[:, :4] *= factor[:, None]
+                with np.errstate(invalid='ignore', divide='ignore'):
+                    values[:, 4] /= factor
+                values[:, 1] = np.maximum(values[:, 1], np.maximum(values[:, 0], values[:, 3]))
+                values[:, 2] = np.minimum(values[:, 2], np.minimum(values[:, 0], values[:, 3]))
+                columns = dict(zip(fields, range(6)))
+            else:
+                columns = {'raw_close': 3, 'turnover': 5}
+            count += len(indices)
+            for name, column in columns.items():
+                actual = panel[name][indices, codes[code]]
+                bad = ~np.isclose(actual, values[:, column], rtol=1e-6, atol=1e-8, equal_nan=True)
+                mismatches[name] += int(bad.sum())
+                if bad.any() and len(examples) < 5:
+                    examples.append({'code': code, 'day': selected[int(np.flatnonzero(bad)[0])][1], 'field': name})
+    expected = int(np.isfinite(panel['close']).sum())
+    return {'ok': count == expected and not any(mismatches.values()), 'rows': count,
+            'panel_rows': expected, 'mismatches': mismatches, 'examples': examples}
+
+
+def data_check(directory, flow=None):
     import numpy as np
     from studies import trader_data as TD
     from studies.trader_data import panel
     from studies.trader_replication import datasets, panels
+
+    if flow is not None:
+        from . import profile, rounds, worker
+        cfg = profile.load(flow)
+        _, current = rounds.active(flow)
+        rounds.guard(flow, current, cfg)
+        prepared = json.loads((flow/'rounds'/current['id']/'inputs/selection-inputs.json').read_text())
+        pin = panels.pinned()
+        sources = [(ROOT/item['path']).resolve() for item in cfg['datasets']['items']]
+        denied = [ROOT/item['path'] for item in cfg['datasets'].get('artifacts', [])
+                  if not any((ROOT/item['path']).resolve().is_relative_to(source) for source in sources)]
+        denied += [ROOT/item['path'] for item in cfg['datasets'].get('derived_caches', [])]
+        worker.install_guard(cfg, directory, 'selection', flow, denied)
+        folder = Path(prepared['panel'])
+        market = {key: np.load(folder/f'{key}.npy', mmap_mode='r') for key in
+                  ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'turnover', 'raw_close')}
+        ds = TD.dataset('us', 'frozen', version='trader-data-v1')
+        print('checking selection panel against frozen daily sources', flush=True)
+        raw = compare_source(market, ds.sub/'bars_raw.csv.gz', False)
+        actions = selection_actions(ds.sub/'actions.csv.gz', prepared['end'])
+        adjusted = compare_source(market, ds.sub/'bars_raw.csv.gz', True, actions)
+        benchmark = compare_benchmark(prepared['calendar'], prepared['qqq'],
+                                      ROOT/'data/martin-luk-benchmarks-v1/US.QQQ.csv')
+        print('checking frozen dataset checksums', flush=True)
+        clean_cfg = dict(cfg, datasets=dict(cfg['datasets'], artifacts=[], evaluation=[]))
+        whitelist = datasets.check(clean_cfg)
+        digest = ds.digest()
+        result = {'ok': raw['ok'] and adjusted['ok'] and benchmark['ok'] and whitelist['ok']
+                        and digest == pin['markets']['us'],
+                  'raw': raw, 'adjusted': adjusted, 'benchmark': benchmark, 'whitelist': whitelist,
+                  'adjustment_limit': 'per-symbol scale anchored to the selection panel; later actions are not verified',
+                  'canonical_digest': digest, 'pinned_digest': pin['markets']['us'],
+                  'peak_rss_kib': resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}
+        save(directory/'data-check.json', result)
+        print(json.dumps(result, ensure_ascii=False), flush=True)
+        return
 
     ds = TD.dataset('us', 'frozen', version='trader-data-v1')
     canonical = panel.build(ds, upto='2025-12-31', write_cache=False)
@@ -101,7 +270,8 @@ def data_check(directory):
     print(json.dumps(result, ensure_ascii=False), flush=True)
 
 
-def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, bench_inputs=None):
+def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, bench_inputs=None,
+              panel_dir=None, short_mode=None, blocked=None):
     import numpy as np
     from dataclasses import asdict, fields
     from studies.martin_luk import ie47_e1 as IE, p3_research as P3, wf02_joint, wf03_trading, wf05_engine, wf05_joint
@@ -111,28 +281,34 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     from studies.trader_screens import screens
 
     chosen = json.loads((directory/f'selection-{cut}.json').read_text())
-    panel = D.REPORTS/'u1_work/panel'
-    calendar = np.load(panel/'days.npy', mmap_mode='r')
-    stop = int(np.searchsorted(calendar, cut, side='right'))
-    A = P3.market(stop=stop)
-    if bench_inputs is None:
-        for key in ('open', 'high', 'low', 'close'):
-            A[key] = np.load(panel/f'{key}.npy', mmap_mode='r')[:stop]
-        A['adr'] = np.full(A['close'].shape, np.nan)
-        for start in range(0, A['close'].shape[1], 64):
-            sl = slice(start, start+64)
-            with np.errstate(all='ignore'):
-                A['adr'][:, sl] = screens.rolling(
-                    A['high'][:, sl].astype(float)/A['low'][:, sl].astype(float)-1, 20, 'mean')*100
+    if panel_dir is not None:
+        from studies.martin_luk import rflow_evaluator
+        A = rflow_evaluator.market({'panel': str(panel_dir), 'calendar': chosen['days'],
+                                    'qqq': chosen['qqq'], 'counts': chosen['counts']})
+        stop = len(A['days'])
     else:
-        A['adr'] = np.full(A['close'].shape, np.nan)
-        for col in range(A['close'].shape[1]):
-            with np.errstate(all='ignore'):
-                spread = np.asarray(A['high'][:, col], float)/np.asarray(A['low'][:, col], float)-1
-            A['adr'][:, col] = P3.luk.rolling_mean(spread[:, None], 20)[:, 0]*100
-    A['e9'], A['e21'] = (screens.ema(A['close'], n) for n in (9, 21))
-    qqq, _ = supplemental.benchmark('US.QQQ', A['days'], 'frozen')
-    A['e8_scale'] = IE.regime_scale(qqq, chosen['counts'], IE.E8['E8c'])
+        panel = D.REPORTS/'u1_work/panel'
+        calendar = np.load(panel/'days.npy', mmap_mode='r')
+        stop = int(np.searchsorted(calendar, cut, side='right'))
+        A = P3.market(stop=stop)
+        if bench_inputs is None:
+            for key in ('open', 'high', 'low', 'close'):
+                A[key] = np.load(panel/f'{key}.npy', mmap_mode='r')[:stop]
+            A['adr'] = np.full(A['close'].shape, np.nan)
+            for start in range(0, A['close'].shape[1], 64):
+                sl = slice(start, start+64)
+                with np.errstate(all='ignore'):
+                    A['adr'][:, sl] = screens.rolling(
+                        A['high'][:, sl].astype(float)/A['low'][:, sl].astype(float)-1, 20, 'mean')*100
+        else:
+            A['adr'] = np.full(A['close'].shape, np.nan)
+            for col in range(A['close'].shape[1]):
+                with np.errstate(all='ignore'):
+                    spread = np.asarray(A['high'][:, col], float)/np.asarray(A['low'][:, col], float)-1
+                A['adr'][:, col] = P3.luk.rolling_mean(spread[:, None], 20)[:, 0]*100
+        A['e9'], A['e21'] = (screens.ema(A['close'], n) for n in (9, 21))
+        qqq, _ = supplemental.benchmark('US.QQQ', A['days'], 'frozen')
+        A['e8_scale'] = IE.regime_scale(qqq, chosen['counts'], IE.E8['E8c'])
     days = list(map(str, A['days']))
     if days != chosen['days']:
         raise ValueError('market and native selection calendars differ')
@@ -155,15 +331,26 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     else:
         from studies.martin_luk import rflow_evaluator
         rules = {'candidate': rflow_evaluator.configured_rules(base, candidate)}
+    short_trace = {}
+    if candidate is not None:
+        mode = candidate.get('trade', {}).get('short_mode', short_mode)
+        if mode:
+            if panel_dir is None:
+                raise ValueError('short G1 requires an isolated date-sliced panel')
+            from studies.martin_luk import rflow_shorts
+            book, rules['candidate'] = rflow_shorts.build(A, panel_dir, book, rules['candidate'], mode, short_trace)
     if any(policy.proof_confirm_signal == 'wf03_confirm' for policy in rules.values()):
         A['wf03_confirm'] = wf03_trading.confirm_signal(A)
     snapshot = directory/f'execution-{cut}'
     snapshot.mkdir(exist_ok=True)
     for key in ('e9', 'e21', 'e8_scale', *(['wf03_confirm'] if 'wf03_confirm' in A else [])):
         np.save(snapshot/f'{key}.npy', A[key], allow_pickle=False)
+    for key, value in short_trace.items():
+        np.save(snapshot/f'short-{key}.npy', value, allow_pickle=False)
     save(snapshot/'book.json', D.clean(book))
     save(snapshot/'inputs.json', dict(days=days, picks=[picks.get(day, []) for day in days],
-                                      rules={k: asdict(v) for k, v in rules.items()}))
+                                      rules={k: asdict(v) for k, v in rules.items()},
+                                      short_trace=sorted(short_trace)))
     checks = {}
     if cut == '2025-12-31':
         for version, policy in rules.items():
@@ -181,6 +368,9 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
                 'fills': gate.check_fills(A, trades), 'win_rate': gate.check_win(trades),
                 'trades': len(trades), 'equity_end': curve[-1],
             }
+            if blocked is not None:
+                checks[version]['data']['guard_blocked'] = blocked
+                checks[version]['data']['ok'] &= all(blocked.values())
             print(json.dumps({'version': version, **checks[version]}, ensure_ascii=False), flush=True)
     save(snapshot/'checks.json', checks)
     print(json.dumps({'cut': cut, 'peak_rss_kib': resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}), flush=True)
@@ -204,6 +394,8 @@ def compare_execution(directory):
             if (folder/'wf03_confirm.npy').exists():
                 names.append('wf03_confirm')
             data['ema'] = {k: np.load(folder/f'{k}.npy', mmap_mode='r') for k in names}
+            data['ema'].update({f'short-{k}': np.load(folder/f'short-{k}.npy', mmap_mode='r')
+                                for k in data.get('short_trace', [])})
             data['chosen'] = json.loads((directory/f'selection-{upto or "2025-12-31"}.json').read_text())
             # The full native selection pool and all factor inputs are compared separately above.
             data['pool'] = np.asarray(data['chosen']['counts'])[:, None]
@@ -324,16 +516,20 @@ def main():
                                            'compare-execution', 'funnel-v2', 'publish'))
     parser.add_argument('directory', type=Path)
     parser.add_argument('--cut')
+    parser.add_argument('--flow', type=Path)
     args = parser.parse_args()
     args.directory.mkdir(parents=True, exist_ok=True)
     if args.action in ('selection', 'execution'):
         if not args.cut:
             parser.error('this action requires --cut')
-        (selection if args.action == 'selection' else execution)(args.cut, args.directory)
+        if args.action == 'selection':
+            selection(args.cut, args.directory, args.flow)
+        else:
+            execution(args.cut, args.directory)
     elif args.action == 'compare-selection':
         compare_selection(args.directory)
     elif args.action == 'data-check':
-        data_check(args.directory)
+        data_check(args.directory, args.flow)
     elif args.action == 'compare-execution':
         compare_execution(args.directory)
     elif args.action == 'funnel-v2':

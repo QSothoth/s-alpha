@@ -1,4 +1,8 @@
+from contextlib import redirect_stdout
+from dataclasses import asdict
 import hashlib
+import gzip
+from io import StringIO
 import json
 from pathlib import Path
 import shutil
@@ -13,6 +17,100 @@ from studies.trader_replication.rflow import profile, rounds
 
 
 class MartinReferenceTests(unittest.TestCase):
+    def test_g1_selection_uses_only_the_prepared_period_panel(self):
+        from types import SimpleNamespace
+        from studies import trader_data
+        from studies.martin_luk import ie47_e1
+        from studies.trader_replication.rflow import g1_martin, profile as flow_profile, worker
+
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            root = Path(tmp)
+            flow, dest = root/'flow', root/'g1'
+            inputs, panel = flow/'rounds/R1/inputs', root/'selection-panel'
+            inputs.mkdir(parents=True)
+            panel.mkdir()
+            dest.mkdir()
+            days = ['2024-09-30', '2025-12-31']
+            for key in ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'raw_close', 'turnover'):
+                values = days if key == 'days' else ['US.A'] if key == 'codes' else [[1.], [2.]]
+                np.save(panel/f'{key}.npy', np.array(values))
+            (inputs/'selection-inputs.json').write_text(json.dumps(
+                {'calendar': days, 'panel': str(panel), 'picks': {}, 'qqq': [111., 222.]}))
+            settings = root/'profile.json'
+            settings.write_text('{}')
+            cfg = {'datasets': {'artifacts': [{'path': 'data/martin-luk-benchmarks-v1/US.QQQ.csv',
+                                                'sha256': 'pinned'}], 'items': []}}
+            ds = SimpleNamespace(digest=lambda: 'pin', id='test')
+            def select(p, *args, **kwargs):
+                self.assertEqual(p['days'].tolist(), days[:1])
+                values, _ = ie47_e1.SP.benchmark('US.QQQ', p['days'], 'frozen')
+                self.assertEqual(values.tolist(), [111.])
+                return {'night_indices': [], 'scopes': [], 'kept': [], 'raw': [],
+                        'row_t': np.array([], dtype=int), 'picks': {}, 'qqq': np.array([1.])}
+            with patch.object(flow_profile, 'load', return_value=cfg), \
+                 patch.object(rounds, 'active', return_value=({}, {'id': 'R1'})), \
+                 patch.object(worker, 'install_guard'), patch.object(trader_data, 'dataset', return_value=ds), \
+                 patch.object(trader_data.panel, 'build', side_effect=AssertionError('full cache requested')), \
+                 patch.object(ie47_e1, 'PROFILE', settings), patch.object(ie47_e1, 'selection', side_effect=select):
+                g1_martin.selection(days[0], dest, flow)
+            self.assertEqual(np.load(dest/'panel-2024-09-30/close.npy').shape, (1, 1))
+
+    def test_g1_checks_selection_period_raw_prices_and_turnover(self):
+        from studies.trader_replication.rflow.g1_martin import compare_benchmark, compare_source
+
+        market = {'days': np.array(['2025-12-31']), 'codes': np.array(['US.A']),
+                  'close': np.array([[10.]]), 'raw_close': np.array([[10.]]),
+                  'turnover': np.array([[100.]])}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'bars.csv.gz'
+            with gzip.open(path, 'wt') as stream:
+                stream.write('code,date,open,high,low,close,volume,turnover\n'
+                             'US.A,2025-12-31,10,11,9,10,10,100\n'
+                             'US.A,2026-01-02,20,21,19,20,10,200\n')
+            self.assertTrue(compare_source(market, path, False)['ok'])
+            market['turnover'][0, 0] = 101.
+            result = compare_source(market, path, False)
+            self.assertFalse(result['ok'])
+            self.assertEqual(result['mismatches']['turnover'], 1)
+            market.update(open=np.array([[5.]]), high=np.array([[5.5]]), low=np.array([[4.5]]),
+                          close=np.array([[5.]]), volume=np.array([[20.]]), turnover=np.array([[100.]]))
+            self.assertTrue(compare_source(market, path, True, {})['ok'])
+            market['high'][0, 0] = 6.
+            self.assertFalse(compare_source(market, path, True, {})['ok'])
+            benchmark = Path(tmp)/'qqq.csv'
+            benchmark.write_text('time_key,close\n2025-12-31,100\n2026-01-02,200\n')
+            self.assertTrue(compare_benchmark(['2025-12-31'], [100.], benchmark)['ok'])
+            self.assertFalse(compare_benchmark(['2025-12-31'], [101.], benchmark)['ok'])
+
+    def test_g1_compares_short_upstream_even_if_no_order_fills(self):
+        from studies.martin_luk import wf05_engine
+        from studies.trader_replication.rflow import g1_martin
+
+        days = ['2024-09-30', '2025-09-30', '2025-12-31']
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            root = Path(tmp)
+            (root/'selection-comparison.json').write_text('{"ok": true}')
+            (root/'data-check.json').write_text('{"ok": true}')
+            for i, cut in enumerate(days, 1):
+                folder = root/f'execution-{cut}'
+                folder.mkdir()
+                (folder/'inputs.json').write_text(json.dumps({'days': days[:i], 'rules': {
+                    'candidate': asdict(wf05_engine.Rules())}, 'short_trace': ['armed']}))
+                (folder/'book.json').write_text(json.dumps([[] for _ in range(i)]))
+                (root/f'selection-{cut}.json').write_text(json.dumps({'picks': {}, 'counts': [0]*i}))
+                for name in ('e9', 'e21', 'e8_scale'):
+                    np.save(folder/f'{name}.npy', np.zeros((i, 1)))
+                armed = np.zeros((i, 1), bool)
+                if i == 1:
+                    armed[0, 0] = True
+                np.save(folder/'short-armed.npy', armed)
+            (root/'execution-2025-12-31/checks.json').write_text(json.dumps({'candidate': {
+                'data': {'ok': True}, 'fills': {'ok': True}, 'win_rate': {'ok': True}}}))
+            g1_martin.compare_execution(root)
+            result = json.loads((root/'g1.json').read_text())['candidate']['lookahead']
+            self.assertFalse(result['ok'])
+            self.assertIn('array short-armed differs', result['downstream']['cuts'][0]['diff'])
+
     def test_native_new_code_keeps_independent_g1(self):
         steps = rflow_adapter.g1_steps(Path('/tmp/flow'), 'S1', Path('/tmp/g1'),
                                        {'needs_code': True})
@@ -26,30 +124,35 @@ class MartinReferenceTests(unittest.TestCase):
 
         days = ['2024-01-02', '2024-01-03']
         state = {'components': {'selection': {'version': 'IE47'}}}
-        plan = {'line': 'trading', 'needs_code': False,
+        plan = {'line': 'trading', 'needs_code': True,
                 'candidates': {'risk': {'trade': {'risk': .005}}}}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            source = root/'reports/e1_work/selection.npz'
-            source.parent.mkdir(parents=True)
-            np.savez(source, row_t=np.array([0]))
-            cfg = {'datasets': {'artifacts': [{'path': str(source.relative_to(root)),
-                                               'sha256': hashlib.sha256(source.read_bytes()).hexdigest()}]}}
+            cfg = {'datasets': {'artifacts': [], 'items': []}}
             (root/'selection-2024-01-03.json').write_text(json.dumps(
                 {'days': days, 'picks': {days[0]: ['US.A']}, 'counts': [1, 0]}))
-            selection = {'inputs.json': {'calendar': days, 'source_picks': {'0': ['US.A']}}}
-            with patch.object(rflow_g1.rounds, 'active', return_value=(state, {})), \
+            inputs = root/'rounds/R1/inputs'
+            inputs.mkdir(parents=True)
+            (inputs/'selection-inputs.json').write_text(json.dumps(
+                {'calendar': days, 'picks': {'0': ['US.A']}, 'counts': [1, 0],
+                 'merge_rules': {'risk': .0025}}))
+            real_open = Path.open
+            def guarded(path, *args, **kwargs):
+                if path.name in ('IE9_order.json', 'inside.json'):
+                    raise PermissionError('blocked')
+                return real_open(path, *args, **kwargs)
+            with patch.object(rflow_g1.rounds, 'active', return_value=(state, {'id': 'R1'})), \
                  patch.object(rflow_g1.rounds, 'guard'), \
                  patch.object(rflow_g1.rounds, 'plan_bytes', return_value=json.dumps(plan).encode()), \
                  patch.object(rflow_g1.profile, 'load', return_value=cfg), \
                  patch.object(rflow_g1.D, 'ROOT', root), patch.object(rflow_g1.D, 'REPORTS', root/'reports'), \
-                 patch.object(rflow_adapter, 'frozen', return_value=selection), \
-                 patch.object(rflow_adapter, 'frozen_input', return_value={'inputs.json': {}, 'account.json': {'rules': {'risk': .0025}}}) as cache, \
+                 patch.object(rflow_g1.worker, 'install_guard') as guard, patch.object(Path, 'open', guarded), \
                  patch.object(rflow_g1.g1_martin, 'execution') as replay:
                 rflow_g1.execution(root, 'risk', root, days[-1])
-            self.assertEqual(cache.call_args.args[-1], 'merge')
+            guard.assert_called_once()
             self.assertIsNone(replay.call_args.kwargs.get('bench_inputs'))
             self.assertEqual(replay.call_args.kwargs['base_rules']['risk'], .0025)
+            self.assertEqual(replay.call_args.kwargs['blocked'], {'IE9_order': True, 'inside': True})
 
     def setUp(self):
         self.cfg = {'selection_years': ['2024', '2025'], 'datasets': {'items': []},
@@ -153,7 +256,7 @@ class MartinReferenceTests(unittest.TestCase):
             data.mkdir()
             work.mkdir()
             days = ['2024-01-02', '2025-12-31', '2026-01-02']
-            for key in ('days', 'codes', 'open', 'high', 'low', 'close'):
+            for key in ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'raw_close', 'turnover'):
                 array = np.asarray(days if key == 'days' else ['US.A'] if key == 'codes' else [[1.], [2.], [3.]])
                 np.save(panel/f'{key}.npy', array)
             for key in ('open', 'high', 'low', 'close', 'adr', 'e9', 'e21'):
@@ -166,7 +269,7 @@ class MartinReferenceTests(unittest.TestCase):
             sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
             artifacts = [{'path': str(path.relative_to(root)), 'sha256': sha(path)}
                          for path in [source, *(panel/f'{key}.npy' for key in
-                                                ('days', 'codes', 'open', 'high', 'low', 'close')),
+                                                ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'raw_close', 'turnover')),
                                       *(bench/f'{key}.npy' for key in
                                         ('open', 'high', 'low', 'close', 'adr', 'e9', 'e21'))]]
             cfg = {'selection_years': ['2024', '2025'], 'holdout': {'year': '2026'},

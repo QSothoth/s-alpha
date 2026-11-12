@@ -3,11 +3,9 @@ import argparse
 import json
 from pathlib import Path
 
-import numpy as np
-
 from studies.martin_luk import rflow_adapter
 from studies.martin_luk.workflow import adapter as D
-from studies.trader_replication.rflow import g1_martin, profile, rounds
+from studies.trader_replication.rflow import g1_martin, profile, rounds, worker
 
 
 def execution(directory, candidate, destination, cut):
@@ -21,26 +19,32 @@ def execution(directory, candidate, destination, cut):
     if components['selection']['version'] != 'IE47':
         raise ValueError('independent G1 currently supports frozen IE47 selection')
     selected = json.loads((destination/f'selection-{cut}.json').read_text())
-    frozen = rflow_adapter.frozen(cfg, 'selection', components['selection']['version'])['inputs.json']
+    prepared = json.loads((directory/'rounds'/current['id']/'inputs/selection-inputs.json').read_text())
     calendar = selected['days']
-    if calendar != frozen['calendar'][:len(calendar)]:
+    if calendar != prepared['calendar'][:len(calendar)]:
         raise ValueError('independent G1 calendar differs from frozen selection')
-    if any(selected['picks'].get(day, []) != frozen['source_picks'].get(str(i), [])
+    if any(selected['picks'].get(day, []) != prepared['picks'].get(str(i), [])
            for i, day in enumerate(calendar[:-1])):
         raise ValueError('independent G1 picks differ from the frozen selection')
-    source = D.REPORTS/'e1_work/selection.npz'
-    name = str(source.relative_to(D.ROOT))
-    pins = {item['path']: item['sha256'] for item in cfg['datasets']['artifacts']}
-    if name not in pins or D.sha(source) != pins[name]:
-        raise ValueError('independent G1 pool source is not pinned')
-    with np.load(source) as data:
-        rows = data['row_t']
-        counts = np.bincount(rows[rows < len(calendar)], minlength=len(calendar)).tolist()
-    if counts[:-1] != selected['counts'][:-1]:
+    if prepared['counts'][:len(calendar)-1] != selected['counts'][:-1]:
         raise ValueError('independent G1 pool counts differ from the frozen source')
-    cache = rflow_adapter.frozen_input(directory, state, cfg, 'merge')
+    denied = rflow_adapter.guarded_sources(cfg, plan, 'selection')
+    worker.install_guard(cfg, destination, 'selection', directory, denied)
+    blocked = {}
+    for name, path in {'IE9_order': D.REPORTS/'p2a_work/market/IE9_order.json',
+                       'inside': D.REPORTS/'p3_work/market/inside.json'}.items():
+        try:
+            with path.open('rb'):
+                pass
+        except PermissionError:
+            blocked[name] = True
+        else:
+            blocked[name] = False
+    if not all(blocked.values()):
+        raise ValueError('G1 worker can read a forbidden derived cache')
     g1_martin.execution(cut, destination, candidate=plan['candidates'][candidate],
-                        base_rules=cache['account.json']['rules'], cfg=cfg)
+                        base_rules=prepared['merge_rules'], cfg=cfg, panel_dir=destination/f'panel-{cut}',
+                        short_mode=prepared.get('short_mode'), blocked=blocked)
 
 
 def main():
