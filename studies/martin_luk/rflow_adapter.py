@@ -10,9 +10,14 @@ from studies.trader_replication import funnel, regime
 
 
 def fingerprint_paths(cfg):
-    return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py', 'rflow_evaluator.py', 'rflow_g1.py', 'wf03_trading.py',
+    return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py',
+                                     'rflow_evaluator.py', 'rflow_g1.py', 'rflow_shorts.py',
+                                     'replicate.py', 'luk.py', 'selection.py', 'wf03_trading.py',
                                      'wf03_engine.py', 'wf01_joint.py', 'wf02_joint.py',
-                                     'wf05_joint.py', 'wf05_engine.py')]
+                                     'wf05_joint.py', 'wf05_engine.py')] + [D.ROOT/name for name in (
+        'studies/trader_replication/shorts.py', 'studies/trader_replication/compare.py',
+        'studies/trader_replication/martin_continue_bv.py', 'studies/trader_replication/martin_continue_do.py',
+        'studies/trader_screens/screens.py')]
 
 
 def validate_plan(plan, cfg):
@@ -66,6 +71,8 @@ def frozen_input(directory, state, cfg, line):
         return frozen(cfg, line, component['version'])
     result = deepcopy(frozen(cfg, line, cache['input_version']))
     result['account.json']['rules'] = cache['rules']
+    if cache.get('short_mode'):
+        result['short_mode'] = cache['short_mode']
     return result
 
 
@@ -184,6 +191,7 @@ def prepare(state, cfg, work, phase):
                                  for kind, groups in trading['prices.json'].items()},
                 'trading_rules': trading['account.json']['rules'],
                 'merge_rules': merge['account.json']['rules'],
+                'short_mode': merge.get('short_mode'),
                 'source_sha256': pins[name]}
     if phase == 'selection':
         snapshot['bench_panel'] = str(bench_panel.resolve())

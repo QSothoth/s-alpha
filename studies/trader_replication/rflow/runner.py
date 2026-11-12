@@ -194,6 +194,9 @@ def run(directory):
                 if item.get('reference') != comparison:
                     raise ValueError('evaluator comparison differs from the frozen reference')
         evidence = {}
+        if plan.get('g1_all'):
+            for name in candidates:
+                evidence[name] = independent_g1(directory, current, plan, name, cfg)
         while True:
             remaining = {name: item for name, item in candidates.items()
                          if name not in evidence or evidence[name]['passed']}

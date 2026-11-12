@@ -43,6 +43,15 @@ class ConfigurationEvaluatorTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 rflow_evaluator.validate_plan(plan, self.cfg)
 
+    def test_short_mode_is_explicit_and_does_not_change_long_rules(self):
+        plan = {'line': 'trading', 'candidates': {'S1': {'trade': {'short_mode': 'Z15'}},
+                                                  'S2': {'trade': {'short_mode': 'F50'}}}}
+        self.assertTrue(rflow_evaluator.validate_plan(plan, self.cfg))
+        self.assertEqual(rflow_evaluator.configured_rules(self.base5, plan['candidates']['S1']), self.base5)
+        plan['candidates']['S1']['trade']['short_mode'] = 'other'
+        with self.assertRaises(ValueError):
+            rflow_evaluator.validate_plan(plan, self.cfg)
+
     def test_unfinished_segments_are_reported_but_excluded_from_promotion_coverage(self):
         cfg = {'selection_years': ['2025'], 'behaviour_card': {},
                'hard_lines': {'behaviour_tolerance': .2}}

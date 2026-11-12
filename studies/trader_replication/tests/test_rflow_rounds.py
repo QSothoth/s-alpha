@@ -109,7 +109,7 @@ class PlanTests(unittest.TestCase):
         from studies.trader_replication import datasets
 
         self.state['versions'] = [{'version': 'v2', 'components': {'regime': 'B4', 'selection': 'S', 'trading': 'T'}}]
-        plan = dict(self.plan, needs_code=True,
+        plan = dict(self.plan, needs_code=True, g1_all=True,
                     code_paths=['studies/trader_replication/rflow/worker.py'],
                     timing_tests=['studies/trader_replication/tests/test_rflow.py'])
         def prepare_inputs(state, cfg, inputs, phase):
@@ -133,6 +133,13 @@ class PlanTests(unittest.TestCase):
                 (work/f'{phase}-{name}.json').write_text(json.dumps(value))
                 return value
 
+            def fake_g1(directory, current, plan, name, settings):
+                destination = directory/'rounds'/current['id']/'g1'/name
+                destination.mkdir(parents=True)
+                path = destination/'g1.json'
+                path.write_text('{"candidate": {}}')
+                return {'sha256': rounds.digest(path), 'passed': False}
+
             with patch.object(rounds.profile, 'load', return_value=self.cfg), \
                  patch.object(rounds.profile, 'adapter', return_value=adapter), \
                  patch.object(rounds.profile, 'evaluator', return_value=evaluator), \
@@ -140,6 +147,7 @@ class PlanTests(unittest.TestCase):
                  patch.object(rounds, 'reference', return_value=ref), \
                  patch.object(datasets, 'scan', return_value={'ok': True}), \
                  patch.object(runner, 'run_timing_tests') as timing, \
+                 patch.object(runner, 'independent_g1', side_effect=fake_g1) as g1, \
                  patch.object(runner, 'run_worker', side_effect=fake_worker):
                 rounds.plan(folder, source, why)
                 rounds.review(folder, True)
@@ -155,6 +163,7 @@ class PlanTests(unittest.TestCase):
             adapter.validate_plan.assert_called_once()
             adapter.prepare.assert_called_once()
             timing.assert_called_once()
+            g1.assert_called_once()
 
     def test_journal_rejects_a_second_holdout_event(self):
         with tempfile.TemporaryDirectory() as tmp:

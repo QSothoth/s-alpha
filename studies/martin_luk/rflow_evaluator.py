@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.martin_luk import ie47_e1 as IE, p3_research as P3, rflow_adapter, wf02_joint, wf03_engine, wf03_trading
+from studies.martin_luk import ie47_e1 as IE, p3_research as P3, rflow_adapter, rflow_shorts, wf02_joint, wf03_engine, wf03_trading
 from studies.martin_luk import wf05_engine, wf05_joint
 from studies.martin_luk.workflow import adapter as D, capital
 from studies.trader_replication import funnel
@@ -31,7 +31,7 @@ def validate_plan(plan, cfg):
         if set(change)-{'trade', 'allocate'}:
             raise ValueError('Martin configuration evaluator supports trade and allocate sections')
         trade, allocate = change.get('trade', {}), change.get('allocate', {})
-        if set(trade)-((RULE_FIELDS-ALLOCATE_FIELDS) | TRADE_SWITCHES | {'max_position'}):
+        if set(trade)-((RULE_FIELDS-ALLOCATE_FIELDS) | TRADE_SWITCHES | {'max_position', 'short_mode'}):
             raise ValueError('unsupported trading rule or switch')
         if set(allocate)-((RULE_FIELDS & ALLOCATE_FIELDS) | ALLOCATE_SWITCHES):
             raise ValueError('unsupported allocation rule or switch')
@@ -41,8 +41,11 @@ def validate_plan(plan, cfg):
             value = trade[key] if key in trade else allocate[key]
             if not isinstance(value, bool):
                 raise ValueError('configuration switches must be booleans')
+        if 'short_mode' in trade and (not isinstance(trade['short_mode'], str) or
+                                      trade['short_mode'] not in rflow_shorts.MODES):
+            raise ValueError('unsupported short setup')
         for key, value in {**trade, **allocate}.items():
-            if key in TRADE_SWITCHES | ALLOCATE_SWITCHES:
+            if key in TRADE_SWITCHES | ALLOCATE_SWITCHES | {'short_mode'}:
                 continue
             default = getattr(defaults, key)
             if isinstance(default, bool) and not isinstance(value, bool):
@@ -61,6 +64,7 @@ def validate_plan(plan, cfg):
 
 def configured_rules(base, change):
     trade, allocate = dict(change.get('trade', {})), dict(change.get('allocate', {}))
+    trade.pop('short_mode', None)
     trade_flags = {key: trade.pop(key) for key in TRADE_SWITCHES if key in trade}
     allocate_flags = {key: allocate.pop(key) for key in ALLOCATE_SWITCHES if key in allocate}
     wf03_fields = {field.name for field in fields(wf03_engine.Rules)}
@@ -216,17 +220,45 @@ def evaluate(plan, candidate, phase, cfg):
     picks = {snapshot['calendar'][int(key)]: value for key, value in snapshot['picks'].items()}
     base = wf05_engine.Rules(**{key: value for key, value in snapshot['merge_rules'].items() if key in RULE_FIELDS})
     base = capital.candidate_rules(base, cfg['capital'], cfg['capital']['acceptance_profile'])
-    book, _, base, metadata = wf02_joint.build(A, picks, base)
-    rules = configured_rules(base, change)
+    long_book, _, base, metadata = wf02_joint.build(A, picks, base)
+    long_rules = configured_rules(base, change)
+    rules = long_rules
+    mode = change.get('trade', {}).get('short_mode', snapshot.get('short_mode'))
+    book = long_book
+    if mode:
+        book, rules = rflow_shorts.build(A, snapshot['panel'], long_book, rules, mode)
+    short_inputs = A.get('_short_input_diagnostics')
     capital.check_rules(rules, cfg['capital'], cfg['capital']['acceptance_profile'])
     if phase == 'selection':
         frozen_cache = {}
+        baseline = None
+        if mode:
+            baseline_book, baseline_rules = long_book, base
+            if snapshot.get('short_mode'):
+                baseline_book, baseline_rules = rflow_shorts.build(
+                    A, snapshot['panel'], long_book, base, snapshot['short_mode'])
+            baseline, _ = simulate(A, baseline_book, baseline_rules, metadata, snapshot['end'])
+            replayed, _ = measured_record(A, snapshot, picks, baseline_rules, baseline_book, baseline, legs, cfg)
+            for year, expected in runtime['reference']['annual'].items():
+                for key, value in expected.items():
+                    actual = replayed['annual'][year][key]
+                    if isinstance(value, float):
+                        if actual is None or not math.isclose(actual, value, rel_tol=0, abs_tol=1e-6):
+                            raise ValueError('current baseline replay differs: '+year+' '+key)
+                    elif actual != value:
+                        raise ValueError('current baseline replay differs: '+year+' '+key)
         record, _ = simulate(A, book, rules, metadata, snapshot['end'])
         measured, stats = measured_record(A, snapshot, picks, rules, book, record, legs, cfg)
         if plan['line'] == 'trading':
             bench, bench_rules, bench_stats = bench_record(A, snapshot, change, legs, cfg)
-            frozen_cache['trading'] = {'reference': bench, 'rules': bench_rules, 'behaviour_stats': bench_stats}
+            frozen_cache['trading'] = {'reference': bench, 'rules': bench_rules, 'behaviour_stats': bench_stats,
+                                       'short_mode': mode}
         result = {'record': measured, 'reference': runtime['reference']}
+        if baseline is not None:
+            result['diagnostics'] = rflow_shorts.diagnostics(A, baseline, record)
+            result['short_input_diagnostics'] = short_inputs
+            with (Path(runtime['work'])/f'selection-account-{candidate}.json').open('x', encoding='utf-8') as stream:
+                json.dump({'baseline': baseline, 'candidate': record}, stream, ensure_ascii=False, allow_nan=False)
         identity = runtime['round']+'_'+candidate
         changed = {'trading' if section == 'trade' else 'conversion' for section in change}
         changed.add('merge')
@@ -237,11 +269,13 @@ def evaluate(plan, candidate, phase, cfg):
                 if plan['line'] == 'joint':
                     bench, bench_rules, bench_stats = bench_record(A, snapshot, change, legs, cfg)
                 result['line_references']['trading'] = bench
-                frozen_cache['trading'] = {'reference': bench, 'rules': bench_rules, 'behaviour_stats': bench_stats}
+                frozen_cache['trading'] = {'reference': bench, 'rules': bench_rules, 'behaviour_stats': bench_stats,
+                                           'short_mode': mode}
             if 'conversion' in changed:
                 result['line_references']['conversion'] = result['record']
         for line in changed & {'conversion', 'merge'}:
-            frozen_cache[line] = {'reference': measured, 'rules': D.clean(asdict(rules)), 'behaviour_stats': stats}
+            frozen_cache[line] = {'reference': measured, 'rules': D.clean(asdict(long_rules)), 'behaviour_stats': stats,
+                                  'short_mode': mode}
         result['frozen_cache'] = frozen_cache
         return result
     if phase != 'holdout':

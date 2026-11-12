@@ -200,7 +200,7 @@ class MartinReferenceTests(unittest.TestCase):
         reference = {'annual': {'2024': {'peak_held': 1}, '2025': {'peak_held': 1}},
                      'selection': {'behaviour_within': 0, 'his_mean_r': 1, 'control_pnl': 2}}
         stats = {year: {'win': .1} for year in ('2024', '2025')}
-        details = {'reference': reference, 'rules': {'risk': .005}, 'behaviour_stats': stats}
+        details = {'reference': reference, 'rules': {'risk': .005}, 'behaviour_stats': stats, 'short_mode': 'Z15'}
         identity = rflow_adapter.data_identity(self.cfg)
         base = {'account.json': {'rules': {'risk': .0025}}, 'inputs.json': {'selection_version': 'S'}}
         with tempfile.TemporaryDirectory() as tmp, \
@@ -213,6 +213,7 @@ class MartinReferenceTests(unittest.TestCase):
             self.assertEqual(rflow_adapter.reference(state, self.cfg, 'trading', directory=folder), reference)
             self.assertEqual(rflow_adapter.frozen_input(folder, state, self.cfg, 'trading')['account.json']['rules'],
                              {'risk': .005})
+            self.assertEqual(rflow_adapter.frozen_input(folder, state, self.cfg, 'trading')['short_mode'], 'Z15')
             # A later, separately pinned evaluator may change; the recorded cache remains
             # authenticated by its own event-pinned SHA and retains its original provenance.
             with patch.object(rflow_adapter, 'cache_code_identity', return_value={'engine': 'later'}):

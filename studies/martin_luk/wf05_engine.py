@@ -331,7 +331,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     opened_feedback = None
     prior_closed_feedback = None
     allowed_management = {'max_position', 'trims', 'trim_frac', 'trail', 'add_r', 'add_levels',
-                          'arm_trail_on_entry', 'stop_ema_buffer', 'stop_ema_only'}
+                          'arm_trail_on_entry', 'stop_ema_buffer', 'stop_ema_only', 'trail_strict'}
     for overrides in rules.management_by_kind.values():
         if set(overrides) - allowed_management:
             raise ValueError('unsupported position management override')
