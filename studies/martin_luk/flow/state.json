@@ -1227,9 +1227,20 @@
           }
         }
       }
+    },
+    "R004": {
+      "id": "R004",
+      "line": "trading",
+      "scope": "common",
+      "kind": "strategy",
+      "review_limit": 2,
+      "fingerprint": "74fef720b8e1dbe108d19bb649aecb92000c1968cacf66edca987ffdfb05b692",
+      "step": "OPENED",
+      "reviews": 0,
+      "holdout_used": false
     }
   },
-  "active_round": null,
+  "active_round": "R004",
   "components": {
     "regime": {
       "version": "B4_PCT2",
