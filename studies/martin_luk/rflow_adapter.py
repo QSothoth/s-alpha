@@ -54,7 +54,7 @@ def local_cache(directory, cfg, line, component):
         raise ValueError('flow frozen cache path or SHA mismatch')
     cache = D.read(path)
     if (cache['line'] != line or cache['version'] != component['version'] or
-            cache['data_identity'] != data_identity(cfg) or cache['code_identity'] != cache_code_identity()):
+            cache['data_identity'] != data_identity(cfg) or not cache.get('code_identity')):
         raise ValueError('flow frozen cache identity mismatch')
     return cache
 
@@ -211,7 +211,7 @@ def guarded_sources(cfg, plan, phase):
 
 
 def g1_steps(directory, candidate, destination, plan):
-    if plan['needs_code'] or plan.get('worker'):
+    if plan.get('worker'):
         raise ValueError('independent G1 is not available for a custom evaluator')
     common = 'studies.trader_replication.rflow.g1_martin'
     candidate_module = 'studies.martin_luk.rflow_g1'

@@ -103,13 +103,15 @@ class PlanTests(unittest.TestCase):
                 self.assertIsNone(state['active_round'])
                 self.assertEqual(state['history'][-1]['verdict'], 'aborted')
 
-    def test_config_only_plan_uses_profile_evaluator_without_worker(self):
+    def test_native_evaluator_with_new_code_uses_timing_tests_and_frozen_inputs(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
         from studies.trader_replication import datasets
 
         self.state['versions'] = [{'version': 'v2', 'components': {'regime': 'B4', 'selection': 'S', 'trading': 'T'}}]
-        plan = dict(self.plan)
+        plan = dict(self.plan, needs_code=True,
+                    code_paths=['studies/trader_replication/rflow/worker.py'],
+                    timing_tests=['studies/trader_replication/tests/test_rflow.py'])
         def prepare_inputs(state, cfg, inputs, phase):
             (inputs/f'{phase}-inputs.json').write_text('{"safe": true}')
         adapter = SimpleNamespace(validate_plan=Mock(), prepare=Mock(side_effect=prepare_inputs))
@@ -137,6 +139,7 @@ class PlanTests(unittest.TestCase):
                  patch.object(rounds, 'fingerprint', return_value='fixed'), \
                  patch.object(rounds, 'reference', return_value=ref), \
                  patch.object(datasets, 'scan', return_value={'ok': True}), \
+                 patch.object(runner, 'run_timing_tests') as timing, \
                  patch.object(runner, 'run_worker', side_effect=fake_worker):
                 rounds.plan(folder, source, why)
                 rounds.review(folder, True)
@@ -151,6 +154,7 @@ class PlanTests(unittest.TestCase):
                 rounds.verify(folder)
             adapter.validate_plan.assert_called_once()
             adapter.prepare.assert_called_once()
+            timing.assert_called_once()
 
     def test_journal_rejects_a_second_holdout_event(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -260,9 +264,12 @@ class PlanTests(unittest.TestCase):
             source.write_text(json.dumps(plan))
             why.write_text('理由', encoding='utf-8')
             with patch.object(rounds.profile, 'load', return_value=self.cfg), \
+                 patch.object(rounds.profile, 'adapter') as adapter, \
+                 patch.object(rounds.profile, 'evaluator', return_value='studies/martin_luk/rflow_evaluator.py'), \
                  patch.object(rounds, 'fingerprint', return_value='fixed'), \
                  patch.object(datasets, 'scan', return_value={'ok': True}), \
                  patch.object(runner, 'run_timing_tests', side_effect=subprocess.CalledProcessError(1, 'test')):
+                adapter.return_value.validate_plan.return_value = True
                 rounds.plan(folder, source, why)
                 rounds.review(folder, True)
                 with self.assertRaises(subprocess.CalledProcessError):

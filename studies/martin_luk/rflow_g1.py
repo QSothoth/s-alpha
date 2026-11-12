@@ -15,7 +15,7 @@ def execution(directory, candidate, destination, cut):
     cfg = profile.load(directory)
     rounds.guard(directory, current, cfg)
     plan = json.loads(rounds.plan_bytes(directory, current))
-    if plan['needs_code'] or plan.get('worker'):
+    if plan.get('worker'):
         raise ValueError('independent G1 cannot verify a custom evaluator')
     components = state['components']
     if components['selection']['version'] != 'IE47':

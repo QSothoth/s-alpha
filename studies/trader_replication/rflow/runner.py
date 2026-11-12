@@ -100,7 +100,7 @@ def independent_g1(directory, current, plan, candidate, cfg):
 def expanded_plan(plan, controls, state_now, current, comparison, work):
     expanded = deepcopy(plan)
     expanded['candidates'].update({name: row['candidate'] for name, row in controls.items()})
-    if not plan['needs_code'] and not plan.get('worker'):
+    if not plan.get('worker'):
         numbers = [int(row['version'][1:]) for row in state_now['versions']
                    if row['version'].startswith('v') and row['version'][1:].isdigit()]
         expanded['_rflow'] = {'round': current['id'], 'version': f'v{max(numbers, default=-1)+1}',

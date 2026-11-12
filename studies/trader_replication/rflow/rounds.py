@@ -130,7 +130,7 @@ def plan(directory, source, why_source):
     if any(candidate.get(k) != current[k] for k in ('line', 'scope', 'kind')):
         raise ValueError('plan line, scope, and kind must match the open round')
     result = planlint.validate(candidate, why, state_now, cfg)
-    if not candidate['needs_code'] and not candidate.get('worker'):
+    if not candidate.get('worker'):
         profile.adapter(directory).validate_plan(candidate, cfg)
     target = directory/'rounds'/current['id']
     target.mkdir(parents=True, exist_ok=True)
@@ -192,7 +192,7 @@ def prereg(directory):
     guard(directory, current, cfg)
     plan = json.loads(plan_bytes(directory, current))
     names = list(plan.get('code_paths') or [])
-    worker = plan.get('worker') or (profile.evaluator(directory) if not plan['needs_code'] else None)
+    worker = plan.get('worker') or profile.evaluator(directory)
     if worker:
         names.append(worker)
     names.extend(plan.get('timing_tests') or [])

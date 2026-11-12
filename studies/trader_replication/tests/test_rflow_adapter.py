@@ -13,6 +13,14 @@ from studies.trader_replication.rflow import profile, rounds
 
 
 class MartinReferenceTests(unittest.TestCase):
+    def test_native_new_code_keeps_independent_g1(self):
+        steps = rflow_adapter.g1_steps(Path('/tmp/flow'), 'S1', Path('/tmp/g1'),
+                                       {'needs_code': True})
+        self.assertTrue(any(step[0] == 'studies.martin_luk.rflow_g1' for step in steps))
+        with self.assertRaisesRegex(ValueError, 'custom evaluator'):
+            rflow_adapter.g1_steps(Path('/tmp/flow'), 'S1', Path('/tmp/g1'),
+                                   {'needs_code': True, 'worker': 'other.py'})
+
     def test_trading_candidate_g1_checks_the_complete_account(self):
         from studies.martin_luk import rflow_g1
 
@@ -102,6 +110,11 @@ class MartinReferenceTests(unittest.TestCase):
             self.assertEqual(rflow_adapter.reference(state, self.cfg, 'trading', directory=folder), reference)
             self.assertEqual(rflow_adapter.frozen_input(folder, state, self.cfg, 'trading')['account.json']['rules'],
                              {'risk': .005})
+            # A later, separately pinned evaluator may change; the recorded cache remains
+            # authenticated by its own event-pinned SHA and retains its original provenance.
+            with patch.object(rflow_adapter, 'cache_code_identity', return_value={'engine': 'later'}):
+                self.assertEqual(rflow_adapter.frozen_input(folder, state, self.cfg, 'trading')['account.json']['rules'],
+                                 {'risk': .005})
             self.cfg['hard_lines']['max_log_return_gap'] = .2
             self.cfg['hard_lines']['behaviour_tolerance'] = .6
             updated = rflow_adapter.reference(state, self.cfg, 'trading', directory=folder)
