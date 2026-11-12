@@ -1205,6 +1205,27 @@
           },
           "ok": true
         }
+      },
+      "cache_repair": {
+        "round": "R003",
+        "version": "v4",
+        "result_sha256": "7f1805c0ed97b1a67767373281aaa81ba94c2dba840a37aca04eec2accf52603",
+        "components": {
+          "trading": {
+            "version": "R003_S1",
+            "cache": {
+              "path": "frozen/trading/R003_S1.json",
+              "sha256": "cd3ef91fe42bd0e5186c8e310ed5746b7d18e870d261024b560ce068b443b793"
+            }
+          },
+          "merge": {
+            "version": "R003_S1",
+            "cache": {
+              "path": "frozen/merge/R003_S1.json",
+              "sha256": "d067b2a12e21bc6314d8cd4016e53fdbfab38f702cae89329306cfc4f5b5c896"
+            }
+          }
+        }
       }
     }
   },
@@ -1384,6 +1405,10 @@
           "control_pnl": 2.7077884568758157,
           "behaviour_within": 0
         }
+      },
+      "cache": {
+        "path": "frozen/trading/R003_S1.json",
+        "sha256": "cd3ef91fe42bd0e5186c8e310ed5746b7d18e870d261024b560ce068b443b793"
       }
     },
     "conversion": {
@@ -1549,6 +1574,10 @@
           "peak_weight_median": 0.17849286146978774
         },
         "uses_bar_turnover_selection": false
+      },
+      "cache": {
+        "path": "frozen/merge/R003_S1.json",
+        "sha256": "d067b2a12e21bc6314d8cd4016e53fdbfab38f702cae89329306cfc4f5b5c896"
       }
     }
   },
