@@ -10,7 +10,7 @@
 
 每一轮这样走：
 
-1. **看全景**：运行 `rflow status martin_luk`，通读 `studies/martin_luk/flow/OVERVIEW_CN.md`。
+1. **看全景**：运行 `/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow status martin_luk`（下文简称 rflow），通读 `studies/martin_luk/flow/OVERVIEW_CN.md`。
 2. **挑问题**：从全景页的“未解问题清单”里挑影响最大的 1–3 条，先看“试过什么”，别重复已否掉的方向。
 3. **定方案**：把相关环节一起改成一个完整版本，再逐个组件消融；每轮最多 5 个候选。每条新规则要对得上他的原话（`studies/martin_luk/notes/RULES_CN.md`）或常见的交易员做法。
 4. **交给 Codex 跑**：写任务书，按本文件附录的方式启动；只改参数的轮次直接用 `rflow auto`。
