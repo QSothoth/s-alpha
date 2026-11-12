@@ -471,6 +471,8 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
             ema['always'] = np.broadcast_to(True, A['close'].shape)
             track = {'entry_attempts': []}
             px = P3.px(A)
+            if policy.climax_exit:
+                px['turnover'] = A['_stage_panel']['turnover']
             if '_entry_rank' in A:
                 px['entry_rank'] = A['_entry_rank']
             curve, dates, trades = wf05_engine.simulate(px, ema, policy, book,
