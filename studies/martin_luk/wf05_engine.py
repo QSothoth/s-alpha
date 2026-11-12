@@ -990,7 +990,21 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         group_sizes = Counter(day_groups[e[1]] for e in lst if e[2] > 0 and e[1] in day_groups
                               and e[1] not in pos and not entry_block(e[1], e[2], d, day_groups[e[1]]))
         group_fills = Counter()
-        for e in sorted(lst, key=lambda x: x[0]):
+        rank = px.get('entry_rank')
+        limited = False
+        if rank is not None:
+            incoming = {e[1] for e in lst if e[2] > 0 and e[1] not in pos}
+            daily = {e[1] for e in lst if e[2] > 0 and e[1] not in pos and e[5] not in rules.max_new_by_kind}
+            limited = (rules.max_new_long > 0 and len(daily) > max(0, rules.max_new_long-new_longs))
+            limited |= rules.max_open > 0 and len(incoming) > max(0, rules.max_open-len(pos))
+        if rank is not None and limited:
+            def order_key(e):
+                value = rank[d, e[1]] if e[2] > 0 else np.nan
+                return (e[2] < 0, not np.isfinite(value), float(value) if np.isfinite(value) else 0., e[0])
+            ordered = sorted(lst, key=order_key)
+        else:
+            ordered = sorted(lst, key=lambda x: x[0])
+        for e in ordered:
             pr, j, side, fill, stop, kind = e[:6]
             group = day_groups.get(j) if side > 0 else None
             attempt = None

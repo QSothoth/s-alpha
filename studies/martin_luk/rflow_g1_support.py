@@ -108,8 +108,9 @@ def stage(directory, inputs, destination):
     manifest = profile.read(source/'manifest.json')
     audit = profile.read(destination/'manifest.json')
     change = audit['plan']['candidates'].get(audit.get('candidate'), {})
-    daily_only = change.get('selection', {}).get('gate') == 'turnover20'
     snapshot = profile.read(inputs/'selection-inputs.json')
+    daily_only = bool(change.get('selection', {}).get('gate') or snapshot.get('selection_gate'))
+    original_breadth = change.get('selection', {}).get('breadth') == 'v4'
     panel = Path(snapshot['panel'])
     if (manifest['selection_end'] != snapshot['end'] or
             manifest['data_identity'] != rflow_adapter.data_identity(cfg) or
@@ -118,7 +119,7 @@ def stage(directory, inputs, destination):
             manifest['codes_sha256'] != sha(panel/'codes.npy')):
         raise ValueError('selection support identity differs')
     names = {name: digest for name, digest in manifest['files'].items()
-             if not daily_only or name.startswith('us/')}
+             if not daily_only or original_breadth or name.startswith('us/')}
     allowed = {(source/name).resolve() for name in names}
     if any(not path.is_relative_to(source) for path in allowed):
         raise ValueError('selection support path escapes source')

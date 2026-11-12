@@ -80,9 +80,10 @@ def main(round_id):
         decision=row['decision']
         lines.append(f"| {name} | {'.'.join(row['without'])} | "
                      f"{decision['candidate']['score']:.2f} | {decision['gain']:+.2f} |")
-    lines += ['', f"流程选中：{result.get('selected') or '无'}。"
-              'D1 是用户指定的纯日线代价诊断，无论增分多少均不自动转正；'
-              '其未达到 +2 分不能否定纯日 K 方向。', '',
+    diagnostics = plan.get('diagnostic_candidates', [])
+    diagnostic_note = (f"诊断候选 {'、'.join(diagnostics)} 不自动转正；诊断结果不代表否定相应方向。"
+                       if diagnostics else '')
+    lines += ['', f"流程选中：{result.get('selected') or '无'}。" + diagnostic_note, '',
               '| 因素 | 当前 v4 | '+' | '.join(candidates)+' |',
               '|---|'+'---|'*(len(candidates)+1)]
     for name in context.factor_ids():

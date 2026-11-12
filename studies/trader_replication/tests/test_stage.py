@@ -13,6 +13,14 @@ def series(length=270):
 
 
 class StageTests(unittest.TestCase):
+    def test_calendar_state_distribution_counts_missing_and_shares(self):
+        result = stage.state_distribution(iter(['up', None, 'down', 'up']), ('up', 'down'))
+        self.assertEqual((result['n'], result['available'], result['missing']), (4, 3, 1))
+        self.assertEqual(result['stages']['up'], {'count': 2, 'share': 2/3})
+        self.assertIsNone(stage.state_distribution([None], ('up',))['stages']['up']['share'])
+        with self.assertRaisesRegex(ValueError, 'unknown state'):
+            stage.state_distribution(['other'], ('up',))
+
     def test_snapshot_and_standard_library_match_at_cutoff(self):
         data = series()
         benchmark = np.linspace(100, 120, len(data['c']))

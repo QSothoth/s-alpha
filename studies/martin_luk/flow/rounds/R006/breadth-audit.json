@@ -1,0 +1,46 @@
+{
+  "selection_end": "2025-12-31",
+  "d3_picks_match_d1": true,
+  "d3_g1_e8_matches_v4": true,
+  "years": {
+    "2024": {
+      "days": 252,
+      "v4_pool_median": 56.0,
+      "d1": {
+        "pool_median": 28.0,
+        "scale_days_changed_if_candidate_breadth_used": 44
+      },
+      "d2": {
+        "pool_median": 51.0,
+        "scale_days_changed_if_candidate_breadth_used": 47
+      },
+      "d3": {
+        "pool_median": 28.0,
+        "scale_days_changed_if_candidate_breadth_used": 44
+      }
+    },
+    "2025": {
+      "days": 250,
+      "v4_pool_median": 72.0,
+      "d1": {
+        "pool_median": 39.0,
+        "scale_days_changed_if_candidate_breadth_used": 56
+      },
+      "d2": {
+        "pool_median": 65.0,
+        "scale_days_changed_if_candidate_breadth_used": 48
+      },
+      "d3": {
+        "pool_median": 39.0,
+        "scale_days_changed_if_candidate_breadth_used": 56
+      }
+    }
+  },
+  "source_sha256": {
+    "baseline": "a7f3d1ac1b86f3483dd07ec2db32bb3bb9be3f1aaebee5a455311bddec2ebfa0",
+    "d1_picks": "a211ef46008c1e123e0dc28db41acc9e102f6a153357db603b61bd6247cc73c4",
+    "d2_picks": "fa3584c9ed7567c0015122a7db59881d71674284a353bc6413b9574e60c277c2",
+    "d3_picks": "a211ef46008c1e123e0dc28db41acc9e102f6a153357db603b61bd6247cc73c4",
+    "d3_e8": "54f35e98deaeae55a0ff0b363c7bd76e3725022127b2c225b67b12c72e5842e4"
+  }
+}

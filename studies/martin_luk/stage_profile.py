@@ -435,6 +435,14 @@ def run(account_path=ACCOUNT):
                 groups[key] = {name: summarise(keep(rows)) for name, rows in
                                (('trader', his_tags), ('trader_base', his_base),
                                 ('v4', our_tags), ('v4_base', our_base))}
+    calendar = {}
+    for year in ('2024', '2025'):
+        prior = [i-1 for i, day in enumerate(days) if day[:4] == year and i > 0]
+        calendar[year] = {name: stage.state_distribution(
+            (state_of(arrays, t, name, qqq['c'])[1] for t in prior), LABELS)
+            for name, arrays in market.items()}
+        calendar[year]['scope_width'] = stage.distribution(
+            ({'width': len(pool(t))} for t in prior), 'width')
     segment_tags = []
     for row in diagnosis['missing_segments']:
         code, start, end = row['key'].split(':')
@@ -453,7 +461,7 @@ def run(account_path=ACCOUNT):
                              'warmed': tagged.get('warmed')})
     with (FLOW/'behaviour/2024.json').open(encoding='utf-8') as stream:
         return24 = json.load(stream)['annual']['return']
-    return {'groups': groups, 'monthly': {'trader': monthly(his_tags), 'v4': monthly(our_tags),
+    return {'groups': groups, 'calendar': calendar, 'monthly': {'trader': monthly(his_tags), 'v4': monthly(our_tags),
                                           'v4_equity_return': equity_months(account['curve'])},
             'segment_context': segment_tags,
             'account_multiple_estimate': {'2024': 1., '2025': 1+return24},

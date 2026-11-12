@@ -1,0 +1,16 @@
+{
+  "selection_end": "2025-12-31",
+  "checks": {
+    "picks": true,
+    "counts": true,
+    "upstream_order": true,
+    "account": true
+  },
+  "trades": 725,
+  "source_sha256": {
+    "d1_picks": "a211ef46008c1e123e0dc28db41acc9e102f6a153357db603b61bd6247cc73c4",
+    "ablation_picks": "a211ef46008c1e123e0dc28db41acc9e102f6a153357db603b61bd6247cc73c4",
+    "d1_account": "e3dc493f8284d68f91ddf62fe56be7ac334a754aec14ac9eea8868af155ffcf6",
+    "ablation_account": "e3dc493f8284d68f91ddf62fe56be7ac334a754aec14ac9eea8868af155ffcf6"
+  }
+}

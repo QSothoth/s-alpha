@@ -1,6 +1,7 @@
 """Copy a previously pinned, selection-only snapshot behind the worker guard."""
 import hashlib
 import json
+import math
 import os
 import shutil
 import sys
@@ -80,6 +81,17 @@ def run(directory, work):
     for name in ('counts', 'states', 'qqq'):
         if len(snapshot[name]) != len(calendar):
             raise ValueError('selection seed series differs from its calendar: '+name)
+    ohlcv = job['qqq_ohlcv']
+    if (set(ohlcv) != {'o', 'h', 'l', 'c', 'v', 't'} or
+            any(len(values) != len(calendar) for values in ohlcv.values()) or
+            any((a is None) != (b is None) or
+                (a is not None and not math.isclose(a, b, rel_tol=1e-12, abs_tol=0))
+                for a, b in zip(snapshot['qqq'], ohlcv['c'], strict=True))):
+        raise ValueError('QQQ bars do not match the frozen selection calendar')
+    snapshot['qqq_ohlcv'] = ohlcv
+    if job.get('selection_patch') is not None:
+        snapshot.update(job['selection_patch'])
+    snapshot['selection_gate'] = job.get('selection_gate')
     for name in ('picks', 'upstream_order', 'combined'):
         if any(not 0 <= int(index) < len(calendar) for index in snapshot[name]):
             raise ValueError('selection seed references a later date: '+name)
@@ -120,6 +132,7 @@ def run(directory, work):
         if job['rules'][line] is not None:
             snapshot[line+'_rules'] = job['rules'][line]
         snapshot[line+'_watch_retry'] = job['watch_retry'][line]
+        snapshot[line+'_entry_overlay'] = job['entry_overlay'][line]
     snapshot['short_mode'] = job['short_mode']
     snapshot['short_daily_limit'] = job['short_daily_limit']
     snapshot['daily_support'] = str((work/'daily').resolve())

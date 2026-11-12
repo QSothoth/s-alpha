@@ -1,4 +1,5 @@
 from contextlib import redirect_stdout
+from copy import deepcopy
 from dataclasses import asdict
 import hashlib
 import gzip
@@ -18,6 +19,54 @@ from studies.trader_replication.rflow import events, profile, rounds
 
 
 class MartinReferenceTests(unittest.TestCase):
+    def test_g1_rebuilds_original_breadth_for_daily_replacement(self):
+        from types import SimpleNamespace
+        from studies import trader_data
+        from studies.martin_luk import ie47_e1, rflow_daily
+        from studies.trader_replication.rflow import g1_martin, profile as flow_profile, worker
+
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            root = Path(tmp)
+            flow, dest = root/'flow', root/'g1'
+            inputs, panel, work = flow/'rounds/R1/inputs', root/'panel', flow/'rounds/R1/work'
+            inputs.mkdir(parents=True); panel.mkdir(); work.mkdir(); dest.mkdir(); (dest/'support').mkdir()
+            change = {'selection': {'gate': 'turnover20', 'breadth': 'v4'}}
+            (dest/'manifest.json').write_text(json.dumps({'round': 'R1', 'candidate': 'D3',
+                'plan': {'candidates': {'D3': change}}}))
+            (dest/'support/manifest.json').write_text('{"dataset_digest": "pin"}')
+            np.save(dest/'support/options.npy', np.array([[7.], [8.]], dtype=np.float32))
+            days = ['2024-09-30', '2025-12-31']
+            for key in ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'raw_close', 'turnover'):
+                values = days if key == 'days' else ['US.A'] if key == 'codes' else [[1.], [2.]]
+                np.save(panel/f'{key}.npy', np.asarray(values))
+            (inputs/'selection-inputs.json').write_text(json.dumps({'calendar': days, 'panel': str(panel),
+                'picks': {}, 'qqq': [111., 222.],
+                'qqq_ohlcv': {key: [111., 222.] for key in ('o', 'h', 'l', 'c', 'v', 't')}}))
+            (work/'selection-picks-D3.json').write_text(json.dumps({'picks': {'0': ['US.A']}}))
+            settings = root/'profile.json'; settings.write_text('{}')
+            cfg = {'datasets': {'artifacts': [{'path': 'data/martin-luk-benchmarks-v1/US.QQQ.csv',
+                                               'sha256': 'pinned'}], 'items': []}}
+            ds = SimpleNamespace(id='test')
+            calls = []
+            def select(p, *args, **kwargs):
+                values, _ = ie47_e1.SP.option_volume(p['codes'], p['days'], 'frozen')
+                original = bool(np.isfinite(values[0, 0]))
+                calls.append(original)
+                kept = np.array([], dtype=int) if original else np.array([0])
+                return {'night_indices': [0], 'scopes': [np.array([0])], 'kept': [kept],
+                        'raw': [np.array([[1., 2., 3., 4.]])], 'row_t': np.array([] if original else [0], int),
+                        'picks': {days[0]: [] if original else ['US.A']}, 'qqq': np.array([111.]),
+                        'scores': np.zeros(len(kept)), 'values': {}, 'regime': np.array([0])}
+            with patch.object(flow_profile, 'load', return_value=cfg), patch.object(worker, 'install_guard'), \
+                 patch.object(trader_data, 'FolderDataset', return_value=ds), \
+                 patch.object(rflow_daily, 'cut_support', side_effect=lambda src, dst, cut: dst.mkdir()), \
+                 patch.object(ie47_e1, 'PROFILE', settings), patch.object(ie47_e1, 'selection', side_effect=select):
+                g1_martin.selection(days[0], dest, flow)
+            saved = json.loads((dest/'selection-2024-09-30.json').read_text())
+            self.assertEqual(calls, [False, True])
+            self.assertEqual((saved['counts'], saved['risk_counts']), ([1], [0]))
+            self.assertIn(days[0], saved['risk_daily'])
+
     def test_g1_selection_uses_only_the_prepared_period_panel(self):
         from types import SimpleNamespace
         from studies import trader_data
@@ -40,7 +89,8 @@ class MartinReferenceTests(unittest.TestCase):
                 values = days if key == 'days' else ['US.A'] if key == 'codes' else [[1.], [2.]]
                 np.save(panel/f'{key}.npy', np.array(values))
             (inputs/'selection-inputs.json').write_text(json.dumps(
-                {'calendar': days, 'panel': str(panel), 'picks': {}, 'qqq': [111., 222.]}))
+                {'calendar': days, 'panel': str(panel), 'picks': {}, 'qqq': [111., 222.],
+                 'qqq_ohlcv': {key: [111., 222.] for key in ('o', 'h', 'l', 'c', 'v', 't')}}))
             settings = root/'profile.json'
             settings.write_text('{}')
             cfg = {'datasets': {'artifacts': [{'path': 'data/martin-luk-benchmarks-v1/US.QQQ.csv',
@@ -151,12 +201,19 @@ class MartinReferenceTests(unittest.TestCase):
                 if i == 1:
                     armed[0, 0] = True
                 np.save(folder/'short-armed.npy', armed)
+                np.save(folder/'market-state.npy', np.array([1 if i == 1 else 0] + [0]*(i-1)))
+                extension = np.zeros((i, 1))
+                if i == 1:
+                    extension[0, 0] = 1.
+                np.save(folder/'entry-extension.npy', extension)
             (root/'execution-2025-12-31/checks.json').write_text(json.dumps({'candidate': {
                 'data': {'ok': True}, 'fills': {'ok': True}, 'win_rate': {'ok': True}}}))
             g1_martin.compare_execution(root)
             result = json.loads((root/'g1.json').read_text())['candidate']['lookahead']
             self.assertFalse(result['ok'])
             self.assertIn('array short-armed differs', result['downstream']['cuts'][0]['diff'])
+            self.assertIn('array market-state differs', result['downstream']['cuts'][0]['diff'])
+            self.assertIn('array entry-extension differs', result['downstream']['cuts'][0]['diff'])
 
     def test_native_new_code_keeps_independent_g1(self):
         steps = rflow_adapter.g1_steps(Path('/tmp/flow'), 'S1', Path('/tmp/g1'),
@@ -286,17 +343,19 @@ class MartinReferenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)/'flow'
             folder.mkdir()
+            stage = profile.read(source/'profile.json')['stage']
             for name in ('profile.json', 'datasets.lock.json', 'score_evidence.json', 'selection_evidence.json',
-                         'STAGE_PROFILE_CN.md', 'stage-profile-selection.json'):
+                         stage['report'], stage['distribution']['summary']):
+                (folder/name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source/name, folder/name)
             shutil.copytree(source/'behaviour', folder/'behaviour')
             (folder/'selection_support').mkdir()
             shutil.copyfile(source/'selection_support/manifest.json', folder/'selection_support/manifest.json')
             self.assertEqual(profile.adapter(folder).__name__, 'studies.martin_luk.rflow_adapter')
             self.assertEqual(rounds.fingerprint(folder, profile.load(folder)), expected)
-            (folder/'stage-profile-selection.json').write_text('{}')
+            (folder/stage['distribution']['summary']).write_text('{}')
             self.assertNotEqual(rounds.fingerprint(folder, profile.load(folder)), expected)
-            shutil.copyfile(source/'stage-profile-selection.json', folder/'stage-profile-selection.json')
+            shutil.copyfile(source/stage['distribution']['summary'], folder/stage['distribution']['summary'])
             (folder/'score_evidence.json').write_text('{}')
             self.assertNotEqual(rounds.fingerprint(folder, profile.load(folder)), expected)
 
@@ -344,7 +403,8 @@ class MartinReferenceTests(unittest.TestCase):
                 path.parent.mkdir(parents=True)
                 path.write_text(json.dumps({'line': line, 'version': line, 'input_version': line,
                     'data_identity': rflow_adapter.data_identity(cfg), 'code_identity': {'fixture': 'fixed'},
-                    'rules': {'risk': .005}, 'watch_retry': 'trend30', 'short_daily_limit': 2}))
+                    'rules': {'risk': .005}, 'watch_retry': 'trend30', 'short_daily_limit': 2,
+                    'entry_overlay': {'entry_priority': 'ema21_adr'} if line == 'merge' else {}}))
                 components[line]['cache'] = {'path': str(path.relative_to(flow)), 'sha256': rounds.digest(path)}
             events.append(flow, [
                 {'type': 'adopted', 'data': {'lifecycle': 'READY', 'components': components}},
@@ -359,20 +419,43 @@ class MartinReferenceTests(unittest.TestCase):
                 {'type': 'recorded', 'data': {'round': 'R001'}},
             ])
             state = rounds.state(flow)
-            with patch.object(rflow_adapter, 'frozen', side_effect=AssertionError('full cache was read')):
+            benchmark = {key: [1., 2.] for key in ('o', 'h', 'l', 'c', 'v', 't')}
+            with patch.object(rflow_adapter, 'benchmark_ohlcv', return_value=benchmark), \
+                 patch.object(rflow_adapter, 'frozen', side_effect=AssertionError('full cache was read')):
                 selected = json.loads(rflow_adapter.prepare(state, cfg, work, 'selection').read_text())
             self.assertEqual(selected['calendar'], days)
             self.assertEqual((selected['trading_watch_retry'], selected['merge_watch_retry'],
                               selected['short_daily_limit']), ('trend30', 'trend30', 2))
+            self.assertEqual(selected['merge_entry_overlay'], {'entry_priority': 'ema21_adr'})
             self.assertEqual(np.load(Path(selected['panel'])/'close.npy').tolist(), [[1.], [2.]])
             blocked = profile.read(work/'selection-isolation.json')['blocked']
             self.assertEqual(set(blocked), {'IE9_order', 'inside', 'frozen', 'holdout', 'other_round_holdout'})
             self.assertTrue(all(blocked.values()))
+            selection_cache = flow/'frozen/selection/S2.json'
+            selection_cache.parent.mkdir(parents=True)
+            replacement = {'counts': [2, 3], 'picks': {'0': ['US.A']}, 'upstream_order': {'0': ['US.A']}}
+            selection_data = flow/'rounds/R001/work/selection-picks-S2.json'
+            selection_data.parent.mkdir(parents=True)
+            selection_data.write_text(json.dumps(replacement))
+            selection_cache.write_text(json.dumps({'line': 'selection', 'version': 'S2', 'input_version': 'selection',
+                'data_identity': rflow_adapter.data_identity(cfg), 'code_identity': {'fixture': 'fixed'},
+                'selection_gate': 'turnover20_60', 'selection_data': {
+                    'path': str(selection_data.relative_to(flow)), 'sha256': rounds.digest(selection_data)}}))
+            promoted = deepcopy(state)
+            promoted['components']['selection'] = {'version': 'S2', 'cache': {
+                'path': str(selection_cache.relative_to(flow)), 'sha256': rounds.digest(selection_cache)}}
+            again = flow/'rounds/R002b/inputs'
+            again.mkdir(parents=True)
+            with patch.object(rflow_adapter, 'benchmark_ohlcv', return_value=benchmark):
+                restored = json.loads(rflow_adapter.prepare(promoted, cfg, again, 'selection').read_text())
+            self.assertEqual(restored['selection_gate'], 'turnover20_60')
+            self.assertEqual(restored['counts'], replacement['counts'])
             np.save(source/'selection-panel/close.npy', np.array([[8.], [9.]]))
             retry = flow/'rounds/R003/inputs'
             retry.mkdir(parents=True)
             run = subprocess.run
-            with patch.object(rflow_adapter.subprocess, 'run', side_effect=lambda *a, **kw:
+            with patch.object(rflow_adapter, 'benchmark_ohlcv', return_value=benchmark), \
+                 patch.object(rflow_adapter.subprocess, 'run', side_effect=lambda *a, **kw:
                               run(*a, **kw, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)):
                 with self.assertRaises(subprocess.CalledProcessError):
                     rflow_adapter.prepare(state, cfg, retry, 'selection')
@@ -421,6 +504,8 @@ class MartinReferenceTests(unittest.TestCase):
                       'merge': {'account.json': {'rules': {}}}}
             with patch.object(rflow_adapter.D, 'ROOT', root), patch.object(rflow_adapter.D, 'REPORTS', reports), \
                  patch.object(supplemental, 'BENCHMARKS', data), \
+                 patch.object(rflow_adapter, 'benchmark_ohlcv', return_value={
+                     key: [1., 2., 3.] for key in ('o', 'h', 'l', 'c', 'v', 't')}), \
                  patch.object(rflow_adapter, 'frozen', side_effect=lambda cfg, line, version: frozen[line]):
                 held = json.loads(rflow_adapter.prepare(state, cfg, work, 'holdout').read_text())
                 self.assertEqual(held['calendar'], days)

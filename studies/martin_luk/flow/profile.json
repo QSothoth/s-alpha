@@ -426,6 +426,16 @@
     }
   },
   "stage": {
+    "reference": {
+      "version": "v4",
+      "components": {
+        "regime": "B4_PCT2",
+        "selection": "IE47",
+        "trading": "R003_S1",
+        "conversion": "WF05_J3",
+        "merge": "R003_S1"
+      }
+    },
     "quotes": [
       {
         "text": "领涨名单里的只数越来越少、落后名单越来越多，就是市况变差",
@@ -463,7 +473,7 @@
             },
             "peer_coverage": 11
           },
-          "v4": {
+          "system": {
             "n": 356,
             "stock_ema21_adr": {
               "n": 356,
@@ -473,7 +483,7 @@
             },
             "peer_coverage": 279
           },
-          "v4_base": {
+          "system_base": {
             "n": 356,
             "stock_ema21_adr": {
               "n": 356,
@@ -505,7 +515,7 @@
             },
             "peer_coverage": 18
           },
-          "v4": {
+          "system": {
             "n": 361,
             "stock_ema21_adr": {
               "n": 361,
@@ -515,7 +525,7 @@
             },
             "peer_coverage": 277
           },
-          "v4_base": {
+          "system_base": {
             "n": 361,
             "stock_ema21_adr": {
               "n": 361,
@@ -527,8 +537,8 @@
           }
         }
       },
-      "summary": "stage-profile-selection.json",
-      "sha256": "f5e734c8900a19d85e51fa22e1349897f02e691a3c467d97612e4cf6f2284a64"
+      "summary": "rounds/R003/context-profile-v4-bc9f9e9ad2eb3fd1.json",
+      "sha256": "bc9f9e9ad2eb3fd108e87898c56a3cf2a908d5c8735cc10f1f77a7f33166ad4f"
     },
     "mapping": {
       "objects": [
@@ -545,57 +555,54 @@
         "smc_bos",
         "smc_choch"
       ],
-      "basis": "原话及选择年台账与配对样本对照；四档只为试算复核，无新增硬线。"
-    },
-    "factors": {
-      "F0": {
-        "decision": "本轮使用",
-        "basis": "公开资料偏向赢单，逐表列来源与样本量。"
-      },
-      "F1": {
-        "decision": "不使用",
-        "basis": "个股延伸两年方向一致，作为后续候选线索；当前没有新增阶段规则。"
-      },
-      "F2": {
-        "decision": "证据不足",
-        "basis": "分年分半年公开笔数太少，不能假定本人做法静态。"
-      },
-      "F3": {
-        "decision": "不使用",
-        "basis": "本人两年偏向高 ADR；v4 已同方向，成交额年度差距不一致。"
-      },
-      "F4": {
-        "decision": "证据不足",
-        "basis": "本人缺成交价或止损价；日 K 无法识别盘中先后。"
-      },
-      "F5": {
-        "decision": "证据不足",
-        "basis": "本人公开交易不完整，且缺逐日出场；承接 R004。"
-      },
-      "F6": {
-        "decision": "不使用",
-        "basis": "R004 九段逐一核对，缺失或暖机不足不补行情。"
-      },
-      "F7": {
-        "decision": "证据不足",
-        "basis": "跳空和放量只作代理，当日值不能当作入场前已知。"
-      },
-      "F8": {
-        "decision": "证据不足",
-        "basis": "本人没有可核实的同期月度收益。"
-      }
-    },
-    "report": "STAGE_PROFILE_CN.md",
-    "sha256": "551b04a487e783bf0f74da9932aaa468d7b37450bb0f425e6108e48d39fbfb1c",
-    "reference": {
-      "version": "v4",
       "components": {
         "regime": "B4_PCT2",
         "selection": "IE47",
         "trading": "R003_S1",
         "conversion": "WF05_J3",
         "merge": "R003_S1"
+      },
+      "basis": "画像使用原话和选择年对照；策略采用项及其依据见对应组件的预登记计划。"
+    },
+    "factors": {
+      "F0": {
+        "decision": "本轮使用",
+        "basis": "公开样本不完整且偏向赢单，需报告来源和样本量。"
+      },
+      "F1": {
+        "decision": "证据不足",
+        "basis": "依据本版本画像和当轮问题逐项判断。"
+      },
+      "F2": {
+        "decision": "证据不足",
+        "basis": "依据本版本画像和当轮问题逐项判断。"
+      },
+      "F3": {
+        "decision": "证据不足",
+        "basis": "依据本版本画像和当轮问题逐项判断。"
+      },
+      "F4": {
+        "decision": "证据不足",
+        "basis": "依据本版本画像和当轮问题逐项判断。"
+      },
+      "F5": {
+        "decision": "证据不足",
+        "basis": "依据本版本画像和当轮问题逐项判断。"
+      },
+      "F6": {
+        "decision": "证据不足",
+        "basis": "依据本版本画像和当轮问题逐项判断。"
+      },
+      "F7": {
+        "decision": "证据不足",
+        "basis": "依据本版本画像和当轮问题逐项判断。"
+      },
+      "F8": {
+        "decision": "证据不足",
+        "basis": "依据本版本画像和当轮问题逐项判断。"
       }
-    }
+    },
+    "report": "STAGE_PROFILE_v4_9b516832fda9f5da_CN.md",
+    "sha256": "9b516832fda9f5dab807866b4df64919167d4b3fc66125cbec2f6e580b87c44c"
   }
 }

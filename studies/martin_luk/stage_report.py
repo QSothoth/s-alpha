@@ -37,6 +37,30 @@ def render(summary, reference='v4', summary_name='stage-profile-selection.json')
                          f"{share(stock['stages']['上升'], stock['available'])} | {peer['available']}/{row['n']} | "
                          f"{share(peer['stages']['上升'], peer['available'])} | "
                          f"{share(market['stages']['下跌'], market['available'])} |")
+    if 'calendar' in summary:
+        lines += ['', '同日对所有股票相同的指数状态使用日历基准。日历每个交易日计一次，'
+                  '其状态取前一交易日收盘；入场组按笔数计，同一天多笔会重复计数。'
+                  '比例的分母为状态有效数，缺失为总数与有效数之差。', '',
+                  '| 年份 | 对象 | 样本 | 有效 / 总数 | 上升 | 松动 | 下跌 | 修复 |',
+                  '|---|---|---|---:|---:|---:|---:|---:|']
+        for year in ('2024', '2025'):
+            group = summary['groups'][f'{year}/year/long']
+            for name, title in (('market', 'QQQ'), ('iwm', 'IWM')):
+                calendar = summary['calendar'][year][name]
+                rows = [('日历', calendar['n'], calendar['available'],
+                         {key: value['count'] for key, value in calendar['stages'].items()})]
+                rows += [(label, group[key]['n'], group[key][name]['available'],
+                          group[key][name]['stages']) for key, label in (('trader', '本人多头'), ('v4', 'v4 多头'))]
+                for label, total, available, counts in rows:
+                    cells = ' | '.join(share(counts[state], available) for state in ('上升', '松动', '下跌', '修复'))
+                    lines.append(f'| {year} | {title} | {label} | {available}/{total} | {cells} |')
+        lines += ['', '日 K 扫描范围宽度尚无阶段划分，以下保留连续值，按相同时点对照：', '',
+                  '| 年份 | 日历宽度中位 | 本人多头宽度中位 | v4 多头宽度中位 |',
+                  '|---|---:|---:|---:|']
+        for year in ('2024', '2025'):
+            group = summary['groups'][f'{year}/year/long']
+            lines.append(f"| {year} | {number(summary['calendar'][year]['scope_width'], digits=0)} | "
+                         f"{number(group['trader']['scope_width'], digits=0)} | {number(group['v4']['scope_width'], digits=0)} |")
     lines += ['', '本人与同池同日样本的市场状态必然相同，不能用它检验市场状态偏好。'
               '这里的 QQQ 与试算所用流动池等权指数不同，市场比例不能直接判一致。'
               '个股上升比例与试算方向相近；同伴采用更严格的完整历史和扫描范围，覆盖较低，'
@@ -128,7 +152,7 @@ def render(summary, reference='v4', summary_name='stage-profile-selection.json')
               '个股距 EMA21 的连续值是下一轮候选线索。是否采用仍取决于预登记后的完整账户对照、'
               '逐组件消融、独立 G1 与现有接受规则。原话中的市况表述是偏好，不新增绝对硬线；'
               '阶段不进入五项匹配度。',
-              '市场同日比较、本人反馈、本人止损触及、本人持仓数和本人月收益缺证据，暂不用于规则。'
+              '市场状态另用日历比较；本人反馈、本人止损触及、本人持仓数和本人月收益缺证据。'
               '名单宽度和新仓反馈的具体口径在其他指标首次计算后补充，单独作为描述，不用于本轮候选选择。',
               f"v4 逐笔账户 SHA256 `{summary['sources']['account_sha256']}`，"
               f"台账 SHA256 `{summary['sources']['ledger_sha256']}`，"

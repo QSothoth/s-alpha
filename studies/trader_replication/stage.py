@@ -1,4 +1,5 @@
 """Causal indicator snapshots for any daily series or caller-supplied basket."""
+from collections import Counter
 from statistics import median
 
 import numpy as np
@@ -96,7 +97,20 @@ def peer_basket(panel, at, target, pool, *, correlation, lookback, history, mini
 
 def distribution(rows, field):
     """Describe available continuous values without assigning trader-specific bins."""
+    rows = list(rows)
     values = [float(row[field]) for row in rows if row.get(field) is not None and np.isfinite(row[field])]
     return {'n': len(rows), 'available': len(values),
             'median': median(values) if values else None,
             'mean': sum(values) / len(values) if values else None}
+
+
+def state_distribution(values, labels):
+    """Count states for calendar days or entry observations, including missing values."""
+    counts = Counter(values)
+    if set(counts) - set(labels) - {None}:
+        raise ValueError('unknown state')
+    available = sum(counts[label] for label in labels)
+    return {'n': available + counts[None], 'available': available, 'missing': counts[None],
+            'stages': {label: {'count': counts[label],
+                               'share': counts[label] / available if available else None}
+                       for label in labels}}

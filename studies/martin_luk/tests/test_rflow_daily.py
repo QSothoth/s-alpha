@@ -6,11 +6,56 @@ from unittest.mock import patch
 
 import numpy as np
 
-from studies.martin_luk import rflow_daily
+from studies.martin_luk import rflow_daily, stage_profile, wf05_engine
 from studies.trader_replication import standard_indicators
 
 
 class DailyInputsTests(unittest.TestCase):
+    def test_market_state_matches_profile_and_uses_previous_close(self):
+        n = 90
+        close = np.linspace(150., 60., n)
+        ohlcv = {'o': close, 'h': close*1.02, 'l': close*.98, 'c': close,
+                 'v': np.ones(n), 't': np.ones(n)}
+        indicators = standard_indicators.per_stock(ohlcv, close, names=('ext_ema21_adr', 'ext_ema50_adr'))
+        state = rflow_daily.market_decline(ohlcv)
+        for i in range(25, n):
+            row = {key: values[i] for key, values in indicators.items()}
+            self.assertEqual(state[i] == 1, stage_profile.classify(row) == '下跌')
+        self.assertEqual(state[59], 1)
+        A = {key: np.column_stack([close, close]) for key in ('open', 'close')}
+        A.update(high=A['close']*1.02, low=A['close']*.98)
+        book = [[] for _ in range(n)]
+        book[60] = [((0,), 0, 1, 10., 9., 'long', None, None, None, .8),
+                    ((1,), 1, -1, 10., 11., 'short')]
+        blocked, _ = rflow_daily.entry_overlays(A, book, {'market_decline_risk': 0}, {'qqq_ohlcv': ohlcv})
+        self.assertEqual([row[2] for row in blocked[60]], [-1])
+        halved, _ = rflow_daily.entry_overlays(A, book, {'market_decline_risk': .5}, {'qqq_ohlcv': ohlcv})
+        self.assertAlmostEqual(halved[60][0][9], .4)
+        changed = {key: value.copy() for key, value in ohlcv.items()}
+        for value in changed.values():
+            value[60:] *= 2
+        again, _ = rflow_daily.entry_overlays(A, book, {'market_decline_risk': .5}, {'qqq_ohlcv': changed})
+        self.assertEqual(halved[60], again[60])
+
+    def test_priority_reorders_only_when_a_limit_may_bind(self):
+        days = np.array(['2024-01-02', '2024-01-03'])
+        prices = np.full((2, 2), 100.)
+        px = {'dates': days, 'codes': np.array(['A', 'B']),
+              'open': prices, 'high': prices+1, 'low': prices-1, 'close': prices,
+              'entry_rank': np.array([[2., .2], [2., .2]])}
+        book = [[((0,), 0, 1, 100., 90., 'close'), ((1,), 1, 1, 100., 90., 'close')], []]
+        base = dict(risk=.005, max_position=.5, max_gross=2.8, max_open=2,
+                    trail='', trims=(), buy_cost=0., sell_cost=0., margin_rate=0.)
+        def attempts(limit):
+            track = {'entry_attempts': []}
+            wf05_engine.simulate(px, {}, wf05_engine.Rules(**base, max_new_long=limit), book,
+                                 days[0], days[-1], audit=True, track=track)
+            return [(row['code'], row['reason']) for row in track['entry_attempts']]
+        self.assertEqual(attempts(1), [('B', 'filled'), ('A', 'daily_long')])
+        self.assertEqual(attempts(2), [('A', 'filled'), ('B', 'filled')])
+        px['entry_rank'][:] = .5
+        self.assertEqual(attempts(1), [('A', 'filled'), ('B', 'daily_long')])
+
     def test_g1_support_physically_excludes_later_daily_rows(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -50,6 +95,9 @@ class DailyInputsTests(unittest.TestCase):
                 'c': close[:, 0], 'v': np.zeros(n), 't': np.zeros(n)}
         expected = standard_indicators.per_stock(data, np.ones(n), names=('ext_ema21_adr',))['ext_ema21_adr'][59]
         self.assertAlmostEqual(trace[60, 0], expected, places=6)
+        preserved, details = rflow_daily.entry_overlays(A, book, {'entry_priority': 'ema21_adr'}, {})
+        self.assertEqual(preserved, book)
+        self.assertAlmostEqual(details['entry-extension'][60, 0], expected)
         chosen, _ = rflow_daily.filter_extension(A, book, expected-.01)
         self.assertEqual(len(chosen[60]), 1)
         self.assertEqual(chosen[60][0][2], -1)

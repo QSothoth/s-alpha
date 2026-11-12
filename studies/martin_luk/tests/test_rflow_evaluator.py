@@ -43,6 +43,15 @@ class ConfigurationEvaluatorTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 rflow_evaluator.validate_plan(plan, self.cfg)
 
+    def test_turnover_selection_can_promote_but_original_breadth_is_diagnostic(self):
+        plan = {'line': 'joint', 'candidates': {'D2': {'selection': {'gate': 'turnover20_60'}},
+                                                  'D3': {'selection': {'gate': 'turnover20', 'breadth': 'v4'}}},
+                'diagnostic_candidates': ['D3']}
+        self.assertTrue(rflow_evaluator.validate_plan(plan, self.cfg))
+        plan['diagnostic_candidates'] = []
+        with self.assertRaisesRegex(ValueError, 'diagnostic'):
+            rflow_evaluator.validate_plan(plan, self.cfg)
+
     def test_short_mode_is_explicit_and_does_not_change_long_rules(self):
         plan = {'line': 'trading', 'candidates': {'S1': {'trade': {'short_mode': 'Z15'}},
                                                   'S2': {'trade': {'short_mode': 'F50'}}}}

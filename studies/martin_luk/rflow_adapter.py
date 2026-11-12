@@ -94,7 +94,7 @@ def frozen_input(directory, state, cfg, line):
         return frozen(cfg, line, component['version'])
     result = deepcopy(frozen(cfg, line, cache['input_version']))
     result['account.json']['rules'] = cache['rules']
-    for key in ('short_mode', 'watch_retry', 'short_daily_limit'):
+    for key in ('short_mode', 'watch_retry', 'short_daily_limit', 'entry_overlay'):
         if key in cache:
             result[key] = cache[key]
     return result
@@ -132,10 +132,18 @@ def selection_seed(state, cfg, directory):
     journal = events.read(Path(directory)/'events.jsonl')
     current = state['components']
     def caches_and_bases(components):
-        caches = {line: local_cache(directory, cfg, line, components[line]) for line in ('trading', 'merge')}
+        caches = {line: local_cache(directory, cfg, line, components[line]) for line in ('selection', 'trading', 'merge')}
         return caches, {line: cache['input_version'] if cache else components[line]['version']
                         for line, cache in caches.items()}
     caches, bases = caches_and_bases(current)
+    def selected_data(cache):
+        pin = cache['selection_data']
+        path = (Path(directory)/pin['path']).resolve()
+        if (not path.is_relative_to(Path(directory).resolve()/'rounds') or path.parent.name != 'work' or
+                not path.name.startswith('selection-picks-') or path.suffix != '.json' or
+                not path.is_file() or D.sha(path) != pin['sha256']):
+            raise ValueError('recorded selection data is missing or changed')
+        return D.read(path)
     for index in range(len(journal)-1, -1, -1):
         event = journal[index]
         if event['type'] != 'run_started':
@@ -146,8 +154,10 @@ def selection_seed(state, cfg, directory):
             continue
         previous = machine.replay(journal[:index])['components']
         old_caches, old_bases = caches_and_bases(previous)
-        if (any(previous[line]['version'] != current[line]['version'] for line in ('selection', 'regime')) or
-                not any(old_caches.values()) or old_bases != bases):
+        if (previous['regime']['version'] != current['regime']['version'] or
+                previous['selection']['version'] not in (current['selection']['version'], bases['selection']) or
+                not any(old_caches.values()) or
+                any(old_bases[line] != bases[line] for line in ('trading', 'merge'))):
             continue
         source = Path(directory)/'rounds'/rid/'inputs'
         pins = recorded.get('input_sha256', {})
@@ -159,18 +169,49 @@ def selection_seed(state, cfg, directory):
                    for line in ('trading', 'merge')):
                 continue
             return {'source': str(source.resolve()), 'round': rid, 'sha256': {name: pins[name] for name in names},
-                    'rules': {line: cache['rules'] if cache else None for line, cache in caches.items()},
+                    'rules': {line: caches[line]['rules'] if caches[line] else None for line in ('trading', 'merge')},
                     'short_mode': caches['merge'].get('short_mode') if caches['merge'] else None,
                     'watch_retry': {line: cache.get('watch_retry') if cache else None
                                     for line, cache in caches.items()},
                     'short_daily_limit': caches['merge'].get('short_daily_limit', 1) if caches['merge'] else 1,
+                    'entry_overlay': {line: caches[line].get('entry_overlay', {}) if caches[line] else {}
+                                      for line in ('trading', 'merge')},
+                    'selection_patch': (selected_data(caches['selection'])
+                                        if caches['selection'] and previous['selection']['version'] !=
+                                        current['selection']['version'] else None),
+                    'selection_gate': caches['selection'].get('selection_gate') if caches['selection'] else None,
                     'end': max(map(str, cfg['selection_years']))+'-12-31'}
     raise ValueError('no compatible recorded selection-only input is available')
+
+
+def benchmark_ohlcv(cfg, calendar):
+    """Mechanically slice the pinned QQQ bars to the supplied calendar."""
+    path = D.ROOT/'data/martin-luk-benchmarks-v1/US.QQQ.csv'
+    name = str(path.relative_to(D.ROOT))
+    pins = {item['path']: item['sha256'] for item in cfg['datasets'].get('artifacts', [])}
+    if name not in pins or D.sha(path) != pins[name]:
+        raise ValueError('QQQ daily bars are not pinned or changed')
+    wanted, rows = set(calendar), {}
+    with path.open(newline='', encoding='utf-8') as stream:
+        for row in csv.DictReader(stream):
+            day = row['time_key'][:10]
+            if day in wanted:
+                if day in rows:
+                    raise ValueError('duplicate QQQ day')
+                rows[day] = row
+    return {key: [float(rows[day][column]) if day in rows and rows[day][column] else None for day in calendar]
+            for key, column in (('o', 'open'), ('h', 'high'), ('l', 'low'), ('c', 'close'),
+                                ('v', 'volume'), ('t', 'turnover'))}
 
 
 def prepare_selection(state, cfg, work):
     directory = Path(work).resolve().parents[2]
     job = selection_seed(state, cfg, directory)
+    seed = Path(job['source'])/'selection-inputs.json'
+    if D.sha(seed) != job['sha256']['selection-inputs.json']:
+        raise ValueError('selection seed changed before benchmark slicing')
+    calendar = D.read(seed)['calendar']
+    job['qqq_ohlcv'] = benchmark_ohlcv(cfg, calendar)
     path = work/'selection-job.json'
     generated = [path, work/'selection-panel', work/'selection-bench', work/'daily', work/'selection-inputs.json',
                  work/'selection-isolation.json']
@@ -205,9 +246,11 @@ def prepare(state, cfg, work, phase):
     if phase != 'holdout':
         raise ValueError('unknown evaluation phase')
     components = state['components']
-    selection = frozen(cfg, 'selection', components['selection']['version'])['inputs.json']
-    regime_cache = frozen(cfg, 'regime', components['regime']['version'])['states.json']
     directory = Path(work).resolve().parents[2]
+    selection_cache = local_cache(directory, cfg, 'selection', components['selection'])
+    selection_version = selection_cache['input_version'] if selection_cache else components['selection']['version']
+    selection = frozen(cfg, 'selection', selection_version)['inputs.json']
+    regime_cache = frozen(cfg, 'regime', components['regime']['version'])['states.json']
     trading = frozen_input(directory, state, cfg, 'trading')
     merge = frozen_input(directory, state, cfg, 'merge')
     calendar = selection['calendar']
@@ -248,6 +291,9 @@ def prepare(state, cfg, work, phase):
         return {key: value for key, value in items.items() if int(key) < stop-1}
     snapshot = {'end': end, 'calendar': calendar[:stop], 'counts': counts, 'panel': str(panel.resolve()),
                 'qqq': [closes.get(day) for day in calendar[:stop]],
+                'qqq_ohlcv': benchmark_ohlcv(cfg, calendar[:stop]),
+                'selection_gate': selection_cache.get('selection_gate') if selection_cache else None,
+                'selection_profile': D.read(D.HOME/'reports/ie47_profile.json'),
                 'legs': legs, 'pending_legs': pending,
                 'picks': clipped(selection['source_picks']),
                 'upstream_order': clipped(selection['upstream_order']),
@@ -262,6 +308,8 @@ def prepare(state, cfg, work, phase):
                 'short_mode': merge.get('short_mode'),
                 'trading_watch_retry': trading.get('watch_retry'),
                 'merge_watch_retry': merge.get('watch_retry'),
+                'trading_entry_overlay': trading.get('entry_overlay', {}),
+                'merge_entry_overlay': merge.get('entry_overlay', {}),
                 'short_daily_limit': merge.get('short_daily_limit', 1),
                 'source_sha256': pins[name]}
     path = work/f'{phase}-inputs.json'

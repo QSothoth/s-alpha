@@ -14,12 +14,13 @@ def execution(directory, candidate, destination, cut):
     plan = manifest['plan']
     if plan.get('worker'):
         raise ValueError('independent G1 cannot verify a custom evaluator')
-    if manifest['selection_version'] != 'IE47':
-        raise ValueError('independent G1 currently supports frozen IE47 selection')
     selected = json.loads((destination/f'selection-{cut}.json').read_text())
     prepared = json.loads((directory/'rounds'/manifest['round']/'inputs/selection-inputs.json').read_text())
+    if manifest['selection_version'] != 'IE47' and not prepared.get('selection_gate'):
+        raise ValueError('independent G1 does not support this frozen selection')
     change = plan['candidates'][candidate]
-    if change.get('selection', {}).get('gate') == 'turnover20':
+    original_counts = prepared['counts']
+    if change.get('selection', {}).get('gate'):
         replacement = json.loads((directory/'rounds'/manifest['round']/'work'/
                                   f'selection-picks-{candidate}.json').read_text())
         prepared = dict(prepared, **replacement)
@@ -31,6 +32,9 @@ def execution(directory, candidate, destination, cut):
         raise ValueError('independent G1 picks differ from the frozen selection')
     if prepared['counts'][:len(calendar)-1] != selected['counts'][:-1]:
         raise ValueError('independent G1 pool counts differ from the frozen source')
+    if (change.get('selection', {}).get('breadth') == 'v4' and
+            original_counts[:len(calendar)-1] != selected['risk_counts'][:-1]):
+        raise ValueError('independent G1 original breadth differs from the frozen source')
     denied = rflow_adapter.guarded_sources(cfg, plan, 'selection')
     worker.install_guard(cfg, destination, 'selection', directory, denied)
     blocked = {}
@@ -48,7 +52,8 @@ def execution(directory, candidate, destination, cut):
     g1_martin.execution(cut, destination, candidate=plan['candidates'][candidate],
                         base_rules=prepared['merge_rules'], cfg=cfg, panel_dir=destination/f'panel-{cut}',
                         short_mode=prepared.get('short_mode'), watch_retry=prepared.get('merge_watch_retry'),
-                        short_daily_limit=prepared.get('short_daily_limit', 1), blocked=blocked)
+                        short_daily_limit=prepared.get('short_daily_limit', 1),
+                        entry_overlay=prepared.get('merge_entry_overlay', {}), blocked=blocked)
 
 
 def main():
