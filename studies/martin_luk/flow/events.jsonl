@@ -170,3 +170,4 @@
 {"seq":170,"at":"2026-11-12T03:16:56.517711+00:00","type":"resumed","data":{}}
 {"seq":171,"at":"2026-11-12T03:32:40.876689+00:00","type":"round_opened","data":{"id":"R004","line":"trading","scope":"common","kind":"strategy","review_limit":2,"fingerprint":"74fef720b8e1dbe108d19bb649aecb92000c1968cacf66edca987ffdfb05b692"}}
 {"seq":172,"at":"2026-11-12T03:35:13.000096+00:00","type":"plan_registered","data":{"round":"R004","plan_path":"rounds/R004/plan.json","plan_sha256":"b627ae75fa45d0e436aa595892108b17b86af485d7e0f341cf4455dd586a52d2","why_sha256":"ce8440a07c2ba1fec8f8e3f9d118e387720744e5ec96976389eee5bb8b99beac"}}
+{"seq":173,"at":"2026-11-12T03:35:37.893069+00:00","type":"review_passed","data":{"round":"R004","reason":null}}
