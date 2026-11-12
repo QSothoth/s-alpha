@@ -1,0 +1,116 @@
+{
+  "line": "joint",
+  "scope": "common",
+  "kind": "strategy",
+  "mechanism": [
+    "market_stage_brake",
+    "feedback_cap",
+    "confirmed_pyramid",
+    "peer_brake",
+    "tailwind_position_cap"
+  ],
+  "quotes": [
+    "用户 2026-11-12 R15：行情阶段既当刹车也当油门。"
+  ],
+  "profile_items": [
+    "stage.distribution",
+    "stage.mapping",
+    "user.matching",
+    "capital.acceptance_profile"
+  ],
+  "context_factors": {
+    "F0": {
+      "decision": "本轮使用",
+      "basis": "公开台账不完整且偏赢单；2024、2025 多头市场标签有效样本为 12、21 笔，逐表列分母。"
+    },
+    "F1": {
+      "decision": "本轮使用",
+      "basis": "前夜 QQQ 与池宽两档强弱用于阶段油门；双弱保留原风险。"
+    },
+    "F2": {
+      "decision": "本轮使用",
+      "basis": "采用冻结个股及同伴选择和阶段规则；同伴多数上升才放大，缺失不加速。"
+    },
+    "F3": {
+      "decision": "本轮使用",
+      "basis": "沿用 E8 领涨池宽，叠加新仓结果反馈。"
+    },
+    "F4": {
+      "decision": "证据不足",
+      "basis": "本人缺少可核实的入场与止损绝对价，日 K 不能区分入场前后的触及。"
+    },
+    "F5": {
+      "decision": "本轮使用",
+      "basis": "沿用 v4 名额、总敞口及单股上限；A5 加 R011 P1。"
+    },
+    "F6": {
+      "decision": "不使用",
+      "basis": "R004 九段的扫描、过滤、点名与暖机缺口逐项报告，不为个股加例外。"
+    },
+    "F7": {
+      "decision": "证据不足",
+      "basis": "跳空与相对成交量只是代理，当日收盘量不能作为前夜订单输入。"
+    },
+    "F8": {
+      "decision": "本轮使用",
+      "basis": "本人无同期月收益来源；对照 2025 年 5–10 月账户倍数和回撤。"
+    }
+  },
+  "compare": "v4",
+  "upper_bound": {
+    "value": 68.85,
+    "how": "R013 O2 的事后名额上限旧分数为 68.85，非数学最优；R014 D0 事后择时翻倍在 2025 年 +259%，不可用于选择。"
+  },
+  "candidates": {
+    "B1": {
+      "trade": {
+        "block_market_stage": true
+      }
+    },
+    "B2": {
+      "trade": {
+        "progressive_feedback": "B2",
+        "stage_accelerator": true,
+        "proof_pyramid": "A1"
+      }
+    },
+    "B3": {
+      "trade": {
+        "progressive_feedback": "B2",
+        "stage_accelerator": true,
+        "proof_pyramid": "A1",
+        "block_market_stage": true
+      }
+    },
+    "B4": {
+      "trade": {
+        "progressive_feedback": "B2",
+        "stage_accelerator": true,
+        "proof_pyramid": "A1",
+        "block_market_stage": true,
+        "block_peer_stage": true
+      }
+    },
+    "B5": {
+      "trade": {
+        "progressive_feedback": "B2",
+        "stage_accelerator": true,
+        "proof_pyramid": "A1",
+        "block_market_stage": true,
+        "tailwind_cap": true
+      }
+    }
+  },
+  "needs_code": true,
+  "code_paths": [
+    "studies/martin_luk/wf05_engine.py",
+    "studies/martin_luk/rflow_evaluator.py",
+    "studies/martin_luk/r14_stage.py",
+    "studies/trader_replication/rflow/g1_martin.py"
+  ],
+  "timing_tests": [
+    "studies/martin_luk/tests/test_wf05_joint.py",
+    "studies/martin_luk/tests/test_r14_stage.py"
+  ],
+  "selection_rule": "max_score_then_first"
+}

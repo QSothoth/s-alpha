@@ -53,6 +53,29 @@ class WF05Tests(unittest.TestCase):
         self.assertAlmostEqual(risk[a['days'][3]], .005)
         self.assertAlmostEqual(risk[a['days'][4]], .015)
 
+    def test_feedback_cap_and_stage_brakes_use_supplied_prior_state(self):
+        a, book = fixture(n=6, columns=8)
+        book[0] = [entry(j) for j in range(5)]
+        book[3], book[4] = [entry(5)], [entry(6), entry(7)]
+        a['close'][3:, :3], a['high'][3:, :3] = 111., 112.
+        px = {k: a[k] for k in ('open', 'high', 'low', 'close', 'codes')}
+        px['dates'] = a['days']
+        ema = {'always': np.ones_like(a['close'], dtype=bool),
+               'market_stage': np.array([1, 1, 1, 1, 1, 1]),
+               'peer_stage': np.ones_like(a['close'], dtype=int)}
+        ema['peer_stage'][4, 7] = -1
+        track = {'entry_attempts': []}
+        rules = policy(max_open=10, progressive_feedback='B2', block_market_stage=True, block_peer_stage=True)
+        _, _, trades = engine.simulate(px, ema, rules, book, a['days'][0], a['days'][-1], audit=True, track=track)
+        risk = {r['day']: r['risk'] for r in track['long_risks'] if r['day'] in a['days'][3:5]}
+        self.assertAlmostEqual(risk[a['days'][3]], .005)
+        self.assertAlmostEqual(risk[a['days'][4]], .01)
+        self.assertNotIn('SYN_07', [t['code'] for t in trades])
+        ema['market_stage'][4] = -1
+        track = {'entry_attempts': []}
+        _, _, trades = engine.simulate(px, ema, rules, book, a['days'][0], a['days'][-1], audit=True, track=track)
+        self.assertNotIn('SYN_06', [t['code'] for t in trades])
+
     def test_default_copy_matches_old_engine_with_q2_and_c2(self):
         a, book = fixture()
         book[0] = [entry(0), entry(1)]

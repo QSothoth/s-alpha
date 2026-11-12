@@ -347,7 +347,7 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     if panel_dir is not None:
         from studies.martin_luk import rflow_evaluator
         A = rflow_evaluator.market({'panel': str(panel_dir), 'calendar': chosen['days'],
-                                    'qqq': chosen['qqq'], 'counts': chosen.get('risk_counts', chosen['counts'])})
+                                    'qqq': chosen['qqq'], 'qqq_ohlcv': chosen.get('qqq_ohlcv'), 'counts': chosen.get('risk_counts', chosen['counts'])})
         stop = len(A['days'])
     else:
         panel = D.REPORTS/'u1_work/panel'
@@ -424,6 +424,9 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     if any(policy.proof_confirm_signal == 'wf03_confirm' for policy in rules.values()):
         A['wf03_confirm'] = wf03_trading.confirm_signal(A)
     for policy in rules.values():
+        if policy.block_market_stage or policy.block_peer_stage or policy.tailwind_cap:
+            from studies.martin_luk import r14_stage
+            A['market_stage'], A['peer_stage'] = r14_stage.entry_stages(A, book, peers=policy.block_peer_stage)
         if policy.proof_add_signal:
             from studies.martin_luk import rflow_evaluator
             A[policy.proof_add_signal] = rflow_evaluator.proof_signal(A, policy.proof_add_signal)
@@ -439,6 +442,9 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
             np.save(snapshot/f'{policy.proof_add_signal}.npy', A[policy.proof_add_signal], allow_pickle=False)
         if policy.stage_accelerator:
             np.save(snapshot/'stage-accelerator.npy', A['stage_accelerator'], allow_pickle=False)
+    for key in ('market_stage', 'peer_stage'):
+        if key in A:
+            np.save(snapshot/f'{key}.npy', A[key], allow_pickle=False)
     for key, value in short_trace.items():
         np.save(snapshot/f'short-{key}.npy', value, allow_pickle=False)
     if stage_trace is not None:
@@ -459,6 +465,9 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
                 ema[policy.proof_add_signal] = A[policy.proof_add_signal]
             if policy.stage_accelerator:
                 ema['stage_accelerator'] = A['stage_accelerator']
+            for key in ('market_stage', 'peer_stage'):
+                if key in A:
+                    ema[key] = A[key]
             ema['always'] = np.broadcast_to(True, A['close'].shape)
             track = {'entry_attempts': []}
             px = P3.px(A)
@@ -507,6 +516,9 @@ def compare_execution(directory):
                 if (folder/f'{name}.npy').exists():
                     names.append(name)
             data['ema'] = {k: np.load(folder/f'{k}.npy', mmap_mode='r') for k in names}
+            for key in ('market_stage', 'peer_stage'):
+                if (folder/f'{key}.npy').exists():
+                    data['ema'][key] = np.load(folder/f'{key}.npy', mmap_mode='r')
             if (folder/'stage-accelerator.npy').exists():
                 data['ema']['stage_accelerator'] = np.load(folder/'stage-accelerator.npy', mmap_mode='r')
             data['ema'].update({f'short-{k}': np.load(folder/f'short-{k}.npy', mmap_mode='r')

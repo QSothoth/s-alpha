@@ -48,6 +48,9 @@ class Rules:
     trial_feedback: str = ''       # 'halve' or 'limit' after four early stops in five mature longs
     progressive_feedback: str = ''
     stage_accelerator: bool = False
+    block_market_stage: bool = False
+    block_peer_stage: bool = False
+    tailwind_cap: bool = False
     drawdown_throttle: bool = False
     block_double_weak: bool = False
     feedback: int = 0               # > 0: risk_low per trade while the last `feedback` closed trades sum to < 0 R
@@ -425,6 +428,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     def entry_block(j, side, d, group):
         if side < 0:
             return ''
+        if rules.block_market_stage and ema['market_stage'][d] < 0:
+            return 'market_stage'
+        if rules.block_peer_stage and ema['peer_stage'][d, j] < 0:
+            return 'peer_stage'
         if daily_tolerance is not None:
             return tolerance_block(j, d)
         if familiar is not None and j not in familiar_names and not familiar[d, j] and \
@@ -740,6 +747,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if early and policy.stop_ema_only and policy.arm_trail_on_entry:   # would read the fill day's close EMA
             raise ValueError('EMA-stop-only arming on entry requires a close entry')
         cap = policy.max_position if max_pos is None else min(policy.max_position, max_pos)
+        if (side > 0 and rules.tailwind_cap and progressive_factor == 2.
+                and ema['market_stage'][d] > 0):
+            cap = .5 if max_pos is None or max_pos == rules.max_position else min(.5, max_pos)
         width = risk if size_risk is None else max(risk, size_risk)
         if rules.probe_hard_mult and side > 0:
             width = max(width, risk * rules.probe_hard_mult)
@@ -1279,8 +1289,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             wins = sum(winners[-5:])
             if rules.progressive_feedback == 'A1' and wins >= 2:
                 progressive_factor = 2.
-            elif rules.progressive_feedback == 'A2':
-                progressive_factor = 3. if wins >= 3 else 2. if wins >= 2 else .5 if sum(mature[-5:]) >= 4 else 1.
+            elif rules.progressive_feedback in ('A2', 'B2'):
+                progressive_factor = (3. if wins >= 3 and rules.progressive_feedback == 'A2' else
+                                      2. if wins >= 2 else .5 if sum(mature[-5:]) >= 4 else 1.)
         if track is not None:
             defense = (trial_braked or (rules.drawdown_throttle and equity_prior <= peak * .9) or
                        (rules.block_double_weak and scale is not None and scale[d] <= .25))

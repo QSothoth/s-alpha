@@ -27,7 +27,7 @@ class MatchScoreTests(unittest.TestCase):
     def test_return_and_short_remain_symmetric_and_missing_targets_redistribute_weights(self):
         low = dict(self.row, **{'return': 0., 'payoff': 2.5, 'win': .1, 'short_share': .1})
         high = dict(self.row, **{'return': 3., 'payoff': 10., 'win': .4, 'short_share': .4})
-        a, b = self.score(low), self.score(high)
+        a, b = (scoring.match_score({'annual': {'2024': row}}, self.cfg, standard='v2') for row in (low, high))
         for key in ('return', 'short'):
             self.assertEqual(a['annual']['2024']['parts'][key]['score'], 50.)
             self.assertEqual(a['annual']['2024']['parts'][key]['score'],
@@ -214,14 +214,14 @@ class MatchScoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 machine.transition(state, change)
 
-    def test_saved_decision_replays_under_v1_and_new_decisions_identify_v2(self):
+    def test_saved_decision_replays_under_v1_and_new_decisions_identify_v3(self):
         root = Path(__file__).resolve().parents[2]/'martin_luk/flow'
         cfg = profile.load(root)
         item = profile.read(root/'rounds/R003/result.json')['candidates']['S1']
         old = scoring.accept_by_score(item['record'], item['reference'], cfg, g1=True, standard='v1')
         self.assertEqual(old, item['decision'])
         current = scoring.accept_by_score(item['record'], item['reference'], cfg, g1=True)
-        self.assertEqual(current['standard'], 'v2')
+        self.assertEqual(current['standard'], 'v3')
         self.assertNotEqual(current['candidate']['score'], old['candidate']['score'])
 
     def test_every_line_compares_the_current_version_on_completed_segments(self):
@@ -237,6 +237,19 @@ class MatchScoreTests(unittest.TestCase):
         self.assertEqual(references[0]['annual']['2025']['segments'], 19)
         self.assertEqual(references[0]['annual']['2025']['peak_held'], 10)
         self.assertEqual(references[0]['annual']['2025']['peak_pending'], 3)
+
+
+class ReturnStandardV3Tests(unittest.TestCase):
+    def test_return_is_one_sided_and_v2_stays_symmetric(self):
+        from studies.trader_replication.rflow import scoring
+        cfg = {'selection_years': [2024], 'user': {'matching': {'weights': {'return': 100, 'coverage': 0, 'payoff': 0, 'win': 0, 'short': 0}, 'min_side_sample': 30}}, 'behaviour_card': {'2024': {'return': 1., 'sources': {'return': 'source'}}}}
+        record = {'annual': {'2024': {'return': 3., 'peak_held': 1, 'segments': 1}}}
+        self.assertEqual(scoring.match_score(record, cfg, standard='v3')['score'], 100)
+        self.assertEqual(scoring.match_score(record, cfg, standard='v2')['score'], 50)
+        record['annual']['2024']['return'] = 1.
+        self.assertEqual(scoring.match_score(record, cfg, standard='v3')['score'], 100)
+        record['annual']['2024']['return'] = 0.
+        self.assertEqual(scoring.match_score(record, cfg, standard='v3')['score'], 50)
 
 
 if __name__ == '__main__':

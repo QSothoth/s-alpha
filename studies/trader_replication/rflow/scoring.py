@@ -2,7 +2,7 @@
 import math
 
 
-MATCHING_STANDARD = 'v2'
+MATCHING_STANDARD = 'v3'
 WIN_TARGET = 0.30
 
 
@@ -22,7 +22,7 @@ def _ratio(actual, target):
 
 def match_score(record, cfg, years=None, *, standard=MATCHING_STANDARD):
     """Use only sourced targets; missing required account evidence makes a year unscorable."""
-    if standard not in ('v1', 'v2'):
+    if standard not in ('v1', 'v2', 'v3'):
         raise ValueError('unknown matching standard')
     rules = cfg['user']['matching']
     weights = rules['weights']
@@ -56,6 +56,8 @@ def match_score(record, cfg, years=None, *, standard=MATCHING_STANDARD):
             else:
                 if name == 'return':
                     ratio = _ratio(actual + 1, target + 1) if _number(actual) and _number(target) else None
+                    if ratio is not None and standard == 'v3' and actual >= target:
+                        ratio = 1.0
                 elif name == 'coverage':
                     ratio = (actual / target if _number(actual) and _number(target)
                              and 0 <= actual <= target and target > 0 else None)
@@ -64,7 +66,7 @@ def match_score(record, cfg, years=None, *, standard=MATCHING_STANDARD):
                     if name in ('win', 'short') and (
                             not _number(actual) or actual > 1 or not _number(target) or target > 1):
                         ratio = None
-                    if ratio is not None and standard == 'v2':
+                    if ratio is not None and standard in ('v2', 'v3'):
                         if name == 'payoff' and actual >= target:
                             ratio = 1.0
                         elif name == 'win':
