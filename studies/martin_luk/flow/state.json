@@ -1235,7 +1235,7 @@
       "kind": "strategy",
       "review_limit": 2,
       "fingerprint": "74fef720b8e1dbe108d19bb649aecb92000c1968cacf66edca987ffdfb05b692",
-      "step": "VERIFIED",
+      "step": "RECORDED",
       "reviews": 0,
       "holdout_used": false,
       "plan_path": "rounds/R004/plan.json",
@@ -1277,10 +1277,22 @@
         "selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198"
       },
       "g1_sha256": {},
-      "result_sha256": "5798451f0b12c305cd8b66ea95b786ca804c1aa96a414e011383fa6a32b13685"
+      "result_sha256": "5798451f0b12c305cd8b66ea95b786ca804c1aa96a414e011383fa6a32b13685",
+      "history": {
+        "id": "R004",
+        "line": "trading",
+        "status": "branch",
+        "progress": false,
+        "cell": "trading:common",
+        "holdout_return": null,
+        "review_failures": 0,
+        "mechanism": "persistent_watch_retry, z15_daily_order_limit",
+        "verdict": "branch",
+        "selected": null
+      }
     }
   },
-  "active_round": "R004",
+  "active_round": null,
   "components": {
     "regime": {
       "version": "B4_PCT2",
@@ -7917,10 +7929,35 @@
       "mechanism": "v0_z15_short, first_fifty_ema_short",
       "verdict": "accepted",
       "selected": "S1"
+    },
+    {
+      "id": "R004",
+      "line": "trading",
+      "status": "branch",
+      "progress": false,
+      "cell": "trading:common",
+      "holdout_return": null,
+      "review_failures": 0,
+      "mechanism": "persistent_watch_retry, z15_daily_order_limit",
+      "verdict": "branch",
+      "selected": null
     }
   ],
   "approvals": {},
-  "run_history": [],
+  "run_history": [
+    {
+      "id": "R004",
+      "line": "trading",
+      "status": "branch",
+      "progress": false,
+      "cell": "trading:common",
+      "holdout_return": null,
+      "review_failures": 0,
+      "mechanism": "persistent_watch_retry, z15_daily_order_limit",
+      "verdict": "branch",
+      "selected": null
+    }
+  ],
   "source_hashes": {
     "state.json": "05b90ee1daa5d549b9438129bd5d6d82e304da506cb7a9503acbe376e5de6569",
     "config.json": "2778a59595c7aaaac8835efb03fb32249d90a58e7931fcd13c62fd023702fb3a",
