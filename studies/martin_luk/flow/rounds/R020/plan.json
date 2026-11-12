@@ -1,0 +1,228 @@
+{
+  "line": "joint",
+  "scope": "common",
+  "kind": "strategy",
+  "mechanism": [
+    "climactic_turnover",
+    "position_reduction"
+  ],
+  "quotes": [
+    "lS9z 1:16:08–1:18:44：大幅盈利后加速放巨量当天全卖；单只仓位上限。"
+  ],
+  "profile_items": [
+    "stage.distribution",
+    "stage.mapping",
+    "user.matching",
+    "capital.acceptance_profile"
+  ],
+  "context_factors": {
+    "F0": {
+      "decision": "本轮使用",
+      "basis": "公开台账不完整且偏赢单；2024、2025 多头市场标签有效样本为 12、21 笔，逐表列分母。"
+    },
+    "F1": {
+      "decision": "本轮使用",
+      "basis": "前夜 QQQ 与池宽两档强弱用于阶段油门；双弱保留原风险。"
+    },
+    "F2": {
+      "decision": "本轮使用",
+      "basis": "采用冻结个股及同伴选择和阶段规则；同伴多数上升才放大，缺失不加速。"
+    },
+    "F3": {
+      "decision": "本轮使用",
+      "basis": "沿用 E8 领涨池宽，叠加新仓结果反馈。"
+    },
+    "F4": {
+      "decision": "证据不足",
+      "basis": "本人缺少可核实的入场与止损绝对价，日 K 不能区分入场前后的触及。"
+    },
+    "F5": {
+      "decision": "本轮使用",
+      "basis": "沿用 v4 名额、总敞口及单股上限；A5 加 R011 P1。"
+    },
+    "F6": {
+      "decision": "不使用",
+      "basis": "R004 九段的扫描、过滤、点名与暖机缺口逐项报告，不为个股加例外。"
+    },
+    "F7": {
+      "decision": "证据不足",
+      "basis": "跳空与相对成交量只是代理，当日收盘量不能作为前夜订单输入。"
+    },
+    "F8": {
+      "decision": "本轮使用",
+      "basis": "本人无同期月收益来源；对照 2025 年 5–10 月账户倍数和回撤。"
+    }
+  },
+  "compare": "v4",
+  "upper_bound": {
+    "value": 79.96,
+    "how": "R018_DIAGNOSE O2 事后将每年前十赢家卖于最高收盘，仅为不可交易的离场上限情景。"
+  },
+  "candidates": {
+    "M1": {
+      "trade": {
+        "progressive_feedback": "B2",
+        "stage_accelerator": true,
+        "proof_pyramid": "A1",
+        "position_trim": true
+      }
+    },
+    "M2": {
+      "trade": {
+        "progressive_feedback": "B2",
+        "stage_accelerator": true,
+        "proof_pyramid": "A1",
+        "climax_exit": true,
+        "climax_min_days": 10
+      }
+    },
+    "M3": {
+      "trade": {
+        "progressive_feedback": "B2",
+        "stage_accelerator": true,
+        "proof_pyramid": "A1",
+        "climax_exit": true,
+        "climax_min_r": 10
+      }
+    },
+    "M4": {
+      "trade": {
+        "progressive_feedback": "B2",
+        "stage_accelerator": true,
+        "proof_pyramid": "A1",
+        "climax_exit": true,
+        "climax_min_days": 10,
+        "position_trim": true
+      }
+    },
+    "M5": {
+      "trade": {
+        "progressive_feedback": "B2",
+        "stage_accelerator": true,
+        "proof_pyramid": "A1",
+        "climax_exit": true,
+        "climax_min_r": 10,
+        "position_trim": true
+      }
+    }
+  },
+  "needs_code": false,
+  "selection_rule": "max_score_then_first",
+  "overview_targets": {
+    "M1": {
+      "issue": "B-carry-2025",
+      "metric": "B:2025 亏损日带入持仓损益",
+      "expected": "相对 v4 改善 1 个百分点"
+    },
+    "M2": {
+      "issue": "B-carry-2024",
+      "metric": "B:2024 亏损日带入持仓损益",
+      "expected": "相对 v4 改善 1 个百分点"
+    },
+    "M3": {
+      "issue": "B-worst-2025",
+      "metric": "B:2025 最差日账户跌幅",
+      "expected": "相对 v4 改善 1 个百分点"
+    },
+    "M4": {
+      "issue": "B-return-2025",
+      "metric": "B:2025 账户收益",
+      "expected": "相对 v4 改善 1 个百分点"
+    },
+    "M5": {
+      "issue": "B-carry-2025",
+      "metric": "B:2025 亏损日带入持仓损益",
+      "expected": "相对 v4 改善 1 个百分点"
+    }
+  },
+  "rule_sources": {
+    "M1": {
+      "trade.progressive_feedback": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.stage_accelerator": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.proof_pyramid": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.position_trim": {
+        "quote_line": 17
+      }
+    },
+    "M2": {
+      "trade.progressive_feedback": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.stage_accelerator": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.proof_pyramid": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.climax_exit": {
+        "quote_line": 16
+      },
+      "trade.climax_min_days": {
+        "quote_line": 16
+      }
+    },
+    "M3": {
+      "trade.progressive_feedback": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.stage_accelerator": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.proof_pyramid": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.climax_exit": {
+        "quote_line": 16
+      },
+      "trade.climax_min_r": {
+        "quote_line": 16
+      }
+    },
+    "M4": {
+      "trade.progressive_feedback": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.stage_accelerator": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.proof_pyramid": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.climax_exit": {
+        "quote_line": 16
+      },
+      "trade.climax_min_days": {
+        "quote_line": 16
+      },
+      "trade.position_trim": {
+        "quote_line": 17
+      }
+    },
+    "M5": {
+      "trade.progressive_feedback": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.stage_accelerator": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.proof_pyramid": {
+        "common_practice": "R015 B2 已登记的反馈、阶段油门与确认加仓组合"
+      },
+      "trade.climax_exit": {
+        "quote_line": 16
+      },
+      "trade.climax_min_r": {
+        "quote_line": 16
+      },
+      "trade.position_trim": {
+        "quote_line": 17
+      }
+    }
+  }
+}

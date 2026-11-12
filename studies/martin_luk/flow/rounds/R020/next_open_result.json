@@ -1,0 +1,237 @@
+{
+  "record": {
+    "annual": {
+      "2024": {
+        "peak_held": 5,
+        "peak_unknown": 0,
+        "peak_pending": 0,
+        "segment_ids": [
+          "US.AMC:2024-05-13:2024-05-14",
+          "US.COIN:2024-02-07:2024-03-25",
+          "US.COIN:2024-11-06:2024-12-06",
+          "US.GME:2024-05-13:2024-05-14",
+          "US.LMND:2024-11-19:2024-11-25",
+          "US.QUBT:2024-12-16:2024-12-18",
+          "US.SMCI:2024-01-05:2024-03-08",
+          "US.SOFI:2024-11-05:2025-01-24",
+          "US.SOUN:2024-11-21:2024-12-26"
+        ],
+        "segments": 9,
+        "return": 2.399801527110361,
+        "win": 0.25365853658536586,
+        "payoff": 5.104336131572199,
+        "trades": 410,
+        "closed": 410,
+        "short_share": 0.08048780487804878
+      },
+      "2025": {
+        "peak_held": 10,
+        "peak_unknown": 0,
+        "peak_pending": 3,
+        "segment_ids": [
+          "US.ACHR:2025-10-01:2025-10-15",
+          "US.AMD:2025-10-01:2025-10-29",
+          "US.AMPX:2025-09-11:2025-10-15",
+          "US.ASTS:2025-10-01:2025-10-16",
+          "US.BBAI:2025-02-04:2025-02-13",
+          "US.CRCL:2025-07-01:2025-07-18",
+          "US.FUTU:2025-07-07:2025-09-05",
+          "US.HOOD:2025-05-07:2025-07-18",
+          "US.IONQ:2025-05-08:2025-05-28",
+          "US.IONQ:2025-09-09:2025-10-13",
+          "US.OKLO:2025-05-01:2025-07-29",
+          "US.PL:2025-09-08:2025-10-08",
+          "US.QBTS:2025-09-08:2025-10-15",
+          "US.RGTI:2025-09-09:2025-10-14",
+          "US.RIVN:2025-11-25:2025-12-22",
+          "US.SMR:2025-01-02:2025-01-23",
+          "US.TEM:2025-01-02:2025-02-14",
+          "US.TSLA:2025-09-10:2025-11-03",
+          "US.UPST:2025-05-01:2025-07-29"
+        ],
+        "segments": 19,
+        "return": 3.3255510367266465,
+        "win": 0.23556581986143188,
+        "payoff": 7.286939579491786,
+        "trades": 438,
+        "closed": 433,
+        "short_share": 0.12557077625570776
+      }
+    },
+    "selection": {
+      "behaviour_within": 5,
+      "peak_weight_median": 0.19050929586977117
+    },
+    "per_leg_diagnostic": [
+      {
+        "key": "US.SMCI:2024-01-05:2024-03-08",
+        "layer": "L5",
+        "reason": "早买后被洗",
+        "peak_held": false
+      },
+      {
+        "key": "US.COIN:2024-02-07:2024-03-25",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": true
+      },
+      {
+        "key": "US.AMC:2024-05-13:2024-05-14",
+        "layer": "L0",
+        "reason": "pool_or_prices",
+        "peak_held": false
+      },
+      {
+        "key": "US.GME:2024-05-13:2024-05-14",
+        "layer": "L3",
+        "reason": "daily_long",
+        "peak_held": false
+      },
+      {
+        "key": "US.SOFI:2024-11-05:2025-01-24",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": true
+      },
+      {
+        "key": "US.COIN:2024-11-06:2024-12-06",
+        "layer": "L6",
+        "reason": "早买且峰前持有",
+        "peak_held": true
+      },
+      {
+        "key": "US.LMND:2024-11-19:2024-11-25",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": true
+      },
+      {
+        "key": "US.SOUN:2024-11-21:2024-12-26",
+        "layer": "L5",
+        "reason": "早买后被洗",
+        "peak_held": false
+      },
+      {
+        "key": "US.QUBT:2024-12-16:2024-12-18",
+        "layer": "L6",
+        "reason": "早买且峰前持有",
+        "peak_held": true
+      },
+      {
+        "key": "US.SMR:2025-01-02:2025-01-23",
+        "layer": "L0",
+        "reason": "pool_or_prices",
+        "peak_held": false
+      },
+      {
+        "key": "US.TEM:2025-01-02:2025-02-14",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": true
+      },
+      {
+        "key": "US.BBAI:2025-02-04:2025-02-13",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": true
+      },
+      {
+        "key": "US.OKLO:2025-05-01:2025-07-29",
+        "layer": "L5",
+        "reason": "早买后被洗",
+        "peak_held": false
+      },
+      {
+        "key": "US.UPST:2025-05-01:2025-07-29",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": false
+      },
+      {
+        "key": "US.HOOD:2025-05-07:2025-07-18",
+        "layer": "L6",
+        "reason": "早买且峰前持有",
+        "peak_held": true
+      },
+      {
+        "key": "US.IONQ:2025-05-08:2025-05-28",
+        "layer": "L6",
+        "reason": "早买且峰前持有",
+        "peak_held": true
+      },
+      {
+        "key": "US.CRCL:2025-07-01:2025-07-18",
+        "layer": "L0",
+        "reason": "pool_or_prices",
+        "peak_held": false
+      },
+      {
+        "key": "US.FUTU:2025-07-07:2025-09-05",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": false
+      },
+      {
+        "key": "US.PL:2025-09-08:2025-10-08",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": true
+      },
+      {
+        "key": "US.QBTS:2025-09-08:2025-10-15",
+        "layer": "L6",
+        "reason": "早买且峰前持有",
+        "peak_held": true
+      },
+      {
+        "key": "US.IONQ:2025-09-09:2025-10-13",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": true
+      },
+      {
+        "key": "US.RGTI:2025-09-09:2025-10-14",
+        "layer": "L6",
+        "reason": "早买且峰前持有",
+        "peak_held": true
+      },
+      {
+        "key": "US.TSLA:2025-09-10:2025-11-03",
+        "layer": "L0",
+        "reason": "pool_or_prices",
+        "peak_held": false
+      },
+      {
+        "key": "US.AMPX:2025-09-11:2025-10-15",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": false
+      },
+      {
+        "key": "US.ACHR:2025-10-01:2025-10-15",
+        "layer": "L0",
+        "reason": "pool_or_prices",
+        "peak_held": false
+      },
+      {
+        "key": "US.AMD:2025-10-01:2025-10-29",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": true
+      },
+      {
+        "key": "US.ASTS:2025-10-01:2025-10-16",
+        "layer": "L3",
+        "reason": "max_open",
+        "peak_held": false
+      },
+      {
+        "key": "US.RIVN:2025-11-25:2025-12-22",
+        "layer": "L4",
+        "reason": "买晚",
+        "peak_held": true
+      }
+    ],
+    "uses_bar_turnover_selection": false
+  }
+}
