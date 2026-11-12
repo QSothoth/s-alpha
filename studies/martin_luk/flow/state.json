@@ -1,5 +1,5 @@
 {
-  "lifecycle": "ITERATING",
+  "lifecycle": "CHECKPOINT",
   "rounds": {
     "WF04": {
       "id": "WF04",
@@ -629,9 +629,9 @@
       "kind": "strategy",
       "review_limit": 2,
       "fingerprint": "6a37ad60f130f8226b4f73b9e4c4dfe32398d12ccd754eaa9cd85c2b055f3432",
-      "step": "PREREGISTERED",
+      "step": "RECORDED",
       "reviews": 0,
-      "holdout_used": false,
+      "holdout_used": true,
       "plan_path": "rounds/R003/plan.json",
       "plan_sha256": "fac88d224430cba349350a9724495c28cdf84323d7071ef5c2748bef0ab5eeef",
       "why_sha256": "34930d6f55d3caee2fad8f0c426f06a77e71775761bd8191d794fa4e2324ef7f",
@@ -647,10 +647,568 @@
         "studies/martin_luk/tests/test_rflow_shorts_timing.py": "d8cbf4caaef9bce2d2691ed16c54dd7506a99f38da1623317d4525139ca8f3c5"
       },
       "worker_path": "studies/martin_luk/rflow_evaluator.py",
-      "worker_sha256": "925dc411cba12a1c50d4c52e1385c40e1e75917f52aa86b535cd3ec4e2228619"
+      "worker_sha256": "925dc411cba12a1c50d4c52e1385c40e1e75917f52aa86b535cd3ec4e2228619",
+      "input_sha256": {
+        "holdout-inputs.json": "19334347b8b23a2c242cc0be19e29053c24938f3782b03baf84b40ef6010fc4f",
+        "selection-bench/adr.npy": "384e5c08ebb18807bab734daad0a92610e636d119f6533a2ddff523be433b135",
+        "selection-bench/close.npy": "0bf319dd50bd307560ceb8f019ed813730babd5b78ce1f6f72586d975a2d6652",
+        "selection-bench/e21.npy": "7b88499d19c9eef485f8c672dc2886aa5a4c657d0601dc8cbbe908426ff2612d",
+        "selection-bench/e9.npy": "664c5285e448c2f38ee203d9e984a62e6df7a96048394ef73d1af66aaf57448d",
+        "selection-bench/high.npy": "7e27ff90bc0b0140f2e20d147b32ea1fe37d4e08a0f80d0fe5da570cf19bc421",
+        "selection-bench/low.npy": "14a11e61509295a293f8884fabf1426ee88659aacf458eaf507c410bcd2ee2a1",
+        "selection-bench/open.npy": "df28aa58e3a81bedb742dec13235ceabf1a11140e74f82a729ab89e0d36e910c",
+        "selection-inputs.json": "aca602c1cd076a154dc169ddc984aca3004a4d5a6a3be0e409f781da6e8e28cf",
+        "selection-panel/close.npy": "3afbe9fad65cd6cab69317b2af2b5531b72e1574e386380eaabbbebda5cb4d70",
+        "selection-panel/codes.npy": "58bbe987038c4702ef4ff7cdf5ae687b1b15adb22653c8332f3e30ab33340ee3",
+        "selection-panel/days.npy": "00bae788eb86d08af17871402cc7dc04cebd59f2471a4e574bdc35e5228f8b0a",
+        "selection-panel/high.npy": "c65e9d3d0cf0981c971639aedb41429cfb497f7c112aac5c9ed992a05c5ac486",
+        "selection-panel/low.npy": "47553f3de46368c29ffaff373ad05f06976eab16f087e368beef672a3877651f",
+        "selection-panel/open.npy": "40ce98adcf49978e9fd93cce0d09900cd6a8e1465bfb61e7263b0ac22e77082d",
+        "selection-panel/raw_close.npy": "8130c65846044b35a0a5f65f93bc41a048c819989a18af5aa827e0598be7bc24",
+        "selection-panel/turnover.npy": "8edbbb06d171d095d437b1f41e91575b064f9f5c1d4fda2feb1bdc3cb04b8f10",
+        "selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198"
+      },
+      "g1_sha256": {
+        "S1": "783b3adbf43d465f02e6d472c5dc7a2da1507621c0142ac747d8de0b58f3dd02",
+        "S2": "30026d07380168f33590e03066bc38d6f4fb805e03646472a350b02677f1582b"
+      },
+      "result_sha256": "7f1805c0ed97b1a67767373281aaa81ba94c2dba840a37aca04eec2accf52603",
+      "history": {
+        "id": "R003",
+        "line": "trading",
+        "status": "accepted",
+        "progress": true,
+        "cell": "trading:common",
+        "holdout_return": -0.0625528117409242,
+        "review_failures": 0,
+        "success": false,
+        "mechanism": "v0_z15_short, first_fifty_ema_short",
+        "verdict": "accepted",
+        "selected": "S1"
+      },
+      "components": {
+        "trading": {
+          "version": "R003_S1",
+          "status": "frozen_component",
+          "accept_reference": {
+            "annual": {
+              "2024": {
+                "peak_held": 5,
+                "peak_unknown": 0,
+                "by_state": {
+                  "up": {
+                    "n": 5,
+                    "peak_held": 3,
+                    "peak_unknown": 0
+                  },
+                  "pullback": {
+                    "n": 0,
+                    "peak_held": 0,
+                    "peak_unknown": 0
+                  },
+                  "weak": {
+                    "n": 4,
+                    "peak_held": 2,
+                    "peak_unknown": 0
+                  }
+                }
+              },
+              "2025": {
+                "peak_held": 9,
+                "peak_unknown": 3,
+                "by_state": {
+                  "up": {
+                    "n": 7,
+                    "peak_held": 3,
+                    "peak_unknown": 0
+                  },
+                  "pullback": {
+                    "n": 0,
+                    "peak_held": 0,
+                    "peak_unknown": 0
+                  },
+                  "weak": {
+                    "n": 15,
+                    "peak_held": 6,
+                    "peak_unknown": 3
+                  }
+                }
+              }
+            },
+            "selection": {
+              "his_mean_r": 39.23357843108057,
+              "control_pnl": 2.7077884568758157,
+              "behaviour_within": 0
+            }
+          }
+        },
+        "merge": {
+          "version": "R003_S1",
+          "status": "frozen_component",
+          "accept_reference": {
+            "annual": {
+              "2024": {
+                "peak_held": 4,
+                "peak_unknown": 0,
+                "peak_pending": 0,
+                "segment_ids": [
+                  "US.AMC:2024-05-13:2024-05-14",
+                  "US.COIN:2024-02-07:2024-03-25",
+                  "US.COIN:2024-11-06:2024-12-06",
+                  "US.GME:2024-05-13:2024-05-14",
+                  "US.LMND:2024-11-19:2024-11-25",
+                  "US.QUBT:2024-12-16:2024-12-18",
+                  "US.SMCI:2024-01-05:2024-03-08",
+                  "US.SOFI:2024-11-05:2025-01-24",
+                  "US.SOUN:2024-11-21:2024-12-26"
+                ],
+                "segments": 9,
+                "return": 2.8256061192914372,
+                "win": 0.2345360824742268,
+                "payoff": 5.279073725002454,
+                "trades": 388,
+                "closed": 388,
+                "short_share": 0.08247422680412371
+              },
+              "2025": {
+                "peak_held": 10,
+                "peak_unknown": 0,
+                "peak_pending": 3,
+                "segment_ids": [
+                  "US.ACHR:2025-10-01:2025-10-15",
+                  "US.AMD:2025-10-01:2025-10-29",
+                  "US.AMPX:2025-09-11:2025-10-15",
+                  "US.ASTS:2025-10-01:2025-10-16",
+                  "US.BBAI:2025-02-04:2025-02-13",
+                  "US.CRCL:2025-07-01:2025-07-18",
+                  "US.FUTU:2025-07-07:2025-09-05",
+                  "US.HOOD:2025-05-07:2025-07-18",
+                  "US.IONQ:2025-05-08:2025-05-28",
+                  "US.IONQ:2025-09-09:2025-10-13",
+                  "US.OKLO:2025-05-01:2025-07-29",
+                  "US.PL:2025-09-08:2025-10-08",
+                  "US.QBTS:2025-09-08:2025-10-15",
+                  "US.RGTI:2025-09-09:2025-10-14",
+                  "US.RIVN:2025-11-25:2025-12-22",
+                  "US.SMR:2025-01-02:2025-01-23",
+                  "US.TEM:2025-01-02:2025-02-14",
+                  "US.TSLA:2025-09-10:2025-11-03",
+                  "US.UPST:2025-05-01:2025-07-29"
+                ],
+                "segments": 19,
+                "return": 0.6516232702827311,
+                "win": 0.2360097323600973,
+                "payoff": 5.971418800108632,
+                "trades": 415,
+                "closed": 411,
+                "short_share": 0.13012048192771083
+              }
+            },
+            "selection": {
+              "behaviour_within": 5,
+              "peak_weight_median": 0.17849286146978774
+            },
+            "uses_bar_turnover_selection": false
+          }
+        }
+      },
+      "version": {
+        "version": "v4",
+        "name": "R003_S1",
+        "role": "合并通过",
+        "components": {
+          "regime": "B4_PCT2",
+          "selection": "IE47",
+          "trading": "R003_S1",
+          "conversion": "WF05_J3"
+        },
+        "capital_profile": "L2.8",
+        "scorecard": {
+          "L1": {
+            "2024": {
+              "peak_held": 3,
+              "early_buy": 3,
+              "segments": 9,
+              "return": 0.5623299020023316,
+              "win": 0.2882882882882883,
+              "payoff": 2.872492557072207,
+              "trades": 333,
+              "closed": 333,
+              "days": 5.336336336336337,
+              "max_gross": 1.0000000000000002,
+              "short_share": 0.09009009009009009,
+              "mean_gross": 0.8372735754940861,
+              "max_drawdown": 0.35662054937481746,
+              "behaviour_within": 1,
+              "behaviour_sourced": 3,
+              "margin_calls": 0,
+              "margin_sales": 0,
+              "margin_sold_value": 0,
+              "margin_sold_pnl": 0
+            },
+            "2025": {
+              "peak_held": 8,
+              "early_buy": 4,
+              "segments": 22,
+              "return": 0.1569584672810962,
+              "win": 0.2643979057591623,
+              "payoff": 3.4389714569206022,
+              "trades": 385,
+              "closed": 382,
+              "days": 4.609947643979058,
+              "max_gross": 1.0000000000000002,
+              "short_share": 0.14285714285714285,
+              "mean_gross": 0.7915958615797812,
+              "max_drawdown": 0.3756183366563325,
+              "behaviour_within": 1,
+              "behaviour_sourced": 3,
+              "margin_calls": 0,
+              "margin_sales": 0,
+              "margin_sold_value": 0,
+              "margin_sold_pnl": 0
+            },
+            "2026": {
+              "peak_held": 1,
+              "early_buy": 5,
+              "segments": 17,
+              "return": -0.264221991421416,
+              "win": 0.215625,
+              "payoff": 1.9804773399832225,
+              "trades": 325,
+              "closed": 320,
+              "days": 4.1375,
+              "max_gross": 1.0017398098152168,
+              "short_share": 0.10461538461538461,
+              "mean_gross": 0.7335547985513696,
+              "max_drawdown": 0.44804151065489684,
+              "behaviour_within": null,
+              "behaviour_sourced": null,
+              "margin_calls": 0,
+              "margin_sales": 0,
+              "margin_sold_value": 0,
+              "margin_sold_pnl": 0
+            }
+          },
+          "L2": {
+            "2024": {
+              "peak_held": 3,
+              "early_buy": 2,
+              "segments": 9,
+              "return": 1.4231906633924245,
+              "win": 0.24050632911392406,
+              "payoff": 4.718896569254385,
+              "trades": 395,
+              "closed": 395,
+              "days": 5.739240506329114,
+              "max_gross": 2.0211807025689508,
+              "short_share": 0.07848101265822785,
+              "mean_gross": 1.4358456764403702,
+              "max_drawdown": 0.5125496999346133,
+              "behaviour_within": 3,
+              "behaviour_sourced": 3,
+              "margin_calls": 0,
+              "margin_sales": 0,
+              "margin_sold_value": 0,
+              "margin_sold_pnl": 0
+            },
+            "2025": {
+              "peak_held": 10,
+              "early_buy": 7,
+              "segments": 22,
+              "return": 0.6834980861898661,
+              "win": 0.23399014778325122,
+              "payoff": 6.083816724942609,
+              "trades": 410,
+              "closed": 406,
+              "days": 5.182266009852217,
+              "max_gross": 2.0002313401439227,
+              "short_share": 0.13170731707317074,
+              "mean_gross": 1.321475010362455,
+              "max_drawdown": 0.5574494437106393,
+              "behaviour_within": 2,
+              "behaviour_sourced": 3,
+              "margin_calls": 0,
+              "margin_sales": 0,
+              "margin_sold_value": 0,
+              "margin_sold_pnl": 0
+            },
+            "2026": {
+              "peak_held": 2,
+              "early_buy": 6,
+              "segments": 17,
+              "return": -0.2463656358440257,
+              "win": 0.18658892128279883,
+              "payoff": 3.2083363199429216,
+              "trades": 348,
+              "closed": 343,
+              "days": 4.440233236151603,
+              "max_gross": 2.0005413345464484,
+              "short_share": 0.11206896551724138,
+              "mean_gross": 1.1173188978108366,
+              "max_drawdown": 0.5048028615626245,
+              "behaviour_within": null,
+              "behaviour_sourced": null,
+              "margin_calls": 0,
+              "margin_sales": 0,
+              "margin_sold_value": 0,
+              "margin_sold_pnl": 0
+            }
+          },
+          "L2.8": {
+            "2024": {
+              "peak_held": 4,
+              "early_buy": 2,
+              "segments": 9,
+              "return": 2.8256061192914372,
+              "win": 0.2345360824742268,
+              "payoff": 5.279073725002454,
+              "trades": 388,
+              "closed": 388,
+              "days": 5.966494845360825,
+              "max_gross": 2.8001537582712004,
+              "short_share": 0.08247422680412371,
+              "mean_gross": 1.6271498792492036,
+              "max_drawdown": 0.5216168232544215,
+              "behaviour_within": 3,
+              "behaviour_sourced": 3,
+              "margin_calls": 0,
+              "margin_sales": 0,
+              "margin_sold_value": 0,
+              "margin_sold_pnl": 0
+            },
+            "2025": {
+              "peak_held": 12,
+              "early_buy": 7,
+              "segments": 22,
+              "return": 0.6516232702827311,
+              "win": 0.2360097323600973,
+              "payoff": 5.971418800108632,
+              "trades": 415,
+              "closed": 411,
+              "days": 5.114355231143552,
+              "max_gross": 2.542865918283889,
+              "short_share": 0.13012048192771083,
+              "mean_gross": 1.3977048128775087,
+              "max_drawdown": 0.5651284839098264,
+              "behaviour_within": 2,
+              "behaviour_sourced": 3,
+              "margin_calls": 0,
+              "margin_sales": 0,
+              "margin_sold_value": 0,
+              "margin_sold_pnl": 0
+            },
+            "2026": {
+              "peak_held": 2,
+              "early_buy": 6,
+              "segments": 17,
+              "return": -0.0625528117409242,
+              "win": 0.18529411764705883,
+              "payoff": 3.307093643634483,
+              "trades": 345,
+              "closed": 340,
+              "days": 4.541176470588235,
+              "max_gross": 2.780050269131026,
+              "short_share": 0.11014492753623188,
+              "mean_gross": 1.2535873756006521,
+              "max_drawdown": 0.45862361904803317,
+              "behaviour_within": null,
+              "behaviour_sourced": null,
+              "margin_calls": 0,
+              "margin_sales": 0,
+              "margin_sold_value": 0,
+              "margin_sold_pnl": 0
+            }
+          }
+        },
+        "selection_annual": {
+          "2024": {
+            "peak_held": 4,
+            "peak_unknown": 0,
+            "peak_pending": 0,
+            "segment_ids": [
+              "US.AMC:2024-05-13:2024-05-14",
+              "US.COIN:2024-02-07:2024-03-25",
+              "US.COIN:2024-11-06:2024-12-06",
+              "US.GME:2024-05-13:2024-05-14",
+              "US.LMND:2024-11-19:2024-11-25",
+              "US.QUBT:2024-12-16:2024-12-18",
+              "US.SMCI:2024-01-05:2024-03-08",
+              "US.SOFI:2024-11-05:2025-01-24",
+              "US.SOUN:2024-11-21:2024-12-26"
+            ],
+            "segments": 9,
+            "return": 2.8256061192914372,
+            "win": 0.2345360824742268,
+            "payoff": 5.279073725002454,
+            "trades": 388,
+            "closed": 388,
+            "short_share": 0.08247422680412371
+          },
+          "2025": {
+            "peak_held": 10,
+            "peak_unknown": 0,
+            "peak_pending": 3,
+            "segment_ids": [
+              "US.ACHR:2025-10-01:2025-10-15",
+              "US.AMD:2025-10-01:2025-10-29",
+              "US.AMPX:2025-09-11:2025-10-15",
+              "US.ASTS:2025-10-01:2025-10-16",
+              "US.BBAI:2025-02-04:2025-02-13",
+              "US.CRCL:2025-07-01:2025-07-18",
+              "US.FUTU:2025-07-07:2025-09-05",
+              "US.HOOD:2025-05-07:2025-07-18",
+              "US.IONQ:2025-05-08:2025-05-28",
+              "US.IONQ:2025-09-09:2025-10-13",
+              "US.OKLO:2025-05-01:2025-07-29",
+              "US.PL:2025-09-08:2025-10-08",
+              "US.QBTS:2025-09-08:2025-10-15",
+              "US.RGTI:2025-09-09:2025-10-14",
+              "US.RIVN:2025-11-25:2025-12-22",
+              "US.SMR:2025-01-02:2025-01-23",
+              "US.TEM:2025-01-02:2025-02-14",
+              "US.TSLA:2025-09-10:2025-11-03",
+              "US.UPST:2025-05-01:2025-07-29"
+            ],
+            "segments": 19,
+            "return": 0.6516232702827311,
+            "win": 0.2360097323600973,
+            "payoff": 5.971418800108632,
+            "trades": 415,
+            "closed": 411,
+            "short_share": 0.13012048192771083
+          }
+        }
+      },
+      "g1": {
+        "version": "v4",
+        "status": "passed",
+        "checks": {
+          "data": {
+            "ok": true,
+            "why": [],
+            "span": [
+              "2024-01-02",
+              "2025-12-31"
+            ],
+            "guard_blocked": {
+              "IE9_order": true,
+              "inside": true
+            },
+            "panel_and_whitelist": {
+              "ok": true,
+              "raw": {
+                "ok": true,
+                "rows": 2326806,
+                "panel_rows": 2326806,
+                "mismatches": {
+                  "raw_close": 0,
+                  "turnover": 0
+                },
+                "examples": []
+              },
+              "adjusted": {
+                "ok": true,
+                "rows": 2326806,
+                "panel_rows": 2326806,
+                "mismatches": {
+                  "open": 0,
+                  "high": 0,
+                  "low": 0,
+                  "close": 0,
+                  "volume": 0,
+                  "turnover": 0
+                },
+                "examples": []
+              },
+              "benchmark": {
+                "ok": true,
+                "mismatches": [],
+                "count": 0
+              },
+              "whitelist": {
+                "ok": true,
+                "errors": [],
+                "datasets": [
+                  {
+                    "name": "trader-data-v1",
+                    "ok": true
+                  },
+                  {
+                    "name": "trader-options-v1",
+                    "ok": true
+                  },
+                  {
+                    "name": "martin-luk-benchmarks-v1",
+                    "ok": true
+                  }
+                ],
+                "approved_by_user": "2026-11-09",
+                "can_start_round": true
+              },
+              "adjustment_limit": "per-symbol scale anchored to the selection panel; later actions are not verified",
+              "canonical_digest": "920f88c4c039149473552f095c24052261d7e74d2d12e363490746d3ea745158",
+              "pinned_digest": "920f88c4c039149473552f095c24052261d7e74d2d12e363490746d3ea745158",
+              "peak_rss_kib": 215748
+            }
+          },
+          "fills": {
+            "ok": true,
+            "executions": 2438,
+            "bad": [],
+            "n_bad": 0
+          },
+          "win_rate": {
+            "ok": true,
+            "status": "checked",
+            "win": 0.23529411764705882,
+            "trades": 799,
+            "max_win": 0.35,
+            "note": ""
+          },
+          "trades": 803,
+          "equity_end": 6.318460089557751,
+          "lookahead": {
+            "ok": true,
+            "upstream": {
+              "ok": true,
+              "cuts": [
+                {
+                  "cut": "2024-09-30",
+                  "ok": true,
+                  "differing_days": []
+                },
+                {
+                  "cut": "2025-09-30",
+                  "ok": true,
+                  "differing_days": []
+                }
+              ],
+              "historical_pick_mismatches": [],
+              "scope": "IE47 selection: scopes, raw inputs, filtered pool, factors, scores, regime and picks",
+              "adjustment_limit": "panel is truncated after forward adjustment"
+            },
+            "downstream": {
+              "ok": true,
+              "cuts": [
+                {
+                  "cut": "2024-09-30",
+                  "ok": true,
+                  "diff": []
+                },
+                {
+                  "cut": "2025-09-30",
+                  "ok": true,
+                  "diff": []
+                }
+              ]
+            }
+          },
+          "ok": true
+        }
+      }
     }
   },
-  "active_round": "R003",
+  "active_round": null,
   "components": {
     "regime": {
       "version": "B4_PCT2",
@@ -774,7 +1332,7 @@
       "accept_source": "rounds/WF00/selection_decision_IE47_vs_IE9.json"
     },
     "trading": {
-      "version": "R002_T1",
+      "version": "R003_S1",
       "status": "frozen_component",
       "accept_reference": {
         "annual": {
@@ -826,10 +1384,6 @@
           "control_pnl": 2.7077884568758157,
           "behaviour_within": 0
         }
-      },
-      "cache": {
-        "path": "frozen/trading/R002_T1.json",
-        "sha256": "2e98455289b3973153f8951a7cb2a6d0935a05da48aec5fa5ce750e02be1cb2f"
       }
     },
     "conversion": {
@@ -929,7 +1483,7 @@
       }
     },
     "merge": {
-      "version": "R002_T1",
+      "version": "R003_S1",
       "status": "frozen_component",
       "accept_reference": {
         "annual": {
@@ -949,12 +1503,12 @@
               "US.SOUN:2024-11-21:2024-12-26"
             ],
             "segments": 9,
-            "return": 2.7819113175419874,
-            "win": 0.22714681440443213,
-            "payoff": 5.487589437256517,
-            "trades": 361,
-            "closed": 361,
-            "short_share": 0.0
+            "return": 2.8256061192914372,
+            "win": 0.2345360824742268,
+            "payoff": 5.279073725002454,
+            "trades": 388,
+            "closed": 388,
+            "short_share": 0.08247422680412371
           },
           "2025": {
             "peak_held": 10,
@@ -982,23 +1536,19 @@
               "US.UPST:2025-05-01:2025-07-29"
             ],
             "segments": 19,
-            "return": 0.5172513644094472,
-            "win": 0.21052631578947367,
-            "payoff": 6.597265420813074,
-            "trades": 365,
-            "closed": 361,
-            "short_share": 0.0
+            "return": 0.6516232702827311,
+            "win": 0.2360097323600973,
+            "payoff": 5.971418800108632,
+            "trades": 415,
+            "closed": 411,
+            "short_share": 0.13012048192771083
           }
         },
         "selection": {
           "behaviour_within": 5,
-          "peak_weight_median": 0.17688780236277596
+          "peak_weight_median": 0.17849286146978774
         },
         "uses_bar_turnover_selection": false
-      },
-      "cache": {
-        "path": "frozen/merge/R002_T1.json",
-        "sha256": "1d3467b7d57ebe961fd2313b48016809dee27925fe221531fb11e3006d8ddbef"
       }
     }
   },
@@ -2043,9 +2593,276 @@
           "short_share": 0.0
         }
       }
+    },
+    {
+      "version": "v4",
+      "name": "R003_S1",
+      "role": "合并通过",
+      "components": {
+        "regime": "B4_PCT2",
+        "selection": "IE47",
+        "trading": "R003_S1",
+        "conversion": "WF05_J3"
+      },
+      "capital_profile": "L2.8",
+      "scorecard": {
+        "L1": {
+          "2024": {
+            "peak_held": 3,
+            "early_buy": 3,
+            "segments": 9,
+            "return": 0.5623299020023316,
+            "win": 0.2882882882882883,
+            "payoff": 2.872492557072207,
+            "trades": 333,
+            "closed": 333,
+            "days": 5.336336336336337,
+            "max_gross": 1.0000000000000002,
+            "short_share": 0.09009009009009009,
+            "mean_gross": 0.8372735754940861,
+            "max_drawdown": 0.35662054937481746,
+            "behaviour_within": 1,
+            "behaviour_sourced": 3,
+            "margin_calls": 0,
+            "margin_sales": 0,
+            "margin_sold_value": 0,
+            "margin_sold_pnl": 0
+          },
+          "2025": {
+            "peak_held": 8,
+            "early_buy": 4,
+            "segments": 22,
+            "return": 0.1569584672810962,
+            "win": 0.2643979057591623,
+            "payoff": 3.4389714569206022,
+            "trades": 385,
+            "closed": 382,
+            "days": 4.609947643979058,
+            "max_gross": 1.0000000000000002,
+            "short_share": 0.14285714285714285,
+            "mean_gross": 0.7915958615797812,
+            "max_drawdown": 0.3756183366563325,
+            "behaviour_within": 1,
+            "behaviour_sourced": 3,
+            "margin_calls": 0,
+            "margin_sales": 0,
+            "margin_sold_value": 0,
+            "margin_sold_pnl": 0
+          },
+          "2026": {
+            "peak_held": 1,
+            "early_buy": 5,
+            "segments": 17,
+            "return": -0.264221991421416,
+            "win": 0.215625,
+            "payoff": 1.9804773399832225,
+            "trades": 325,
+            "closed": 320,
+            "days": 4.1375,
+            "max_gross": 1.0017398098152168,
+            "short_share": 0.10461538461538461,
+            "mean_gross": 0.7335547985513696,
+            "max_drawdown": 0.44804151065489684,
+            "behaviour_within": null,
+            "behaviour_sourced": null,
+            "margin_calls": 0,
+            "margin_sales": 0,
+            "margin_sold_value": 0,
+            "margin_sold_pnl": 0
+          }
+        },
+        "L2": {
+          "2024": {
+            "peak_held": 3,
+            "early_buy": 2,
+            "segments": 9,
+            "return": 1.4231906633924245,
+            "win": 0.24050632911392406,
+            "payoff": 4.718896569254385,
+            "trades": 395,
+            "closed": 395,
+            "days": 5.739240506329114,
+            "max_gross": 2.0211807025689508,
+            "short_share": 0.07848101265822785,
+            "mean_gross": 1.4358456764403702,
+            "max_drawdown": 0.5125496999346133,
+            "behaviour_within": 3,
+            "behaviour_sourced": 3,
+            "margin_calls": 0,
+            "margin_sales": 0,
+            "margin_sold_value": 0,
+            "margin_sold_pnl": 0
+          },
+          "2025": {
+            "peak_held": 10,
+            "early_buy": 7,
+            "segments": 22,
+            "return": 0.6834980861898661,
+            "win": 0.23399014778325122,
+            "payoff": 6.083816724942609,
+            "trades": 410,
+            "closed": 406,
+            "days": 5.182266009852217,
+            "max_gross": 2.0002313401439227,
+            "short_share": 0.13170731707317074,
+            "mean_gross": 1.321475010362455,
+            "max_drawdown": 0.5574494437106393,
+            "behaviour_within": 2,
+            "behaviour_sourced": 3,
+            "margin_calls": 0,
+            "margin_sales": 0,
+            "margin_sold_value": 0,
+            "margin_sold_pnl": 0
+          },
+          "2026": {
+            "peak_held": 2,
+            "early_buy": 6,
+            "segments": 17,
+            "return": -0.2463656358440257,
+            "win": 0.18658892128279883,
+            "payoff": 3.2083363199429216,
+            "trades": 348,
+            "closed": 343,
+            "days": 4.440233236151603,
+            "max_gross": 2.0005413345464484,
+            "short_share": 0.11206896551724138,
+            "mean_gross": 1.1173188978108366,
+            "max_drawdown": 0.5048028615626245,
+            "behaviour_within": null,
+            "behaviour_sourced": null,
+            "margin_calls": 0,
+            "margin_sales": 0,
+            "margin_sold_value": 0,
+            "margin_sold_pnl": 0
+          }
+        },
+        "L2.8": {
+          "2024": {
+            "peak_held": 4,
+            "early_buy": 2,
+            "segments": 9,
+            "return": 2.8256061192914372,
+            "win": 0.2345360824742268,
+            "payoff": 5.279073725002454,
+            "trades": 388,
+            "closed": 388,
+            "days": 5.966494845360825,
+            "max_gross": 2.8001537582712004,
+            "short_share": 0.08247422680412371,
+            "mean_gross": 1.6271498792492036,
+            "max_drawdown": 0.5216168232544215,
+            "behaviour_within": 3,
+            "behaviour_sourced": 3,
+            "margin_calls": 0,
+            "margin_sales": 0,
+            "margin_sold_value": 0,
+            "margin_sold_pnl": 0
+          },
+          "2025": {
+            "peak_held": 12,
+            "early_buy": 7,
+            "segments": 22,
+            "return": 0.6516232702827311,
+            "win": 0.2360097323600973,
+            "payoff": 5.971418800108632,
+            "trades": 415,
+            "closed": 411,
+            "days": 5.114355231143552,
+            "max_gross": 2.542865918283889,
+            "short_share": 0.13012048192771083,
+            "mean_gross": 1.3977048128775087,
+            "max_drawdown": 0.5651284839098264,
+            "behaviour_within": 2,
+            "behaviour_sourced": 3,
+            "margin_calls": 0,
+            "margin_sales": 0,
+            "margin_sold_value": 0,
+            "margin_sold_pnl": 0
+          },
+          "2026": {
+            "peak_held": 2,
+            "early_buy": 6,
+            "segments": 17,
+            "return": -0.0625528117409242,
+            "win": 0.18529411764705883,
+            "payoff": 3.307093643634483,
+            "trades": 345,
+            "closed": 340,
+            "days": 4.541176470588235,
+            "max_gross": 2.780050269131026,
+            "short_share": 0.11014492753623188,
+            "mean_gross": 1.2535873756006521,
+            "max_drawdown": 0.45862361904803317,
+            "behaviour_within": null,
+            "behaviour_sourced": null,
+            "margin_calls": 0,
+            "margin_sales": 0,
+            "margin_sold_value": 0,
+            "margin_sold_pnl": 0
+          }
+        }
+      },
+      "selection_annual": {
+        "2024": {
+          "peak_held": 4,
+          "peak_unknown": 0,
+          "peak_pending": 0,
+          "segment_ids": [
+            "US.AMC:2024-05-13:2024-05-14",
+            "US.COIN:2024-02-07:2024-03-25",
+            "US.COIN:2024-11-06:2024-12-06",
+            "US.GME:2024-05-13:2024-05-14",
+            "US.LMND:2024-11-19:2024-11-25",
+            "US.QUBT:2024-12-16:2024-12-18",
+            "US.SMCI:2024-01-05:2024-03-08",
+            "US.SOFI:2024-11-05:2025-01-24",
+            "US.SOUN:2024-11-21:2024-12-26"
+          ],
+          "segments": 9,
+          "return": 2.8256061192914372,
+          "win": 0.2345360824742268,
+          "payoff": 5.279073725002454,
+          "trades": 388,
+          "closed": 388,
+          "short_share": 0.08247422680412371
+        },
+        "2025": {
+          "peak_held": 10,
+          "peak_unknown": 0,
+          "peak_pending": 3,
+          "segment_ids": [
+            "US.ACHR:2025-10-01:2025-10-15",
+            "US.AMD:2025-10-01:2025-10-29",
+            "US.AMPX:2025-09-11:2025-10-15",
+            "US.ASTS:2025-10-01:2025-10-16",
+            "US.BBAI:2025-02-04:2025-02-13",
+            "US.CRCL:2025-07-01:2025-07-18",
+            "US.FUTU:2025-07-07:2025-09-05",
+            "US.HOOD:2025-05-07:2025-07-18",
+            "US.IONQ:2025-05-08:2025-05-28",
+            "US.IONQ:2025-09-09:2025-10-13",
+            "US.OKLO:2025-05-01:2025-07-29",
+            "US.PL:2025-09-08:2025-10-08",
+            "US.QBTS:2025-09-08:2025-10-15",
+            "US.RGTI:2025-09-09:2025-10-14",
+            "US.RIVN:2025-11-25:2025-12-22",
+            "US.SMR:2025-01-02:2025-01-23",
+            "US.TEM:2025-01-02:2025-02-14",
+            "US.TSLA:2025-09-10:2025-11-03",
+            "US.UPST:2025-05-01:2025-07-29"
+          ],
+          "segments": 19,
+          "return": 0.6516232702827311,
+          "win": 0.2360097323600973,
+          "payoff": 5.971418800108632,
+          "trades": 415,
+          "closed": 411,
+          "short_share": 0.13012048192771083
+        }
+      }
     }
   ],
-  "current_version": "v3",
+  "current_version": "v4",
   "history": [
     {
       "id": "R1",
@@ -7007,10 +7824,37 @@
       "mechanism": "per_trade_risk_with_confirmed_hard_stop",
       "verdict": "accepted",
       "selected": "T1"
+    },
+    {
+      "id": "R003",
+      "line": "trading",
+      "status": "accepted",
+      "progress": true,
+      "cell": "trading:common",
+      "holdout_return": -0.0625528117409242,
+      "review_failures": 0,
+      "success": false,
+      "mechanism": "v0_z15_short, first_fifty_ema_short",
+      "verdict": "accepted",
+      "selected": "S1"
     }
   ],
   "approvals": {},
-  "run_history": [],
+  "run_history": [
+    {
+      "id": "R003",
+      "line": "trading",
+      "status": "accepted",
+      "progress": true,
+      "cell": "trading:common",
+      "holdout_return": -0.0625528117409242,
+      "review_failures": 0,
+      "success": false,
+      "mechanism": "v0_z15_short, first_fifty_ema_short",
+      "verdict": "accepted",
+      "selected": "S1"
+    }
+  ],
   "source_hashes": {
     "state.json": "05b90ee1daa5d549b9438129bd5d6d82e304da506cb7a9503acbe376e5de6569",
     "config.json": "2778a59595c7aaaac8835efb03fb32249d90a58e7931fcd13c62fd023702fb3a",
@@ -7330,6 +8174,133 @@
         },
         "ok": true
       }
+    },
+    "v4": {
+      "version": "v4",
+      "status": "passed",
+      "checks": {
+        "data": {
+          "ok": true,
+          "why": [],
+          "span": [
+            "2024-01-02",
+            "2025-12-31"
+          ],
+          "guard_blocked": {
+            "IE9_order": true,
+            "inside": true
+          },
+          "panel_and_whitelist": {
+            "ok": true,
+            "raw": {
+              "ok": true,
+              "rows": 2326806,
+              "panel_rows": 2326806,
+              "mismatches": {
+                "raw_close": 0,
+                "turnover": 0
+              },
+              "examples": []
+            },
+            "adjusted": {
+              "ok": true,
+              "rows": 2326806,
+              "panel_rows": 2326806,
+              "mismatches": {
+                "open": 0,
+                "high": 0,
+                "low": 0,
+                "close": 0,
+                "volume": 0,
+                "turnover": 0
+              },
+              "examples": []
+            },
+            "benchmark": {
+              "ok": true,
+              "mismatches": [],
+              "count": 0
+            },
+            "whitelist": {
+              "ok": true,
+              "errors": [],
+              "datasets": [
+                {
+                  "name": "trader-data-v1",
+                  "ok": true
+                },
+                {
+                  "name": "trader-options-v1",
+                  "ok": true
+                },
+                {
+                  "name": "martin-luk-benchmarks-v1",
+                  "ok": true
+                }
+              ],
+              "approved_by_user": "2026-11-09",
+              "can_start_round": true
+            },
+            "adjustment_limit": "per-symbol scale anchored to the selection panel; later actions are not verified",
+            "canonical_digest": "920f88c4c039149473552f095c24052261d7e74d2d12e363490746d3ea745158",
+            "pinned_digest": "920f88c4c039149473552f095c24052261d7e74d2d12e363490746d3ea745158",
+            "peak_rss_kib": 215748
+          }
+        },
+        "fills": {
+          "ok": true,
+          "executions": 2438,
+          "bad": [],
+          "n_bad": 0
+        },
+        "win_rate": {
+          "ok": true,
+          "status": "checked",
+          "win": 0.23529411764705882,
+          "trades": 799,
+          "max_win": 0.35,
+          "note": ""
+        },
+        "trades": 803,
+        "equity_end": 6.318460089557751,
+        "lookahead": {
+          "ok": true,
+          "upstream": {
+            "ok": true,
+            "cuts": [
+              {
+                "cut": "2024-09-30",
+                "ok": true,
+                "differing_days": []
+              },
+              {
+                "cut": "2025-09-30",
+                "ok": true,
+                "differing_days": []
+              }
+            ],
+            "historical_pick_mismatches": [],
+            "scope": "IE47 selection: scopes, raw inputs, filtered pool, factors, scores, regime and picks",
+            "adjustment_limit": "panel is truncated after forward adjustment"
+          },
+          "downstream": {
+            "ok": true,
+            "cuts": [
+              {
+                "cut": "2024-09-30",
+                "ok": true,
+                "diff": []
+              },
+              {
+                "cut": "2025-09-30",
+                "ok": true,
+                "diff": []
+              }
+            ]
+          }
+        },
+        "ok": true
+      }
     }
   },
   "decisions": {
@@ -7360,7 +8331,7 @@
     "reasons": [
       {
         "rule": "holdout_loss",
-        "value": -0.1295073389311191,
+        "value": -0.0625528117409242,
         "threshold": 0.0
       }
     ],
