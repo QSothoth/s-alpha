@@ -621,9 +621,36 @@
           "ok": true
         }
       }
+    },
+    "R003": {
+      "id": "R003",
+      "line": "trading",
+      "scope": "common",
+      "kind": "strategy",
+      "review_limit": 2,
+      "fingerprint": "6a37ad60f130f8226b4f73b9e4c4dfe32398d12ccd754eaa9cd85c2b055f3432",
+      "step": "PREREGISTERED",
+      "reviews": 0,
+      "holdout_used": false,
+      "plan_path": "rounds/R003/plan.json",
+      "plan_sha256": "fac88d224430cba349350a9724495c28cdf84323d7071ef5c2748bef0ab5eeef",
+      "why_sha256": "34930d6f55d3caee2fad8f0c426f06a77e71775761bd8191d794fa4e2324ef7f",
+      "reason": null,
+      "code_sha256": {
+        "studies/martin_luk/rflow_shorts.py": "ed82cf9b6440fd11b7ebc8ac749cb9bc7ab102d8cad1b0d536c51d0d13b21a30",
+        "studies/martin_luk/rflow_evaluator.py": "925dc411cba12a1c50d4c52e1385c40e1e75917f52aa86b535cd3ec4e2228619",
+        "studies/martin_luk/wf05_engine.py": "eb596c55dc30900a06ab5c46562c67e53310b0244981094ff4732efe72469237",
+        "studies/martin_luk/rflow_adapter.py": "8f8ed1a19fe7b6cd964036396cac35a051afd0f35b48f95390127843e8af16a5",
+        "studies/martin_luk/rflow_g1.py": "fbe7c2c10bbe634d4d6bbd55c94ccf9026d12781cd9dd0c5c98226255fe29bcb",
+        "studies/trader_replication/rflow/g1_martin.py": "ff288e52b4082512b7902781aa52ab6dcfd6ebc11578f68ba4e5d167f0b84334",
+        "studies/trader_replication/rflow/runner.py": "8e70a2ee25792ca7b7819c5339a7856d39959f5def0e9f41f9cf7ebe158cd325",
+        "studies/martin_luk/tests/test_rflow_shorts_timing.py": "d8cbf4caaef9bce2d2691ed16c54dd7506a99f38da1623317d4525139ca8f3c5"
+      },
+      "worker_path": "studies/martin_luk/rflow_evaluator.py",
+      "worker_sha256": "925dc411cba12a1c50d4c52e1385c40e1e75917f52aa86b535cd3ec4e2228619"
     }
   },
-  "active_round": null,
+  "active_round": "R003",
   "components": {
     "regime": {
       "version": "B4_PCT2",
