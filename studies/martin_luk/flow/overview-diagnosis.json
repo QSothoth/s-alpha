@@ -1,0 +1,73 @@
+{
+  "version": "v5",
+  "components": {
+    "regime": "B4_PCT2",
+    "selection": "IE47",
+    "trading": "R020_M2",
+    "conversion": "WF05_J3",
+    "merge": "R020_M2"
+  },
+  "cutoff": "2025-12-31",
+  "source": {
+    "path": "rounds/R020_DIAGNOSE/results.json",
+    "sha256": "5ee6ede720c604dd52a488601413613d2f5213c16eae969ba72c166bcadd81a4"
+  },
+  "layers": {
+    "sorting": {
+      "description": "同成交时点先知排序",
+      "score": 77.14464483560047,
+      "coverage": {
+        "2024": {
+          "held": 6,
+          "segments": 9
+        },
+        "2025": {
+          "held": 11,
+          "segments": 19
+        }
+      }
+    },
+    "capacity": {
+      "description": "先知排序并放宽名额",
+      "score": 77.16627146541035,
+      "coverage": {
+        "2024": {
+          "held": 6,
+          "segments": 9
+        },
+        "2025": {
+          "held": 11,
+          "segments": 19
+        }
+      }
+    },
+    "timing": {
+      "description": "指定逆风月停新多",
+      "score": 75.26266594906664,
+      "coverage": {
+        "2024": {
+          "held": 4,
+          "segments": 9
+        },
+        "2025": {
+          "held": 6,
+          "segments": 19
+        }
+      }
+    },
+    "selection": {
+      "description": "仅事后段内股票",
+      "score": 54.997578322032375,
+      "coverage": {
+        "2024": {
+          "held": 6,
+          "segments": 9
+        },
+        "2025": {
+          "held": 11,
+          "segments": 19
+        }
+      }
+    }
+  }
+}

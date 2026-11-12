@@ -252,7 +252,7 @@ def start_pool(directory, evidence):
 
 def funnel(evidence, current, years, holdout_year, version_row, issues, start_pools=None):
     start_pools = start_pools or {}
-    lines = ['选择年口径为截至 2025-12-31 已完成段。起涨日可用池取前一交易日收盘后的过滤池；段内曾在池、信号与买入可以发生在之后，并非同日漏斗。三段待定不计分母。',
+    lines = ['选择年口径为截至 2025-12-31 已完成段。起涨日可用池取前一交易日收盘后的过滤池；段内曾在池、信号与买入可以发生在之后，并非同日漏斗。三段待定不计分母；选择期快照仅保存数量，未保存其逐段身份。',
              '| 年份 | 已知已完成段 | 起涨日可用池 | 段内曾在池 | 段内有固定信号 | 实际买入 | 峰前持有 |', '|---|---:|---:|---:|---:|---:|---:|']
     data = evidence.get('segments') if current else None
     for year in years:
@@ -579,6 +579,9 @@ def overview(directory, current, cfg):
         summary = read(summary_path)
         valid_summary = summary_matches(summary, version, components, selection_years, cache_ok,
                                         sha(cache_path) if cache_ok else None)
+        source_account = directory/'rounds/R020/work/selection-account-M2.json'
+        if source_account.is_file() and sha(source_account) != summary.get('account_sha256'):
+            valid_summary = False
         if valid_summary:
             account, daily = summary['account'], summary['daily']
             evidence = {**evidence, 'segments': summary['segments']}
