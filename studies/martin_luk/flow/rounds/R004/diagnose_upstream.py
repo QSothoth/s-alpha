@@ -1,6 +1,7 @@
 """Rebuild the whole selection-period IE47 funnel without reading evaluation labels."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 
@@ -12,7 +13,10 @@ from studies.trader_replication.rflow import profile, rounds, worker
 
 ROOT = Path.cwd()
 FLOW = ROOT/'studies/martin_luk/flow'
-BASE = FLOW/'rounds/R004_DIAGNOSE'
+RUN = os.environ.get('R004_DIAGNOSTIC_RUN', 'R004_DIAGNOSE')
+if not RUN.replace('_', '').isalnum():
+    raise ValueError('invalid diagnostic run name')
+BASE = FLOW/'rounds'/RUN
 WORK = BASE/'work'
 INPUTS = BASE/'inputs'
 SUPPORT = FLOW/'selection_support'

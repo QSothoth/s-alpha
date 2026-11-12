@@ -1,6 +1,7 @@
 """Selection-only capacity and completed-segment diagnosis for R004."""
 from collections import Counter
 import json
+import os
 from pathlib import Path
 import shutil
 import statistics
@@ -15,7 +16,10 @@ from studies.trader_replication.rflow import events, machine, profile, rounds, r
 ROOT = Path.cwd()
 FLOW = ROOT/'studies/martin_luk/flow'
 OLD = FLOW/'rounds/R003'
-BASE = FLOW/'rounds/R004_DIAGNOSE'
+RUN = os.environ.get('R004_DIAGNOSTIC_RUN', 'R004_DIAGNOSE')
+if not RUN.replace('_', '').isalnum():
+    raise ValueError('invalid diagnostic run name')
+BASE = FLOW/'rounds'/RUN
 
 
 def main():
@@ -27,12 +31,14 @@ def main():
         raise ValueError('R004 diagnosis requires the complete v4 baseline')
     cfg = profile.load(FLOW, selection_only=True)
     inputs, work = BASE/'inputs', BASE/'work'
+    if BASE.exists():
+        raise ValueError('diagnostic scratch exists; choose a new R004_DIAGNOSTIC_RUN')
     inputs.mkdir(parents=True, exist_ok=False)
     work.mkdir()
     rflow_adapter.prepare(state, cfg, inputs, 'selection')
     reference = rounds.reference(FLOW, state, cfg, 'merge')
     plan = {'line': 'conversion', 'candidates': {'UNLIMITED': {'allocate': {'max_open': 0, 'max_new_long': 0}}},
-            '_rflow': {'round': 'R004_DIAGNOSE', 'version': 'diagnostic', 'reference': reference,
+            '_rflow': {'round': BASE.name, 'version': 'diagnostic', 'reference': reference,
                        'components': {k: v['version'] for k, v in state['components'].items()},
                        'work': str(work), 'inputs': str(inputs)}}
     profile.write(work/'plan-expanded.json', plan, compact=True)
@@ -42,6 +48,10 @@ def main():
     current = {'id': BASE.name, 'plan_path': str((work/'plan-expanded.json').relative_to(FLOW)),
                'worker_path': 'studies/martin_luk/rflow_evaluator.py'}
     result = runner.run_worker(FLOW, current, plan, cfg, 'UNLIMITED', 'selection')
+    baseline_plan = dict(plan, candidates={'BASELINE': {'allocate': {}}})
+    profile.write(work/'plan-baseline.json', baseline_plan, compact=True)
+    baseline_current = dict(current, plan_path=str((work/'plan-baseline.json').relative_to(FLOW)))
+    runner.run_worker(FLOW, baseline_current, baseline_plan, cfg, 'BASELINE', 'selection')
     worker.install_guard(cfg, work, 'selection', FLOW,
         rflow_adapter.guarded_sources(cfg, plan, 'selection'),
         [inputs/'selection-inputs.json', inputs/'selection-panel', inputs/'selection-bench'])

@@ -1,0 +1,12 @@
+{
+  "matched": true,
+  "fields": 1893,
+  "numeric_fields": 1509,
+  "max_absolute_difference": 0.0,
+  "differences": [],
+  "original_evidence_sha256": "17515b9547172aab83957ada4629c4bc7c6313ffc9c56144d192d85307df1597",
+  "recalculated_evidence_sha256": "77b0b320cf995fc7477165948504d4bd7a93bdd6a5adfa32df7cb057975e49ef",
+  "original_selection_inputs_sha256": "fa355951f85051cfdcd4e036ad5139c0f810f08e804ec88e5cb7a1dc48470bbd",
+  "recalculated_selection_inputs_sha256": "4b5e717997c736135481d56b8cba645c3b8e80bd335f9b2c8a8f6c9dfb0ef198",
+  "input_sha_difference": "scratch paths and later-added default configuration fields"
+}

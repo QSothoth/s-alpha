@@ -1,5 +1,6 @@
 """Evaluate missed selection-period segments against the independently rebuilt funnel."""
 import json
+import os
 from pathlib import Path
 import statistics
 
@@ -11,7 +12,10 @@ from studies.trader_replication.rflow import profile, rounds, worker
 
 ROOT = Path.cwd()
 FLOW = ROOT/'studies/martin_luk/flow'
-BASE = FLOW/'rounds/R004_DIAGNOSE'
+RUN = os.environ.get('R004_DIAGNOSTIC_RUN', 'R004_DIAGNOSE')
+if not RUN.replace('_', '').isalnum():
+    raise ValueError('invalid diagnostic run name')
+BASE = FLOW/'rounds'/RUN
 INPUTS, WORK = BASE/'inputs', BASE/'work'
 
 
