@@ -27,6 +27,11 @@ class PlanTests(unittest.TestCase):
         return rounds.profile.load(source)
 
     def setUp(self):
+        # These tests exercise the existing round machinery; overview gates have their own tests.
+        for name in ('require_current', 'validate_plan', 'validate_sources', 'refresh'):
+            mock = patch.object(rounds.overview, name, return_value=set() if name == 'require_current' else None)
+            mock.start()
+            self.addCleanup(mock.stop)
         self.state = {'current_version': 'v2', 'components': {'regime': {'version': 'B4', 'status': 'frozen'},
                       'trading': {'version': 'T'}, 'selection': {'version': 'S'}}, 'history': []}
         self.cfg = {'capital': {'acceptance_profile': 'L2.8', 'profiles': {'L2.8': {
@@ -117,9 +122,11 @@ class PlanTests(unittest.TestCase):
         cfg = rounds.profile.load(folder)
         before = rounds.fingerprint(folder, cfg)
         original = rounds.digest
-        scanner = rounds.ROOT/'studies/trader_replication/rflow/planlint.py'
-        with patch.object(rounds, 'digest', side_effect=lambda path: '0'*64 if Path(path) == scanner else original(path)):
-            self.assertNotEqual(before, rounds.fingerprint(folder, cfg))
+        for scanner in (rounds.ROOT/'studies/trader_replication/rflow/planlint.py',
+                        rounds.ROOT/'studies/trader_replication/rflow/overview.py',
+                        rounds.ROOT/'studies/martin_luk/rflow_overview.py'):
+            with patch.object(rounds, 'digest', side_effect=lambda path: '0'*64 if Path(path) == scanner else original(path)):
+                self.assertNotEqual(before, rounds.fingerprint(folder, cfg))
 
     def test_registered_plan_change_is_rejected_before_running(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -276,7 +283,7 @@ class PlanTests(unittest.TestCase):
                 checkpoint={'manual': False, 'reasons': [{'rule': 'same_cell_no_progress'}]},
                 run_history=[first])}])
             with patch.object(rounds.profile, 'load', return_value=cfg):
-                rounds.resume(folder)
+                rounds.resume(folder, '\n'.join(f'{key}：已核对。' for key in rounds.overview.NAMES))
                 restored = rounds.state(folder)
                 self.assertEqual(restored['lifecycle'], 'ITERATING')
                 self.assertEqual(restored['run_history'], [first])
@@ -295,7 +302,7 @@ class PlanTests(unittest.TestCase):
                 checkpoint={'manual': False, 'reasons': [{'rule': 'same_cell_no_progress'}]},
                 run_history=history)}])
             with patch.object(rounds.profile, 'load', return_value=cfg):
-                rounds.resume(folder)
+                rounds.resume(folder, '\n'.join(f'{key}：已核对。' for key in rounds.overview.NAMES))
             restored = rounds.state(folder)
             self.assertEqual(restored['lifecycle'], 'ITERATING')
             self.assertEqual(restored['run_history'], [])
@@ -357,6 +364,7 @@ class PlanTests(unittest.TestCase):
                  patch.object(rounds.profile, 'write'), patch.object(rounds.versions, 'render'), \
                  patch.object(rounds, 'checkpoint'):
                 self.assertEqual(rounds.record(folder), 'accepted')
+                rounds.overview.refresh.assert_called_once_with(folder)
             state = rounds.state(folder)
             self.assertEqual(state['current_version'], 'v4')
             self.assertEqual(cache.call_count, 2)

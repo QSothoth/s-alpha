@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import re
 
-from . import context, events, machine, planlint, profile, scoring, versions
+from . import context, events, machine, overview, planlint, profile, scoring, versions
 from .adopt import ROOT
 
 
@@ -43,7 +43,7 @@ def fingerprint(directory, cfg, root=ROOT):
              root/'skills/trader-replication/references/RULES_CORE_CN.md',
              root/cfg['legs']['path'], Path(adapter.__file__), *adapter.fingerprint_paths(cfg),
              *(root/'studies/trader_replication'/name for name in ('pipeline.py', 'funnel.py', 'mainleg.py', 'gate.py')),
-             *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'choice.py', 'g1_martin.py', 'versions.py', 'planlint.py'))]
+             *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'choice.py', 'g1_martin.py', 'versions.py', 'planlint.py', 'overview.py'))]
     paths.extend([context.CHECKLIST, root/'studies/trader_replication/rflow/context.py'])
     stage_report = manifest.get('stage', {}).get('report')
     if stage_report:
@@ -122,6 +122,7 @@ def open_round(directory, line, scope='common', kind='strategy'):
     directory = Path(directory)
     cfg = profile.load(directory)
     current = state(directory)
+    overview.require_current(directory, current)
     context.validate_profile(directory, cfg, current)
     if line not in (*planlint.SECTIONS, 'joint') or kind not in ('strategy', 'patch', 'bootstrap'):
         raise ValueError('invalid line or round kind')
@@ -155,6 +156,7 @@ def plan(directory, source, why_source):
     if any(candidate.get(k) != current[k] for k in ('line', 'scope', 'kind')):
         raise ValueError('plan line, scope, and kind must match the open round')
     result = planlint.validate(candidate, why, state_now, cfg)
+    overview.validate_plan(candidate, overview.require_current(directory, state_now), cfg.get('holdout', {}).get('year'))
     if not candidate.get('worker'):
         profile.adapter(directory).validate_plan(candidate, cfg)
     target = directory/'rounds'/current['id']
@@ -197,6 +199,8 @@ def review(directory, passed, reason=None):
     if passed:
         why = (directory/current['plan_path']).parent/'WHY_CN.md'
         planlint.validate(plan, why.read_text(encoding='utf-8'), state_now, cfg)
+        overview.validate_plan(plan, overview.require_current(directory, state_now), cfg.get('holdout', {}).get('year'))
+        overview.validate_sources(plan, directory.parent/'notes/RULES_CN.md')
     if not passed and not reason:
         raise ValueError('a rejected review requires a reason')
     event = {'type': 'review_passed' if passed else 'review_rejected',
@@ -433,6 +437,7 @@ def record(directory):
                                            if isinstance(row, dict) and 'checks' in row}, compact=True)
     versions.render(updated, directory/'VERSIONS_CN.md')
     checkpoint(directory)
+    overview.refresh(directory)
     return verdict
 
 
@@ -517,7 +522,7 @@ def repair_cache(directory, rid):
         'components': repaired}}])
 
 
-def checkpoint(directory, *, manual=False):
+def checkpoint(directory, *, manual=False, write_report=True):
     from studies.trader_replication import pipeline
 
     directory = Path(directory)
@@ -536,22 +541,38 @@ def checkpoint(directory, *, manual=False):
     report = ['# 检查点', '', f"当前版本：{current['current_version']}。", '',
               f"停止条件：{json.dumps(outcome['reasons'], ensure_ascii=False)}。",
               '待用户决定：' + ('、'.join(row['item'] + ('（阻断）' if row['blocking'] else '（不阻断）')
-                                      for row in pending) if pending else '无') + '。', '', '## 结论', '']
-    (directory/'CHECKPOINT_CN.md').write_text('\n'.join(report), encoding='utf-8')
+                                      for row in pending) if pending else '无') + '。', '',
+              '## 对照全景页的方向审查', '',
+              *(f'{key}：待填写' for key in overview.NAMES), '']
+    if write_report:
+        target = directory/'CHECKPOINT_CN.md'
+        if current['lifecycle'] == 'CHECKPOINT' and target.exists():
+            previous = target.read_text(encoding='utf-8')
+            if not all(re.search(rf'^{key}[：:]', previous, re.M) for key in overview.NAMES):
+                with target.open('a', encoding='utf-8') as stream:
+                    stream.write('\n## 对照全景页的方向审查\n\n' +
+                                 '\n'.join(f'{key}：待填写' for key in overview.NAMES) + '\n')
+        else:
+            target.write_text('\n'.join(report), encoding='utf-8')
     if (outcome['stop'] or manual) and current['lifecycle'] not in ('CHECKPOINT', 'SUCCESS'):
         events.append(directory, [{'type': 'checkpoint', 'data': {'reasons': outcome['reasons'], 'manual': manual}}])
     return outcome
 
 
 def resume(directory, reason=None):
+    directory = Path(directory)
     current = state(directory)
     if current['lifecycle'] != 'CHECKPOINT':
         raise ValueError('resume requires a checkpoint')
-    recovered = current.get('checkpoint', {}).get('manual') is False and not checkpoint(directory)['stop']
+    report = directory/'CHECKPOINT_CN.md'
+    answers = reason if reason is not None else (report.read_text(encoding='utf-8') if report.exists() else '')
+    overview.validate_checkpoint(answers)
+    recovered = current.get('checkpoint', {}).get('manual') is False and not checkpoint(directory, write_report=False)['stop']
     data = {'preserve_run_history': True, 'reason': 'automatic checkpoint no longer meets stopping conditions'} if recovered else {}
-    if reason is not None:
-        if not isinstance(reason, str) or not reason.strip() or len(reason.encode('utf-8')) > 4096:
-            raise ValueError('resume rationale must contain 1 to 4096 bytes')
-        data['reason'] = reason
-        data['reason_sha256'] = hashlib.sha256(reason.encode('utf-8')).hexdigest()
-    return events.append(directory, [{'type': 'resumed', 'data': data}])
+    if not isinstance(answers, str) or not answers.strip() or len(answers.encode('utf-8')) > 4096:
+        raise ValueError('resume rationale must contain 1 to 4096 bytes')
+    data['reason'] = answers
+    data['reason_sha256'] = hashlib.sha256(answers.encode('utf-8')).hexdigest()
+    result = events.append(directory, [{'type': 'resumed', 'data': data}])
+    overview.refresh(directory)
+    return result

@@ -1,6 +1,31 @@
 # Martin 轮次流程
 
-入口是 `/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow`，下文简称 `flow`。先用 `flow status martin_luk`、`flow next martin_luk` 和 `flow brief martin_luk` 查看版本匹配度、下一步及历史。
+入口是 `/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow`，下文简称 `flow`。接手或汇报前先运行 `flow overview martin_luk`，再用 `flow status martin_luk`、`flow next martin_luk` 和 `flow brief martin_luk` 查看摘要、下一步及历史。
+
+## 全景页与计划
+
+`flow overview martin_luk` 根据已有凭据生成 `studies/martin_luk/flow/OVERVIEW_CN.md`，不重跑回测。A–G 分别是覆盖漏斗、收益差距、逐笔画像、规则出处、分层诊断、历史尝试和问题清单。当前完整数据适配只有 Martin，其他交易员没有适配时逐块显示“未量”。`flow status martin_luk` 末尾显示摘要和页面路径。`flow next martin_luk` 提示页面或诊断是否需要刷新。
+
+`record`、`decision`、`approve` 和 `resume` 后刷新页面。`open` 检查页面身份与分层诊断来源摘要。版本、冻结组件、记账历史或决定变化后，页面过期。诊断只覆盖旧版本时，刷新仍显示“已过期”，`open` 拒绝开轮。`plan` 和 `review --pass` 也要求页面与诊断有效。页面中的留出结果只用于报告，机器拒绝带留出标识或留出年份的计划引用；审查者还须排除其他形式的留出信息使用。
+
+任务书给每个候选增加以下字段。`metric` 以 `A:`、`B:` 或 `C:` 开头，`expected` 写含数字的目标或变化。`issue` 必须是页面 G 中现有的选择期问题编号。
+
+```json
+"overview_targets": {
+  "X1": {"issue": "A-signal-2025", "metric": "A:2025 峰前持有段数", "expected": "10/19 提高到 12/19"}
+},
+"rule_sources": {
+  "X1": {"trade.pdh_entry": {"quote_line": 11}}
+}
+```
+
+`rule_sources` 按候选和配置叶节点填写。`quote_line` 是该交易员 `notes/RULES_CN.md` 中原话表格的行号。也可以填 `{"common_practice": "具体交易员常用做法"}`。机器检查行号存在、做法有文字，并拒绝部分明确的机械再平衡表述。没有出处的配置不能通过 `review --pass`；`diagnostic_candidates` 中的候选免除此项。机器不判断原话与组件的语义是否一致，也不能证明某种做法确实常见，审查者须回查出处。
+
+G 的影响分只用于排序，不是匹配度，也不预测转正收益。Martin 适配对信号与持有缺口按覆盖权重乘百分点计算，对收益缺口按账户倍数差计算；亏损日、画像差距和无出处项使用有限的诊断优先级。留出项单独列出，不能作为候选依据。
+
+新版本的分层诊断由研究者另行完成，不通过 `overview` 运行。把诊断结果与来源凭据放在该交易员 `flow/` 下，并写 `overview-diagnosis.json`。字段包括 `version`、`components`（当前各组件名称及版本）、`cutoff`（最后选择年的 12 月 31 日）、`source`（`path` 和 `sha256`）及 `layers`。`layers` 包含 `sorting`、`capacity`、`timing`、`selection` 四项，每项填写 `description`、0–100 的 `score`，以及每个选择年的 `coverage`（`held` 和 `segments` 整数）。`path` 相对 `flow/`，摘要是该来源文件的 SHA256。运行 `overview` 后，机器检查格式、来源摘要、选择年和版本组件；研究者仍须核对诊断内容、上限假设及是否严格只用选择期。Martin 的历史 v4 无此文件时沿用 R013 凭据。来源缺失或诊断不完整时 E 标“未量”，不能开策略轮。
+
+Martin 的页面复用 R013、R014 D0、R004、账户和 R015 情境报告。R013 与 R014 D0 使用的历史计分口径不同，不能直接比高低。选择年的 2025 年末有三段待定，另列不纳入 19 段分母。起涨日可用池取前一交易日收盘后的过滤池；段内曾在池可以发生在起涨日之后。逐日损益按保存的成交和日收盘重建，输入文件逐项校验摘要，结果按内容摘要缓存在 `flow/cache/overview/`。最大单票只比较昨收与今收，不能代表盘中峰值。单票当日贡献以成交净现金流和收盘估值计算，分母是前收权益。分年阶段结果与 R015 两年合计核对。中间文件被清理后，相关项目写“未量”。历史尝试表完整计数结构化且已记账的候选，更早历史只能统计账本条目，候选数未量。
 
 `flow profile` 在画像缺失、摘要不符或版本与组件变化时调用交易员登记的生成器；当前生成器只接入 Martin。画像含原话、选择期分布、映射依据和 [F0–F8 情境因素](../../../skills/trader-replication/references/CONTEXT_FACTORS_CN.md)；没有找到原话时，`quotes` 用 `status: 证据不足` 和非空 `basis` 写明。`open` 核对当前版本、组件、画像和报告摘要。Martin 的刷新使用该版本已记账候选的选择期成交，核对笔数及收益后保存新摘要，不覆盖历史画像；若对应成交缺失或当前组件与该版本不符，刷新报错，需先重建匹配的选择期成交。`plan` 与 `review --pass` 检查 `context_factors`：每项包含 `decision`（`本轮使用`、`不使用` 或 `证据不足`）和非空 `basis`。清单新增一行后检查自动覆盖新项；机器检查不能替代对依据的审查。
 
@@ -18,7 +43,7 @@
 
 匹配度标准改变时，`standard_change` 事件记录授权、前后标准和当前版本的前后分数。该事件只允许在没有进行中轮次时追加。`status` 显示当前代码使用的标准，并按该标准重算版本分数；历史结果和判定保持原样。`scoring.match_score` 的 `standard='v1'` 可用于复算旧口径，默认使用当前 v3；`standard='v2'` 可复算上一口径。
 
-检查点只被阻断事项挡住。用户可以通过 `flow decision '<事项>' --value '<决定>' --by user` 记录决定；用户明确授权负责人的标准事项可以用 `--by owner --authority '<授权依据>'` 记录。调用者声明的 `--by` 不提供身份认证。2026-11-11 的四项决定已经记入事件，前向记录暂不开。
+检查点只被阻断事项挡住。恢复前在 `CHECKPOINT_CN.md` 的 `A：` 至 `G：` 各填一条对照全景页的方向审查，运行 `flow resume martin_luk`；也可用 `--resume-why <文件>` 传入同格式文本。机器检查七行是否填写，不判断论证内容。用户可以通过 `flow decision '<事项>' --value '<决定>' --by user` 记录决定；用户明确授权负责人的标准事项可以用 `--by owner --authority '<授权依据>'` 记录。调用者声明的 `--by` 不提供身份认证。2026-11-11 的四项决定已经记入事件，前向记录暂不开。
 
 未指定 `worker` 时，使用档案登记的配置评测器。Martin 支持交易、衔接和联动轮的 `trade`、`allocate` 配置，Q1/Q2/Q3、C2/M3/P30 开关，以及 `trade.short_mode` 的 `Z15` 和 `F50`。`trade.watch_retry` 可选择 21 EMA 持续观察的 `trend` 或最多 30 只的 `trend30`，`off` 可关闭；`trade.short_daily_limit` 可设置 Z15 的每日空头订单上限。`trade.market_decline_risk` 可在画像的 QQQ 下跌状态下停止新多或将风险再减半；`trade.entry_priority` 可在名额可能不足时按前一晚个股 EMA21 延伸度排序。这些配置随接受的组件缓存保存，并用于后续基准和独立 G1。修改原生评测器时，在任务书设置 `needs_code=true` 并登记 `code_paths` 和 `timing_tests`。流程在预登记前运行测试，再固定代码摘要。任务书、理由、评测器、评分实现、评分凭据及登记代码的摘要在轮次中受检查。
 

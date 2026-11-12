@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import subprocess
 
-from . import adopt, brief, context, events, machine, profile, rounds, scoring, versions
+from . import adopt, brief, context, events, machine, overview, profile, rounds, scoring, versions
 
 
 def status(trader):
@@ -65,12 +65,13 @@ def status(trader):
         print('下一步：运行 next 查看当前步骤。')
     else:
         print('下一步：查看 G1 凭据；在当前版本通过 G1 前不开策略轮。')
+    print(overview.summary(directory, state))
     return state
 
 
 def main():
     parser = argparse.ArgumentParser(description='交易员复刻流程')
-    parser.add_argument('command', choices=('status', 'next', 'adopt', 'brief', 'ledger', 'profile',
+    parser.add_argument('command', choices=('status', 'next', 'overview', 'adopt', 'brief', 'ledger', 'profile',
                                            'open', 'plan', 'review', 'prereg', 'run', 'verify',
                                            'record', 'repair-cache', 'checkpoint', 'abort', 'resume', 'approve', 'decision',
                                            'clean', 'auto'))
@@ -109,6 +110,7 @@ def main():
                 raise ValueError('fidelity acceptance has been retired')
             events.append(directory, [{'type': 'approved' if args.command == 'approve' else 'decision_recorded',
                                        'data': payload}])
+            overview.refresh(directory)
             print('决定已记录。')
         elif args.command == 'adopt':
             state = adopt.adopt(args.trader)
@@ -139,7 +141,7 @@ def main():
                 context.validate_profile(directory, profile.load(directory), rounds.state(directory))
             print(brief.profile_view(args.trader, args.line or 'merge'), end='')
         elif args.command == 'next':
-            _, _, state = brief.state_for(args.trader)
+            _, directory, state = brief.state_for(args.trader)
             if state['active_round']:
                 current = state['rounds'][state['active_round']]
                 commands = {'OPENED': 'plan --file <plan.json>', 'PLANNED': 'review --pass 或 review --reject <原因>',
@@ -148,6 +150,11 @@ def main():
                 print(f"{current['id']}：{current['step']}。下一步：{commands[current['step']]}")
             else:
                 print(f"{args.trader}：{state['current_version']}，无进行中轮次。")
+                ready, reason, _ = overview.inspect(directory, state)
+                if not ready:
+                    print(f'先刷新全景页和当前版本分层诊断：{reason}；运行 overview。')
+                else:
+                    print('全景页及当前版本分层诊断已刷新；计划须引用 G 问题和 A/B/C 指标。')
                 if state['lifecycle'] == 'CHECKPOINT':
                     print('当前处于检查点；查看 checkpoint，解决阻断事项后可 resume。')
                 else:
@@ -157,7 +164,10 @@ def main():
         else:
             _, default_directory = adopt.trader_paths(args.trader)
             directory = Path(args.directory).resolve() if args.directory else default_directory
-            if args.command == 'clean':
+            if args.command == 'overview':
+                print('全景页：' + str(overview.refresh(directory)))
+                print(overview.summary(directory))
+            elif args.command == 'clean':
                 from . import clean
                 clean.run(directory, args.apply)
             elif args.command == 'auto':
@@ -202,7 +212,8 @@ def main():
                 rounds.abort(directory, args.reason)
                 print('轮次已中止。')
             elif args.command == 'resume':
-                rounds.resume(directory)
+                reason = Path(args.resume_why).read_text(encoding='utf-8') if args.resume_why else None
+                rounds.resume(directory, reason)
                 print('已恢复。')
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'错误：{exc}\n')

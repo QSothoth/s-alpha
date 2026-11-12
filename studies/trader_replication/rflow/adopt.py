@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 
 from . import events, machine
 
@@ -9,9 +10,11 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def trader_paths(trader):
-    if trader != 'martin_luk':
-        raise ValueError('R1–R3 currently support martin_luk only')
+    if not isinstance(trader, str) or not re.fullmatch(r'[a-z0-9_]+', trader):
+        raise ValueError('invalid trader name')
     home = ROOT / 'studies' / trader
+    if trader != 'martin_luk' and not (home/'flow/profile.json').is_file():
+        raise ValueError('trader has no registered flow profile')
     return home / 'workflow', home / 'flow'
 
 
@@ -34,6 +37,8 @@ def wf06_backlog(directory):
 
 
 def adopt(trader):
+    if trader != 'martin_luk':
+        raise ValueError('historical adoption currently supports martin_luk only')
     old, new = trader_paths(trader)
     if (new / 'events.jsonl').exists():
         raise ValueError('journal already exists; adoption will not overwrite it')

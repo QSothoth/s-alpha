@@ -12,6 +12,11 @@ from studies.martin_luk.workflow import adapter as D, frozen_cache as F
 from studies.trader_replication import funnel, regime
 
 
+def overview(directory, current, cfg):
+    from studies.martin_luk import rflow_overview
+    return rflow_overview.overview(directory, current, cfg)
+
+
 def build_context_profile(directory):
     from studies.martin_luk import stage_refresh
     from studies.trader_replication.rflow import rounds
@@ -72,7 +77,7 @@ def round_report(directory, rid):
 
 
 def fingerprint_paths(cfg):
-    return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py',
+    return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py', 'rflow_overview.py',
                                      'rflow_evaluator.py', 'rflow_daily.py', 'rflow_g1.py', 'rflow_g1_support.py', 'rflow_shorts.py', 'rflow_selection_seed.py',
                                      'stage_profile.py', 'stage_report.py', 'stage_refresh.py', 'round_context.py',
                                      'replicate.py', 'luk.py', 'selection.py', 'e16_research.py', 'wf03_trading.py',

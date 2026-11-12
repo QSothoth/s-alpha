@@ -112,9 +112,11 @@ class StateMachineTests(unittest.TestCase):
                     cli.main()
             self.assertEqual(len(events.read(folder/'events.jsonl')), 1)
             with patch.object(cli.adopt, 'trader_paths', return_value=(folder, folder)), \
+                 patch.object(cli.overview, 'refresh') as refresh, \
                  patch('sys.argv', ['flow', 'decision', 'data scope', '--value', 'no change', '--by', 'user']), \
                  redirect_stdout(StringIO()):
                 cli.main()
+            refresh.assert_called_once_with(folder)
             journal = events.read(folder/'events.jsonl')
             self.assertEqual(journal[-1]['data'], {'item': 'data scope', 'value': 'no change', 'by': 'user'})
             self.assertFalse(machine.pending_decisions(machine.replay(journal)))
@@ -125,10 +127,12 @@ class StateMachineTests(unittest.TestCase):
             events.append(folder, [{'type': 'adopted', 'data': {
                 'lifecycle': 'CHECKPOINT', 'required_decisions': ['fidelity thresholds']}}])
             with patch.object(cli.adopt, 'trader_paths', return_value=(folder, folder)), \
+                 patch.object(cli.overview, 'refresh') as refresh, \
                  patch('sys.argv', ['flow', 'decision', 'fidelity thresholds', '--value', 'retired',
                                     '--by', 'owner', '--authority', 'user authorized owner']), \
                  redirect_stdout(StringIO()):
                 cli.main()
+            refresh.assert_called_once_with(folder)
             journal = events.read(folder/'events.jsonl')
             self.assertEqual(journal[-1]['data']['by'], 'owner')
             self.assertEqual(journal[-1]['data']['authority'], 'user authorized owner')

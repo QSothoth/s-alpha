@@ -74,6 +74,7 @@ class ContextTests(unittest.TestCase):
             folder = Path(tmp)
             with patch.object(rounds.profile, 'load', return_value={}), \
                  patch.object(rounds, 'state', return_value={'rounds': {}}), \
+                 patch.object(rounds.overview, 'require_current'), \
                  patch.object(rounds.events, 'append') as append:
                 with self.assertRaisesRegex(ValueError, 'profile is missing'):
                     rounds.open_round(folder, 'joint')

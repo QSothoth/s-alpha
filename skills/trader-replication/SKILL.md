@@ -5,15 +5,19 @@ description: 按公开交易员的流程复刻，用情境画像评估选股、�
 
 # 复刻公开交易员
 
+接手或向用户汇报前，先读对应交易员 `flow/OVERVIEW_CN.md`，逐项查看覆盖、收益差距、规则出处、上限和未解问题；页面或数据缺失时明确说明未量。
+
 继续 Martin 的研究时，先运行：
 
 ```bash
+/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow overview martin_luk
+/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow status martin_luk
 /opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow next martin_luk
 /opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow brief martin_luk
 /opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow profile martin_luk
 ```
 
-`rflow profile` 在画像缺失、摘要不符或当前版本与组件变化时调用该交易员登记的画像生成器；目前只接入 Martin。开轮前先生成情境画像，按[情境因素清单](references/CONTEXT_FACTORS_CN.md)逐项对照本人、系统与同池同日基准。当前实现提供状态、迁移、摘要、档案、历史查询和轮次命令。运行方式及已知限制见 [rflow 说明](../../studies/trader_replication/rflow/README_CN.md)；`flow init` 和完整起步命令尚未实现。旧 `WORKFLOW_CN.md` 与 WF 轮次保留为历史记录。
+`rflow overview` 不重跑策略，按现存凭据刷新全景页；当前完整适配只有 Martin。`status` 末尾给出摘要。开策略轮时，全景页及当前版本的分层诊断必须有效。`rflow profile` 在画像缺失、摘要不符或当前版本与组件变化时调用该交易员登记的画像生成器；目前只接入 Martin。开轮前先生成情境画像，按[情境因素清单](references/CONTEXT_FACTORS_CN.md)逐项对照本人、系统与同池同日基准。运行方式、计划字段及已知限制见 [rflow 说明](../../studies/trader_replication/rflow/README_CN.md)；`flow init` 和完整起步命令尚未实现。旧 `WORKFLOW_CN.md` 与 WF 轮次保留为历史记录。
 
 遵守根目录和 `studies/AGENTS.md`，以及[核心规则](references/RULES_CORE_CN.md)：
 
