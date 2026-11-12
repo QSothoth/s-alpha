@@ -1828,6 +1828,18 @@
         "verdict": "branch",
         "selected": null
       }
+    },
+    "R016": {
+      "id": "R016",
+      "line": "joint",
+      "scope": "common",
+      "kind": "strategy",
+      "review_limit": 2,
+      "fingerprint": "9fc29c046be70702479edd35d328f7fa54a2acb9540aa2fa158e5ae44950a965",
+      "step": "ABORTED",
+      "reviews": 0,
+      "holdout_used": false,
+      "reason": "engine code must be committed before opening; reopening after implementation"
     }
   },
   "active_round": null,
@@ -8595,6 +8607,14 @@
       "mechanism": "market_stage_brake, feedback_cap, confirmed_pyramid, peer_brake, tailwind_position_cap",
       "verdict": "branch",
       "selected": null
+    },
+    {
+      "id": "R016",
+      "line": "joint",
+      "scope": "common",
+      "verdict": "aborted",
+      "mechanism": "",
+      "reason": "engine code must be committed before opening; reopening after implementation"
     }
   ],
   "approvals": {},

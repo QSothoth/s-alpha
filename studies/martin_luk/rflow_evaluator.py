@@ -79,6 +79,8 @@ def validate_plan(plan, cfg):
             raise ValueError('unsupported market decline risk')
         if 'proof_pyramid' in trade and trade['proof_pyramid'] not in ('A1', 'A2', 'B2'):
             raise ValueError('unsupported proof pyramid')
+        if trade.get('winner_ema_stop', '') not in ('', 'e9', 'e21'):
+            raise ValueError('unsupported winner EMA stop')
         if trade.get('progressive_feedback', '') not in ('', 'A1', 'A2', 'B2'):
             raise ValueError('unsupported progressive feedback')
         if 'entry_priority' in trade and trade['entry_priority'] != 'ema21_adr':
@@ -201,8 +203,36 @@ def proof_signal(A, name):
     return result
 
 
+def market_run60(A):
+    """R74 pool index, computed one day at a time to bound memory use."""
+    from studies.martin_luk import replicate
+    price, turnover, adr = replicate.POOLS[replicate.chosen('r20_pool.json', 'U0')]
+    days = len(A['days'])
+    above = np.zeros(days, dtype=bool)
+    index, average = 1., 1.
+    for d in range(1, days):
+        pool = ((A['raw'][d-1] >= price) & (A['to20'][d-1] >= turnover) &
+                (A['adr'][d-1] >= adr))
+        previous, current = A['close'][d-1], A['close'][d]
+        with np.errstate(invalid='ignore', divide='ignore'):
+            returns = np.where(pool & np.isfinite(previous), current / previous - 1, np.nan)
+        valid = ~np.isnan(returns)
+        change = np.mean(returns[valid]) if valid.any() else 0.
+        index *= 1 + change
+        average = (2 / 51) * index + (49 / 51) * average
+        above[d] = index > average
+    result = np.zeros(days, dtype=bool)
+    count = 0
+    for d in range(1, days):
+        count = count + 1 if above[d-1] else 0
+        result[d] = count >= 60
+    return result
+
+
 def simulate(A, book, rules, metadata, end):
     ema = {key: A[key] for key in ('e9', 'e21', 'e8_scale')}
+    if rules.drawdown_aggressive:
+        ema['idx_run60'] = market_run60(A)
     if rules.block_market_stage or rules.block_peer_stage or rules.tailwind_cap:
         from studies.martin_luk import r14_stage
         ema['market_stage'], ema['peer_stage'] = r14_stage.entry_stages(A, book, peers=rules.block_peer_stage)
@@ -218,6 +248,8 @@ def simulate(A, book, rules, metadata, end):
     token = funnel._EXECUTING.set(True)
     try:
         px = P3.px(A)
+        if rules.climax_exit:
+            px['turnover'] = A['turnover']
         if '_entry_rank' in A:
             px['entry_rank'] = A['_entry_rank']
         curve, days, trades = wf05_engine.simulate(px, ema, rules, book,

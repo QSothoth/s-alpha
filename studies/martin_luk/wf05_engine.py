@@ -37,6 +37,11 @@ class Rules:
     max_gross: float = 2.0          # long + short market value / equity
     trims: tuple = (3, 5)           # R multiples where trim_frac of the original size is taken off
     trim_frac: float = .15
+    winner_ema_stop: str = ''
+    drawdown_aggressive: bool = False
+    climax_exit: bool = False
+    climax_next_open: bool = False
+    position_trim: bool = False
     trail: str = 'e9'               # EMA name for the close trail ('' = none); armed after a close on the right side
     trail_next_open: bool = False   # execute a confirmed close-through trail at the next valid open
     arm_trail_on_entry: bool = False  # include the completed entry close when arming the EMA trail
@@ -208,6 +213,8 @@ class Pos:
     add_signal_day: int = -1
     short_trim_pending: bool = False
     time_pending: bool = False
+    climax_pending: bool = False
+    winner_wide: bool = False
     cash: float = 0.0               # signed cash flow of the trade so far
     exits: list = field(default_factory=list)
     invested: float = 0.0
@@ -277,6 +284,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     daily_close = px.get('daily_close')
     mark = px.get('mark')
     d0, d1 = int(np.searchsorted(dates, start)), int(np.searchsorted(dates, end, side='right'))
+    if rules.winner_ema_stop not in ('', 'e9', 'e21'):
+        raise ValueError('invalid winner EMA stop')
     if rules.deleverage not in ('weakest_first', 'pro_rata', 'largest_first'):
         raise ValueError('invalid deleverage method')
     if rules.maintenance is not None and not (np.isfinite(rules.maintenance) and 0 < rules.maintenance <= 1):
@@ -496,6 +505,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             return q.stop0
         if daily_tolerance is not None and q.side > 0:
             return q.disaster_stop
+        if q.side > 0 and q.confirmed and rules.winner_ema_stop:
+            return q.stop
         if close_window(q, d):
             if rules.probe_hard_mult:
                 return q.fill - rules.probe_hard_mult * abs(q.fill - q.stop0)
@@ -942,6 +953,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 status=status, shares=float(max(0, shares)), stop=float(stop) if stop is not None else None))
 
     def switch_proof_trail(q, d):
+        if rules.winner_ema_stop == 'e21' and q.side > 0 and q.confirmed:
+            q.winner_wide |= (q.proof_adds >= 1 or c[d, q.j] >= q.fill + 5 * abs(q.fill - q.stop0))
         if not rules.proof_trail or not q.confirmed or q.proof_trail_day >= 0:
             return
         if rules.proof_trail_adds or rules.proof_trail_r:
@@ -1270,6 +1283,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             month_blocked = month_blocked or now <= month_open * (1 - month_cap)
         equity_prior = equity
         peak = max(peak, equity)
+        aggressive = bool(rules.drawdown_aggressive and ema['idx_run60'][d] and equity <= peak * .9)
         progressive_factor = 1.
         if rules.trial_feedback or rules.progressive_feedback:
             mature = []
@@ -1376,10 +1390,19 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     unreserved_gross=float(preplanned['unreserved_gross']),
                     unreserved_cash=preplanned['unreserved_cash']))
         for q in list(pos.values()):                # the open: a gap through the stop covers there
+            if q.side > 0 and q.confirmed and rules.winner_ema_stop and d > 0:
+                line = 'e21' if rules.winner_ema_stop == 'e21' and q.winner_wide and not aggressive else 'e9'
+                level = ema[line][d-1, q.j] * .99
+                if np.isfinite(level):
+                    q.stop = max(q.stop, level)
             opening = o[d, q.j]
-            if (q.trail_pending or q.add_pending is not None) and (not np.isfinite(opening) or opening <= 0):
+            if (q.trail_pending or q.climax_pending or q.add_pending is not None) and (not np.isfinite(opening) or opening <= 0):
                 continue
-            if np.isfinite(opening) and (opening - live_stop(q, d)) * q.side <= 0:
+            if q.climax_pending:
+                close_part(q, q.size, opening, d, 'climax')
+            elif np.isfinite(opening) and ((opening - live_stop(q, d)) * q.side < 0 if
+                    q.side > 0 and q.confirmed and rules.winner_ema_stop else
+                    (opening - live_stop(q, d)) * q.side <= 0):
                 if q.add_pending is not None:
                     add_event(q, d, 'position_exit', opening)
                     if preopen and q.j in preplanned['add_trace']:
@@ -1490,17 +1513,17 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             stop_now = live_stop(q, d)
             if (worst - stop_now) * s <= 0:
                 while levels and (o[d, j] - levels[0]) * s >= 0:
-                    close_part(q, policy.trim_frac * q.size0, o[d, j], d, 'trim')
+                    close_part(q, (.30 if aggressive and s > 0 and trims[q.trims] in (3, 5) else policy.trim_frac) * q.size0, o[d, j], d, 'trim')
                     q.trims += 1
                     levels.pop(0)
                 if targets and s < 0:
                     cover_targets(q, d, o[d, j])
                 if j in pos:
-                    close_part(q, q.size, slipped(q, stop_now, d), d, 'stop')
+                    close_part(q, q.size, stop_now if s > 0 and q.confirmed and rules.winner_ema_stop else slipped(q, stop_now, d), d, 'stop')
                 continue
             while levels and (best - levels[0]) * s >= 0 and j in pos:
                 px_ = max(o[d, j], levels[0]) if s > 0 else min(o[d, j], levels[0])
-                close_part(q, policy.trim_frac * q.size0, px_, d, 'trim')
+                close_part(q, (.30 if aggressive and s > 0 and trims[q.trims] in (3, 5) else policy.trim_frac) * q.size0, px_, d, 'trim')
                 q.trims += 1
                 levels.pop(0)
             if targets and s < 0 and j in pos:
@@ -1513,7 +1536,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 continue
             close_stop = (q.stop if rules.confirmed_close_stop and q.confirmed
                           else q.stop0 if rules.probe_hard_mult else q.stop)
-            if close_window(q, d) and c[d, j] < close_stop:
+            if not (s > 0 and q.confirmed and rules.winner_ema_stop) and close_window(q, d) and c[d, j] < close_stop:
                 close_part(q, q.size, c[d, j], d, 'close_stop')
                 continue
             deadline = rules.max_days if s > 0 else (rules.short_max_days or rules.max_days)
@@ -1523,7 +1546,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 q.time_pending = True
                 continue
             tr_ = trail3 if alt else (trail2 if trail2 is not None and q.trims else ema.get(policy.trail))
-            if tr_ is not None and np.isfinite(tr_[d, j]):
+            if tr_ is not None and np.isfinite(tr_[d, j]) and not (s > 0 and q.confirmed and rules.winner_ema_stop):
                 consecutive = q.trail_last_day == session[d]-1
                 q.trail_last_day = session[d]
                 if (c[d, j] - tr_[d, j]) * s > 0:
@@ -1596,6 +1619,17 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             hold = rules.max_days if s > 0 else (rules.short_max_days or rules.max_days)
             if hold and session[d] - session[q.d0] >= hold:
                 close_part(q, q.size, c[d, j], d, 'time')
+        if rules.climax_exit and (daily_close is None or daily_close[d]) and d >= 252:
+            turnover = px['turnover']
+            for q in list(pos.values()):
+                j = q.j
+                history = turnover[d-252:d, j]
+                if (q.side > 0 and np.isfinite(history).all() and np.isfinite(turnover[d, j])
+                        and turnover[d, j] > np.max(history) and c[d, j] >= 1.5 * c[d-10, j]):
+                    if rules.climax_next_open:
+                        q.climax_pending = True
+                    else:
+                        close_part(q, q.size, c[d, j], d, 'climax')
         if daily_tolerance is not None:
             membership = daily_tolerance['groups'][d]
             held_groups = {membership[q.j] for q in pos.values() if q.side > 0 and q.j in membership}
@@ -1654,6 +1688,13 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     cost = rules.buy_cost if side_ < 0 else rules.sell_cost
                     x = excess / (1 - rules.max_gross * cost) * (1 + 1e-9)    # value to take off at this close
                     close_part(q, min(q.size, x / c[d, q.j]), c[d, q.j], d, 'gross')
+        if rules.position_trim and (daily_close is None or daily_close[d]):
+            for q in list(pos.values()):
+                price = c[d, q.j]
+                equity_close = cash + value(d)
+                if q.side > 0 and np.isfinite(price) and equity_close > 0 and q.size * price > .4 * equity_close:
+                    shares = (q.size * price - .3 * equity_close) / (price * (1 - .3 * rules.sell_cost))
+                    close_part(q, shares, price, d, 'cap_trim')
         curve.append(cash + value(d))
         if (rules.maintenance is not None and margin_pending is None and pos and
                 (daily_close is None or daily_close[d]) and gross(d) * rules.maintenance > curve[-1]):
