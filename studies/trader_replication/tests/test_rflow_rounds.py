@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import json
+import shutil
 import subprocess
 import sys
 
@@ -11,6 +12,20 @@ from studies.trader_replication.rflow import events, machine, planlint, rounds, 
 
 
 class PlanTests(unittest.TestCase):
+    def r003_fixture(self, folder, include_recorded):
+        source = rounds.ROOT/'studies/martin_luk/flow'
+        journal = events.read(source/'events.jsonl')
+        index = next(i for i, row in enumerate(journal)
+                     if row['type'] == 'recorded' and row['data'].get('round') == 'R003')
+        prefix = journal[:index+int(include_recorded)]
+        events.append(folder, [{'type': row['type'], 'data': row.get('data', {})} for row in prefix])
+        for name in ('plan.json', 'WHY_CN.md', 'result.json', 'work/selection-S1.json', 'work/holdout-S1.json',
+                     'g1/S1/g1.json'):
+            target = folder/'rounds/R003'/name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source/'rounds/R003'/name, target)
+        return rounds.profile.load(source)
+
     def setUp(self):
         self.state = {'current_version': 'v2', 'components': {'regime': {'version': 'B4', 'status': 'frozen'},
                       'trading': {'version': 'T'}, 'selection': {'version': 'S'}}, 'history': []}
@@ -297,6 +312,75 @@ class PlanTests(unittest.TestCase):
         g1['lookahead']['upstream'] = {'ok': True, 'cuts': cuts}
         g1['win_rate']['status'] = 'unchecked'
         self.assertFalse(runner.g1_passed(g1))
+
+    def test_record_freezes_native_components_when_new_code_was_registered(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            cfg = self.r003_fixture(folder, False)
+            cache = Mock(side_effect=lambda directory, state, cfg, line, component, details:
+                         {'path': f"frozen/{line}/{component['version']}.json", 'sha256': 'a'*64})
+            with patch.object(rounds, 'guard'), patch.object(rounds.profile, 'load', return_value=cfg), \
+                 patch.object(rounds.profile, 'adapter', return_value=SimpleNamespace(save_cache=cache)), \
+                 patch.object(rounds.profile, 'write'), patch.object(rounds.versions, 'render'), \
+                 patch.object(rounds, 'checkpoint'):
+                self.assertEqual(rounds.record(folder), 'accepted')
+            state = rounds.state(folder)
+            self.assertEqual(state['current_version'], 'v4')
+            self.assertEqual(cache.call_count, 2)
+            self.assertTrue(all(state['components'][line].get('cache') for line in ('trading', 'merge')))
+
+    def test_recorded_native_cache_can_be_repaired_without_rerunning(self):
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            cfg = self.r003_fixture(folder, True)
+            before = rounds.state(folder)
+            self.assertIsNone(before['components']['merge'].get('cache'))
+            with self.assertRaisesRegex(ValueError, 'current recorded components'):
+                machine.transition(before, {'type': 'component_caches_repaired', 'data': {
+                    'round': 'R003', 'version': 'v3', 'result_sha256': before['rounds']['R003']['result_sha256'],
+                    'components': before['rounds']['R003']['components']}})
+            def save(directory, state, cfg, line, component, details):
+                self.assertEqual(state['components']['merge']['version'], 'R002_T1')
+                path = directory/'frozen'/line/(component['version']+'.json')
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(details, sort_keys=True))
+                return {'path': str(path.relative_to(directory)), 'sha256': rounds.digest(path)}
+            def load(directory, cfg, line, component):
+                pin = component['cache']
+                self.assertEqual(rounds.digest(directory/pin['path']), pin['sha256'])
+                return {'verified': True}
+            adapter = SimpleNamespace(save_cache=save, local_cache=load)
+            result = folder/'rounds/R003/result.json'
+            original = result.read_text()
+            result.write_text('{}')
+            original_digest = rounds.digest
+            framework = json.loads((folder/'rounds/R003/plan.json').read_text())['framework_sha256']
+            def historical_digest(path):
+                for name, sha in framework.items():
+                    if Path(path).resolve() == (rounds.ROOT/name).resolve():
+                        return sha
+                return original_digest(path)
+            with patch.object(rounds.profile, 'load', return_value=cfg), \
+                 patch.object(rounds.profile, 'adapter', return_value=adapter), \
+                 patch.object(rounds, 'digest', side_effect=historical_digest), \
+                 patch.object(rounds, 'input_fingerprints', return_value=before['rounds']['R003']['input_sha256']):
+                with self.assertRaisesRegex(ValueError, 'result'):
+                    rounds.repair_cache(folder, 'R003')
+                result.write_text(original)
+                rounds.repair_cache(folder, 'R003')
+                after = rounds.state(folder)
+                self.assertEqual(after['current_version'], 'v4')
+                self.assertEqual(after['rounds']['R003']['step'], 'RECORDED')
+                self.assertEqual(after['history'], before['history'])
+                self.assertTrue(all(after['components'][line].get('cache') for line in ('trading', 'merge')))
+                count = len(events.read(folder/'events.jsonl'))
+                rounds.repair_cache(folder, 'R003')
+                self.assertEqual(len(events.read(folder/'events.jsonl')), count)
 
     def test_joint_round_runs_and_verifies_each_generated_ablation(self):
         plan = dict(self.plan, line='joint', worker='studies/trader_replication/rflow/worker.py',

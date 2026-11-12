@@ -160,6 +160,28 @@ def transition(state, event):
             state['active_round'] = None
             if 'history' in payload:
                 state['history'].append(deepcopy(payload['history']))
+    elif kind == 'component_caches_repaired':
+        current = state['rounds'].get(payload.get('round'), {})
+        recorded = current.get('components', {})
+        repaired = payload.get('components', {})
+        if (state['active_round'] or current.get('step') != 'RECORDED' or
+                not recorded or set(repaired) != set(recorded) or
+                payload.get('version') != state['current_version'] or
+                payload.get('version') != current.get('version', {}).get('version') or
+                payload.get('result_sha256') != current.get('result_sha256')):
+            raise ValueError('cache repair requires the current recorded components')
+        for line, row in repaired.items():
+            component = state['components'].get(line, {})
+            pin = row.get('cache', {})
+            sha = pin.get('sha256', '')
+            if (component != recorded[line] or row.get('version') != component.get('version') or
+                    pin.get('path') != f"frozen/{line}/{component.get('version')}.json" or
+                    not isinstance(sha, str) or len(sha) != 64 or
+                    any(c not in '0123456789abcdef' for c in sha)):
+                raise ValueError('invalid component cache repair: '+line)
+        for line, row in repaired.items():
+            state['components'][line]['cache'] = deepcopy(row['cache'])
+        current['cache_repair'] = deepcopy(payload)
     elif kind == 'checkpoint':
         if state['active_round'] or state['lifecycle'] not in ('READY', 'ITERATING'):
             raise ValueError('checkpoint requires no active round')

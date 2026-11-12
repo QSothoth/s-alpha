@@ -380,7 +380,7 @@ def record(directory):
         if set(payload['components']) - allowed:
             raise ValueError('accepted candidate changes an undeclared component')
         plan = json.loads(plan_bytes(directory, current))
-        if not plan['needs_code'] and not plan.get('worker'):
+        if not plan.get('worker'):
             adapter = profile.adapter(directory)
             for component_line, component in payload['components'].items():
                 details = item.get('frozen_cache', {}).get(component_line)
@@ -394,6 +394,86 @@ def record(directory):
     versions.render(updated, directory/'VERSIONS_CN.md')
     checkpoint(directory)
     return verdict
+
+
+def repair_cache(directory, rid):
+    """Restore omitted native-component cache pins without changing a recorded decision."""
+    from . import runner
+
+    directory = Path(directory)
+    journal = events.read(directory/'events.jsonl')
+    state_now = machine.replay(journal)
+    current = state_now['rounds'].get(rid, {})
+    if state_now['active_round'] or current.get('step') != 'RECORDED':
+        raise ValueError('cache repair requires a recorded round and no active round')
+    matches = [(i, row['data']) for i, row in enumerate(journal)
+               if row['type'] == 'recorded' and row.get('data', {}).get('round') == rid]
+    if len(matches) != 1:
+        raise ValueError('recorded round event is missing or duplicated')
+    index, recorded = matches[0]
+    if (recorded.get('history', {}).get('verdict') != 'accepted' or
+            recorded.get('version', {}).get('version') != state_now['current_version']):
+        raise ValueError('cache repair requires the current accepted version')
+    plan = json.loads(plan_bytes(directory, current))
+    if plan.get('worker') or not plan.get('needs_code') or current['line'] == 'regime':
+        raise ValueError('cache repair requires a native evaluator with registered new code')
+    for name, expected in {**current.get('code_sha256', {}), **plan.get('framework_sha256', {})}.items():
+        if digest(ROOT/name) != expected:
+            raise ValueError('preregistered evaluator code changed: '+name)
+    inputs = directory/'rounds'/rid/'inputs'
+    if input_fingerprints(inputs) != current.get('input_sha256'):
+        raise ValueError('prepared frozen inputs changed since the round')
+    result_path = directory/'rounds'/rid/'result.json'
+    if digest(result_path) != current.get('result_sha256'):
+        raise ValueError('result changed after verification')
+    result = profile.read(result_path)
+    selected = result.get('selected')
+    if selected != recorded['history']['selected'] or selected not in plan['candidates']:
+        raise ValueError('recorded selection differs from the registered result')
+    item = result['candidates'][selected]
+    if {k: v for k, v in item.items() if k != 'decision'} != profile.read(result_path.parent/'work'/f'selection-{selected}.json'):
+        raise ValueError('candidate result differs from the worker output')
+    if current['kind'] == 'strategy' and (not current['holdout_used'] or
+            result.get('holdout') != profile.read(result_path.parent/'work'/f'holdout-{selected}.json')):
+        raise ValueError('holdout evidence differs from the worker output')
+    proof = result.get('g1', {}).get(selected, {})
+    evidence_path = result_path.parent/'g1'/selected/'g1.json'
+    if (not proof.get('passed') or proof.get('sha256') != current.get('g1_sha256', {}).get(selected) or
+            digest(evidence_path) != proof['sha256'] or not runner.g1_passed(profile.read(evidence_path)['candidate'])):
+        raise ValueError('accepted candidate has not passed G1')
+    cfg = profile.load(directory)
+    if (scoring.accept_by_score(item['record'], item['reference'], cfg, g1=True) != item['decision'] or
+            item['decision']['status'] != 'accepted'):
+        raise ValueError('recorded decision differs from the verified result')
+    components = recorded.get('components', {})
+    if not components or set(components) != set(item['components']):
+        raise ValueError('recorded components differ from the verified result')
+    adapter = profile.adapter(directory)
+    for line, component in components.items():
+        expected = item['components'][line]
+        reference = item['record'] if line == 'merge' else item.get('line_references', {}).get(line, item['record'])
+        if component != {**expected, 'accept_reference': reference}:
+            raise ValueError('recorded component differs from the verified result: '+line)
+        if state_now['components'].get(line, {}).get('version') != component['version']:
+            raise ValueError('recorded component is no longer current: '+line)
+    pins = [state_now['components'][line].get('cache') for line in components]
+    if all(pins):
+        for line in components:
+            adapter.local_cache(directory, cfg, line, state_now['components'][line])
+        return state_now
+    if any(pins):
+        raise ValueError('recorded component cache pins are incomplete')
+    before = machine.replay(journal[:index])
+    repaired = {}
+    for line, component in components.items():
+        details = item.get('frozen_cache', {}).get(line)
+        if not details or details['reference'] != component['accept_reference']:
+            raise ValueError('accepted component lacks matching frozen reference inputs')
+        repaired[line] = {'version': component['version'],
+                          'cache': adapter.save_cache(directory, before, cfg, line, component, details)}
+    return events.append(directory, [{'type': 'component_caches_repaired', 'data': {
+        'round': rid, 'version': state_now['current_version'], 'result_sha256': current['result_sha256'],
+        'components': repaired}}])
 
 
 def checkpoint(directory, *, manual=False):

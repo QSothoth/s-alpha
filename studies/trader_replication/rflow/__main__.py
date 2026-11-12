@@ -71,7 +71,7 @@ def main():
     parser = argparse.ArgumentParser(description='交易员复刻流程')
     parser.add_argument('command', choices=('status', 'next', 'adopt', 'brief', 'ledger', 'profile',
                                            'open', 'plan', 'review', 'prereg', 'run', 'verify',
-                                           'record', 'checkpoint', 'abort', 'resume', 'approve', 'decision'))
+                                           'record', 'repair-cache', 'checkpoint', 'abort', 'resume', 'approve', 'decision'))
     parser.add_argument('trader', nargs='?', default='martin_luk')
     parser.add_argument('--line', choices=('regime', 'selection', 'trading', 'conversion', 'merge', 'joint'))
     parser.add_argument('--mechanism', default=None)
@@ -83,6 +83,7 @@ def main():
     review_group.add_argument('--pass', dest='passed', action='store_true')
     review_group.add_argument('--reject')
     parser.add_argument('--reason')
+    parser.add_argument('--round', dest='round_id')
     parser.add_argument('--by')
     parser.add_argument('--value')
     parser.add_argument('--authority', help='负责人决定的用户授权依据')
@@ -164,6 +165,11 @@ def main():
                 print('核对已记录。')
             elif args.command == 'record':
                 print('判定：' + rounds.record(directory))
+            elif args.command == 'repair-cache':
+                if not args.round_id:
+                    raise ValueError('repair-cache requires --round')
+                rounds.repair_cache(directory, args.round_id)
+                print('冻结缓存已核对。')
             elif args.command == 'checkpoint':
                 print(json.dumps(rounds.checkpoint(directory, manual=True), ensure_ascii=False))
             elif args.command == 'abort':
