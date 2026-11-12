@@ -231,6 +231,20 @@ class StateMachineTests(unittest.TestCase):
         self.assertTrue(all(path.is_file() for path in paths))
         self.assertTrue(any(path.as_posix().endswith('/martin_luk/notes/RULES_CN.md') for path in paths))
 
+    def test_brief_reports_missing_funnel_for_recorded_component(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old, directory = Path(tmp)/'old', Path(tmp)/'flow'
+            directory.mkdir()
+            profile.write(directory/'profile.json', {'selection_years': ['2024'],
+                           'capital': {'acceptance_profile': 'L2.8'}})
+            state = {'current_version': 'v3', 'components': {'merge': {'version': 'R002_T1'}},
+                     'versions': [{'version': 'v3'}], 'history': []}
+            with patch.object(brief, 'state_for', return_value=(old, directory, state)):
+                result = brief.render('martin_luk')
+            self.assertIn('没有逐段漏斗凭据', result)
+            self.assertNotIn('L0（0）', result)
+            self.assertIn('2024：缺少逐段漏斗凭据', result)
+
 
 if __name__ == '__main__':
     unittest.main()

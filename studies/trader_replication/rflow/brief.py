@@ -58,9 +58,10 @@ def render(trader, line='merge', mechanism=None):
     years = list(map(str, settings['selection_years']))
     version = next(v for v in state['versions'] if v['version'] == state['current_version'])
     frozen = state['components']['merge']['version']
-    measured = json.loads((old/'frozen'/'merge'/frozen/'funnel.json').read_text())
+    funnel_path = old/'frozen'/'merge'/frozen/'funnel.json'
+    measured = json.loads(funnel_path.read_text()) if funnel_path.exists() else None
     cutoff = max(years)+'-12-31'
-    rows = [row for row in measured['per_leg'] if row['year'] in years
+    rows = [row for row in (measured or {}).get('per_leg', []) if row['year'] in years
             and row.get('coverage', {}).get('peak_eve', '9999-12-31') <= cutoff]
     names = Counter(row['code'] for row in rows)
     anchors = Counter(row['key'].rsplit(':', 1)[0] for row in rows)
@@ -80,16 +81,22 @@ def render(trader, line='merge', mechanism=None):
                              f"最低年 {selected['worst_year'] or '—'}。")
                 lines.extend(versions.format_year(y, row) + f"；待定 {evidence.get(y, {}).get('peak_pending', '—')} 段"
                              for y, row in selected['annual'].items())
-    lines.append('同名多段附首锚日，完整段表见冻结凭据。')
-    lines.extend(f"{layer}（{len(keys)}）：" + ('、'.join(keys) if keys else '—')
-                 for layer, keys in layers.items())
+    if measured is None:
+        lines.append('当前版本没有逐段漏斗凭据，无法列出 L0–L6；下列年度覆盖使用版本选择期凭据。')
+    else:
+        lines.append('同名多段附首锚日，完整段表见冻结凭据。')
+        lines.extend(f"{layer}（{len(keys)}）：" + ('、'.join(keys) if keys else '—')
+                     for layer, keys in layers.items())
     for year in years:
-        annual = measured['annual'][year]
         if 'user' in settings:
             current = versions.selection_account(version, cfg, directory)['annual'].get(year, {})
             lines.append(f"{year}：已完成段峰前 {current.get('peak_held', '—')}/{current.get('segments', '—')}；"
                          f"待定 {current.get('peak_pending', '—')} 段。")
             continue
+        if measured is None:
+            lines.append(f'{year}：缺少逐段漏斗凭据。')
+            continue
+        annual = measured['annual'][year]
         behaviour = annual['behaviour_gap']
         gaps = '；'.join(f"{key} {item['value']:.3g} / {item['target']:.3g}"
                         for key, item in behaviour['items'].items()
