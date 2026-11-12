@@ -45,6 +45,9 @@ class Rules:
     max_days: int = 0               # > 0: exit at the close after this many days
     max_days_next_open: bool = False  # confirm one session before max_days; exit at the deadline's open
     nft_days: int = 0               # > 0: exit at that day's close if the trade is still on the wrong side of its fill
+    trial_feedback: str = ''       # 'halve' or 'limit' after four early stops in five mature longs
+    drawdown_throttle: bool = False
+    block_double_weak: bool = False
     feedback: int = 0               # > 0: risk_low per trade while the last `feedback` closed trades sum to < 0 R
     feedback_opened: bool = False   # use latest opened positions, marked at the previous session close
     feedback_prior_close: bool = False  # freeze closed-trade feedback before today's opening exits for early entries
@@ -326,10 +329,12 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     sold_today = set()
     new_all, year_new, year_ = 0, 0, ''
     new_risk = 0.0
+    defensive_new_longs = 0
     margin_paid = 0.0
     recent_positions = deque(maxlen=rules.feedback or 1)
     opened_feedback = None
     prior_closed_feedback = None
+    trial_positions, trial_braked = [], False
     allowed_management = {'max_position', 'trims', 'trim_frac', 'trail', 'add_r', 'add_levels',
                           'arm_trail_on_entry', 'stop_ema_buffer', 'stop_ema_only', 'trail_strict'}
     for overrides in rules.management_by_kind.values():
@@ -700,6 +705,13 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             frac *= scale[d]
         if braked:
             frac *= rules.dd_risk_mult
+        if side > 0:
+            if trial_braked and rules.trial_feedback == 'halve':
+                frac *= .5
+            elif trial_braked and rules.trial_feedback == 'limit':
+                frac = .00125
+            if rules.drawdown_throttle:
+                frac *= .25 if equity_prior <= peak * .8 else .5 if equity_prior <= peak * .9 else 1.
         if rules.equity_ma_days and len(curve) >= rules.equity_ma_days and \
                 equity < np.mean(curve[-rules.equity_ma_days:]):
             frac *= .5
@@ -775,6 +787,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if (rules.probe_hard_mult or rules.proof_risk) and side > 0:
             pos[j].risk_budget = 2 * frac * equity
             pos[j].k2_size = min(frac * equity / risk, .25 * equity, room) / fill
+        if side > 0 and rules.trial_feedback:
+            trial_positions.append(pos[j])
+        if track is not None and side > 0:
+            track.setdefault('long_risks', []).append(dict(day=str(dates[d]), risk=float(val * risk / equity)))
         month_trades.append(pos[j])
         if rules.feedback_opened:
             recent_positions.append(pos[j])
@@ -984,7 +1000,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
 
     def take(lst, d, eq_now, early):
         """Open the day's entries of one fill time, in priority order, under the day's caps."""
-        nonlocal new_all, year_new, new_longs, tol_week_new
+        nonlocal new_all, year_new, new_longs, tol_week_new, defensive_new_longs
         day_stops = []
         day_groups = groups[d] if groups is not None else {}
         group_sizes = Counter(day_groups[e[1]] for e in lst if e[2] > 0 and e[1] in day_groups
@@ -1026,6 +1042,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 if attempt is not None:
                     attempt['reason'] = 'month'
                 break
+            if side > 0 and ((rules.block_double_weak and scale is not None and scale[d] <= .25)
+                             or (trial_braked and rules.trial_feedback == 'limit' and defensive_new_longs >= 1)):
+                if attempt is not None:
+                    attempt['reason'] = 'risk_defense'
+                continue
             own = side > 0 and kind in rules.max_new_by_kind
             reason = allocation.daily_reason(rules, side, kind, new_by_kind, new_longs, new_all, year_new)
             if reason:
@@ -1137,6 +1158,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                         stop_risk_fraction=float(pos[j].size0*abs(fill-stop)/eq_now),
                         state_risk=state_risk if rules.equity_state_days else None,
                         episode=int(episodes[d, j]) if side > 0 and episodes is not None else None))
+            if opened and side > 0:
+                defensive_new_longs += 1
             if opened and own:
                 new_by_kind[kind] = new_by_kind.get(kind, 0) + 1
             elif opened and side > 0:
@@ -1213,7 +1236,23 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 month_open, month_blocked = equity, False
             now = month_open + month_pnl(d) if rules.month_cap_basis == 'opened' else equity
             month_blocked = month_blocked or now <= month_open * (1 - month_cap)
+        equity_prior = equity
         peak = max(peak, equity)
+        if rules.trial_feedback:
+            mature = []
+            for q in trial_positions:
+                closed = q.size <= 1e-12 * q.size0
+                if closed or session[d] - session[q.d0] > 2:
+                    stopped = any(why in ('stop', 'gap_stop', 'close_stop', 'stop_day0', 'add_stop_open') and
+                                  session[x] - session[q.d0] <= 2 for x, _, _, why in q.exits)
+                    mature.append(stopped)
+            if len(mature) >= 5:
+                count = sum(mature[-5:])
+                trial_braked = count >= 4 if not trial_braked else count > 2
+        if track is not None:
+            defense = (trial_braked or (rules.drawdown_throttle and equity_prior <= peak * .9) or
+                       (rules.block_double_weak and scale is not None and scale[d] <= .25))
+            track.setdefault('risk_defense', []).append(dict(day=str(dates[d]), active=bool(defense)))
         if rules.equity_state_days:
             state_risk = rules.risk
             if equity < peak*(1-rules.equity_state_drawdown):
@@ -1227,6 +1266,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             and (alt_days is None or bool(alt_days[d]))
         if d == d0 or session[d] != session[d - 1]:
             new_longs = 0
+            defensive_new_longs = 0
             new_risk = 0.0
             new_by_kind = {}
             new_all = 0

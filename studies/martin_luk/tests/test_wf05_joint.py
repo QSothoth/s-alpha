@@ -49,12 +49,60 @@ class WF05Tests(unittest.TestCase):
             for c2 in (False, True):
                 p = policy(confirmed_close_stop=q2, rotate_below=.02 if c2 else 0.,
                            rotate_min_days=3 if c2 else 0)
-                old = wf03_engine.Rules(**{k: v for k, v in asdict(p).items() if k != 'rotate_rmax_r'})
+                old = wf03_engine.Rules(**{k: v for k, v in asdict(p).items() if k in wf03_engine.Rules.__dataclass_fields__})
                 before = run(a, book, old, wf03_engine)
                 after = run(a, book, p)
                 np.testing.assert_array_equal(before[0], after[0])
                 np.testing.assert_array_equal(before[1], after[1])
-                self.assertEqual(before[2:], after[2:])
+                self.assertEqual(before[2], after[2])
+                self.assertEqual(before[3], {k: v for k, v in after[3].items() if k not in ('long_risks', 'risk_defense')})
+
+    def test_trial_feedback_uses_prior_close_and_limits_all_longs(self):
+        a, book = fixture(n=8, columns=9)
+        book[0] = [entry(j) for j in range(5)]
+        a['low'][1, :5] = 89.
+        book[1] = [entry(5)]
+        book[2] = [entry(6), entry(7)]
+        rules = policy(max_open=10, max_gross=20., trial_feedback='limit')
+        _, _, trades, track = run(a, book, rules)
+        entries = {t['code']: t['entry'] for t in trades}
+        self.assertIn('SYN_05', entries)  # four stops on this day are not yet known
+        self.assertIn('SYN_06', entries)
+        self.assertNotIn('SYN_07', entries)
+        risks = {row['day']: row['risk'] for row in track['long_risks'] if row['day'] == a['days'][2]}
+        self.assertAlmostEqual(risks[a['days'][2]], .00125)
+
+    def test_same_day_stops_mature_on_the_next_session(self):
+        a, book = fixture(n=4, columns=7)
+        book[0] = [((j,), j, 1, 100., 90., 'intraday', 90.) for j in range(5)]
+        book[1] = [entry(5), entry(6)]
+        rules = policy(max_open=10, max_gross=20., trial_feedback='limit', intraday_kinds=('intraday',))
+        _, _, trades, track = run(a, book, rules)
+        self.assertEqual(sum(t['why'] == 'stop_day0' for t in trades), 5)
+        self.assertTrue(track['risk_defense'][1]['active'])
+        self.assertEqual(sum(t['entry'] == a['days'][1] for t in trades), 1)
+
+    def test_double_weak_blocks_only_longs(self):
+        a, book = fixture(n=4, columns=3)
+        book[1] = [entry(0), ((1,), 1, -1, 100., 110., 'close')]
+        px = {k: a[k] for k in ('open', 'high', 'low', 'close', 'codes')}
+        px['dates'] = a['days']
+        ema = {'always': np.ones_like(a['close'], dtype=bool), 'e8_scale': np.array([1., .25, 1., 1.])}
+        _, _, trades = engine.simulate(px, ema, policy(max_open=3, risk_scale='e8_scale', block_double_weak=True),
+                                       book, a['days'][0], a['days'][-1], audit=True)
+        self.assertEqual([(t['code'], t['side']) for t in trades], [('SYN_01', -1)])
+
+    def test_drawdown_uses_previous_close(self):
+        a, book = fixture(n=5, columns=3)
+        book[0] = [entry(0)]
+        book[1] = [entry(1)]
+        a['open'][1, 0] = 50.
+        a['close'][1, 0] = 50.
+        a['low'][1, 0] = 50.
+        rules = policy(max_open=3, risk=.1, max_gross=10., drawdown_throttle=True)
+        _, _, _, track = run(a, book, rules)
+        self.assertFalse(track['risk_defense'][1]['active'])
+        self.assertTrue(track['risk_defense'][2]['active'])
 
     def test_rotate_at_close_and_skip_young_positions(self):
         a, book = fixture()

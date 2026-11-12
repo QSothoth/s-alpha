@@ -1,0 +1,101 @@
+{
+  "line": "joint",
+  "scope": "common",
+  "kind": "strategy",
+  "mechanism": [
+    "mature_early_stop_feedback",
+    "prior_close_drawdown_throttle",
+    "double_weak_entry_pause"
+  ],
+  "quotes": [
+    "notes/RULES_CN.md ③⑦：本人优先观察自己新仓反馈，再看领涨名单宽度、QQQ/IWM。",
+    "用户 2026-11-12 R7 追加裁定。"
+  ],
+  "profile_items": [
+    "stage.distribution",
+    "stage.mapping",
+    "user.matching",
+    "capital.acceptance_profile"
+  ],
+  "context_factors": {
+    "F0": {
+      "decision": "本轮使用",
+      "basis": "公开台账不完整且偏赢单；2024、2025 多头市场标签有效样本为 12、21 笔，逐表列分母。"
+    },
+    "F1": {
+      "decision": "本轮使用",
+      "basis": "前夜 QQQ 和池宽已驱动 E8；R4 的双弱使用同一前夜状态，不改冻结日历。"
+    },
+    "F2": {
+      "decision": "本轮使用",
+      "basis": "本人 2024、2025 样本和状态分年报告；年度个股延伸差异同向，但半年样本小，不拟合半年开关。"
+    },
+    "F3": {
+      "decision": "本轮使用",
+      "basis": "领涨过滤池宽低于自己的 20 晚均值时 E8 减半；本轮不改选股池。"
+    },
+    "F4": {
+      "decision": "证据不足",
+      "basis": "本人缺少可核实的入场与止损绝对价，日 K 不能区分入场前后的触及。"
+    },
+    "F5": {
+      "decision": "本轮使用",
+      "basis": "R2 将反馈收手时全部新多头限为每天一笔，其他候选维持现有名额。"
+    },
+    "F6": {
+      "decision": "不使用",
+      "basis": "R004 九段的扫描、过滤、点名与暖机缺口逐项报告，不为个股加例外。"
+    },
+    "F7": {
+      "decision": "证据不足",
+      "basis": "跳空与相对成交量只是代理，当日收盘量不能作为前夜订单输入。"
+    },
+    "F8": {
+      "decision": "本轮使用",
+      "basis": "本人无同期月收益来源；单列系统 2025 三个时段净值倍数与年度风险暴露。"
+    }
+  },
+  "compare": "v4",
+  "upper_bound": {
+    "value": 624,
+    "how": "2025 冻结原订单簿 555 个多头及 69 个空头触发；本轮不创造触发，宽松上限为 624，不能视为实际成交上限。"
+  },
+  "candidates": {
+    "R1": {
+      "trade": {
+        "trial_feedback": "halve"
+      }
+    },
+    "R2": {
+      "trade": {
+        "trial_feedback": "limit"
+      }
+    },
+    "R3": {
+      "trade": {
+        "drawdown_throttle": true
+      }
+    },
+    "R4": {
+      "trade": {
+        "block_double_weak": true
+      }
+    },
+    "R5": {
+      "trade": {
+        "trial_feedback": "halve",
+        "drawdown_throttle": true
+      }
+    }
+  },
+  "needs_code": true,
+  "code_paths": [
+    "studies/martin_luk/wf05_engine.py",
+    "studies/martin_luk/rflow_evaluator.py"
+  ],
+  "timing_tests": [
+    "studies/martin_luk/tests/test_wf05_joint.py"
+  ],
+  "selection_rule": "max_score_then_first",
+  "g1_all": false
+}

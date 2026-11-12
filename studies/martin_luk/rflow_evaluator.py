@@ -350,7 +350,7 @@ def evaluate(plan, candidate, phase, cfg):
                             raise ValueError('current baseline replay differs: '+year+' '+key)
                     elif actual != value:
                         raise ValueError('current baseline replay differs: '+year+' '+key)
-        record, _ = simulate(A, book, rules, metadata, snapshot['end'])
+        record, risk_track = simulate(A, book, rules, metadata, snapshot['end'])
         measured, stats = measured_record(A, snapshot, picks, rules, book, record, legs, cfg, turnover_selection)
         if plan['line'] == 'trading':
             bench, bench_rules, bench_stats = bench_record(A, snapshot, change, legs, cfg)
@@ -361,7 +361,7 @@ def evaluate(plan, candidate, phase, cfg):
             result['diagnostics'] = rflow_shorts.diagnostics(A, baseline, record)
             result['short_input_diagnostics'] = short_inputs
         with (Path(runtime['work'])/f'selection-account-{candidate}.json').open('x', encoding='utf-8') as stream:
-            json.dump({'baseline': baseline, 'candidate': record}, stream, ensure_ascii=False, allow_nan=False)
+            json.dump({'baseline': baseline, 'candidate': record, 'risk_track': {key: risk_track[key] for key in ('long_risks', 'risk_defense')}}, stream, ensure_ascii=False, allow_nan=False)
         identity = runtime['round']+'_'+candidate
         changed = {{'trade': 'trading', 'allocate': 'conversion', 'selection': 'selection'}[section]
                    for section in change}
