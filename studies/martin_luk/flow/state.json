@@ -12,6 +12,56 @@
       "kind": "strategy",
       "step": "ABORTED",
       "reason": "refactor; historical plan retained in workflow/rounds/WF06"
+    },
+    "R001": {
+      "id": "R001",
+      "line": "joint",
+      "scope": "common",
+      "kind": "strategy",
+      "review_limit": 2,
+      "fingerprint": "106dffff31ae148ec201c1e0c27f6308bd3bcff93d8d7402f8d1c583caf398b1",
+      "step": "RECORDED",
+      "reviews": 0,
+      "holdout_used": false,
+      "plan_path": "rounds/R001/plan.json",
+      "plan_sha256": "a0277a9d5589c08ee025dd2c0b9bc18b035ab4c4477f6405e14a0757cae73914",
+      "why_sha256": "cb4412588231c7ad91d3e2cac29cb490e66ddb5c9d9cb3a242c1ecf7eff7bc4a",
+      "reason": null,
+      "code_sha256": {
+        "studies/martin_luk/rflow_evaluator.py": "95d63be47f07f76b0fa686d8ed7984d3111b34160ef87bd2201beb7bbcf33b8b"
+      },
+      "worker_path": "studies/martin_luk/rflow_evaluator.py",
+      "worker_sha256": "95d63be47f07f76b0fa686d8ed7984d3111b34160ef87bd2201beb7bbcf33b8b",
+      "input_sha256": {
+        "selection-bench/adr.npy": "384e5c08ebb18807bab734daad0a92610e636d119f6533a2ddff523be433b135",
+        "selection-bench/close.npy": "0bf319dd50bd307560ceb8f019ed813730babd5b78ce1f6f72586d975a2d6652",
+        "selection-bench/e21.npy": "7b88499d19c9eef485f8c672dc2886aa5a4c657d0601dc8cbbe908426ff2612d",
+        "selection-bench/e9.npy": "664c5285e448c2f38ee203d9e984a62e6df7a96048394ef73d1af66aaf57448d",
+        "selection-bench/high.npy": "7e27ff90bc0b0140f2e20d147b32ea1fe37d4e08a0f80d0fe5da570cf19bc421",
+        "selection-bench/low.npy": "14a11e61509295a293f8884fabf1426ee88659aacf458eaf507c410bcd2ee2a1",
+        "selection-bench/open.npy": "df28aa58e3a81bedb742dec13235ceabf1a11140e74f82a729ab89e0d36e910c",
+        "selection-inputs.json": "4c3e49da11d6960ce21919323142afadac604d2d3ee63978269f3102c2578bb4",
+        "selection-panel/close.npy": "3afbe9fad65cd6cab69317b2af2b5531b72e1574e386380eaabbbebda5cb4d70",
+        "selection-panel/codes.npy": "58bbe987038c4702ef4ff7cdf5ae687b1b15adb22653c8332f3e30ab33340ee3",
+        "selection-panel/days.npy": "00bae788eb86d08af17871402cc7dc04cebd59f2471a4e574bdc35e5228f8b0a",
+        "selection-panel/high.npy": "c65e9d3d0cf0981c971639aedb41429cfb497f7c112aac5c9ed992a05c5ac486",
+        "selection-panel/low.npy": "47553f3de46368c29ffaff373ad05f06976eab16f087e368beef672a3877651f",
+        "selection-panel/open.npy": "40ce98adcf49978e9fd93cce0d09900cd6a8e1465bfb61e7263b0ac22e77082d"
+      },
+      "g1_sha256": {},
+      "result_sha256": "ec0d7422c9511549c8a84c4c758e0dd95b4113980c63ad8db5adb16810396f4e",
+      "history": {
+        "id": "R001",
+        "line": "joint",
+        "status": "branch",
+        "progress": false,
+        "cell": "joint:common",
+        "holdout_return": null,
+        "review_failures": 0,
+        "mechanism": "initial_risk_and_rotation, budget_stop_and_rotation, winner_pyramid_and_rotation",
+        "verdict": "branch",
+        "selected": null
+      }
     }
   },
   "active_round": null,
@@ -6111,10 +6161,35 @@
       "holdout": "J3 一次：L2.8 +7.93%、峰前 2/17（v1 −14.31%、1/17），留出*已多次查看、非独立",
       "process_note": "首版任务书 checkpoint=true，leader 派对称复核推翻（review1/slotsim.py）；审查 1 无致命、12 条次要已改；Codex 一次跑完；核对 VERIFY.json ok（判定重算一致、1271 个受保护文件哈希不变、测试全过）。state.json 的 next_round/round_notes 由 leader 在启动前改。",
       "profile_alignment": "capital L2.8（开仓 2.8、维持 30%、weakest_first）、max_open 11、max_new_long 4、单只 0.30 均在档案范围内；追保 0；单笔亏损最大 2.37% 标“风险超原话”；regime 只拆账；胜率上限、每年笔数底线逐年满足"
+    },
+    {
+      "id": "R001",
+      "line": "joint",
+      "status": "branch",
+      "progress": false,
+      "cell": "joint:common",
+      "holdout_return": null,
+      "review_failures": 0,
+      "mechanism": "initial_risk_and_rotation, budget_stop_and_rotation, winner_pyramid_and_rotation",
+      "verdict": "branch",
+      "selected": null
     }
   ],
   "approvals": {},
-  "run_history": [],
+  "run_history": [
+    {
+      "id": "R001",
+      "line": "joint",
+      "status": "branch",
+      "progress": false,
+      "cell": "joint:common",
+      "holdout_return": null,
+      "review_failures": 0,
+      "mechanism": "initial_risk_and_rotation, budget_stop_and_rotation, winner_pyramid_and_rotation",
+      "verdict": "branch",
+      "selected": null
+    }
+  ],
   "source_hashes": {
     "state.json": "05b90ee1daa5d549b9438129bd5d6d82e304da506cb7a9503acbe376e5de6569",
     "config.json": "2778a59595c7aaaac8835efb03fb32249d90a58e7931fcd13c62fd023702fb3a",
@@ -6355,5 +6430,15 @@
       "by": "user",
       "value": "暂不开前向影子记录；L5 保留定义但不实现。"
     }
+  },
+  "checkpoint": {
+    "reasons": [
+      {
+        "rule": "same_cell_no_progress",
+        "value": 2,
+        "limit": 2
+      }
+    ],
+    "manual": false
   }
 }

@@ -1,0 +1,24 @@
+{
+  "line": "joint",
+  "scope": "common",
+  "kind": "strategy",
+  "mechanism": ["initial_risk_and_rotation", "budget_stop_and_rotation", "winner_pyramid_and_rotation"],
+  "quotes": [
+    "每笔风险约 0.5% 权益；单只 25%–30%，新仓顺利才继续加：notes/RULES_CN.md ⑦，VKNE@0:16:11、0:41:12、0:43:45、3:03:16",
+    "3R 或 5R 分批卖；收盘第一次跌破 9 EMA 清仓，后来止损放在 9 EMA 下方一点：notes/RULES_CN.md ⑥，VKNE@2:27:27–2:29:01、2:53:46",
+    "同时 3–4 只，最多 11 只；按权益百分比加码：notes/RULES_CN.md ⑦，VKNE@0:16:11、0:41:12、0:43:45、3:03:16"
+  ],
+  "profile_items": ["user.matching", "capital.acceptance_profile", "capital.deleverage_methods", "regime_status"],
+  "compare": "v2",
+  "upper_bound": {
+    "value": 19,
+    "how": "2025 选择期末完成 19 段、当前持有 10 段；19 是不要求可交易性的数学上限。旧 WF06 固定入场模拟解除名额和日限得到 11 段，但不模拟资金或本轮离场，不能当新机制上限。"
+  },
+  "candidates": {
+    "J1": {"trade": {"risk": 0.005}, "allocate": {"m3": false}},
+    "J2": {"trade": {"proof_stop": "budget", "q2": false}, "allocate": {"m3": false}},
+    "J3": {"trade": {"proof_add_max": 1, "add_levels": [5], "q2": false}, "allocate": {"rotate_rmax_r": 2}}
+  },
+  "needs_code": false,
+  "selection_rule": "max_score_then_first"
+}
