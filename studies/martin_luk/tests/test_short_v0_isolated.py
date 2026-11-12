@@ -5,11 +5,37 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from studies.martin_luk.short_v0_isolated import compare, selection_rows
+import numpy as np
+
+from studies.martin_luk import short_v0_isolated
+from studies.martin_luk.short_v0_isolated import compare
+from studies.trader_replication.rflow import rounds
 
 
 class ReplayReconciliationTest(unittest.TestCase):
+    def test_replay_rejects_a_changed_truncated_market_panel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            flow = Path(tmp)
+            panel = flow/'rounds/R002/inputs/selection-panel'
+            panel.mkdir(parents=True)
+            days = ['2024-01-02', '2025-12-31']
+            for name in ('days', 'codes', 'open', 'high', 'low', 'close'):
+                values = days if name == 'days' else ['US.A'] if name == 'codes' else [[1.], [2.]]
+                np.save(panel/(name+'.npy'), np.array(values))
+            expected = {'selection-panel/'+path.name: rounds.digest(path) for path in panel.iterdir()}
+            market = {'panel': str(panel), 'calendar': days}
+            with patch.object(short_v0_isolated, 'FLOW', flow):
+                short_v0_isolated.check_panel(market, expected)
+                np.save(panel/'close.npy', np.array([[9.], [2.]]))
+                with self.assertRaisesRegex(ValueError, 'fingerprint'):
+                    short_v0_isolated.check_panel(market, expected)
+                np.save(panel/'close.npy', np.array([[1.], [2.], [3.]]))
+                expected['selection-panel/close.npy'] = rounds.digest(panel/'close.npy')
+                with self.assertRaisesRegex(ValueError, 'cutoff'):
+                    short_v0_isolated.check_panel(market, expected)
+
     def test_preparation_guard_blocks_full_period_caches(self):
         code = ('import json,sys; from pathlib import Path; '
                 'from studies.martin_luk import short_v0_isolated as s; '
@@ -21,13 +47,6 @@ class ReplayReconciliationTest(unittest.TestCase):
         blocked = json.loads(result.stdout)
         self.assertEqual(set(blocked), {'IE9_order', 'inside', 'master_book', 'historical_trades'})
         self.assertTrue(all(blocked.values()))
-
-    def test_selection_rows_stop_before_future_records(self):
-        rows = [{'day': '2025-12-31', 'price': 1}, {'day': '2026-01-02', 'price': 2}]
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp)/'rows.json'
-            path.write_text(json.dumps(rows, indent=1), encoding='utf-8')
-            self.assertEqual(selection_rows(path, 'day'), rows[:1])
 
     def test_identity_prices_and_pnl_are_compared_per_trade(self):
         trade = {'entry': '2024-01-02', 'exit': '2024-01-03', 'code': 'US.A', 'side': -1,

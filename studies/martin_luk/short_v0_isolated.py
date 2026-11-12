@@ -39,47 +39,6 @@ def save(path, value):
         stream.write('\n')
 
 
-def selection_rows(path, date_key):
-    """Read dated objects in the locked, chronological legacy JSON only through CUT."""
-    prefix = f'  "{date_key}": "'
-    rows, lines, previous = [], [], ''
-    with path.open(encoding='utf-8') as stream:
-        for line in stream:
-            if line.startswith(' {'):
-                lines = [line]
-                continue
-            if not lines:
-                continue
-            if line.startswith(prefix):
-                day = line[len(prefix):len(prefix)+10]
-                if day < previous:
-                    raise ValueError('legacy source is not chronological')
-                if day > CUT:
-                    break
-                previous = day
-            lines.append(line)
-            if line.rstrip() in (' }', ' },'):
-                rows.append(json.loads(''.join(lines).rstrip().removesuffix(',')))
-                lines = []
-    return rows
-
-
-def source_rules(path):
-    lines, found = [], False
-    with path.open(encoding='utf-8') as stream:
-        for line in stream:
-            if line.startswith(' "rules": '):
-                found = True
-                lines.append(line.split(': ', 1)[1])
-            elif found and line.startswith(' "stats": '):
-                break
-            elif found:
-                lines.append(line)
-    if not found:
-        raise ValueError('registered rules are missing')
-    return json.JSONDecoder().raw_decode(''.join(lines).lstrip())[0]
-
-
 def install_guard(cfg, destination):
     denied = rflow_adapter.guarded_sources(cfg, {'candidates': {'preflight': {}}}, 'selection')
     worker.install_guard(cfg, destination, 'selection', FLOW, denied)
@@ -98,6 +57,22 @@ def install_guard(cfg, destination):
         else:
             raise ValueError('worker can read a forbidden source: '+name)
     return blocked
+
+
+def check_panel(market, expected):
+    panel = Path(market['panel']).resolve()
+    if panel != (FLOW/'rounds/R002/inputs/selection-panel').resolve():
+        raise ValueError('unexpected selection market panel')
+    for name in ('days', 'codes', 'open', 'high', 'low', 'close'):
+        path = panel/(name+'.npy')
+        values = np.load(path, mmap_mode='r', allow_pickle=False)
+        if name != 'codes' and len(values) != len(market['calendar']):
+            raise ValueError('retained market array exceeds the selection cutoff: '+name)
+        if name == 'days' and list(map(str, values)) != market['calendar']:
+            raise ValueError('retained market panel has a different calendar')
+        del values
+        if rounds.digest(path) != expected.get('selection-panel/'+name+'.npy'):
+            raise ValueError('retained market panel differs from its recorded fingerprint: '+name)
 
 
 def prepare(destination):
@@ -129,13 +104,7 @@ def prepare(destination):
     for name in ('raw', 'to20', 'long_pool'):
         if len(np.load(source/(name+'.npy'), mmap_mode='r', allow_pickle=False)) != stop:
             raise ValueError('retained array exceeds the selection cutoff: '+name)
-    panel = Path(market['panel'])
-    for name in ('days', 'codes', 'open', 'high', 'low', 'close'):
-        path = panel/(name+'.npy')
-        if rounds.digest(path) != expected_panel.get('selection-panel/'+name+'.npy'):
-            raise ValueError('retained market panel differs from its recorded fingerprint: '+name)
-    if list(map(str, np.load(panel/'days.npy', mmap_mode='r', allow_pickle=False))) != market['calendar']:
-        raise ValueError('retained market panel has a different calendar')
+    check_panel(market, expected_panel)
     for name in sorted(names):
         shutil.copyfile(source/name, destination/name)
     save(destination/'manifest.json', evidence)
@@ -181,8 +150,10 @@ def replay(destination):
     if any(rounds.digest(destination/name) != digest for name, digest in expected.items()):
         raise ValueError('prepared selection inputs changed')
     cfg = profile.load(FLOW)
+    expected_panel = rounds.state(FLOW)['rounds']['R002']['input_sha256']
     blocked = install_guard(cfg, destination)
     snapshot = read(destination/'market.json')
+    check_panel(snapshot, expected_panel)
     A = rflow_evaluator.market(snapshot)
     A.update({name: np.load(destination/(name+'.npy'), mmap_mode='r') for name in ('raw', 'to20')})
     A['market'] = 'us'
