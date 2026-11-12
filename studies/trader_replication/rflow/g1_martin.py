@@ -421,10 +421,17 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
                                                           short_trace, max_daily=limit)
     if any(policy.proof_confirm_signal == 'wf03_confirm' for policy in rules.values()):
         A['wf03_confirm'] = wf03_trading.confirm_signal(A)
+    for policy in rules.values():
+        if policy.proof_add_signal:
+            from studies.martin_luk import rflow_evaluator
+            A[policy.proof_add_signal] = rflow_evaluator.proof_signal(A, policy.proof_add_signal)
     snapshot = directory/f'execution-{cut}'
     snapshot.mkdir(exist_ok=True)
     for key in ('e9', 'e21', 'e8_scale', *(['wf03_confirm'] if 'wf03_confirm' in A else [])):
         np.save(snapshot/f'{key}.npy', A[key], allow_pickle=False)
+    for policy in rules.values():
+        if policy.proof_add_signal:
+            np.save(snapshot/f'{policy.proof_add_signal}.npy', A[policy.proof_add_signal], allow_pickle=False)
     for key, value in short_trace.items():
         np.save(snapshot/f'short-{key}.npy', value, allow_pickle=False)
     if stage_trace is not None:
@@ -441,6 +448,8 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
             ema = {k: A[k] for k in ('e9', 'e21', 'e8_scale')}
             if 'wf03_confirm' in A:
                 ema['wf03_confirm'] = A['wf03_confirm']
+            if policy.proof_add_signal:
+                ema[policy.proof_add_signal] = A[policy.proof_add_signal]
             ema['always'] = np.broadcast_to(True, A['close'].shape)
             track = {'entry_attempts': []}
             px = P3.px(A)
@@ -478,6 +487,9 @@ def compare_execution(directory):
             data['days'] = np.asarray(data['days'])
             data['book'] = json.loads((folder/'book.json').read_text())
             names = ['e9', 'e21', 'e8_scale']
+            for name in ('proof_a', 'proof_b'):
+                if (folder/f'{name}.npy').exists():
+                    names.append(name)
             if (folder/'wf03_confirm.npy').exists():
                 names.append('wf03_confirm')
             if (folder/'stage-extension.npy').exists():

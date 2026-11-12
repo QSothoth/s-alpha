@@ -871,7 +871,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         else:
             if d == q.confirmed_day or q.proof_adds >= rules.proof_add_max:
                 return
-            if rules.proof_stop and q.management.add_levels:
+            if proof_add is not None:
+                if not proof_add[d, q.j]:
+                    return
+            elif rules.proof_stop and q.management.add_levels:
                 levels = q.management.add_levels
                 if q.adds >= len(levels) or price < q.fill + levels[q.adds] * abs(q.fill-q.stop0):
                     return
@@ -903,6 +906,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 add_pos(q, price, d, signal=True, fixed_shares=shares, stop_price=stop)
                 if not first:
                     q.proof_adds += 1
+                    if audit:
+                        q.executions[-1]['phase'] = 'pyramid'
                 status = 'filled'
         if track is not None:
             track.setdefault('proof_orders', []).append(dict(code=str(px['codes'][q.j]),

@@ -133,3 +133,20 @@ class DailyInputsTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class ProofSignalTimingTest(unittest.TestCase):
+    def test_signals_use_only_through_today(self):
+        from studies.martin_luk.rflow_evaluator import proof_signal
+        close = np.arange(1., 26.)[:, None]
+        data = {'close': close, 'high': close + .5, 'e9': close - .1}
+        a, b = (proof_signal(data, name) for name in ('proof_a', 'proof_b'))
+        self.assertFalse(a[0, 0])
+        self.assertTrue(a[1:, 0].all())
+        self.assertFalse(b[:19, 0].any())
+        self.assertTrue(b[19:, 0].all())
+        for end in (20, 23):
+            truncated = {key: value[:end] for key, value in data.items()}
+            for name, full in (('proof_a', a), ('proof_b', b)):
+                np.testing.assert_array_equal(proof_signal(truncated, name), full[:end])
+        data['close'][19, 0] = data['close'][18, 0]
+        self.assertFalse(proof_signal(data, 'proof_b')[19, 0])

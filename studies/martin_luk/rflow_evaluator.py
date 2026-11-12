@@ -52,7 +52,7 @@ def validate_plan(plan, cfg):
         trade, allocate = change.get('trade', {}), change.get('allocate', {})
         if set(trade)-((RULE_FIELDS-ALLOCATE_FIELDS) | TRADE_SWITCHES |
                        {'max_position', 'short_mode', 'short_daily_limit', 'watch_retry', 'max_extension_adr',
-                        'market_decline_risk', 'entry_priority'}):
+                        'market_decline_risk', 'entry_priority', 'proof_pyramid'}):
             raise ValueError('unsupported trading rule or switch')
         if set(allocate)-((RULE_FIELDS & ALLOCATE_FIELDS) | ALLOCATE_SWITCHES):
             raise ValueError('unsupported allocation rule or switch')
@@ -77,11 +77,13 @@ def validate_plan(plan, cfg):
         if 'market_decline_risk' in trade and (type(trade['market_decline_risk']) not in (int, float) or
                                                trade['market_decline_risk'] not in (0, .5)):
             raise ValueError('unsupported market decline risk')
+        if 'proof_pyramid' in trade and trade['proof_pyramid'] not in ('A1', 'A2', 'B2'):
+            raise ValueError('unsupported proof pyramid')
         if 'entry_priority' in trade and trade['entry_priority'] != 'ema21_adr':
             raise ValueError('unsupported entry priority')
         for key, value in {**trade, **allocate}.items():
             if key in TRADE_SWITCHES | ALLOCATE_SWITCHES | {'short_mode', 'short_daily_limit', 'watch_retry',
-                    'max_extension_adr', 'market_decline_risk', 'entry_priority'}:
+                    'max_extension_adr', 'market_decline_risk', 'entry_priority', 'proof_pyramid'}:
                 continue
             default = getattr(defaults, key)
             if isinstance(default, bool) and not isinstance(value, bool):
@@ -106,6 +108,10 @@ def configured_rules(base, change):
     trade.pop('max_extension_adr', None)
     trade.pop('market_decline_risk', None)
     trade.pop('entry_priority', None)
+    pyramid = trade.pop('proof_pyramid', None)
+    if pyramid:
+        trade.update(proof_add_signal='proof_a' if pyramid[0] == 'A' else 'proof_b',
+                     proof_add_max=int(pyramid[1]))
     trade_flags = {key: trade.pop(key) for key in TRADE_SWITCHES if key in trade}
     allocate_flags = {key: allocate.pop(key) for key in ALLOCATE_SWITCHES if key in allocate}
     wf03_fields = {field.name for field in fields(wf03_engine.Rules)}
@@ -143,10 +149,26 @@ def market(snapshot):
     return A
 
 
+def proof_signal(A, name):
+    close = A['close']
+    result = np.zeros(close.shape, dtype=bool)
+    if name == 'proof_a':
+        result[1:] = (close[1:] > A['high'][:-1]) & (close[1:] > A['e9'][1:])
+    elif name == 'proof_b':
+        for start in range(0, close.shape[1], 64):
+            part = slice(start, start + 64)
+            result[19:, part] = close[19:, part] > screens.rolling(close[:, part], 19, 'max')[18:-1]
+    else:
+        raise ValueError('unsupported proof signal')
+    return result
+
+
 def simulate(A, book, rules, metadata, end):
     ema = {key: A[key] for key in ('e9', 'e21', 'e8_scale')}
     if rules.proof_confirm_signal == 'wf03_confirm':
         ema['wf03_confirm'] = wf03_trading.confirm_signal(A)
+    if rules.proof_add_signal:
+        ema[rules.proof_add_signal] = proof_signal(A, rules.proof_add_signal)
     ema['always'] = np.broadcast_to(True, A['close'].shape)
     track = {'entry_attempts': []}
     token = funnel._EXECUTING.set(True)

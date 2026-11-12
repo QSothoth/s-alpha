@@ -1,0 +1,107 @@
+{
+  "line": "joint",
+  "scope": "common",
+  "kind": "strategy",
+  "mechanism": [
+    "confirmed_winner_pyramid",
+    "concentrate_positions"
+  ],
+  "quotes": [
+    "用户 2026-11-12 R10 裁定：日 K 无法复现窄止损，在走势被证实后加大仓位。",
+    "notes/RULES_CN.md：走势证实后扩仓，盈亏比优先。"
+  ],
+  "profile_items": [
+    "stage.distribution",
+    "stage.mapping",
+    "user.matching",
+    "capital.acceptance_profile"
+  ],
+  "context_factors": {
+    "F0": {
+      "decision": "本轮使用",
+      "basis": "公开台账不完整且偏赢单；2024、2025 多头市场标签有效样本为 12、21 笔，逐表列分母。"
+    },
+    "F1": {
+      "decision": "本轮使用",
+      "basis": "沿用前夜 QQQ 和池宽 E8；收盘后续加仓不改变冻结行情开关。"
+    },
+    "F2": {
+      "decision": "本轮使用",
+      "basis": "本人 2024、2025 样本和状态分年报告；年度个股延伸差异同向，但半年样本小，不拟合半年开关。"
+    },
+    "F3": {
+      "decision": "本轮使用",
+      "basis": "领涨过滤池宽低于自己的 20 晚均值时 E8 减半；本轮不改选股池。"
+    },
+    "F4": {
+      "decision": "证据不足",
+      "basis": "本人缺少可核实的入场与止损绝对价，日 K 不能区分入场前后的触及。"
+    },
+    "F5": {
+      "decision": "本轮使用",
+      "basis": "P4、P5 将持仓上限从 11 减至 8；其余候选不改。"
+    },
+    "F6": {
+      "decision": "不使用",
+      "basis": "R004 九段的扫描、过滤、点名与暖机缺口逐项报告，不为个股加例外。"
+    },
+    "F7": {
+      "decision": "证据不足",
+      "basis": "跳空与相对成交量只是代理，当日收盘量不能作为前夜订单输入。"
+    },
+    "F8": {
+      "decision": "本轮使用",
+      "basis": "本人无同期月收益来源；对照 2025 年 5–10 月账户倍数和回撤。"
+    }
+  },
+  "compare": "v4",
+  "upper_bound": {
+    "value": 624,
+    "how": "沿用 R009：2025 冻结订单簿 555 多头和 69 空头触发；加仓不创造首次触发。"
+  },
+  "candidates": {
+    "P1": {
+      "trade": {
+        "proof_pyramid": "A1"
+      }
+    },
+    "P2": {
+      "trade": {
+        "proof_pyramid": "A2"
+      }
+    },
+    "P3": {
+      "trade": {
+        "proof_pyramid": "B2"
+      }
+    },
+    "P4": {
+      "trade": {
+        "proof_pyramid": "A2"
+      },
+      "allocate": {
+        "max_open": 8
+      }
+    },
+    "P5": {
+      "trade": {
+        "proof_pyramid": "B2"
+      },
+      "allocate": {
+        "max_open": 8
+      }
+    }
+  },
+  "needs_code": true,
+  "code_paths": [
+    "studies/martin_luk/wf05_engine.py",
+    "studies/martin_luk/rflow_evaluator.py",
+    "studies/trader_replication/rflow/g1_martin.py"
+  ],
+  "timing_tests": [
+    "studies/martin_luk/tests/test_rflow_daily.py",
+    "studies/martin_luk/tests/test_wf05_joint.py"
+  ],
+  "selection_rule": "max_score_then_first",
+  "g1_all": false
+}
