@@ -160,6 +160,12 @@ def expanded_plan(plan, controls, state_now, current, comparison, work):
     return expanded
 
 
+def baseline_ablation(directory, plan, control, comparison):
+    """Only the registered Martin evaluator defines an empty overlay as baseline."""
+    return (not plan.get('worker') and not control['candidate'] and comparison is not None
+            and profile.adapter(directory).__name__ == 'studies.martin_luk.rflow_adapter')
+
+
 def run_worker(directory, current, plan, cfg, candidate, phase):
     work = directory/'rounds'/current['id']/'work'
     work.mkdir(parents=True, exist_ok=True)
@@ -233,12 +239,16 @@ def run(directory):
                       for name in plan['candidates']}
         ablations = {}
         for name, control in controls.items():
-            item = run_worker(directory, evaluated_current, evaluated_plan, cfg, name, 'selection')
+            equivalent = baseline_ablation(directory, plan, control, comparison)
+            item = ({'record': comparison, 'reference': comparison} if equivalent else
+                    run_worker(directory, evaluated_current, evaluated_plan, cfg, name, 'selection'))
             if comparison is not None and item.get('reference') != comparison:
                 raise ValueError('ablation comparison differs from the frozen reference')
             ablations[name] = {'parent': control['parent'], 'without': control['without'],
                                'result': item, 'decision': scoring.accept_by_score(item['record'],
                                                                                    item['reference'], cfg)}
+            if equivalent:
+                ablations[name]['equivalent_to_reference'] = True
         if comparison is not None:
             for item in candidates.values():
                 if item.get('reference') != comparison:

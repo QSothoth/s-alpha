@@ -72,13 +72,18 @@ def main(round_id):
                  f"{first['annual']['2025']['score']:.2f} | 既有版本通过 |")
     for name in candidates:
         decision=result['candidates'][name]['decision']; score=decision['candidate']; g1=result.get('g1',{}).get(name,{})
+        qualified = (decision.get('gain') is not None and decision['gain'] >= decision['min_gain'] - 1e-12
+                     and all(check['ok'] for check in decision['checks']))
+        missing_g1 = ('未核验（诊断候选）' if name in plan.get('diagnostic_candidates', []) else
+                      '未核验（未被选中）' if qualified else '未核验（未达转正门槛）')
         lines.append(f"| {name} | {score['score']:.2f} | {decision['gain']:+.2f} | "
                      f"{score['annual']['2024']['score']:.2f} | {score['annual']['2025']['score']:.2f} | "
-                     f"{'通过' if g1.get('passed') else '未通过' if g1 else '未运行'} |")
+                     f"{'通过' if g1.get('passed') else '未通过' if g1 else missing_g1} |")
     lines += ['', '| 消融 | 去掉的组件 | 两年平均匹配度 | 相对 v4 |', '|---|---|---:|---:|']
     for name, row in result.get('ablations', {}).items():
         decision=row['decision']
-        lines.append(f"| {name} | {'.'.join(row['without'])} | "
+        note = '（等同当前版本，未重跑）' if row.get('equivalent_to_reference') else ''
+        lines.append(f"| {name} | {'.'.join(row['without'])}{note} | "
                      f"{decision['candidate']['score']:.2f} | {decision['gain']:+.2f} |")
     diagnostics = plan.get('diagnostic_candidates', [])
     diagnostic_note = (f"诊断候选 {'、'.join(diagnostics)} 不自动转正；诊断结果不代表否定相应方向。"

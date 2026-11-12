@@ -454,6 +454,23 @@ class PlanTests(unittest.TestCase):
             self.assertTrue(all(phase == 'selection' for _, phase, _ in calls))
             self.assertEqual(rounds.active(folder)[1]['step'], 'VERIFIED')
 
+    def test_empty_martin_ablation_matches_recorded_reference(self):
+        folder = rounds.ROOT/'studies/martin_luk/flow'
+        result = json.loads((folder/'rounds/R006/result.json').read_text())
+        actual = result['ablations']['M2__ablation_1']['result']
+        self.assertEqual(actual['record']['annual'], actual['reference']['annual'])
+        cfg = rounds.profile.load(folder)
+        from studies.trader_replication.rflow import scoring
+        self.assertEqual(scoring.accept_by_score(actual['record'], actual['reference'], cfg),
+                         scoring.accept_by_score(actual['reference'], actual['reference'], cfg))
+        plan = {'line': 'joint', 'candidates': {'M2': {'trade': {'market_decline_risk': 'half'}}}}
+        control = planlint.ablations(plan)['M2__ablation_1']
+        self.assertTrue(runner.baseline_ablation(folder, plan, control, actual['reference']))
+        self.assertFalse(runner.baseline_ablation(folder, dict(plan, worker='custom.py'), control,
+                                                  actual['reference']))
+        control['candidate'] = {'trade': {'entry_priority': 'near'}}
+        self.assertFalse(runner.baseline_ablation(folder, plan, control, actual['reference']))
+
     def test_worker_blocks_unapproved_data_and_writes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

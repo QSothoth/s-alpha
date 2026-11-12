@@ -254,7 +254,11 @@ def verify(directory):
         item = result['ablations'][name]
         if item['parent'] != control['parent'] or item['without'] != control['without']:
             raise ValueError('ablation no longer matches its parent candidate')
-        if item['result'] != profile.read(work/f'selection-{name}.json'):
+        if item.get('equivalent_to_reference') is True:
+            if (not runner.baseline_ablation(directory, plan, control, comparison) or
+                    item['result'] != {'record': comparison, 'reference': comparison}):
+                raise ValueError('ablation is not equivalent to the frozen reference')
+        elif item['result'] != profile.read(work/f'selection-{name}.json'):
             raise ValueError('ablation result differs from the worker output')
         if comparison is not None and item['result'].get('reference') != comparison:
             raise ValueError('ablation comparison differs from the frozen reference')

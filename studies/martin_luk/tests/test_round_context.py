@@ -24,7 +24,7 @@ class RoundContextTests(unittest.TestCase):
                    'sample': {'trader': 1, 'v4': 1}}
         diagnosis = {'missing_segments': [{'key': 'US.CRCL:2025-01-01:2025-01-10', 'reason': 'pool'}]}
         profile = {'score': 60., 'annual': {'2024': {'score': 70.}, '2025': {'score': 50.}}}
-        decision = {'reference': profile, 'candidate': profile, 'gain': 0.}
+        decision = {'reference': profile, 'candidate': profile, 'gain': 0., 'min_gain': 2., 'checks': []}
         legs = [{'key': row['key'], 'layer': 'L0', 'reason': 'missing', 'peak_held': False}
                 for row in diagnosis['missing_segments']]
         candidate = {'decision': decision, 'record': {'per_leg_diagnostic': legs}}
@@ -47,6 +47,7 @@ class RoundContextTests(unittest.TestCase):
             text = (folder/'REPORT_CN.md').read_text(encoding='utf-8')
             self.assertIn('US.CRCL', text)
             self.assertIn('日线触及止损价', text)
+            self.assertIn('未核验（未达转正门槛）', text)
 
 
 if __name__ == '__main__':
