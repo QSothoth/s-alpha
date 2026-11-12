@@ -2,7 +2,10 @@
 import hashlib
 import json
 import csv
+import os
 import shutil
+import subprocess
+import sys
 from copy import deepcopy
 from pathlib import Path
 from studies.martin_luk.workflow import adapter as D, frozen_cache as F
@@ -11,7 +14,7 @@ from studies.trader_replication import funnel, regime
 
 def fingerprint_paths(cfg):
     return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py',
-                                     'rflow_evaluator.py', 'rflow_g1.py', 'rflow_shorts.py',
+                                     'rflow_evaluator.py', 'rflow_g1.py', 'rflow_shorts.py', 'rflow_selection_seed.py',
                                      'replicate.py', 'luk.py', 'selection.py', 'wf03_trading.py',
                                      'wf03_engine.py', 'wf01_joint.py', 'wf02_joint.py',
                                      'wf05_joint.py', 'wf05_engine.py')] + [D.ROOT/name for name in (
@@ -101,11 +104,82 @@ def save_cache(directory, state, cfg, line, component, details):
     return {'path': str(path.relative_to(directory)), 'sha256': D.sha(path)}
 
 
+def selection_seed(state, cfg, directory):
+    """Find a recorded, physically truncated input with the same frozen upstream."""
+    from studies.trader_replication.rflow import events, machine
+
+    journal = events.read(Path(directory)/'events.jsonl')
+    current = state['components']
+    def caches_and_bases(components):
+        caches = {line: local_cache(directory, cfg, line, components[line]) for line in ('trading', 'merge')}
+        return caches, {line: cache['input_version'] if cache else components[line]['version']
+                        for line, cache in caches.items()}
+    caches, bases = caches_and_bases(current)
+    for index in range(len(journal)-1, -1, -1):
+        event = journal[index]
+        if event['type'] != 'run_started':
+            continue
+        rid = event['data']['round']
+        recorded = state['rounds'].get(rid, {})
+        if recorded.get('step') != 'RECORDED':
+            continue
+        previous = machine.replay(journal[:index])['components']
+        old_caches, old_bases = caches_and_bases(previous)
+        if (any(previous[line]['version'] != current[line]['version'] for line in ('selection', 'regime')) or
+                not any(old_caches.values()) or old_bases != bases):
+            continue
+        source = Path(directory)/'rounds'/rid/'inputs'
+        pins = recorded.get('input_sha256', {})
+        names = ['selection-inputs.json'] + [f'selection-panel/{name}.npy' for name in
+                 ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'raw_close', 'turnover')] + [
+                 f'selection-bench/{name}.npy' for name in ('open', 'high', 'low', 'close', 'adr', 'e9', 'e21')]
+        if all(name in pins and (source/name).is_file() for name in names):
+            if any(not caches[line] and previous[line]['version'] != current[line]['version']
+                   for line in ('trading', 'merge')):
+                continue
+            return {'source': str(source.resolve()), 'round': rid, 'sha256': {name: pins[name] for name in names},
+                    'rules': {line: cache['rules'] if cache else None for line, cache in caches.items()},
+                    'short_mode': caches['merge'].get('short_mode') if caches['merge'] else None,
+                    'end': max(map(str, cfg['selection_years']))+'-12-31'}
+    raise ValueError('no compatible recorded selection-only input is available')
+
+
+def prepare_selection(state, cfg, work):
+    directory = Path(work).resolve().parents[2]
+    job = selection_seed(state, cfg, directory)
+    path = work/'selection-job.json'
+    generated = [path, work/'selection-panel', work/'selection-bench', work/'selection-inputs.json',
+                 work/'selection-isolation.json']
+    if any(target.exists() for target in generated):
+        raise ValueError('selection preparation output already exists')
+    with path.open('x', encoding='utf-8') as stream:
+        json.dump(job, stream, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+        stream.write('\n')
+    env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
+               PYTHONDONTWRITEBYTECODE='1')
+    try:
+        subprocess.run(['systemd-run', '--scope', '-p', 'CPUQuota=60%', '-p', 'MemoryMax=900M', '-q',
+                        sys.executable, '-m', 'studies.martin_luk.rflow_selection_seed',
+                        str(directory), str(work.resolve())], cwd=D.ROOT, env=env, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        for target in generated:
+            if target.is_dir():
+                shutil.rmtree(target)
+            elif target.exists():
+                target.unlink()
+        raise
+    return work/'selection-inputs.json'
+
+
 def prepare(state, cfg, work, phase):
     """Materialize only the requested period from pinned, already-computed inputs."""
     import numpy as np
     from studies.trader_data import supplemental
 
+    if phase == 'selection':
+        return prepare_selection(state, cfg, work)
+    if phase != 'holdout':
+        raise ValueError('unknown evaluation phase')
     components = state['components']
     selection = frozen(cfg, 'selection', components['selection']['version'])['inputs.json']
     regime_cache = frozen(cfg, 'regime', components['regime']['version'])['states.json']
@@ -115,16 +189,11 @@ def prepare(state, cfg, work, phase):
     calendar = selection['calendar']
     if regime_cache['calendar'] != calendar or trading['inputs.json']['calendar'] != calendar:
         raise ValueError('frozen input calendars differ')
-    if phase == 'selection':
-        end = max(map(str, cfg['selection_years']))+'-12-31'
-    elif phase == 'holdout':
-        year = str(cfg['holdout']['year'])
-        days = [day for day in calendar if day.startswith(year)]
-        if not days:
-            raise ValueError('frozen calendar does not cover the holdout')
-        end = days[-1]
-    else:
-        raise ValueError('unknown evaluation phase')
+    year = str(cfg['holdout']['year'])
+    days = [day for day in calendar if day.startswith(year)]
+    if not days:
+        raise ValueError('frozen calendar does not cover the holdout')
+    end = days[-1]
     stop = sum(day <= end for day in calendar)
     source = D.REPORTS/'e1_work/selection.npz'
     name = str(source.relative_to(D.ROOT))
@@ -135,31 +204,6 @@ def prepare(state, cfg, work, phase):
         rows = data['row_t']
         counts = np.bincount(rows[rows < stop], minlength=stop).tolist()
     panel = D.REPORTS/'u1_work/panel'
-    if phase == 'selection':
-        def copy_panel(source_dir, target, keys):
-            target.mkdir(exist_ok=True)
-            for key in keys:
-                path = source_dir/f'{key}.npy'
-                if str(path.relative_to(D.ROOT)) not in pins or D.sha(path) != pins[str(path.relative_to(D.ROOT))]:
-                    raise ValueError('panel source is not pinned by the dataset lock')
-                if shutil.disk_usage(work).free < 800*1024*1024:
-                    raise OSError('less than 800 MiB disk space remains')
-                values = np.load(path, mmap_mode='r')
-                if key != 'codes':
-                    if len(values) != len(calendar):
-                        raise ValueError('panel length differs from the frozen calendar')
-                    values = values[:stop]
-                copy = np.lib.format.open_memmap(target/f'{key}.npy', mode='w+',
-                                                 dtype=values.dtype, shape=values.shape)
-                for start in range(0, len(values), 64):
-                    copy[start:start+64] = values[start:start+64]
-                copy.flush()
-                del copy
-        target = work/'selection-panel'
-        copy_panel(panel, target, ('days', 'codes', 'open', 'high', 'low', 'close', 'volume', 'raw_close', 'turnover'))
-        bench_panel = work/'selection-bench'
-        copy_panel(D.REPORTS/'p3_work/market', bench_panel, ('open', 'high', 'low', 'close', 'adr', 'e9', 'e21'))
-        panel = target
     benchmark = supplemental.BENCHMARKS/'US.QQQ.csv'
     if not any(benchmark.resolve().is_relative_to((D.ROOT/item['path']).resolve())
                for item in cfg['datasets']['items']):
@@ -193,8 +237,6 @@ def prepare(state, cfg, work, phase):
                 'merge_rules': merge['account.json']['rules'],
                 'short_mode': merge.get('short_mode'),
                 'source_sha256': pins[name]}
-    if phase == 'selection':
-        snapshot['bench_panel'] = str(bench_panel.resolve())
     path = work/f'{phase}-inputs.json'
     with path.open('x', encoding='utf-8') as stream:
         json.dump(snapshot, stream, ensure_ascii=False, allow_nan=False, separators=(',', ':'))

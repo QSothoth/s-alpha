@@ -378,7 +378,8 @@ class PlanTests(unittest.TestCase):
             original = result.read_text()
             result.write_text('{}')
             original_digest = rounds.digest
-            framework = json.loads((folder/'rounds/R003/plan.json').read_text())['framework_sha256']
+            framework = {**before['rounds']['R003']['code_sha256'],
+                         **json.loads((folder/'rounds/R003/plan.json').read_text())['framework_sha256']}
             def historical_digest(path):
                 for name, sha in framework.items():
                     if Path(path).resolve() == (rounds.ROOT/name).resolve():

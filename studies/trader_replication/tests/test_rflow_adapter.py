@@ -6,6 +6,7 @@ from io import StringIO
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -13,7 +14,7 @@ from unittest.mock import patch
 import numpy as np
 
 from studies.martin_luk import rflow_adapter
-from studies.trader_replication.rflow import profile, rounds
+from studies.trader_replication.rflow import events, profile, rounds
 
 
 class MartinReferenceTests(unittest.TestCase):
@@ -243,7 +244,75 @@ class MartinReferenceTests(unittest.TestCase):
             (folder/'score_evidence.json').write_text('{}')
             self.assertNotEqual(rounds.fingerprint(folder, profile.load(folder)), expected)
 
-    def test_selection_snapshot_removes_holdout_rows_until_holdout(self):
+    def test_selection_preparation_uses_guarded_pinned_selection_only(self):
+        from studies.martin_luk.rflow_selection_seed import BENCH, PANEL
+
+        with tempfile.TemporaryDirectory() as tmp:
+            flow = Path(tmp)/'flow'
+            source = flow/'rounds/R001/inputs'
+            work = flow/'rounds/R002/inputs'
+            (source/'selection-panel').mkdir(parents=True)
+            (source/'selection-bench').mkdir()
+            work.mkdir(parents=True)
+            (flow/'profile.json').write_text(json.dumps({'selection_years': ['2024', '2025'],
+                'holdout': {'year': '2026'}, 'behaviour_card_files': {}}))
+            source_name = 'studies/martin_luk/reports/e1_work/selection.npz'
+            (flow/'datasets.lock.json').write_text(json.dumps({'items': [], 'derived_caches': [],
+                'artifacts': [{'path': source_name, 'sha256': '7'*64}]}))
+            days = ['2024-01-02', '2025-12-31']
+            for name in PANEL:
+                value = days if name == 'days' else ['US.A'] if name == 'codes' else [[1.], [2.]]
+                np.save(source/'selection-panel'/(name+'.npy'), np.array(value))
+            for name in BENCH:
+                np.save(source/'selection-bench'/(name+'.npy'), np.array([[1.], [2.]]))
+            snapshot = {'end': '2025-12-31', 'calendar': days, 'counts': [1, 1], 'qqq': [1., 2.],
+                        'states': ['up', 'weak'], 'picks': {'0': ['US.A']}, 'upstream_order': {'0': ['US.A']},
+                        'combined': {'0': ['US.A']}, 'bench_prices': {'open': {}, 'close': {}},
+                        'trading_rules': {'risk': .005}, 'merge_rules': {'risk': .005}, 'short_mode': None,
+                        'source_sha256': '7'*64}
+            (source/'selection-inputs.json').write_text(json.dumps(snapshot))
+            pins = rounds.input_fingerprints(source)
+            (source/'holdout-inputs.json').write_text('{"2026": "must not be read"}')
+            components = {line: {'version': line} for line in ('regime', 'selection', 'trading', 'merge')}
+            cfg = profile.load(flow)
+            for line in ('trading', 'merge'):
+                path = flow/'frozen'/line/(line+'.json')
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps({'line': line, 'version': line, 'input_version': line,
+                    'data_identity': rflow_adapter.data_identity(cfg), 'code_identity': {'fixture': 'fixed'},
+                    'rules': {'risk': .005}}))
+                components[line]['cache'] = {'path': str(path.relative_to(flow)), 'sha256': rounds.digest(path)}
+            events.append(flow, [
+                {'type': 'adopted', 'data': {'lifecycle': 'READY', 'components': components}},
+                {'type': 'round_opened', 'data': {'id': 'R001', 'line': 'trading', 'scope': 'common',
+                                                  'kind': 'strategy', 'fingerprint': 'fixed'}},
+                {'type': 'plan_registered', 'data': {'round': 'R001', 'plan_sha256': 'fixed'}},
+                {'type': 'review_passed', 'data': {'round': 'R001'}},
+                {'type': 'preregistered', 'data': {'round': 'R001', 'plan_sha256': 'fixed'}},
+                {'type': 'run_started', 'data': {'round': 'R001', 'plan_sha256': 'fixed', 'input_sha256': pins}},
+                {'type': 'run_finished', 'data': {'round': 'R001'}},
+                {'type': 'verified', 'data': {'round': 'R001'}},
+                {'type': 'recorded', 'data': {'round': 'R001'}},
+            ])
+            state = rounds.state(flow)
+            with patch.object(rflow_adapter, 'frozen', side_effect=AssertionError('full cache was read')):
+                selected = json.loads(rflow_adapter.prepare(state, cfg, work, 'selection').read_text())
+            self.assertEqual(selected['calendar'], days)
+            self.assertEqual(np.load(Path(selected['panel'])/'close.npy').tolist(), [[1.], [2.]])
+            blocked = profile.read(work/'selection-isolation.json')['blocked']
+            self.assertEqual(set(blocked), {'IE9_order', 'inside', 'frozen', 'holdout', 'other_round_holdout'})
+            self.assertTrue(all(blocked.values()))
+            np.save(source/'selection-panel/close.npy', np.array([[8.], [9.]]))
+            retry = flow/'rounds/R003/inputs'
+            retry.mkdir(parents=True)
+            run = subprocess.run
+            with patch.object(rflow_adapter.subprocess, 'run', side_effect=lambda *a, **kw:
+                              run(*a, **kw, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    rflow_adapter.prepare(state, cfg, retry, 'selection')
+            self.assertEqual(list(retry.iterdir()), [])
+
+    def test_holdout_snapshot_can_include_holdout_rows(self):
         from studies.trader_data import supplemental
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -287,14 +356,6 @@ class MartinReferenceTests(unittest.TestCase):
             with patch.object(rflow_adapter.D, 'ROOT', root), patch.object(rflow_adapter.D, 'REPORTS', reports), \
                  patch.object(supplemental, 'BENCHMARKS', data), \
                  patch.object(rflow_adapter, 'frozen', side_effect=lambda cfg, line, version: frozen[line]):
-                selected = json.loads(rflow_adapter.prepare(state, cfg, work, 'selection').read_text())
-                self.assertEqual(selected['calendar'], days[:2])
-                self.assertEqual(selected['counts'], [1, 1])
-                self.assertEqual(selected['qqq'], [1., 2.])
-                self.assertEqual(len(selected['legs']), 1)
-                self.assertEqual(selected['pending_legs']['2025']['up'], 1)
-                self.assertEqual(np.load(Path(selected['panel'])/'close.npy').tolist(), [[1.], [2.]])
-                self.assertEqual(np.load(Path(selected['bench_panel'])/'close.npy').tolist(), [[1.123456789], [2.]])
                 held = json.loads(rflow_adapter.prepare(state, cfg, work, 'holdout').read_text())
                 self.assertEqual(held['calendar'], days)
                 self.assertEqual(np.load(Path(held['panel'])/'close.npy').tolist(), [[1.], [2.], [3.]])
