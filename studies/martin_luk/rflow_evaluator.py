@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.martin_luk import e16_research, ie47_e1 as IE, p3_research as P3, rflow_adapter, rflow_shorts, wf02_joint, wf03_engine, wf03_trading
+from studies.martin_luk import e16_research, ie47_e1 as IE, p3_research as P3, rflow_adapter, rflow_daily, rflow_shorts, wf02_joint, wf03_engine, wf03_trading
 from studies.martin_luk import wf05_engine, wf05_joint
 from studies.martin_luk.workflow import adapter as D, capital
 from studies.trader_replication import funnel
@@ -31,17 +31,21 @@ def watch_book(A, book, picks, mode):
 
 
 def validate_plan(plan, cfg):
-    if plan['line'] not in ('trading', 'conversion', 'joint'):
-        raise ValueError('Martin configuration evaluator supports trading, conversion, and joint rounds')
+    if plan['line'] not in ('selection', 'trading', 'conversion', 'joint'):
+        raise ValueError('Martin configuration evaluator does not support this line')
     if list(map(str, cfg['selection_years'])) != ['2024', '2025']:
         raise ValueError('the registered Martin execution bench requires its frozen selection years')
     defaults = wf05_engine.Rules()
-    for change in plan['candidates'].values():
-        if set(change)-{'trade', 'allocate'}:
-            raise ValueError('Martin configuration evaluator supports trade and allocate sections')
+    for name, change in plan['candidates'].items():
+        if set(change)-{'selection', 'trade', 'allocate'}:
+            raise ValueError('unsupported Martin configuration section')
+        if 'selection' in change and change['selection'] != {'gate': 'turnover20'}:
+            raise ValueError('unsupported selection control')
+        if 'selection' in change and name not in plan.get('diagnostic_candidates', []):
+            raise ValueError('daily-turnover replacement is diagnostic only')
         trade, allocate = change.get('trade', {}), change.get('allocate', {})
         if set(trade)-((RULE_FIELDS-ALLOCATE_FIELDS) | TRADE_SWITCHES |
-                       {'max_position', 'short_mode', 'short_daily_limit', 'watch_retry'}):
+                       {'max_position', 'short_mode', 'short_daily_limit', 'watch_retry', 'max_extension_adr'}):
             raise ValueError('unsupported trading rule or switch')
         if set(allocate)-((RULE_FIELDS & ALLOCATE_FIELDS) | ALLOCATE_SWITCHES):
             raise ValueError('unsupported allocation rule or switch')
@@ -59,8 +63,12 @@ def validate_plan(plan, cfg):
         if 'short_daily_limit' in trade and (type(trade['short_daily_limit']) is not int or
                                              trade['short_daily_limit'] < 1):
             raise ValueError('daily short limit must be a positive integer')
+        if 'max_extension_adr' in trade and (isinstance(trade['max_extension_adr'], bool) or
+                not isinstance(trade['max_extension_adr'], (float, int)) or
+                not math.isfinite(trade['max_extension_adr'])):
+            raise ValueError('maximum extension must be finite')
         for key, value in {**trade, **allocate}.items():
-            if key in TRADE_SWITCHES | ALLOCATE_SWITCHES | {'short_mode', 'short_daily_limit', 'watch_retry'}:
+            if key in TRADE_SWITCHES | ALLOCATE_SWITCHES | {'short_mode', 'short_daily_limit', 'watch_retry', 'max_extension_adr'}:
                 continue
             default = getattr(defaults, key)
             if isinstance(default, bool) and not isinstance(value, bool):
@@ -82,6 +90,7 @@ def configured_rules(base, change):
     trade.pop('short_mode', None)
     trade.pop('short_daily_limit', None)
     trade.pop('watch_retry', None)
+    trade.pop('max_extension_adr', None)
     trade_flags = {key: trade.pop(key) for key in TRADE_SWITCHES if key in trade}
     allocate_flags = {key: allocate.pop(key) for key in ALLOCATE_SWITCHES if key in allocate}
     wf03_fields = {field.name for field in fields(wf03_engine.Rules)}
@@ -137,7 +146,7 @@ def simulate(A, book, rules, metadata, end):
                         attempts=track['entry_attempts'])), D.clean(track)
 
 
-def measured_record(A, snapshot, picks, rules, book, record, legs, cfg):
+def measured_record(A, snapshot, picks, rules, book, record, legs, cfg, turnover_selection=False):
     years = list(map(str, cfg['selection_years']))
     chosen = [leg for leg in legs if str(A['days'][leg['first']])[:4] in years]
     possible = {int(key): names for key, names in snapshot['upstream_order'].items()}
@@ -167,7 +176,9 @@ def measured_record(A, snapshot, picks, rules, book, record, legs, cfg):
     result = D.clean({'annual': {year: annual_row(year) for year in years},
         'selection': {'behaviour_within': sum(measured['annual'][year]['behaviour_gap']['within'] for year in years),
                       'peak_weight_median': float(np.median(weights)) if weights else None},
-        'uses_bar_turnover_selection': False})
+        'per_leg_diagnostic': [{'key': row['key'], 'layer': row.get('layer'), 'reason': row.get('reason'),
+                                'peak_held': row['coverage']['peak_held']} for row in measured['per_leg']],
+        'uses_bar_turnover_selection': turnover_selection})
     stats = {year: measured['annual'][year]['account'] for year in years}
     return result, D.clean(stats)
 
@@ -185,6 +196,9 @@ def bench_record(A, snapshot, change, legs, cfg):
     picks = {snapshot['calendar'][index]: names for index, names in offered.items()}
     watch = change.get('trade', {}).get('watch_retry', snapshot.get('trading_watch_retry'))
     book = watch_book(A, book, picks, watch)
+    limit = change.get('trade', {}).get('max_extension_adr')
+    if limit is not None:
+        book, _ = rflow_daily.filter_extension(A, book, limit)
     record, _ = simulate(A, book, rules, {}, snapshot['end'])
     inputs = {'calendar': snapshot['calendar'], 'legs': legs,
               'behaviour_card': cfg['behaviour_card'], 'tolerance': cfg['hard_lines']['behaviour_tolerance']}
@@ -235,16 +249,34 @@ def scorecard(A, record, rules, track, cfg, legs, end):
 def evaluate(plan, candidate, phase, cfg):
     runtime, change = plan['_rflow'], plan['candidates'][candidate]
     snapshot = D.read(Path(runtime['inputs'])/f'{phase}-inputs.json')
-    A = market(snapshot)
+    baseline_snapshot = snapshot
+    baseline_A = market(snapshot)
     legs = snapshot['legs']
-    picks = {snapshot['calendar'][int(key)]: value for key, value in snapshot['picks'].items()}
+    baseline_picks = {snapshot['calendar'][int(key)]: value for key, value in snapshot['picks'].items()}
     base = wf05_engine.Rules(**{key: value for key, value in snapshot['merge_rules'].items() if key in RULE_FIELDS})
     base = capital.candidate_rules(base, cfg['capital'], cfg['capital']['acceptance_profile'])
-    long_book, _, base, metadata = wf02_joint.build(A, picks, base)
+    baseline_book, _, base, baseline_metadata = wf02_joint.build(baseline_A, baseline_picks, base)
     prior_watch = snapshot.get('merge_watch_retry')
     watch = change.get('trade', {}).get('watch_retry', prior_watch)
-    baseline_long_book = watch_book(A, long_book, picks, prior_watch)
-    candidate_long_book = baseline_long_book if watch == prior_watch else watch_book(A, long_book, picks, watch)
+    baseline_long_book = watch_book(baseline_A, baseline_book, baseline_picks, prior_watch)
+    turnover_selection = change.get('selection', {}).get('gate') == 'turnover20'
+    if turnover_selection:
+        if phase != 'selection':
+            raise ValueError('daily-turnover control is selection-period diagnostic only')
+        replacement = rflow_daily.selection(snapshot)
+        snapshot = dict(snapshot, **replacement)
+        A = market(snapshot)
+        picks = {snapshot['calendar'][int(key)]: value for key, value in snapshot['picks'].items()}
+        long_book, _, _, metadata = wf02_joint.build(A, picks, base)
+        candidate_long_book = watch_book(A, long_book, picks, watch)
+        with (Path(runtime['work'])/f'selection-picks-{candidate}.json').open('x', encoding='utf-8') as stream:
+            json.dump(replacement, stream, ensure_ascii=False, allow_nan=False)
+    else:
+        A, picks, metadata, long_book = baseline_A, baseline_picks, baseline_metadata, baseline_book
+        candidate_long_book = baseline_long_book if watch == prior_watch else watch_book(A, long_book, picks, watch)
+    limit = change.get('trade', {}).get('max_extension_adr')
+    if limit is not None:
+        candidate_long_book, _ = rflow_daily.filter_extension(A, candidate_long_book, limit)
     long_rules = configured_rules(base, change)
     rules = long_rules
     mode = change.get('trade', {}).get('short_mode', snapshot.get('short_mode'))
@@ -263,9 +295,11 @@ def evaluate(plan, candidate, phase, cfg):
             baseline_book, baseline_rules = baseline_long_book, base
             if snapshot.get('short_mode'):
                 baseline_book, baseline_rules = rflow_shorts.build(
-                    A, snapshot['panel'], baseline_long_book, base, snapshot['short_mode'], max_daily=prior_limit)
-            baseline, _ = simulate(A, baseline_book, baseline_rules, metadata, snapshot['end'])
-            replayed, _ = measured_record(A, snapshot, picks, baseline_rules, baseline_book, baseline, legs, cfg)
+                    baseline_A, baseline_snapshot['panel'], baseline_long_book, base,
+                    baseline_snapshot['short_mode'], max_daily=prior_limit)
+            baseline, _ = simulate(baseline_A, baseline_book, baseline_rules, baseline_metadata, baseline_snapshot['end'])
+            replayed, _ = measured_record(baseline_A, baseline_snapshot, baseline_picks,
+                                          baseline_rules, baseline_book, baseline, legs, cfg)
             for year, expected in runtime['reference']['annual'].items():
                 for key, value in expected.items():
                     actual = replayed['annual'][year][key]
@@ -275,7 +309,7 @@ def evaluate(plan, candidate, phase, cfg):
                     elif actual != value:
                         raise ValueError('current baseline replay differs: '+year+' '+key)
         record, _ = simulate(A, book, rules, metadata, snapshot['end'])
-        measured, stats = measured_record(A, snapshot, picks, rules, book, record, legs, cfg)
+        measured, stats = measured_record(A, snapshot, picks, rules, book, record, legs, cfg, turnover_selection)
         if plan['line'] == 'trading':
             bench, bench_rules, bench_stats = bench_record(A, snapshot, change, legs, cfg)
             frozen_cache['trading'] = {'reference': bench, 'rules': bench_rules, 'behaviour_stats': bench_stats,
@@ -287,7 +321,8 @@ def evaluate(plan, candidate, phase, cfg):
             with (Path(runtime['work'])/f'selection-account-{candidate}.json').open('x', encoding='utf-8') as stream:
                 json.dump({'baseline': baseline, 'candidate': record}, stream, ensure_ascii=False, allow_nan=False)
         identity = runtime['round']+'_'+candidate
-        changed = {'trading' if section == 'trade' else 'conversion' for section in change}
+        changed = {{'trade': 'trading', 'allocate': 'conversion', 'selection': 'selection'}[section]
+                   for section in change}
         changed.add('merge')
         result['components'] = {line: {'version': identity, 'status': 'frozen_component'} for line in changed}
         if plan['line'] in ('joint', 'trading'):

@@ -12,13 +12,27 @@ from studies.martin_luk.workflow import adapter as D, frozen_cache as F
 from studies.trader_replication import funnel, regime
 
 
+def build_context_profile(directory):
+    if Path(directory).resolve() != (D.HOME/'flow').resolve():
+        raise ValueError('Martin context profile requires the registered flow directory')
+    if shutil.disk_usage(D.ROOT).free < 800*1024*1024:
+        raise OSError('less than 800 MiB disk space remains')
+    subprocess.run(['free', '-m'], check=True)
+    env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
+               PYTHONDONTWRITEBYTECODE='1')
+    for module in ('studies.martin_luk.stage_profile', 'studies.martin_luk.stage_report'):
+        subprocess.run([sys.executable, '-m', module], cwd=D.ROOT, env=env, check=True)
+
+
 def fingerprint_paths(cfg):
     return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py',
-                                     'rflow_evaluator.py', 'rflow_g1.py', 'rflow_g1_support.py', 'rflow_shorts.py', 'rflow_selection_seed.py',
+                                     'rflow_evaluator.py', 'rflow_daily.py', 'rflow_g1.py', 'rflow_g1_support.py', 'rflow_shorts.py', 'rflow_selection_seed.py',
+                                     'stage_profile.py', 'stage_report.py', 'round_context.py',
                                      'replicate.py', 'luk.py', 'selection.py', 'e16_research.py', 'wf03_trading.py',
                                      'wf03_engine.py', 'wf01_joint.py', 'wf02_joint.py',
                                      'wf05_joint.py', 'wf05_engine.py')] + [D.ROOT/name for name in (
         'studies/trader_replication/shorts.py', 'studies/trader_replication/compare.py',
+        'studies/trader_replication/standard_indicators.py', 'studies/trader_replication/stage.py',
         'studies/trader_replication/martin_continue_bv.py', 'studies/trader_replication/martin_continue_do.py',
         'studies/trader_screens/screens.py')]
 
@@ -31,6 +45,10 @@ def validate_plan(plan, cfg):
 
 def data_identity(cfg):
     pinned = {k: v for k, v in cfg['datasets'].items() if k != 'approved_by_user'}
+    # Evaluation-only additions cannot change or be read by a frozen strategy.
+    for key in ('items', 'change_log'):
+        if key in pinned:
+            pinned[key] = [item for item in pinned[key] if item.get('scope') != 'evaluation_only']
     encoded = json.dumps(pinned, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
     return hashlib.sha256(encoded).hexdigest()
 
@@ -38,11 +56,13 @@ def data_identity(cfg):
 def cache_code_identity():
     code = dict(F.identity()[0])
     for name in ('wf03_trading.py', 'wf03_engine.py', 'wf01_joint.py', 'wf02_joint.py', 'e16_research.py',
-                 'wf05_joint.py', 'wf05_engine.py', 'rflow_evaluator.py', 'rflow_adapter.py', 'rflow_shorts.py'):
+                 'wf05_joint.py', 'wf05_engine.py', 'rflow_evaluator.py', 'rflow_adapter.py', 'rflow_daily.py', 'rflow_shorts.py'):
         path = D.HOME/name
         code[str(path.relative_to(D.ROOT))] = D.sha(path)
     replay = D.ROOT/'studies/trader_replication/rflow/replay.py'
     code[str(replay.relative_to(D.ROOT))] = D.sha(replay)
+    indicators = D.ROOT/'studies/trader_replication/standard_indicators.py'
+    code[str(indicators.relative_to(D.ROOT))] = D.sha(indicators)
     return code
 
 
@@ -152,7 +172,7 @@ def prepare_selection(state, cfg, work):
     directory = Path(work).resolve().parents[2]
     job = selection_seed(state, cfg, directory)
     path = work/'selection-job.json'
-    generated = [path, work/'selection-panel', work/'selection-bench', work/'selection-inputs.json',
+    generated = [path, work/'selection-panel', work/'selection-bench', work/'daily', work/'selection-inputs.json',
                  work/'selection-isolation.json']
     if any(target.exists() for target in generated):
         raise ValueError('selection preparation output already exists')

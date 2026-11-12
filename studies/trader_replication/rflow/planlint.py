@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 from .adopt import ROOT
+from . import context
 
 SECTIONS = {'selection': {'universe', 'signal', 'selection'}, 'trading': {'trade', 'trading'},
             'conversion': {'allocate', 'conversion'}, 'regime': {'switch', 'regime'}}
@@ -65,6 +66,7 @@ def has_hourly_reference(path):
 
 def validate(plan, why, state, cfg, root=ROOT):
     root = Path(root)
+    context.validate_factors(plan.get('context_factors'))
     if '_rflow' in plan:
         raise ValueError('_rflow is reserved for runtime inputs')
     line, scope, kind = plan.get('line'), plan.get('scope'), plan.get('kind')
@@ -96,6 +98,10 @@ def validate(plan, why, state, cfg, root=ROOT):
         raise ValueError('one to five candidates are required')
     if any(not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', name) for name in candidates):
         raise ValueError('candidate names must contain only letters, digits, underscores, or hyphens')
+    diagnostic = plan.get('diagnostic_candidates', [])
+    if (not isinstance(diagnostic, list) or any(not isinstance(name, str) for name in diagnostic) or
+            len(diagnostic) != len(set(diagnostic)) or set(diagnostic)-set(candidates)):
+        raise ValueError('diagnostic_candidates must name registered candidates')
     permitted = set().union(*SECTIONS.values()) if line == 'joint' else SECTIONS[line]
     for candidate in candidates.values():
         if not isinstance(candidate, dict) or not candidate or set(candidate) - permitted:

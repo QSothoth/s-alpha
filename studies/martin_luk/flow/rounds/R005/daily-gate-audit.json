@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "years": {
+    "2024": {
+      "days": 252,
+      "picks_changed": 250,
+      "breadth_risk_scale_changed": 44,
+      "baseline_pool_median": 56.0,
+      "daily_pool_median": 28.0
+    },
+    "2025": {
+      "days": 250,
+      "picks_changed": 248,
+      "breadth_risk_scale_changed": 56,
+      "baseline_pool_median": 72.0,
+      "daily_pool_median": 39.0
+    }
+  },
+  "source_sha256": {
+    "baseline": "fc8c302db86eeac90e5aea8a045e39d3c1d516e03462960a93cded883fec07d0",
+    "daily_selection": "a211ef46008c1e123e0dc28db41acc9e102f6a153357db603b61bd6247cc73c4"
+  },
+  "note": "E8 的公式未变；改选股后过滤池只数及其风险输入可能改变。"
+}

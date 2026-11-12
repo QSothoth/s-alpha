@@ -998,8 +998,9 @@ def per_stock(arrays, benchmark, extras=None, *, version="v1.1", names=None):
     if names is not None:
         # IE47 only needs these existing groups; avoid volume-profile/chip work for every live stock.
         names = tuple(names)
+        smc_names = {"smc_bos", "smc_choch", "smc_low_sweep"}
         supported = set(LEGACY_NAMES) | {"low252_distance_pct", "weekly_rsi14", "weinstein_stage",
-                                         "chan_weekly_buy", "smc_low_sweep"}
+                                         "chan_weekly_buy"} | smc_names
         if version != 'v1.1' or not set(names) <= supported:
             raise ValueError('unsupported indicator subset')
         selected = {}
@@ -1009,7 +1010,7 @@ def per_stock(arrays, benchmark, extras=None, *, version="v1.1", names=None):
             selected.update(price_extremes(c, h, l))
         if set(names) & {'weekly_rsi14', 'weinstein_stage', 'chan_weekly_buy'}:
             selected.update(_weekly(o, h, l, c, arrays.get('days', extras.get('days'))))
-        if 'smc_low_sweep' in names:
+        if set(names) & smc_names:
             selected.update(_smc(o, h, l, c, roll(divide(h, l)-1, 20)))
         return {name: np.where(np.isfinite(c) & np.isfinite(selected[name]), selected[name], np.nan)
                 for name in names}

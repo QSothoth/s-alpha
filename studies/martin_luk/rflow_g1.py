@@ -18,6 +18,11 @@ def execution(directory, candidate, destination, cut):
         raise ValueError('independent G1 currently supports frozen IE47 selection')
     selected = json.loads((destination/f'selection-{cut}.json').read_text())
     prepared = json.loads((directory/'rounds'/manifest['round']/'inputs/selection-inputs.json').read_text())
+    change = plan['candidates'][candidate]
+    if change.get('selection', {}).get('gate') == 'turnover20':
+        replacement = json.loads((directory/'rounds'/manifest['round']/'work'/
+                                  f'selection-picks-{candidate}.json').read_text())
+        prepared = dict(prepared, **replacement)
     calendar = selected['days']
     if calendar != prepared['calendar'][:len(calendar)]:
         raise ValueError('independent G1 calendar differs from frozen selection')

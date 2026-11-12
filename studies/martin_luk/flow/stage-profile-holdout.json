@@ -1,0 +1,5988 @@
+{
+  "groups": {
+    "2026/year/long": {
+      "trader": {
+        "n": 53,
+        "market": {
+          "available": 53,
+          "missing": 0,
+          "stages": {
+            "上升": 29,
+            "松动": 16,
+            "下跌": 6,
+            "修复": 2
+          },
+          "stable": 31,
+          "stability_n": 53,
+          "ext_ema21_adr": {
+            "n": 53,
+            "available": 53,
+            "median": 0.25861024043528036,
+            "mean": 0.3747577062797179
+          },
+          "ext_ema50_adr": {
+            "n": 53,
+            "available": 53,
+            "median": 0.9582267234692704,
+            "mean": 1.3012708244111546
+          },
+          "smc_bos": {
+            "n": 53,
+            "available": 53,
+            "median": 0.0,
+            "mean": -0.2641509433962264
+          },
+          "smc_choch": {
+            "n": 53,
+            "available": 53,
+            "median": 0.0,
+            "mean": -0.3018867924528302
+          }
+        },
+        "iwm": {
+          "available": 53,
+          "missing": 0,
+          "stages": {
+            "上升": 27,
+            "松动": 13,
+            "下跌": 11,
+            "修复": 2
+          },
+          "stable": 41,
+          "stability_n": 53,
+          "ext_ema21_adr": {
+            "n": 53,
+            "available": 53,
+            "median": 0.44340572396134803,
+            "mean": 0.22372386641466102
+          },
+          "ext_ema50_adr": {
+            "n": 53,
+            "available": 53,
+            "median": 1.7754872783754634,
+            "mean": 1.0914662829430832
+          },
+          "smc_bos": {
+            "n": 53,
+            "available": 53,
+            "median": -1.0,
+            "mean": -0.7169811320754716
+          },
+          "smc_choch": {
+            "n": 53,
+            "available": 53,
+            "median": -1.0,
+            "mean": -0.24528301886792453
+          }
+        },
+        "stock": {
+          "available": 52,
+          "missing": 1,
+          "stages": {
+            "上升": 20,
+            "松动": 15,
+            "下跌": 5,
+            "修复": 12
+          },
+          "stable": 45,
+          "stability_n": 52,
+          "ext_ema21_adr": {
+            "n": 53,
+            "available": 52,
+            "median": 0.19331374060665596,
+            "mean": 0.37370828656208893
+          },
+          "ext_ema50_adr": {
+            "n": 53,
+            "available": 52,
+            "median": 0.9530131791122877,
+            "mean": 0.9729743483488936
+          },
+          "smc_bos": {
+            "n": 53,
+            "available": 52,
+            "median": 1.0,
+            "mean": 0.5769230769230769
+          },
+          "smc_choch": {
+            "n": 53,
+            "available": 52,
+            "median": 0.0,
+            "mean": -0.019230769230769232
+          }
+        },
+        "peer": {
+          "available": 51,
+          "missing": 2,
+          "stages": {
+            "上升": 23,
+            "松动": 11,
+            "下跌": 9,
+            "修复": 8
+          },
+          "stable": 45,
+          "stability_n": 51,
+          "ext_ema21_adr": {
+            "n": 53,
+            "available": 51,
+            "median": 0.3755126479598966,
+            "mean": 0.29618691195221114
+          },
+          "ext_ema50_adr": {
+            "n": 53,
+            "available": 51,
+            "median": 0.9056926191873758,
+            "mean": 0.6831074985708926
+          },
+          "smc_bos": {
+            "n": 53,
+            "available": 51,
+            "median": 0.0,
+            "mean": 0.058823529411764705
+          },
+          "smc_choch": {
+            "n": 53,
+            "available": 51,
+            "median": 0.0,
+            "mean": -0.1568627450980392
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 53,
+          "available": 52,
+          "median": 1259.7417295999999,
+          "mean": 2654.2625959538464
+        },
+        "adr20_pct": {
+          "n": 53,
+          "available": 52,
+          "median": 6.638671982487134,
+          "mean": 6.794615043168733
+        },
+        "turnover_pct": {
+          "n": 53,
+          "available": 52,
+          "median": 0.9319844185888277,
+          "mean": 0.8471378236915641
+        },
+        "adr_pct": {
+          "n": 53,
+          "available": 52,
+          "median": 0.8808465290443819,
+          "mean": 0.85301194383572
+        },
+        "gap_today_adr": {
+          "n": 53,
+          "available": 52,
+          "median": 0.1597786955563427,
+          "mean": 0.4066755305384842
+        },
+        "gap_previous_adr": {
+          "n": 53,
+          "available": 52,
+          "median": 0.05714571725075086,
+          "mean": 0.11840383647859633
+        },
+        "relative_volume": {
+          "n": 53,
+          "available": 52,
+          "median": 0.9910748449751895,
+          "mean": 1.6735960720563898
+        },
+        "stop_adr": {
+          "n": 53,
+          "available": 2,
+          "median": 0.34755472586898195,
+          "mean": 0.34755472586898195
+        },
+        "listing_days": {
+          "n": 53,
+          "available": 52,
+          "median": 834.0,
+          "mean": 791.6153846153846
+        },
+        "held": {
+          "n": 53,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 53,
+          "available": 53,
+          "median": 1231.0,
+          "mean": 1193.3207547169811
+        },
+        "recent_early_stop_rate": {
+          "n": 53,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 53,
+          "yes": 52
+        },
+        "warmed": {
+          "n": 52,
+          "yes": 51
+        },
+        "is_etf": {
+          "n": 53,
+          "yes": 1
+        }
+      },
+      "trader_base": {
+        "n": 53,
+        "market": {
+          "available": 53,
+          "missing": 0,
+          "stages": {
+            "上升": 29,
+            "松动": 16,
+            "下跌": 6,
+            "修复": 2
+          },
+          "stable": 31,
+          "stability_n": 53,
+          "ext_ema21_adr": {
+            "n": 53,
+            "available": 53,
+            "median": 0.25861024043528036,
+            "mean": 0.3747577062797179
+          },
+          "ext_ema50_adr": {
+            "n": 53,
+            "available": 53,
+            "median": 0.9582267234692704,
+            "mean": 1.3012708244111546
+          },
+          "smc_bos": {
+            "n": 53,
+            "available": 53,
+            "median": 0.0,
+            "mean": -0.2641509433962264
+          },
+          "smc_choch": {
+            "n": 53,
+            "available": 53,
+            "median": 0.0,
+            "mean": -0.3018867924528302
+          }
+        },
+        "iwm": {
+          "available": 53,
+          "missing": 0,
+          "stages": {
+            "上升": 27,
+            "松动": 13,
+            "下跌": 11,
+            "修复": 2
+          },
+          "stable": 41,
+          "stability_n": 53,
+          "ext_ema21_adr": {
+            "n": 53,
+            "available": 53,
+            "median": 0.44340572396134803,
+            "mean": 0.22372386641466102
+          },
+          "ext_ema50_adr": {
+            "n": 53,
+            "available": 53,
+            "median": 1.7754872783754634,
+            "mean": 1.0914662829430832
+          },
+          "smc_bos": {
+            "n": 53,
+            "available": 53,
+            "median": -1.0,
+            "mean": -0.7169811320754716
+          },
+          "smc_choch": {
+            "n": 53,
+            "available": 53,
+            "median": -1.0,
+            "mean": -0.24528301886792453
+          }
+        },
+        "stock": {
+          "available": 53,
+          "missing": 0,
+          "stages": {
+            "上升": 18,
+            "松动": 4,
+            "下跌": 21,
+            "修复": 10
+          },
+          "stable": 46,
+          "stability_n": 53,
+          "ext_ema21_adr": {
+            "n": 53,
+            "available": 53,
+            "median": 0.1149803384510661,
+            "mean": 0.06173156908237556
+          },
+          "ext_ema50_adr": {
+            "n": 53,
+            "available": 53,
+            "median": -0.3010642836794875,
+            "mean": -0.11065711962842685
+          },
+          "smc_bos": {
+            "n": 53,
+            "available": 53,
+            "median": 0.0,
+            "mean": -0.20754716981132076
+          },
+          "smc_choch": {
+            "n": 53,
+            "available": 53,
+            "median": 0.0,
+            "mean": 0.11320754716981132
+          }
+        },
+        "peer": {
+          "available": 48,
+          "missing": 5,
+          "stages": {
+            "上升": 20,
+            "松动": 10,
+            "下跌": 11,
+            "修复": 7
+          },
+          "stable": 38,
+          "stability_n": 48,
+          "ext_ema21_adr": {
+            "n": 53,
+            "available": 48,
+            "median": 0.15112967076972178,
+            "mean": 0.237733506361023
+          },
+          "ext_ema50_adr": {
+            "n": 53,
+            "available": 48,
+            "median": 0.6272068094579462,
+            "mean": 0.45489767786408447
+          },
+          "smc_bos": {
+            "n": 53,
+            "available": 48,
+            "median": 0.0,
+            "mean": 0.10416666666666667
+          },
+          "smc_choch": {
+            "n": 53,
+            "available": 48,
+            "median": 0.0,
+            "mean": 0.0625
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 53,
+          "available": 53,
+          "median": 153.6236722,
+          "mean": 330.8706652924528
+        },
+        "adr20_pct": {
+          "n": 53,
+          "available": 53,
+          "median": 3.598927242248715,
+          "mean": 4.2888014606360585
+        },
+        "turnover_pct": {
+          "n": 53,
+          "available": 53,
+          "median": 0.4073923639317628,
+          "mean": 0.46236449328757473
+        },
+        "adr_pct": {
+          "n": 53,
+          "available": 53,
+          "median": 0.603978978978979,
+          "mean": 0.5680288418230957
+        },
+        "gap_today_adr": {
+          "n": 53,
+          "available": 53,
+          "median": 0.11078509117284602,
+          "mean": 0.13056115905030807
+        },
+        "gap_previous_adr": {
+          "n": 53,
+          "available": 53,
+          "median": 0.07598178163495654,
+          "mean": 0.1030191177245944
+        },
+        "relative_volume": {
+          "n": 53,
+          "available": 53,
+          "median": 1.0177612783512673,
+          "mean": 1.0880490754650505
+        },
+        "stop_adr": {
+          "n": 53,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 53,
+          "available": 53,
+          "median": 845.0,
+          "mean": 780.0188679245283
+        },
+        "held": {
+          "n": 53,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 53,
+          "available": 53,
+          "median": 1231.0,
+          "mean": 1193.3207547169811
+        },
+        "recent_early_stop_rate": {
+          "n": 53,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 53,
+          "yes": 53
+        },
+        "warmed": {
+          "n": 53,
+          "yes": 51
+        },
+        "is_etf": {
+          "n": 53,
+          "yes": 0
+        }
+      },
+      "v4": {
+        "n": 307,
+        "market": {
+          "available": 307,
+          "missing": 0,
+          "stages": {
+            "上升": 132,
+            "松动": 86,
+            "下跌": 73,
+            "修复": 16
+          },
+          "stable": 200,
+          "stability_n": 307,
+          "ext_ema21_adr": {
+            "n": 307,
+            "available": 307,
+            "median": -0.06135006678410109,
+            "mean": 0.31361768801071893
+          },
+          "ext_ema50_adr": {
+            "n": 307,
+            "available": 307,
+            "median": 0.5230305265691524,
+            "mean": 1.0110732743672892
+          },
+          "smc_bos": {
+            "n": 307,
+            "available": 307,
+            "median": 0.0,
+            "mean": -0.14006514657980457
+          },
+          "smc_choch": {
+            "n": 307,
+            "available": 307,
+            "median": 0.0,
+            "mean": -0.09120521172638436
+          }
+        },
+        "iwm": {
+          "available": 307,
+          "missing": 0,
+          "stages": {
+            "上升": 137,
+            "松动": 92,
+            "下跌": 67,
+            "修复": 11
+          },
+          "stable": 209,
+          "stability_n": 307,
+          "ext_ema21_adr": {
+            "n": 307,
+            "available": 307,
+            "median": -0.03013039416317034,
+            "mean": 0.08943748320556646
+          },
+          "ext_ema50_adr": {
+            "n": 307,
+            "available": 307,
+            "median": 1.0460907943652449,
+            "mean": 0.8747834880335396
+          },
+          "smc_bos": {
+            "n": 307,
+            "available": 307,
+            "median": -1.0,
+            "mean": -0.5700325732899023
+          },
+          "smc_choch": {
+            "n": 307,
+            "available": 307,
+            "median": 0.0,
+            "mean": -0.13355048859934854
+          }
+        },
+        "stock": {
+          "available": 307,
+          "missing": 0,
+          "stages": {
+            "上升": 216,
+            "松动": 40,
+            "下跌": 24,
+            "修复": 27
+          },
+          "stable": 298,
+          "stability_n": 307,
+          "ext_ema21_adr": {
+            "n": 307,
+            "available": 307,
+            "median": 1.2281847706275626,
+            "mean": 1.3922305574422706
+          },
+          "ext_ema50_adr": {
+            "n": 307,
+            "available": 307,
+            "median": 2.145818635119473,
+            "mean": 2.485114195122338
+          },
+          "smc_bos": {
+            "n": 307,
+            "available": 307,
+            "median": 1.0,
+            "mean": 0.5863192182410424
+          },
+          "smc_choch": {
+            "n": 307,
+            "available": 307,
+            "median": 0.0,
+            "mean": 0.16286644951140064
+          }
+        },
+        "peer": {
+          "available": 277,
+          "missing": 30,
+          "stages": {
+            "上升": 151,
+            "松动": 50,
+            "下跌": 40,
+            "修复": 36
+          },
+          "stable": 255,
+          "stability_n": 277,
+          "ext_ema21_adr": {
+            "n": 307,
+            "available": 277,
+            "median": 0.5870237843709396,
+            "mean": 0.5869406312203675
+          },
+          "ext_ema50_adr": {
+            "n": 307,
+            "available": 277,
+            "median": 1.203674758836044,
+            "mean": 1.2277588189869673
+          },
+          "smc_bos": {
+            "n": 307,
+            "available": 277,
+            "median": 0.0,
+            "mean": 0.296028880866426
+          },
+          "smc_choch": {
+            "n": 307,
+            "available": 277,
+            "median": 0.0,
+            "mean": -0.0036101083032490976
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 307,
+          "available": 307,
+          "median": 559.0361448,
+          "mean": 2224.074851314821
+        },
+        "adr20_pct": {
+          "n": 307,
+          "available": 307,
+          "median": 7.745667986115339,
+          "mean": 8.316015578556126
+        },
+        "turnover_pct": {
+          "n": 307,
+          "available": 307,
+          "median": 0.8065770862800565,
+          "mean": 0.6670094763666408
+        },
+        "adr_pct": {
+          "n": 307,
+          "available": 307,
+          "median": 0.9424603174603174,
+          "mean": 0.9143796610525659
+        },
+        "gap_today_adr": {
+          "n": 307,
+          "available": 307,
+          "median": 0.198630403626101,
+          "mean": 0.27185182633147903
+        },
+        "gap_previous_adr": {
+          "n": 307,
+          "available": 307,
+          "median": 0.010152174618336972,
+          "mean": 0.04659809165426038
+        },
+        "relative_volume": {
+          "n": 307,
+          "available": 307,
+          "median": 1.1514500397079908,
+          "mean": 1.4185017345761404
+        },
+        "stop_adr": {
+          "n": 307,
+          "available": 307,
+          "median": 0.4999999999999935,
+          "mean": 0.44380133247693593
+        },
+        "listing_days": {
+          "n": 307,
+          "available": 307,
+          "median": 823.0,
+          "mean": 802.0097719869707
+        },
+        "held": {
+          "n": 307,
+          "available": 307,
+          "median": 9.0,
+          "mean": 8.286644951140065
+        },
+        "scope_width": {
+          "n": 307,
+          "available": 307,
+          "median": 1269.0,
+          "mean": 1241.469055374593
+        },
+        "recent_early_stop_rate": {
+          "n": 307,
+          "available": 307,
+          "median": 0.6,
+          "mean": 0.5140065146579805
+        },
+        "stop_touched": {
+          "n": 307,
+          "yes": 299
+        },
+        "stop_recovered": {
+          "n": 299,
+          "yes": 299
+        },
+        "reentered_10": {
+          "n": 247,
+          "yes": 33
+        },
+        "in_snapshot": {
+          "n": 307,
+          "yes": 307
+        },
+        "warmed": {
+          "n": 307,
+          "yes": 304
+        },
+        "is_etf": {
+          "n": 307,
+          "yes": 0
+        }
+      },
+      "v4_base": {
+        "n": 307,
+        "market": {
+          "available": 307,
+          "missing": 0,
+          "stages": {
+            "上升": 132,
+            "松动": 86,
+            "下跌": 73,
+            "修复": 16
+          },
+          "stable": 200,
+          "stability_n": 307,
+          "ext_ema21_adr": {
+            "n": 307,
+            "available": 307,
+            "median": -0.06135006678410109,
+            "mean": 0.31361768801071893
+          },
+          "ext_ema50_adr": {
+            "n": 307,
+            "available": 307,
+            "median": 0.5230305265691524,
+            "mean": 1.0110732743672892
+          },
+          "smc_bos": {
+            "n": 307,
+            "available": 307,
+            "median": 0.0,
+            "mean": -0.14006514657980457
+          },
+          "smc_choch": {
+            "n": 307,
+            "available": 307,
+            "median": 0.0,
+            "mean": -0.09120521172638436
+          }
+        },
+        "iwm": {
+          "available": 307,
+          "missing": 0,
+          "stages": {
+            "上升": 137,
+            "松动": 92,
+            "下跌": 67,
+            "修复": 11
+          },
+          "stable": 209,
+          "stability_n": 307,
+          "ext_ema21_adr": {
+            "n": 307,
+            "available": 307,
+            "median": -0.03013039416317034,
+            "mean": 0.08943748320556646
+          },
+          "ext_ema50_adr": {
+            "n": 307,
+            "available": 307,
+            "median": 1.0460907943652449,
+            "mean": 0.8747834880335396
+          },
+          "smc_bos": {
+            "n": 307,
+            "available": 307,
+            "median": -1.0,
+            "mean": -0.5700325732899023
+          },
+          "smc_choch": {
+            "n": 307,
+            "available": 307,
+            "median": 0.0,
+            "mean": -0.13355048859934854
+          }
+        },
+        "stock": {
+          "available": 307,
+          "missing": 0,
+          "stages": {
+            "上升": 119,
+            "松动": 55,
+            "下跌": 86,
+            "修复": 47
+          },
+          "stable": 253,
+          "stability_n": 307,
+          "ext_ema21_adr": {
+            "n": 307,
+            "available": 307,
+            "median": 0.1513634676783176,
+            "mean": 0.137834392268329
+          },
+          "ext_ema50_adr": {
+            "n": 307,
+            "available": 307,
+            "median": 0.14713755072622325,
+            "mean": 0.2800221282120335
+          },
+          "smc_bos": {
+            "n": 307,
+            "available": 307,
+            "median": 0.0,
+            "mean": 0.10097719869706841
+          },
+          "smc_choch": {
+            "n": 307,
+            "available": 307,
+            "median": 0.0,
+            "mean": 0.029315960912052116
+          }
+        },
+        "peer": {
+          "available": 271,
+          "missing": 36,
+          "stages": {
+            "上升": 129,
+            "松动": 56,
+            "下跌": 63,
+            "修复": 23
+          },
+          "stable": 229,
+          "stability_n": 271,
+          "ext_ema21_adr": {
+            "n": 307,
+            "available": 271,
+            "median": 0.21957069902718399,
+            "mean": 0.21486215445973905
+          },
+          "ext_ema50_adr": {
+            "n": 307,
+            "available": 271,
+            "median": 0.5001077041484281,
+            "mean": 0.530240911192396
+          },
+          "smc_bos": {
+            "n": 307,
+            "available": 271,
+            "median": 0.0,
+            "mean": 0.1033210332103321
+          },
+          "smc_choch": {
+            "n": 307,
+            "available": 271,
+            "median": 0.0,
+            "mean": 0.02214022140221402
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 307,
+          "available": 307,
+          "median": 183.1206564,
+          "mean": 559.5482443369707
+        },
+        "adr20_pct": {
+          "n": 307,
+          "available": 307,
+          "median": 3.4228675297745648,
+          "mean": 4.018650935381223
+        },
+        "turnover_pct": {
+          "n": 307,
+          "available": 307,
+          "median": 0.48092443140132063,
+          "mean": 0.4899402721787599
+        },
+        "adr_pct": {
+          "n": 307,
+          "available": 307,
+          "median": 0.5251597444089456,
+          "mean": 0.5091661213333027
+        },
+        "gap_today_adr": {
+          "n": 307,
+          "available": 307,
+          "median": 0.0,
+          "mean": 0.0671940404584375
+        },
+        "gap_previous_adr": {
+          "n": 307,
+          "available": 307,
+          "median": 0.007354217355887181,
+          "mean": 0.013024649684744302
+        },
+        "relative_volume": {
+          "n": 307,
+          "available": 307,
+          "median": 0.8849488101778356,
+          "mean": 1.0572099380530313
+        },
+        "stop_adr": {
+          "n": 307,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 307,
+          "available": 307,
+          "median": 835.0,
+          "mean": 821.7491856677525
+        },
+        "held": {
+          "n": 307,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 307,
+          "available": 307,
+          "median": 1269.0,
+          "mean": 1241.469055374593
+        },
+        "recent_early_stop_rate": {
+          "n": 307,
+          "available": 307,
+          "median": 0.6,
+          "mean": 0.5140065146579805
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 307,
+          "yes": 307
+        },
+        "warmed": {
+          "n": 307,
+          "yes": 303
+        },
+        "is_etf": {
+          "n": 307,
+          "yes": 0
+        }
+      }
+    },
+    "2026/year/short": {
+      "trader": {
+        "n": 34,
+        "market": {
+          "available": 34,
+          "missing": 0,
+          "stages": {
+            "上升": 17,
+            "松动": 10,
+            "下跌": 6,
+            "修复": 1
+          },
+          "stable": 17,
+          "stability_n": 34,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 0.09135769285452042,
+            "mean": 0.33751174125030975
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 0.9765457769650548,
+            "mean": 0.9031536457055642
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.08823529411764706
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": -0.08823529411764706
+          }
+        },
+        "iwm": {
+          "available": 34,
+          "missing": 0,
+          "stages": {
+            "上升": 16,
+            "松动": 13,
+            "下跌": 5,
+            "修复": 0
+          },
+          "stable": 19,
+          "stability_n": 34,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 34,
+            "median": -0.0354679829228935,
+            "mean": -0.14724240204713376
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 1.3670028124349776,
+            "mean": 0.7818713383536341
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 34,
+            "median": -1.0,
+            "mean": -0.5294117647058824
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.14705882352941177
+          }
+        },
+        "stock": {
+          "available": 32,
+          "missing": 2,
+          "stages": {
+            "上升": 12,
+            "松动": 7,
+            "下跌": 11,
+            "修复": 2
+          },
+          "stable": 24,
+          "stability_n": 32,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 32,
+            "median": -0.07815712011171752,
+            "mean": 0.9843529565503535
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 32,
+            "median": 0.2995756524263543,
+            "mean": 2.202039837022514
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.5882352941176471
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": -0.08823529411764706
+          }
+        },
+        "peer": {
+          "available": 31,
+          "missing": 3,
+          "stages": {
+            "上升": 15,
+            "松动": 7,
+            "下跌": 8,
+            "修复": 1
+          },
+          "stable": 26,
+          "stability_n": 31,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 31,
+            "median": 0.02104061222886729,
+            "mean": 0.563636639522454
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 31,
+            "median": 1.0311322407279406,
+            "mean": 1.4686945409007055
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 31,
+            "median": 0.0,
+            "mean": 0.7741935483870968
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 31,
+            "median": 0.0,
+            "mean": -0.12903225806451613
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 34,
+          "available": 32,
+          "median": 9608.603776,
+          "mean": 12622.969730025
+        },
+        "adr20_pct": {
+          "n": 34,
+          "available": 32,
+          "median": 4.94894774935985,
+          "mean": 5.020798762130742
+        },
+        "turnover_pct": {
+          "n": 34,
+          "available": 32,
+          "median": 0.9934545696775913,
+          "mean": 0.9545016113233781
+        },
+        "adr_pct": {
+          "n": 34,
+          "available": 32,
+          "median": 0.782016348773842,
+          "mean": 0.65326779274824
+        },
+        "gap_today_adr": {
+          "n": 34,
+          "available": 32,
+          "median": 0.13250039304197125,
+          "mean": 0.30729617058077385
+        },
+        "gap_previous_adr": {
+          "n": 34,
+          "available": 32,
+          "median": -0.02650953096028967,
+          "mean": 0.025792253405496547
+        },
+        "relative_volume": {
+          "n": 34,
+          "available": 32,
+          "median": 1.0324100271023726,
+          "mean": 1.2839095420703264
+        },
+        "stop_adr": {
+          "n": 34,
+          "available": 2,
+          "median": 0.1840936649639337,
+          "mean": 0.1840936649639337
+        },
+        "listing_days": {
+          "n": 34,
+          "available": 34,
+          "median": 776.0,
+          "mean": 691.0
+        },
+        "held": {
+          "n": 34,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 34,
+          "available": 34,
+          "median": 1260.0,
+          "mean": 1237.2941176470588
+        },
+        "recent_early_stop_rate": {
+          "n": 34,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 34,
+          "yes": 24
+        },
+        "warmed": {
+          "n": 34,
+          "yes": 31
+        },
+        "is_etf": {
+          "n": 34,
+          "yes": 10
+        }
+      },
+      "trader_base": {
+        "n": 34,
+        "market": {
+          "available": 34,
+          "missing": 0,
+          "stages": {
+            "上升": 17,
+            "松动": 10,
+            "下跌": 6,
+            "修复": 1
+          },
+          "stable": 17,
+          "stability_n": 34,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 0.09135769285452042,
+            "mean": 0.33751174125030975
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 0.9765457769650548,
+            "mean": 0.9031536457055642
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.08823529411764706
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": -0.08823529411764706
+          }
+        },
+        "iwm": {
+          "available": 34,
+          "missing": 0,
+          "stages": {
+            "上升": 16,
+            "松动": 13,
+            "下跌": 5,
+            "修复": 0
+          },
+          "stable": 19,
+          "stability_n": 34,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 34,
+            "median": -0.0354679829228935,
+            "mean": -0.14724240204713376
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 1.3670028124349776,
+            "mean": 0.7818713383536341
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 34,
+            "median": -1.0,
+            "mean": -0.5294117647058824
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.14705882352941177
+          }
+        },
+        "stock": {
+          "available": 34,
+          "missing": 0,
+          "stages": {
+            "上升": 15,
+            "松动": 7,
+            "下跌": 10,
+            "修复": 2
+          },
+          "stable": 27,
+          "stability_n": 34,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 0.12159441962908293,
+            "mean": 0.17961639354159412
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 0.38246987909226643,
+            "mean": 0.5108758067052878
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.058823529411764705
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.08823529411764706
+          }
+        },
+        "peer": {
+          "available": 30,
+          "missing": 4,
+          "stages": {
+            "上升": 13,
+            "松动": 8,
+            "下跌": 7,
+            "修复": 2
+          },
+          "stable": 23,
+          "stability_n": 30,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 30,
+            "median": 0.01584373426829512,
+            "mean": 0.15519588561365877
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 30,
+            "median": 0.4133665005573698,
+            "mean": 0.600557938162968
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 30,
+            "median": 0.0,
+            "mean": 0.2
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 30,
+            "median": 0.0,
+            "mean": -0.13333333333333333
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 34,
+          "available": 34,
+          "median": 184.51215739999998,
+          "mean": 448.8158920485294
+        },
+        "adr20_pct": {
+          "n": 34,
+          "available": 34,
+          "median": 3.6715989833903433,
+          "mean": 4.063266347139459
+        },
+        "turnover_pct": {
+          "n": 34,
+          "available": 34,
+          "median": 0.4263282157892639,
+          "mean": 0.4667956315099666
+        },
+        "adr_pct": {
+          "n": 34,
+          "available": 34,
+          "median": 0.5234783073482008,
+          "mean": 0.5413961378572832
+        },
+        "gap_today_adr": {
+          "n": 34,
+          "available": 34,
+          "median": 0.029075420988945427,
+          "mean": -0.016493578715752442
+        },
+        "gap_previous_adr": {
+          "n": 34,
+          "available": 34,
+          "median": -0.01691444238901687,
+          "mean": 0.026811703820104803
+        },
+        "relative_volume": {
+          "n": 34,
+          "available": 34,
+          "median": 0.9039094889426074,
+          "mean": 0.958389003896953
+        },
+        "stop_adr": {
+          "n": 34,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 34,
+          "available": 34,
+          "median": 792.0,
+          "mean": 821.6470588235294
+        },
+        "held": {
+          "n": 34,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 34,
+          "available": 34,
+          "median": 1260.0,
+          "mean": 1237.2941176470588
+        },
+        "recent_early_stop_rate": {
+          "n": 34,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 34,
+          "yes": 34
+        },
+        "warmed": {
+          "n": 34,
+          "yes": 34
+        },
+        "is_etf": {
+          "n": 34,
+          "yes": 0
+        }
+      },
+      "v4": {
+        "n": 38,
+        "market": {
+          "available": 38,
+          "missing": 0,
+          "stages": {
+            "上升": 12,
+            "松动": 8,
+            "下跌": 17,
+            "修复": 1
+          },
+          "stable": 25,
+          "stability_n": 38,
+          "ext_ema21_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -0.6249924999279947,
+            "mean": -0.33021374269607723
+          },
+          "ext_ema50_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -0.3370766165552512,
+            "mean": -0.10180883130492858
+          },
+          "smc_bos": {
+            "n": 38,
+            "available": 38,
+            "median": 0.0,
+            "mean": -0.23684210526315788
+          },
+          "smc_choch": {
+            "n": 38,
+            "available": 38,
+            "median": 0.5,
+            "mean": 0.13157894736842105
+          }
+        },
+        "iwm": {
+          "available": 38,
+          "missing": 0,
+          "stages": {
+            "上升": 0,
+            "松动": 9,
+            "下跌": 27,
+            "修复": 2
+          },
+          "stable": 34,
+          "stability_n": 38,
+          "ext_ema21_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -1.7298949457807562,
+            "mean": -1.6620730687752878
+          },
+          "ext_ema50_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -2.2969168145909187,
+            "mean": -2.119453607073025
+          },
+          "smc_bos": {
+            "n": 38,
+            "available": 38,
+            "median": -1.0,
+            "mean": -0.8947368421052632
+          },
+          "smc_choch": {
+            "n": 38,
+            "available": 38,
+            "median": -1.0,
+            "mean": -0.5
+          }
+        },
+        "stock": {
+          "available": 38,
+          "missing": 0,
+          "stages": {
+            "上升": 0,
+            "松动": 23,
+            "下跌": 15,
+            "修复": 0
+          },
+          "stable": 29,
+          "stability_n": 38,
+          "ext_ema21_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -0.41743577162234535,
+            "mean": -0.48895063117343096
+          },
+          "ext_ema50_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -0.07027377693611059,
+            "mean": -0.1685072203925702
+          },
+          "smc_bos": {
+            "n": 38,
+            "available": 38,
+            "median": 0.0,
+            "mean": 0.3157894736842105
+          },
+          "smc_choch": {
+            "n": 38,
+            "available": 38,
+            "median": 0.0,
+            "mean": -0.10526315789473684
+          }
+        },
+        "peer": {
+          "available": 38,
+          "missing": 0,
+          "stages": {
+            "上升": 7,
+            "松动": 17,
+            "下跌": 10,
+            "修复": 4
+          },
+          "stable": 35,
+          "stability_n": 38,
+          "ext_ema21_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -0.36142842075059767,
+            "mean": -0.41931232596735957
+          },
+          "ext_ema50_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -0.04328425762052238,
+            "mean": -0.17225004525561624
+          },
+          "smc_bos": {
+            "n": 38,
+            "available": 38,
+            "median": 0.0,
+            "mean": 0.05263157894736842
+          },
+          "smc_choch": {
+            "n": 38,
+            "available": 38,
+            "median": 0.0,
+            "mean": -0.2631578947368421
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 38,
+          "available": 38,
+          "median": 2618.5355568,
+          "mean": 3867.4777925473686
+        },
+        "adr20_pct": {
+          "n": 38,
+          "available": 38,
+          "median": 5.657595165385366,
+          "mean": 6.008184740988367
+        },
+        "turnover_pct": {
+          "n": 38,
+          "available": 38,
+          "median": 0.9765234834336307,
+          "mean": 0.9568340932219854
+        },
+        "adr_pct": {
+          "n": 38,
+          "available": 38,
+          "median": 0.8893258527698884,
+          "mean": 0.8590869656464242
+        },
+        "gap_today_adr": {
+          "n": 38,
+          "available": 38,
+          "median": 0.06867275346937439,
+          "mean": 0.10612906448777064
+        },
+        "gap_previous_adr": {
+          "n": 38,
+          "available": 38,
+          "median": -0.04529407173852831,
+          "mean": -0.12041651250981411
+        },
+        "relative_volume": {
+          "n": 38,
+          "available": 38,
+          "median": 0.908247530625224,
+          "mean": 0.9898445635189281
+        },
+        "stop_adr": {
+          "n": 38,
+          "available": 38,
+          "median": 0.5000000000000003,
+          "mean": 0.499540817319941
+        },
+        "listing_days": {
+          "n": 38,
+          "available": 38,
+          "median": 812.5,
+          "mean": 774.0263157894736
+        },
+        "held": {
+          "n": 38,
+          "available": 38,
+          "median": 8.5,
+          "mean": 8.105263157894736
+        },
+        "scope_width": {
+          "n": 38,
+          "available": 38,
+          "median": 1275.0,
+          "mean": 1242.8157894736842
+        },
+        "recent_early_stop_rate": {
+          "n": 38,
+          "available": 38,
+          "median": 0.4,
+          "mean": 0.5263157894736842
+        },
+        "stop_touched": {
+          "n": 38,
+          "yes": 8
+        },
+        "stop_recovered": {
+          "n": 8,
+          "yes": 4
+        },
+        "reentered_10": {
+          "n": 26,
+          "yes": 7
+        },
+        "in_snapshot": {
+          "n": 38,
+          "yes": 38
+        },
+        "warmed": {
+          "n": 38,
+          "yes": 37
+        },
+        "is_etf": {
+          "n": 38,
+          "yes": 0
+        }
+      },
+      "v4_base": {
+        "n": 38,
+        "market": {
+          "available": 38,
+          "missing": 0,
+          "stages": {
+            "上升": 12,
+            "松动": 8,
+            "下跌": 17,
+            "修复": 1
+          },
+          "stable": 25,
+          "stability_n": 38,
+          "ext_ema21_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -0.6249924999279947,
+            "mean": -0.33021374269607723
+          },
+          "ext_ema50_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -0.3370766165552512,
+            "mean": -0.10180883130492858
+          },
+          "smc_bos": {
+            "n": 38,
+            "available": 38,
+            "median": 0.0,
+            "mean": -0.23684210526315788
+          },
+          "smc_choch": {
+            "n": 38,
+            "available": 38,
+            "median": 0.5,
+            "mean": 0.13157894736842105
+          }
+        },
+        "iwm": {
+          "available": 38,
+          "missing": 0,
+          "stages": {
+            "上升": 0,
+            "松动": 9,
+            "下跌": 27,
+            "修复": 2
+          },
+          "stable": 34,
+          "stability_n": 38,
+          "ext_ema21_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -1.7298949457807562,
+            "mean": -1.6620730687752878
+          },
+          "ext_ema50_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -2.2969168145909187,
+            "mean": -2.119453607073025
+          },
+          "smc_bos": {
+            "n": 38,
+            "available": 38,
+            "median": -1.0,
+            "mean": -0.8947368421052632
+          },
+          "smc_choch": {
+            "n": 38,
+            "available": 38,
+            "median": -1.0,
+            "mean": -0.5
+          }
+        },
+        "stock": {
+          "available": 38,
+          "missing": 0,
+          "stages": {
+            "上升": 9,
+            "松动": 9,
+            "下跌": 19,
+            "修复": 1
+          },
+          "stable": 33,
+          "stability_n": 38,
+          "ext_ema21_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -0.7995299398193034,
+            "mean": -0.38787984346716564
+          },
+          "ext_ema50_adr": {
+            "n": 38,
+            "available": 38,
+            "median": -0.647270151288305,
+            "mean": 0.3106313498977881
+          },
+          "smc_bos": {
+            "n": 38,
+            "available": 38,
+            "median": 0.0,
+            "mean": -0.21052631578947367
+          },
+          "smc_choch": {
+            "n": 38,
+            "available": 38,
+            "median": 0.0,
+            "mean": -0.21052631578947367
+          }
+        },
+        "peer": {
+          "available": 37,
+          "missing": 1,
+          "stages": {
+            "上升": 6,
+            "松动": 14,
+            "下跌": 15,
+            "修复": 2
+          },
+          "stable": 32,
+          "stability_n": 37,
+          "ext_ema21_adr": {
+            "n": 38,
+            "available": 37,
+            "median": -0.8049389061234236,
+            "mean": -0.6630391385012274
+          },
+          "ext_ema50_adr": {
+            "n": 38,
+            "available": 37,
+            "median": -0.8329346302078481,
+            "mean": -0.6604230689261389
+          },
+          "smc_bos": {
+            "n": 38,
+            "available": 37,
+            "median": -1.0,
+            "mean": -0.6756756756756757
+          },
+          "smc_choch": {
+            "n": 38,
+            "available": 37,
+            "median": 0.0,
+            "mean": -0.35135135135135137
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 38,
+          "available": 38,
+          "median": 127.7234776,
+          "mean": 1000.3786600947368
+        },
+        "adr20_pct": {
+          "n": 38,
+          "available": 38,
+          "median": 3.530305842371469,
+          "mean": 3.8622010743519097
+        },
+        "turnover_pct": {
+          "n": 38,
+          "available": 38,
+          "median": 0.31725795376516364,
+          "mean": 0.41601675594480175
+        },
+        "adr_pct": {
+          "n": 38,
+          "available": 38,
+          "median": 0.5237950776168807,
+          "mean": 0.5155915575183697
+        },
+        "gap_today_adr": {
+          "n": 38,
+          "available": 38,
+          "median": 0.11870909303704807,
+          "mean": 0.15765981840493296
+        },
+        "gap_previous_adr": {
+          "n": 38,
+          "available": 38,
+          "median": -0.023746321058410045,
+          "mean": -0.05385143449534568
+        },
+        "relative_volume": {
+          "n": 38,
+          "available": 38,
+          "median": 0.9331180446195971,
+          "mean": 0.9909209533645145
+        },
+        "stop_adr": {
+          "n": 38,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 38,
+          "available": 38,
+          "median": 868.0,
+          "mean": 859.8157894736842
+        },
+        "held": {
+          "n": 38,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 38,
+          "available": 38,
+          "median": 1275.0,
+          "mean": 1242.8157894736842
+        },
+        "recent_early_stop_rate": {
+          "n": 38,
+          "available": 38,
+          "median": 0.4,
+          "mean": 0.5263157894736842
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 38,
+          "yes": 38
+        },
+        "warmed": {
+          "n": 38,
+          "yes": 38
+        },
+        "is_etf": {
+          "n": 38,
+          "yes": 0
+        }
+      }
+    },
+    "2026/H1/long": {
+      "trader": {
+        "n": 34,
+        "market": {
+          "available": 34,
+          "missing": 0,
+          "stages": {
+            "上升": 23,
+            "松动": 6,
+            "下跌": 3,
+            "修复": 2
+          },
+          "stable": 18,
+          "stability_n": 34,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 0.37441827295950647,
+            "mean": 1.029787088698779
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 1.533745423322558,
+            "mean": 2.2992388243490716
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.11764705882352941
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": -0.17647058823529413
+          }
+        },
+        "iwm": {
+          "available": 34,
+          "missing": 0,
+          "stages": {
+            "上升": 23,
+            "松动": 7,
+            "下跌": 2,
+            "修复": 2
+          },
+          "stable": 28,
+          "stability_n": 34,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 1.0734124489680832,
+            "mean": 0.9978243334689932
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 2.201084065541923,
+            "mean": 2.148428295474283
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": -0.23529411764705882
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.029411764705882353
+          }
+        },
+        "stock": {
+          "available": 33,
+          "missing": 1,
+          "stages": {
+            "上升": 12,
+            "松动": 11,
+            "下跌": 5,
+            "修复": 5
+          },
+          "stable": 32,
+          "stability_n": 33,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 33,
+            "median": 0.04132737877284799,
+            "mean": 0.2878957424948193
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 33,
+            "median": 0.7791876912885843,
+            "mean": 0.9115686157206385
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 33,
+            "median": 1.0,
+            "mean": 0.42424242424242425
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 33,
+            "median": 0.0,
+            "mean": -0.12121212121212122
+          }
+        },
+        "peer": {
+          "available": 32,
+          "missing": 2,
+          "stages": {
+            "上升": 17,
+            "松动": 5,
+            "下跌": 4,
+            "修复": 6
+          },
+          "stable": 28,
+          "stability_n": 32,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 32,
+            "median": 0.5329255058588054,
+            "mean": 0.4602856016231083
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 32,
+            "median": 1.082883654939086,
+            "mean": 0.8818397413436909
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 32,
+            "median": 0.0,
+            "mean": 0.25
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 32,
+            "median": 0.0,
+            "mean": -0.0625
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 34,
+          "available": 33,
+          "median": 1264.3373984,
+          "mean": 2372.4634380848483
+        },
+        "adr20_pct": {
+          "n": 34,
+          "available": 33,
+          "median": 7.207016666542569,
+          "mean": 7.408321316552895
+        },
+        "turnover_pct": {
+          "n": 34,
+          "available": 33,
+          "median": 0.9347826086956522,
+          "mean": 0.8040973979881214
+        },
+        "adr_pct": {
+          "n": 34,
+          "available": 33,
+          "median": 0.9209065679925994,
+          "mean": 0.8770908959303495
+        },
+        "gap_today_adr": {
+          "n": 34,
+          "available": 33,
+          "median": 0.18217426536870435,
+          "mean": 0.4987377190393858
+        },
+        "gap_previous_adr": {
+          "n": 34,
+          "available": 33,
+          "median": 0.04967277905014965,
+          "mean": 0.08341678827806547
+        },
+        "relative_volume": {
+          "n": 34,
+          "available": 33,
+          "median": 1.039179308520898,
+          "mean": 2.02303900208918
+        },
+        "stop_adr": {
+          "n": 34,
+          "available": 2,
+          "median": 0.34755472586898195,
+          "mean": 0.34755472586898195
+        },
+        "listing_days": {
+          "n": 34,
+          "available": 33,
+          "median": 823.0,
+          "mean": 764.5757575757576
+        },
+        "held": {
+          "n": 34,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 34,
+          "available": 34,
+          "median": 1239.0,
+          "mean": 1197.2941176470588
+        },
+        "recent_early_stop_rate": {
+          "n": 34,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 34,
+          "yes": 34
+        },
+        "warmed": {
+          "n": 33,
+          "yes": 32
+        },
+        "is_etf": {
+          "n": 34,
+          "yes": 0
+        }
+      },
+      "trader_base": {
+        "n": 34,
+        "market": {
+          "available": 34,
+          "missing": 0,
+          "stages": {
+            "上升": 23,
+            "松动": 6,
+            "下跌": 3,
+            "修复": 2
+          },
+          "stable": 18,
+          "stability_n": 34,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 0.37441827295950647,
+            "mean": 1.029787088698779
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 1.533745423322558,
+            "mean": 2.2992388243490716
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.11764705882352941
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": -0.17647058823529413
+          }
+        },
+        "iwm": {
+          "available": 34,
+          "missing": 0,
+          "stages": {
+            "上升": 23,
+            "松动": 7,
+            "下跌": 2,
+            "修复": 2
+          },
+          "stable": 28,
+          "stability_n": 34,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 1.0734124489680832,
+            "mean": 0.9978243334689932
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 2.201084065541923,
+            "mean": 2.148428295474283
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": -0.23529411764705882
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.029411764705882353
+          }
+        },
+        "stock": {
+          "available": 34,
+          "missing": 0,
+          "stages": {
+            "上升": 10,
+            "松动": 4,
+            "下跌": 12,
+            "修复": 8
+          },
+          "stable": 29,
+          "stability_n": 34,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 34,
+            "median": 0.06822651661500731,
+            "mean": 0.05170733610385472
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 34,
+            "median": -0.34713499574288825,
+            "mean": -0.0981537578187659
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": -0.29411764705882354
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 34,
+            "median": 0.0,
+            "mean": 0.17647058823529413
+          }
+        },
+        "peer": {
+          "available": 30,
+          "missing": 4,
+          "stages": {
+            "上升": 15,
+            "松动": 8,
+            "下跌": 1,
+            "修复": 6
+          },
+          "stable": 23,
+          "stability_n": 30,
+          "ext_ema21_adr": {
+            "n": 34,
+            "available": 30,
+            "median": 0.3995629492037356,
+            "mean": 0.4972294865240924
+          },
+          "ext_ema50_adr": {
+            "n": 34,
+            "available": 30,
+            "median": 0.954382022659676,
+            "mean": 0.875137823517232
+          },
+          "smc_bos": {
+            "n": 34,
+            "available": 30,
+            "median": 0.5,
+            "mean": 0.26666666666666666
+          },
+          "smc_choch": {
+            "n": 34,
+            "available": 30,
+            "median": 0.0,
+            "mean": 0.03333333333333333
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 34,
+          "available": 34,
+          "median": 168.45853540000002,
+          "mean": 357.96576844411766
+        },
+        "adr20_pct": {
+          "n": 34,
+          "available": 34,
+          "median": 4.0439558291588105,
+          "mean": 4.456800936455629
+        },
+        "turnover_pct": {
+          "n": 34,
+          "available": 34,
+          "median": 0.4733273971646065,
+          "mean": 0.47961628539211226
+        },
+        "adr_pct": {
+          "n": 34,
+          "available": 34,
+          "median": 0.6218521527213647,
+          "mean": 0.5819477109060154
+        },
+        "gap_today_adr": {
+          "n": 34,
+          "available": 34,
+          "median": 0.06389000714396442,
+          "mean": 0.10527155739857152
+        },
+        "gap_previous_adr": {
+          "n": 34,
+          "available": 34,
+          "median": 0.016784935526773494,
+          "mean": 0.0019101634539393287
+        },
+        "relative_volume": {
+          "n": 34,
+          "available": 34,
+          "median": 0.9832457345289518,
+          "mean": 1.0112100278967084
+        },
+        "stop_adr": {
+          "n": 34,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 34,
+          "available": 34,
+          "median": 820.5,
+          "mean": 748.7941176470588
+        },
+        "held": {
+          "n": 34,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 34,
+          "available": 34,
+          "median": 1239.0,
+          "mean": 1197.2941176470588
+        },
+        "recent_early_stop_rate": {
+          "n": 34,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 34,
+          "yes": 34
+        },
+        "warmed": {
+          "n": 34,
+          "yes": 32
+        },
+        "is_etf": {
+          "n": 34,
+          "yes": 0
+        }
+      },
+      "v4": {
+        "n": 191,
+        "market": {
+          "available": 191,
+          "missing": 0,
+          "stages": {
+            "上升": 74,
+            "松动": 37,
+            "下跌": 68,
+            "修复": 12
+          },
+          "stable": 118,
+          "stability_n": 191,
+          "ext_ema21_adr": {
+            "n": 191,
+            "available": 191,
+            "median": -0.10792621015248978,
+            "mean": 0.33777000072426366
+          },
+          "ext_ema50_adr": {
+            "n": 191,
+            "available": 191,
+            "median": 0.3451989513635132,
+            "mean": 1.0441032506662258
+          },
+          "smc_bos": {
+            "n": 191,
+            "available": 191,
+            "median": 0.0,
+            "mean": 0.041884816753926704
+          },
+          "smc_choch": {
+            "n": 191,
+            "available": 191,
+            "median": 0.0,
+            "mean": -0.20418848167539266
+          }
+        },
+        "iwm": {
+          "available": 191,
+          "missing": 0,
+          "stages": {
+            "上升": 102,
+            "松动": 47,
+            "下跌": 31,
+            "修复": 11
+          },
+          "stable": 143,
+          "stability_n": 191,
+          "ext_ema21_adr": {
+            "n": 191,
+            "available": 191,
+            "median": 0.4018080225794082,
+            "mean": 0.5266109726681917
+          },
+          "ext_ema50_adr": {
+            "n": 191,
+            "available": 191,
+            "median": 1.2607200392005975,
+            "mean": 1.4581750109515759
+          },
+          "smc_bos": {
+            "n": 191,
+            "available": 191,
+            "median": -1.0,
+            "mean": -0.4031413612565445
+          },
+          "smc_choch": {
+            "n": 191,
+            "available": 191,
+            "median": 0.0,
+            "mean": -0.14136125654450263
+          }
+        },
+        "stock": {
+          "available": 191,
+          "missing": 0,
+          "stages": {
+            "上升": 144,
+            "松动": 24,
+            "下跌": 9,
+            "修复": 14
+          },
+          "stable": 185,
+          "stability_n": 191,
+          "ext_ema21_adr": {
+            "n": 191,
+            "available": 191,
+            "median": 1.504695258008042,
+            "mean": 1.5447350610315034
+          },
+          "ext_ema50_adr": {
+            "n": 191,
+            "available": 191,
+            "median": 2.73008922203922,
+            "mean": 2.8008972834312695
+          },
+          "smc_bos": {
+            "n": 191,
+            "available": 191,
+            "median": 1.0,
+            "mean": 0.774869109947644
+          },
+          "smc_choch": {
+            "n": 191,
+            "available": 191,
+            "median": 0.0,
+            "mean": 0.13089005235602094
+          }
+        },
+        "peer": {
+          "available": 168,
+          "missing": 23,
+          "stages": {
+            "上升": 110,
+            "松动": 31,
+            "下跌": 16,
+            "修复": 11
+          },
+          "stable": 153,
+          "stability_n": 168,
+          "ext_ema21_adr": {
+            "n": 191,
+            "available": 168,
+            "median": 0.7297355748737888,
+            "mean": 0.7552036801344238
+          },
+          "ext_ema50_adr": {
+            "n": 191,
+            "available": 168,
+            "median": 1.615687648385572,
+            "mean": 1.5736428821302058
+          },
+          "smc_bos": {
+            "n": 191,
+            "available": 168,
+            "median": 1.0,
+            "mean": 0.7321428571428571
+          },
+          "smc_choch": {
+            "n": 191,
+            "available": 168,
+            "median": 0.0,
+            "mean": -0.07738095238095238
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 191,
+          "available": 191,
+          "median": 429.052836,
+          "mean": 1636.1548785971206
+        },
+        "adr20_pct": {
+          "n": 191,
+          "available": 191,
+          "median": 8.196881320106113,
+          "mean": 8.786757573340653
+        },
+        "turnover_pct": {
+          "n": 191,
+          "available": 191,
+          "median": 0.7713241267262388,
+          "mean": 0.6319948499483133
+        },
+        "adr_pct": {
+          "n": 191,
+          "available": 191,
+          "median": 0.9495560936238903,
+          "mean": 0.9230684416527468
+        },
+        "gap_today_adr": {
+          "n": 191,
+          "available": 191,
+          "median": 0.198630403626101,
+          "mean": 0.30140881983662016
+        },
+        "gap_previous_adr": {
+          "n": 191,
+          "available": 191,
+          "median": 0.0,
+          "mean": 0.06234045003861824
+        },
+        "relative_volume": {
+          "n": 191,
+          "available": 191,
+          "median": 1.2132563995463954,
+          "mean": 1.4738143552653733
+        },
+        "stop_adr": {
+          "n": 191,
+          "available": 191,
+          "median": 0.4950273649266919,
+          "mean": 0.4409396729961715
+        },
+        "listing_days": {
+          "n": 191,
+          "available": 191,
+          "median": 797.0,
+          "mean": 770.4869109947643
+        },
+        "held": {
+          "n": 191,
+          "available": 191,
+          "median": 9.0,
+          "mean": 8.827225130890053
+        },
+        "scope_width": {
+          "n": 191,
+          "available": 191,
+          "median": 1260.0,
+          "mean": 1223.4083769633507
+        },
+        "recent_early_stop_rate": {
+          "n": 191,
+          "available": 191,
+          "median": 0.4,
+          "mean": 0.47225130890052364
+        },
+        "stop_touched": {
+          "n": 191,
+          "yes": 187
+        },
+        "stop_recovered": {
+          "n": 187,
+          "yes": 187
+        },
+        "reentered_10": {
+          "n": 149,
+          "yes": 23
+        },
+        "in_snapshot": {
+          "n": 191,
+          "yes": 191
+        },
+        "warmed": {
+          "n": 191,
+          "yes": 189
+        },
+        "is_etf": {
+          "n": 191,
+          "yes": 0
+        }
+      },
+      "v4_base": {
+        "n": 191,
+        "market": {
+          "available": 191,
+          "missing": 0,
+          "stages": {
+            "上升": 74,
+            "松动": 37,
+            "下跌": 68,
+            "修复": 12
+          },
+          "stable": 118,
+          "stability_n": 191,
+          "ext_ema21_adr": {
+            "n": 191,
+            "available": 191,
+            "median": -0.10792621015248978,
+            "mean": 0.33777000072426366
+          },
+          "ext_ema50_adr": {
+            "n": 191,
+            "available": 191,
+            "median": 0.3451989513635132,
+            "mean": 1.0441032506662258
+          },
+          "smc_bos": {
+            "n": 191,
+            "available": 191,
+            "median": 0.0,
+            "mean": 0.041884816753926704
+          },
+          "smc_choch": {
+            "n": 191,
+            "available": 191,
+            "median": 0.0,
+            "mean": -0.20418848167539266
+          }
+        },
+        "iwm": {
+          "available": 191,
+          "missing": 0,
+          "stages": {
+            "上升": 102,
+            "松动": 47,
+            "下跌": 31,
+            "修复": 11
+          },
+          "stable": 143,
+          "stability_n": 191,
+          "ext_ema21_adr": {
+            "n": 191,
+            "available": 191,
+            "median": 0.4018080225794082,
+            "mean": 0.5266109726681917
+          },
+          "ext_ema50_adr": {
+            "n": 191,
+            "available": 191,
+            "median": 1.2607200392005975,
+            "mean": 1.4581750109515759
+          },
+          "smc_bos": {
+            "n": 191,
+            "available": 191,
+            "median": -1.0,
+            "mean": -0.4031413612565445
+          },
+          "smc_choch": {
+            "n": 191,
+            "available": 191,
+            "median": 0.0,
+            "mean": -0.14136125654450263
+          }
+        },
+        "stock": {
+          "available": 191,
+          "missing": 0,
+          "stages": {
+            "上升": 72,
+            "松动": 36,
+            "下跌": 50,
+            "修复": 33
+          },
+          "stable": 158,
+          "stability_n": 191,
+          "ext_ema21_adr": {
+            "n": 191,
+            "available": 191,
+            "median": 0.17324002776437022,
+            "mean": 0.10178442677054403
+          },
+          "ext_ema50_adr": {
+            "n": 191,
+            "available": 191,
+            "median": 0.09170785689834539,
+            "mean": 0.23818904710353958
+          },
+          "smc_bos": {
+            "n": 191,
+            "available": 191,
+            "median": 0.0,
+            "mean": 0.11518324607329843
+          },
+          "smc_choch": {
+            "n": 191,
+            "available": 191,
+            "median": 0.0,
+            "mean": 0.05759162303664921
+          }
+        },
+        "peer": {
+          "available": 164,
+          "missing": 27,
+          "stages": {
+            "上升": 85,
+            "松动": 28,
+            "下跌": 39,
+            "修复": 12
+          },
+          "stable": 139,
+          "stability_n": 164,
+          "ext_ema21_adr": {
+            "n": 191,
+            "available": 164,
+            "median": 0.28524191238301577,
+            "mean": 0.22498598125812425
+          },
+          "ext_ema50_adr": {
+            "n": 191,
+            "available": 164,
+            "median": 0.6012192533136497,
+            "mean": 0.5372179431145823
+          },
+          "smc_bos": {
+            "n": 191,
+            "available": 164,
+            "median": 0.0,
+            "mean": 0.17682926829268292
+          },
+          "smc_choch": {
+            "n": 191,
+            "available": 164,
+            "median": 0.0,
+            "mean": 0.012195121951219513
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 191,
+          "available": 191,
+          "median": 177.55637080000002,
+          "mean": 588.5618812641361
+        },
+        "adr20_pct": {
+          "n": 191,
+          "available": 191,
+          "median": 3.423821686316201,
+          "mean": 4.153516659342851
+        },
+        "turnover_pct": {
+          "n": 191,
+          "available": 191,
+          "median": 0.4625984251968504,
+          "mean": 0.4813236540106998
+        },
+        "adr_pct": {
+          "n": 191,
+          "available": 191,
+          "median": 0.5312236286919831,
+          "mean": 0.5148798311261813
+        },
+        "gap_today_adr": {
+          "n": 191,
+          "available": 191,
+          "median": 0.0,
+          "mean": 0.05291208400330163
+        },
+        "gap_previous_adr": {
+          "n": 191,
+          "available": 191,
+          "median": 0.008564377479938035,
+          "mean": 0.0018076568867327327
+        },
+        "relative_volume": {
+          "n": 191,
+          "available": 191,
+          "median": 0.920038712439049,
+          "mean": 1.0297837222714306
+        },
+        "stop_adr": {
+          "n": 191,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 191,
+          "available": 191,
+          "median": 801.0,
+          "mean": 789.2513089005236
+        },
+        "held": {
+          "n": 191,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 191,
+          "available": 191,
+          "median": 1260.0,
+          "mean": 1223.4083769633507
+        },
+        "recent_early_stop_rate": {
+          "n": 191,
+          "available": 191,
+          "median": 0.4,
+          "mean": 0.47225130890052364
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 191,
+          "yes": 191
+        },
+        "warmed": {
+          "n": 191,
+          "yes": 188
+        },
+        "is_etf": {
+          "n": 191,
+          "yes": 0
+        }
+      }
+    },
+    "2026/H1/short": {
+      "trader": {
+        "n": 21,
+        "market": {
+          "available": 21,
+          "missing": 0,
+          "stages": {
+            "上升": 8,
+            "松动": 6,
+            "下跌": 6,
+            "修复": 1
+          },
+          "stable": 10,
+          "stability_n": 21,
+          "ext_ema21_adr": {
+            "n": 21,
+            "available": 21,
+            "median": -0.12010756100907212,
+            "mean": 0.11422568283690637
+          },
+          "ext_ema50_adr": {
+            "n": 21,
+            "available": 21,
+            "median": -0.22876489875705205,
+            "mean": 0.4874789400427388
+          },
+          "smc_bos": {
+            "n": 21,
+            "available": 21,
+            "median": 0.0,
+            "mean": 0.047619047619047616
+          },
+          "smc_choch": {
+            "n": 21,
+            "available": 21,
+            "median": 0.0,
+            "mean": -0.23809523809523808
+          }
+        },
+        "iwm": {
+          "available": 21,
+          "missing": 0,
+          "stages": {
+            "上升": 13,
+            "松动": 8,
+            "下跌": 0,
+            "修复": 0
+          },
+          "stable": 13,
+          "stability_n": 21,
+          "ext_ema21_adr": {
+            "n": 21,
+            "available": 21,
+            "median": 0.4249098295669385,
+            "mean": 0.3437856360564992
+          },
+          "ext_ema50_adr": {
+            "n": 21,
+            "available": 21,
+            "median": 1.8722208129738362,
+            "mean": 1.630689685683523
+          },
+          "smc_bos": {
+            "n": 21,
+            "available": 21,
+            "median": -1.0,
+            "mean": -0.7619047619047619
+          },
+          "smc_choch": {
+            "n": 21,
+            "available": 21,
+            "median": 0.0,
+            "mean": 0.38095238095238093
+          }
+        },
+        "stock": {
+          "available": 21,
+          "missing": 0,
+          "stages": {
+            "上升": 10,
+            "松动": 6,
+            "下跌": 5,
+            "修复": 0
+          },
+          "stable": 17,
+          "stability_n": 21,
+          "ext_ema21_adr": {
+            "n": 21,
+            "available": 21,
+            "median": -0.01598033323230939,
+            "mean": 1.616205936805359
+          },
+          "ext_ema50_adr": {
+            "n": 21,
+            "available": 21,
+            "median": 1.6689537412524256,
+            "mean": 3.6311483154454978
+          },
+          "smc_bos": {
+            "n": 21,
+            "available": 21,
+            "median": 1.0,
+            "mean": 0.9047619047619048
+          },
+          "smc_choch": {
+            "n": 21,
+            "available": 21,
+            "median": 0.0,
+            "mean": -0.23809523809523808
+          }
+        },
+        "peer": {
+          "available": 21,
+          "missing": 0,
+          "stages": {
+            "上升": 14,
+            "松动": 7,
+            "下跌": 0,
+            "修复": 0
+          },
+          "stable": 16,
+          "stability_n": 21,
+          "ext_ema21_adr": {
+            "n": 21,
+            "available": 21,
+            "median": 0.372815340166398,
+            "mean": 0.9915707795902322
+          },
+          "ext_ema50_adr": {
+            "n": 21,
+            "available": 21,
+            "median": 1.7309818388612779,
+            "mean": 2.482617342129388
+          },
+          "smc_bos": {
+            "n": 21,
+            "available": 21,
+            "median": 2.0,
+            "mean": 1.2857142857142858
+          },
+          "smc_choch": {
+            "n": 21,
+            "available": 21,
+            "median": 0.0,
+            "mean": -0.23809523809523808
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 21,
+          "available": 21,
+          "median": 10042.936448,
+          "mean": 14046.424791390475
+        },
+        "adr20_pct": {
+          "n": 21,
+          "available": 21,
+          "median": 4.393820403841433,
+          "mean": 4.83836028397741
+        },
+        "turnover_pct": {
+          "n": 21,
+          "available": 21,
+          "median": 0.9940476190476191,
+          "mean": 0.9802698340189121
+        },
+        "adr_pct": {
+          "n": 21,
+          "available": 21,
+          "median": 0.7286856127886323,
+          "mean": 0.5716803739429531
+        },
+        "gap_today_adr": {
+          "n": 21,
+          "available": 21,
+          "median": 0.19033310709092244,
+          "mean": 0.4467252332567859
+        },
+        "gap_previous_adr": {
+          "n": 21,
+          "available": 21,
+          "median": -0.05673856297039311,
+          "mean": 0.0027029171123015444
+        },
+        "relative_volume": {
+          "n": 21,
+          "available": 21,
+          "median": 1.0654716559491475,
+          "mean": 1.4319515013570143
+        },
+        "stop_adr": {
+          "n": 21,
+          "available": 2,
+          "median": 0.1840936649639337,
+          "mean": 0.1840936649639337
+        },
+        "listing_days": {
+          "n": 21,
+          "available": 21,
+          "median": 774.0,
+          "mean": 733.047619047619
+        },
+        "held": {
+          "n": 21,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 21,
+          "available": 21,
+          "median": 1260.0,
+          "mean": 1238.5714285714287
+        },
+        "recent_early_stop_rate": {
+          "n": 21,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 21,
+          "yes": 11
+        },
+        "warmed": {
+          "n": 21,
+          "yes": 21
+        },
+        "is_etf": {
+          "n": 21,
+          "yes": 10
+        }
+      },
+      "trader_base": {
+        "n": 21,
+        "market": {
+          "available": 21,
+          "missing": 0,
+          "stages": {
+            "上升": 8,
+            "松动": 6,
+            "下跌": 6,
+            "修复": 1
+          },
+          "stable": 10,
+          "stability_n": 21,
+          "ext_ema21_adr": {
+            "n": 21,
+            "available": 21,
+            "median": -0.12010756100907212,
+            "mean": 0.11422568283690637
+          },
+          "ext_ema50_adr": {
+            "n": 21,
+            "available": 21,
+            "median": -0.22876489875705205,
+            "mean": 0.4874789400427388
+          },
+          "smc_bos": {
+            "n": 21,
+            "available": 21,
+            "median": 0.0,
+            "mean": 0.047619047619047616
+          },
+          "smc_choch": {
+            "n": 21,
+            "available": 21,
+            "median": 0.0,
+            "mean": -0.23809523809523808
+          }
+        },
+        "iwm": {
+          "available": 21,
+          "missing": 0,
+          "stages": {
+            "上升": 13,
+            "松动": 8,
+            "下跌": 0,
+            "修复": 0
+          },
+          "stable": 13,
+          "stability_n": 21,
+          "ext_ema21_adr": {
+            "n": 21,
+            "available": 21,
+            "median": 0.4249098295669385,
+            "mean": 0.3437856360564992
+          },
+          "ext_ema50_adr": {
+            "n": 21,
+            "available": 21,
+            "median": 1.8722208129738362,
+            "mean": 1.630689685683523
+          },
+          "smc_bos": {
+            "n": 21,
+            "available": 21,
+            "median": -1.0,
+            "mean": -0.7619047619047619
+          },
+          "smc_choch": {
+            "n": 21,
+            "available": 21,
+            "median": 0.0,
+            "mean": 0.38095238095238093
+          }
+        },
+        "stock": {
+          "available": 21,
+          "missing": 0,
+          "stages": {
+            "上升": 9,
+            "松动": 5,
+            "下跌": 6,
+            "修复": 1
+          },
+          "stable": 17,
+          "stability_n": 21,
+          "ext_ema21_adr": {
+            "n": 21,
+            "available": 21,
+            "median": -0.037436753419302755,
+            "mean": 0.17149519806548943
+          },
+          "ext_ema50_adr": {
+            "n": 21,
+            "available": 21,
+            "median": 1.0386290873643362,
+            "mean": 0.6226578961446722
+          },
+          "smc_bos": {
+            "n": 21,
+            "available": 21,
+            "median": 0.0,
+            "mean": 0.09523809523809523
+          },
+          "smc_choch": {
+            "n": 21,
+            "available": 21,
+            "median": 0.0,
+            "mean": 0.0
+          }
+        },
+        "peer": {
+          "available": 19,
+          "missing": 2,
+          "stages": {
+            "上升": 8,
+            "松动": 7,
+            "下跌": 3,
+            "修复": 1
+          },
+          "stable": 14,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 21,
+            "available": 19,
+            "median": -0.008970931506819513,
+            "mean": 0.12488620595453433
+          },
+          "ext_ema50_adr": {
+            "n": 21,
+            "available": 19,
+            "median": 0.3465083087924772,
+            "mean": 0.5821650604216682
+          },
+          "smc_bos": {
+            "n": 21,
+            "available": 19,
+            "median": 1.0,
+            "mean": 0.3684210526315789
+          },
+          "smc_choch": {
+            "n": 21,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.3157894736842105
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 21,
+          "available": 21,
+          "median": 205.99188719999998,
+          "mean": 339.7822076738095
+        },
+        "adr20_pct": {
+          "n": 21,
+          "available": 21,
+          "median": 3.7629188016911197,
+          "mean": 4.275444670246233
+        },
+        "turnover_pct": {
+          "n": 21,
+          "available": 21,
+          "median": 0.40541740674955595,
+          "mean": 0.45072368860122064
+        },
+        "adr_pct": {
+          "n": 21,
+          "available": 21,
+          "median": 0.5279751332149201,
+          "mean": 0.5464787819735184
+        },
+        "gap_today_adr": {
+          "n": 21,
+          "available": 21,
+          "median": 0.036314563299772985,
+          "mean": -0.08269179674558953
+        },
+        "gap_previous_adr": {
+          "n": 21,
+          "available": 21,
+          "median": -0.018968652149698076,
+          "mean": 0.03391847732545419
+        },
+        "relative_volume": {
+          "n": 21,
+          "available": 21,
+          "median": 0.948139426285229,
+          "mean": 1.0564602313079205
+        },
+        "stop_adr": {
+          "n": 21,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 21,
+          "available": 21,
+          "median": 778.0,
+          "mean": 780.5238095238095
+        },
+        "held": {
+          "n": 21,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 21,
+          "available": 21,
+          "median": 1260.0,
+          "mean": 1238.5714285714287
+        },
+        "recent_early_stop_rate": {
+          "n": 21,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 21,
+          "yes": 21
+        },
+        "warmed": {
+          "n": 21,
+          "yes": 21
+        },
+        "is_etf": {
+          "n": 21,
+          "yes": 0
+        }
+      },
+      "v4": {
+        "n": 19,
+        "market": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 0,
+            "松动": 1,
+            "下跌": 17,
+            "修复": 1
+          },
+          "stable": 12,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0555256700263593,
+            "mean": -1.1656482913162978
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.62728439268922,
+            "mean": -1.7425904814867765
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.3157894736842105
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": 0.05263157894736842
+          }
+        },
+        "iwm": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 0,
+            "松动": 6,
+            "下跌": 11,
+            "修复": 2
+          },
+          "stable": 16,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.156721983304348,
+            "mean": -1.094429247363323
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.3137199343418853,
+            "mean": -1.2768666084913063
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.5789473684210527
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.5789473684210527
+          }
+        },
+        "stock": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 0,
+            "松动": 11,
+            "下跌": 8,
+            "修复": 0
+          },
+          "stable": 15,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.4185423753567559,
+            "mean": -0.5090262700214128
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": 0.11735349226945384,
+            "mean": -0.15912186353713417
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": 0.3157894736842105
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.10526315789473684
+          }
+        },
+        "peer": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 4,
+            "松动": 9,
+            "下跌": 6,
+            "修复": 0
+          },
+          "stable": 18,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.3772894750611215,
+            "mean": -0.4399018693104552
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.2226858627957199,
+            "mean": -0.0964950174868008
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": 0.21052631578947367
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.3157894736842105
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 19,
+          "available": 19,
+          "median": 2811.3238784,
+          "mean": 4075.6374096000004
+        },
+        "adr20_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 6.543410602209035,
+          "mean": 6.622887509200866
+        },
+        "turnover_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.9810330912025828,
+          "mean": 0.9673914009647916
+        },
+        "adr_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.9088419405320813,
+          "mean": 0.8460400102051372
+        },
+        "gap_today_adr": {
+          "n": 19,
+          "available": 19,
+          "median": 0.0883152384351128,
+          "mean": 0.11261786372759924
+        },
+        "gap_previous_adr": {
+          "n": 19,
+          "available": 19,
+          "median": 0.06432465269432164,
+          "mean": -0.06828564235777146
+        },
+        "relative_volume": {
+          "n": 19,
+          "available": 19,
+          "median": 0.9167067729597758,
+          "mean": 0.9258510455493808
+        },
+        "stop_adr": {
+          "n": 19,
+          "available": 19,
+          "median": 0.5000000000000007,
+          "mean": 0.4990816346398819
+        },
+        "listing_days": {
+          "n": 19,
+          "available": 19,
+          "median": 804.0,
+          "mean": 717.0
+        },
+        "held": {
+          "n": 19,
+          "available": 19,
+          "median": 9.0,
+          "mean": 7.7894736842105265
+        },
+        "scope_width": {
+          "n": 19,
+          "available": 19,
+          "median": 1260.0,
+          "mean": 1243.5263157894738
+        },
+        "recent_early_stop_rate": {
+          "n": 19,
+          "available": 19,
+          "median": 0.6,
+          "mean": 0.5789473684210527
+        },
+        "stop_touched": {
+          "n": 19,
+          "yes": 3
+        },
+        "stop_recovered": {
+          "n": 3,
+          "yes": 2
+        },
+        "reentered_10": {
+          "n": 15,
+          "yes": 6
+        },
+        "in_snapshot": {
+          "n": 19,
+          "yes": 19
+        },
+        "warmed": {
+          "n": 19,
+          "yes": 19
+        },
+        "is_etf": {
+          "n": 19,
+          "yes": 0
+        }
+      },
+      "v4_base": {
+        "n": 19,
+        "market": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 0,
+            "松动": 1,
+            "下跌": 17,
+            "修复": 1
+          },
+          "stable": 12,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0555256700263593,
+            "mean": -1.1656482913162978
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.62728439268922,
+            "mean": -1.7425904814867765
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.3157894736842105
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": 0.05263157894736842
+          }
+        },
+        "iwm": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 0,
+            "松动": 6,
+            "下跌": 11,
+            "修复": 2
+          },
+          "stable": 16,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.156721983304348,
+            "mean": -1.094429247363323
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.3137199343418853,
+            "mean": -1.2768666084913063
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.5789473684210527
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.5789473684210527
+          }
+        },
+        "stock": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 5,
+            "松动": 7,
+            "下跌": 7,
+            "修复": 0
+          },
+          "stable": 15,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.30577894664524863,
+            "mean": -0.3277210043040234
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.5107216104944764,
+            "mean": -0.03853872011969006
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": 0.05263157894736842
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.2631578947368421
+          }
+        },
+        "peer": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 4,
+            "松动": 7,
+            "下跌": 8,
+            "修复": 0
+          },
+          "stable": 17,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.8764686632124682,
+            "mean": -0.6898511615984123
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.060357031510747,
+            "mean": -0.6808565915616266
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.42105263157894735
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.42105263157894735
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 19,
+          "available": 19,
+          "median": 158.1104348,
+          "mean": 345.5902541263158
+        },
+        "adr20_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 4.174412721466979,
+          "mean": 4.66473165836385
+        },
+        "turnover_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.40492957746478875,
+          "mean": 0.41124798928616046
+        },
+        "adr_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.6186440677966102,
+          "mean": 0.5756593333652975
+        },
+        "gap_today_adr": {
+          "n": 19,
+          "available": 19,
+          "median": 0.17211101248788196,
+          "mean": 0.23287092340822665
+        },
+        "gap_previous_adr": {
+          "n": 19,
+          "available": 19,
+          "median": -0.012967193952769024,
+          "mean": -0.04999449597288588
+        },
+        "relative_volume": {
+          "n": 19,
+          "available": 19,
+          "median": 0.9437461181870914,
+          "mean": 1.0373088486195101
+        },
+        "stop_adr": {
+          "n": 19,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 19,
+          "available": 19,
+          "median": 802.0,
+          "mean": 782.6842105263158
+        },
+        "held": {
+          "n": 19,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 19,
+          "available": 19,
+          "median": 1260.0,
+          "mean": 1243.5263157894738
+        },
+        "recent_early_stop_rate": {
+          "n": 19,
+          "available": 19,
+          "median": 0.6,
+          "mean": 0.5789473684210527
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 19,
+          "yes": 19
+        },
+        "warmed": {
+          "n": 19,
+          "yes": 19
+        },
+        "is_etf": {
+          "n": 19,
+          "yes": 0
+        }
+      }
+    },
+    "2026/H2/long": {
+      "trader": {
+        "n": 19,
+        "market": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 6,
+            "松动": 10,
+            "下跌": 3,
+            "修复": 0
+          },
+          "stable": 13,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0840010117764438,
+            "mean": -0.7974001359438648
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.8301307182721278,
+            "mean": -0.48456664916196107
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.9473684210526315
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.5263157894736842
+          }
+        },
+        "iwm": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 4,
+            "松动": 6,
+            "下跌": 9,
+            "修复": 0
+          },
+          "stable": 13,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.2570944864739277,
+            "mean": -1.161508548314144
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.3463379434193792,
+            "mean": -0.7999394236916949
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -1.5789473684210527
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.7368421052631579
+          }
+        },
+        "stock": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 8,
+            "松动": 4,
+            "下跌": 0,
+            "修复": 7
+          },
+          "stable": 13,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": 0.382014702763398,
+            "mean": 0.5227511262578727
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": 1.093748308308288,
+            "mean": 1.079626410282179
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 1.0,
+            "mean": 0.8421052631578947
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": 0.15789473684210525
+          }
+        },
+        "peer": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 6,
+            "松动": 6,
+            "下跌": 5,
+            "修复": 2
+          },
+          "stable": 17,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.11696638935084999,
+            "mean": 0.019810171453858064
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": 0.9003172923959439,
+            "mean": 0.34840056337460085
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.2631578947368421
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.3157894736842105
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 19,
+          "available": 19,
+          "median": 1179.3202496,
+          "mean": 3143.703238568421
+        },
+        "adr20_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 5.400399112555086,
+          "mean": 5.728704147290972
+        },
+        "turnover_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.9254629629629629,
+          "mean": 0.9218922472817539
+        },
+        "adr_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.8058292282430214,
+          "mean": 0.8111906059871529
+        },
+        "gap_today_adr": {
+          "n": 19,
+          "available": 19,
+          "median": 0.13074081484878755,
+          "mean": 0.24677804524744437
+        },
+        "gap_previous_adr": {
+          "n": 19,
+          "available": 19,
+          "median": 0.07776002210012474,
+          "mean": 0.1791708149321499
+        },
+        "relative_volume": {
+          "n": 19,
+          "available": 19,
+          "median": 0.9786071749934095,
+          "mean": 1.0666688777889126
+        },
+        "stop_adr": {
+          "n": 19,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 19,
+          "available": 19,
+          "median": 896.0,
+          "mean": 838.578947368421
+        },
+        "held": {
+          "n": 19,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 19,
+          "available": 19,
+          "median": 1218.0,
+          "mean": 1186.2105263157894
+        },
+        "recent_early_stop_rate": {
+          "n": 19,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 19,
+          "yes": 18
+        },
+        "warmed": {
+          "n": 19,
+          "yes": 19
+        },
+        "is_etf": {
+          "n": 19,
+          "yes": 1
+        }
+      },
+      "trader_base": {
+        "n": 19,
+        "market": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 6,
+            "松动": 10,
+            "下跌": 3,
+            "修复": 0
+          },
+          "stable": 13,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0840010117764438,
+            "mean": -0.7974001359438648
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.8301307182721278,
+            "mean": -0.48456664916196107
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.9473684210526315
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.5263157894736842
+          }
+        },
+        "iwm": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 4,
+            "松动": 6,
+            "下跌": 9,
+            "修复": 0
+          },
+          "stable": 13,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.2570944864739277,
+            "mean": -1.161508548314144
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.3463379434193792,
+            "mean": -0.7999394236916949
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -1.5789473684210527
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -0.7368421052631579
+          }
+        },
+        "stock": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 8,
+            "松动": 0,
+            "下跌": 9,
+            "修复": 2
+          },
+          "stable": 17,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": 0.3365027701205382,
+            "mean": 0.07966967020183385
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": 0.2433580000789217,
+            "mean": -0.1330315565509783
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.05263157894736842
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": 0.0
+          }
+        },
+        "peer": {
+          "available": 18,
+          "missing": 1,
+          "stages": {
+            "上升": 5,
+            "松动": 2,
+            "下跌": 10,
+            "修复": 1
+          },
+          "stable": 15,
+          "stability_n": 18,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 18,
+            "median": -0.4321959055652861,
+            "mean": -0.1947597939107594
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 18,
+            "median": -0.6763070335124028,
+            "mean": -0.2455025648911615
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 18,
+            "median": 0.0,
+            "mean": -0.16666666666666666
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 18,
+            "median": 0.0,
+            "mean": 0.1111111111111111
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 19,
+          "available": 19,
+          "median": 135.94673459999998,
+          "mean": 282.3846912315789
+        },
+        "adr20_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 3.521288921263177,
+          "mean": 3.9881708196957733
+        },
+        "turnover_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.3485221674876847,
+          "mean": 0.4314928653110341
+        },
+        "adr_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.5606776989755713,
+          "mean": 0.5431213918852391
+        },
+        "gap_today_adr": {
+          "n": 19,
+          "available": 19,
+          "median": 0.20713325410070385,
+          "mean": 0.17581623569025764
+        },
+        "gap_previous_adr": {
+          "n": 19,
+          "available": 19,
+          "median": 0.264973725301118,
+          "mean": 0.28395093062997717
+        },
+        "relative_volume": {
+          "n": 19,
+          "available": 19,
+          "median": 1.0558669782870918,
+          "mean": 1.2255505290083994
+        },
+        "stop_adr": {
+          "n": 19,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 19,
+          "available": 19,
+          "median": 903.0,
+          "mean": 835.8947368421053
+        },
+        "held": {
+          "n": 19,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 19,
+          "available": 19,
+          "median": 1218.0,
+          "mean": 1186.2105263157894
+        },
+        "recent_early_stop_rate": {
+          "n": 19,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 19,
+          "yes": 19
+        },
+        "warmed": {
+          "n": 19,
+          "yes": 19
+        },
+        "is_etf": {
+          "n": 19,
+          "yes": 0
+        }
+      },
+      "v4": {
+        "n": 116,
+        "market": {
+          "available": 116,
+          "missing": 0,
+          "stages": {
+            "上升": 58,
+            "松动": 49,
+            "下跌": 5,
+            "修复": 4
+          },
+          "stable": 82,
+          "stability_n": 116,
+          "ext_ema21_adr": {
+            "n": 116,
+            "available": 116,
+            "median": 0.1819141077498938,
+            "mean": 0.2738496558703133
+          },
+          "ext_ema50_adr": {
+            "n": 116,
+            "available": 116,
+            "median": 0.6854682120708069,
+            "mean": 0.9566877099440402
+          },
+          "smc_bos": {
+            "n": 116,
+            "available": 116,
+            "median": -1.0,
+            "mean": -0.4396551724137931
+          },
+          "smc_choch": {
+            "n": 116,
+            "available": 116,
+            "median": 0.0,
+            "mean": 0.09482758620689655
+          }
+        },
+        "iwm": {
+          "available": 116,
+          "missing": 0,
+          "stages": {
+            "上升": 35,
+            "松动": 45,
+            "下跌": 36,
+            "修复": 0
+          },
+          "stable": 66,
+          "stability_n": 116,
+          "ext_ema21_adr": {
+            "n": 116,
+            "available": 116,
+            "median": -0.3816608924370541,
+            "mean": -0.6303912796165145
+          },
+          "ext_ema50_adr": {
+            "n": 116,
+            "available": 116,
+            "median": 0.8486333332926862,
+            "mean": -0.08580082987460609
+          },
+          "smc_bos": {
+            "n": 116,
+            "available": 116,
+            "median": -1.0,
+            "mean": -0.8448275862068966
+          },
+          "smc_choch": {
+            "n": 116,
+            "available": 116,
+            "median": 0.0,
+            "mean": -0.1206896551724138
+          }
+        },
+        "stock": {
+          "available": 116,
+          "missing": 0,
+          "stages": {
+            "上升": 72,
+            "松动": 16,
+            "下跌": 15,
+            "修复": 13
+          },
+          "stable": 113,
+          "stability_n": 116,
+          "ext_ema21_adr": {
+            "n": 116,
+            "available": 116,
+            "median": 0.9620613305814371,
+            "mean": 1.14112400411862
+          },
+          "ext_ema50_adr": {
+            "n": 116,
+            "available": 116,
+            "median": 1.5071349856669676,
+            "mean": 1.965161006613667
+          },
+          "smc_bos": {
+            "n": 116,
+            "available": 116,
+            "median": 0.0,
+            "mean": 0.27586206896551724
+          },
+          "smc_choch": {
+            "n": 116,
+            "available": 116,
+            "median": 0.0,
+            "mean": 0.21551724137931033
+          }
+        },
+        "peer": {
+          "available": 109,
+          "missing": 7,
+          "stages": {
+            "上升": 41,
+            "松动": 19,
+            "下跌": 24,
+            "修复": 25
+          },
+          "stable": 102,
+          "stability_n": 109,
+          "ext_ema21_adr": {
+            "n": 116,
+            "available": 109,
+            "median": 0.38305547515144556,
+            "mean": 0.32759941821521643
+          },
+          "ext_ema50_adr": {
+            "n": 116,
+            "available": 109,
+            "median": 0.38471507746516614,
+            "mean": 0.6946531069863794
+          },
+          "smc_bos": {
+            "n": 116,
+            "available": 109,
+            "median": 0.0,
+            "mean": -0.3761467889908257
+          },
+          "smc_choch": {
+            "n": 116,
+            "available": 109,
+            "median": 0.0,
+            "mean": 0.11009174311926606
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 116,
+          "available": 116,
+          "median": 885.6241912,
+          "mean": 3192.1154960482754
+        },
+        "adr20_pct": {
+          "n": 116,
+          "available": 116,
+          "median": 6.928399771798182,
+          "mean": 7.540914535419535
+        },
+        "turnover_pct": {
+          "n": 116,
+          "available": 116,
+          "median": 0.8946164793197867,
+          "mean": 0.7246628698657832
+        },
+        "adr_pct": {
+          "n": 116,
+          "available": 116,
+          "median": 0.9211977935382192,
+          "mean": 0.9000731343746825
+        },
+        "gap_today_adr": {
+          "n": 116,
+          "available": 116,
+          "median": 0.2019749446075953,
+          "mean": 0.22318470771525523
+        },
+        "gap_previous_adr": {
+          "n": 116,
+          "available": 116,
+          "median": 0.02007378009688792,
+          "mean": 0.020677484314498732
+        },
+        "relative_volume": {
+          "n": 116,
+          "available": 116,
+          "median": 1.059439739156156,
+          "mean": 1.3274266436136961
+        },
+        "stop_adr": {
+          "n": 116,
+          "available": 116,
+          "median": 0.49999999999999534,
+          "mean": 0.4485132028288845
+        },
+        "listing_days": {
+          "n": 116,
+          "available": 116,
+          "median": 903.0,
+          "mean": 853.9137931034483
+        },
+        "held": {
+          "n": 116,
+          "available": 116,
+          "median": 8.0,
+          "mean": 7.396551724137931
+        },
+        "scope_width": {
+          "n": 116,
+          "available": 116,
+          "median": 1269.0,
+          "mean": 1271.2068965517242
+        },
+        "recent_early_stop_rate": {
+          "n": 116,
+          "available": 116,
+          "median": 0.6,
+          "mean": 0.5827586206896551
+        },
+        "stop_touched": {
+          "n": 116,
+          "yes": 112
+        },
+        "stop_recovered": {
+          "n": 112,
+          "yes": 112
+        },
+        "reentered_10": {
+          "n": 98,
+          "yes": 10
+        },
+        "in_snapshot": {
+          "n": 116,
+          "yes": 116
+        },
+        "warmed": {
+          "n": 116,
+          "yes": 115
+        },
+        "is_etf": {
+          "n": 116,
+          "yes": 0
+        }
+      },
+      "v4_base": {
+        "n": 116,
+        "market": {
+          "available": 116,
+          "missing": 0,
+          "stages": {
+            "上升": 58,
+            "松动": 49,
+            "下跌": 5,
+            "修复": 4
+          },
+          "stable": 82,
+          "stability_n": 116,
+          "ext_ema21_adr": {
+            "n": 116,
+            "available": 116,
+            "median": 0.1819141077498938,
+            "mean": 0.2738496558703133
+          },
+          "ext_ema50_adr": {
+            "n": 116,
+            "available": 116,
+            "median": 0.6854682120708069,
+            "mean": 0.9566877099440402
+          },
+          "smc_bos": {
+            "n": 116,
+            "available": 116,
+            "median": -1.0,
+            "mean": -0.4396551724137931
+          },
+          "smc_choch": {
+            "n": 116,
+            "available": 116,
+            "median": 0.0,
+            "mean": 0.09482758620689655
+          }
+        },
+        "iwm": {
+          "available": 116,
+          "missing": 0,
+          "stages": {
+            "上升": 35,
+            "松动": 45,
+            "下跌": 36,
+            "修复": 0
+          },
+          "stable": 66,
+          "stability_n": 116,
+          "ext_ema21_adr": {
+            "n": 116,
+            "available": 116,
+            "median": -0.3816608924370541,
+            "mean": -0.6303912796165145
+          },
+          "ext_ema50_adr": {
+            "n": 116,
+            "available": 116,
+            "median": 0.8486333332926862,
+            "mean": -0.08580082987460609
+          },
+          "smc_bos": {
+            "n": 116,
+            "available": 116,
+            "median": -1.0,
+            "mean": -0.8448275862068966
+          },
+          "smc_choch": {
+            "n": 116,
+            "available": 116,
+            "median": 0.0,
+            "mean": -0.1206896551724138
+          }
+        },
+        "stock": {
+          "available": 116,
+          "missing": 0,
+          "stages": {
+            "上升": 47,
+            "松动": 19,
+            "下跌": 36,
+            "修复": 14
+          },
+          "stable": 95,
+          "stability_n": 116,
+          "ext_ema21_adr": {
+            "n": 116,
+            "available": 116,
+            "median": 0.07624710408838643,
+            "mean": 0.19719252511381985
+          },
+          "ext_ema50_adr": {
+            "n": 116,
+            "available": 116,
+            "median": 0.498638663722323,
+            "mean": 0.348902460037226
+          },
+          "smc_bos": {
+            "n": 116,
+            "available": 116,
+            "median": 0.0,
+            "mean": 0.07758620689655173
+          },
+          "smc_choch": {
+            "n": 116,
+            "available": 116,
+            "median": 0.0,
+            "mean": -0.017241379310344827
+          }
+        },
+        "peer": {
+          "available": 107,
+          "missing": 9,
+          "stages": {
+            "上升": 44,
+            "松动": 28,
+            "下跌": 24,
+            "修复": 11
+          },
+          "stable": 90,
+          "stability_n": 107,
+          "ext_ema21_adr": {
+            "n": 116,
+            "available": 107,
+            "median": 0.08329952110428454,
+            "mean": 0.19934526104912992
+          },
+          "ext_ema50_adr": {
+            "n": 116,
+            "available": 107,
+            "median": 0.3379605554050982,
+            "mean": 0.519547142638765
+          },
+          "smc_bos": {
+            "n": 116,
+            "available": 107,
+            "median": 0.0,
+            "mean": -0.009345794392523364
+          },
+          "smc_choch": {
+            "n": 116,
+            "available": 107,
+            "median": 0.0,
+            "mean": 0.037383177570093455
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 116,
+          "available": 116,
+          "median": 193.0252782,
+          "mean": 511.77579043103447
+        },
+        "adr20_pct": {
+          "n": 116,
+          "available": 116,
+          "median": 3.2845501260566343,
+          "mean": 3.796587545065095
+        },
+        "turnover_pct": {
+          "n": 116,
+          "available": 116,
+          "median": 0.49378559200642835,
+          "mean": 0.5041279796796178
+        },
+        "adr_pct": {
+          "n": 116,
+          "available": 116,
+          "median": 0.516000632746781,
+          "mean": 0.49975820262261483
+        },
+        "gap_today_adr": {
+          "n": 116,
+          "available": 116,
+          "median": 0.009370603321504944,
+          "mean": 0.0907100204837043
+        },
+        "gap_previous_adr": {
+          "n": 116,
+          "available": 116,
+          "median": 0.005663825888982969,
+          "mean": 0.03149400851595301
+        },
+        "relative_volume": {
+          "n": 116,
+          "available": 116,
+          "median": 0.8626858992727228,
+          "mean": 1.102368620934805
+        },
+        "stop_adr": {
+          "n": 116,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 116,
+          "available": 116,
+          "median": 908.0,
+          "mean": 875.2586206896551
+        },
+        "held": {
+          "n": 116,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 116,
+          "available": 116,
+          "median": 1269.0,
+          "mean": 1271.2068965517242
+        },
+        "recent_early_stop_rate": {
+          "n": 116,
+          "available": 116,
+          "median": 0.6,
+          "mean": 0.5827586206896551
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 116,
+          "yes": 116
+        },
+        "warmed": {
+          "n": 116,
+          "yes": 115
+        },
+        "is_etf": {
+          "n": 116,
+          "yes": 0
+        }
+      }
+    },
+    "2026/H2/short": {
+      "trader": {
+        "n": 13,
+        "market": {
+          "available": 13,
+          "missing": 0,
+          "stages": {
+            "上升": 9,
+            "松动": 4,
+            "下跌": 0,
+            "修复": 0
+          },
+          "stable": 7,
+          "stability_n": 13,
+          "ext_ema21_adr": {
+            "n": 13,
+            "available": 13,
+            "median": 0.571823413113794,
+            "mean": 0.6982046048411923
+          },
+          "ext_ema50_adr": {
+            "n": 13,
+            "available": 13,
+            "median": 1.15523905257678,
+            "mean": 1.5746281702378202
+          },
+          "smc_bos": {
+            "n": 13,
+            "available": 13,
+            "median": 0.0,
+            "mean": 0.15384615384615385
+          },
+          "smc_choch": {
+            "n": 13,
+            "available": 13,
+            "median": 0.0,
+            "mean": 0.15384615384615385
+          }
+        },
+        "iwm": {
+          "available": 13,
+          "missing": 0,
+          "stages": {
+            "上升": 3,
+            "松动": 5,
+            "下跌": 5,
+            "修复": 0
+          },
+          "stable": 6,
+          "stability_n": 13,
+          "ext_ema21_adr": {
+            "n": 13,
+            "available": 13,
+            "median": -0.8776183530953815,
+            "mean": -0.9404415405222332
+          },
+          "ext_ema50_adr": {
+            "n": 13,
+            "available": 13,
+            "median": -0.6177545623453619,
+            "mean": -0.5892967611792636
+          },
+          "smc_bos": {
+            "n": 13,
+            "available": 13,
+            "median": 1.0,
+            "mean": -0.15384615384615385
+          },
+          "smc_choch": {
+            "n": 13,
+            "available": 13,
+            "median": 0.0,
+            "mean": -0.23076923076923078
+          }
+        },
+        "stock": {
+          "available": 11,
+          "missing": 2,
+          "stages": {
+            "上升": 2,
+            "松动": 1,
+            "下跌": 6,
+            "修复": 2
+          },
+          "stable": 7,
+          "stability_n": 11,
+          "ext_ema21_adr": {
+            "n": 13,
+            "available": 11,
+            "median": -0.08117540872383011,
+            "mean": -0.22191182393647557
+          },
+          "ext_ema50_adr": {
+            "n": 13,
+            "available": 11,
+            "median": -0.7739212772824512,
+            "mean": -0.5262581672395459
+          },
+          "smc_bos": {
+            "n": 13,
+            "available": 13,
+            "median": 0.0,
+            "mean": 0.07692307692307693
+          },
+          "smc_choch": {
+            "n": 13,
+            "available": 13,
+            "median": 0.0,
+            "mean": 0.15384615384615385
+          }
+        },
+        "peer": {
+          "available": 10,
+          "missing": 3,
+          "stages": {
+            "上升": 1,
+            "松动": 0,
+            "下跌": 8,
+            "修复": 1
+          },
+          "stable": 10,
+          "stability_n": 10,
+          "ext_ema21_adr": {
+            "n": 13,
+            "available": 10,
+            "median": -0.3965571280982759,
+            "mean": -0.3350250546198801
+          },
+          "ext_ema50_adr": {
+            "n": 13,
+            "available": 10,
+            "median": -0.7233720685907419,
+            "mean": -0.6605433416795263
+          },
+          "smc_bos": {
+            "n": 13,
+            "available": 10,
+            "median": 0.0,
+            "mean": -0.3
+          },
+          "smc_choch": {
+            "n": 13,
+            "available": 10,
+            "median": 0.0,
+            "mean": 0.1
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 13,
+          "available": 11,
+          "median": 3619.8514112,
+          "mean": 9905.464612872727
+        },
+        "adr20_pct": {
+          "n": 13,
+          "available": 11,
+          "median": 5.226349109829305,
+          "mean": 5.369090402241646
+        },
+        "turnover_pct": {
+          "n": 13,
+          "available": 11,
+          "median": 0.9804156674660272,
+          "mean": 0.9053077316319039
+        },
+        "adr_pct": {
+          "n": 13,
+          "available": 11,
+          "median": 0.8540856031128404,
+          "mean": 0.8090255922856059
+        },
+        "gap_today_adr": {
+          "n": 13,
+          "available": 11,
+          "median": 0.02847072928804083,
+          "mean": 0.04111341456293252
+        },
+        "gap_previous_adr": {
+          "n": 13,
+          "available": 11,
+          "median": -0.023080353375578018,
+          "mean": 0.06987189541977787
+        },
+        "relative_volume": {
+          "n": 13,
+          "available": 11,
+          "median": 0.9441834870080876,
+          "mean": 1.0012839834321043
+        },
+        "stop_adr": {
+          "n": 13,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 13,
+          "available": 13,
+          "median": 915.0,
+          "mean": 623.0769230769231
+        },
+        "held": {
+          "n": 13,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 13,
+          "available": 13,
+          "median": 1251.0,
+          "mean": 1235.2307692307693
+        },
+        "recent_early_stop_rate": {
+          "n": 13,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 13,
+          "yes": 13
+        },
+        "warmed": {
+          "n": 13,
+          "yes": 10
+        },
+        "is_etf": {
+          "n": 13,
+          "yes": 0
+        }
+      },
+      "trader_base": {
+        "n": 13,
+        "market": {
+          "available": 13,
+          "missing": 0,
+          "stages": {
+            "上升": 9,
+            "松动": 4,
+            "下跌": 0,
+            "修复": 0
+          },
+          "stable": 7,
+          "stability_n": 13,
+          "ext_ema21_adr": {
+            "n": 13,
+            "available": 13,
+            "median": 0.571823413113794,
+            "mean": 0.6982046048411923
+          },
+          "ext_ema50_adr": {
+            "n": 13,
+            "available": 13,
+            "median": 1.15523905257678,
+            "mean": 1.5746281702378202
+          },
+          "smc_bos": {
+            "n": 13,
+            "available": 13,
+            "median": 0.0,
+            "mean": 0.15384615384615385
+          },
+          "smc_choch": {
+            "n": 13,
+            "available": 13,
+            "median": 0.0,
+            "mean": 0.15384615384615385
+          }
+        },
+        "iwm": {
+          "available": 13,
+          "missing": 0,
+          "stages": {
+            "上升": 3,
+            "松动": 5,
+            "下跌": 5,
+            "修复": 0
+          },
+          "stable": 6,
+          "stability_n": 13,
+          "ext_ema21_adr": {
+            "n": 13,
+            "available": 13,
+            "median": -0.8776183530953815,
+            "mean": -0.9404415405222332
+          },
+          "ext_ema50_adr": {
+            "n": 13,
+            "available": 13,
+            "median": -0.6177545623453619,
+            "mean": -0.5892967611792636
+          },
+          "smc_bos": {
+            "n": 13,
+            "available": 13,
+            "median": 1.0,
+            "mean": -0.15384615384615385
+          },
+          "smc_choch": {
+            "n": 13,
+            "available": 13,
+            "median": 0.0,
+            "mean": -0.23076923076923078
+          }
+        },
+        "stock": {
+          "available": 13,
+          "missing": 0,
+          "stages": {
+            "上升": 6,
+            "松动": 2,
+            "下跌": 4,
+            "修复": 1
+          },
+          "stable": 10,
+          "stability_n": 13,
+          "ext_ema21_adr": {
+            "n": 13,
+            "available": 13,
+            "median": 0.2806255926774686,
+            "mean": 0.1927352477722248
+          },
+          "ext_ema50_adr": {
+            "n": 13,
+            "available": 13,
+            "median": 0.27619389972051966,
+            "mean": 0.33030473914935904
+          },
+          "smc_bos": {
+            "n": 13,
+            "available": 13,
+            "median": 0.0,
+            "mean": 0.0
+          },
+          "smc_choch": {
+            "n": 13,
+            "available": 13,
+            "median": 0.0,
+            "mean": 0.23076923076923078
+          }
+        },
+        "peer": {
+          "available": 11,
+          "missing": 2,
+          "stages": {
+            "上升": 5,
+            "松动": 1,
+            "下跌": 4,
+            "修复": 1
+          },
+          "stable": 9,
+          "stability_n": 11,
+          "ext_ema21_adr": {
+            "n": 13,
+            "available": 11,
+            "median": 0.4998906636508787,
+            "mean": 0.20754896866123734
+          },
+          "ext_ema50_adr": {
+            "n": 13,
+            "available": 11,
+            "median": 0.4789363696251105,
+            "mean": 0.6323274542615771
+          },
+          "smc_bos": {
+            "n": 13,
+            "available": 11,
+            "median": 0.0,
+            "mean": -0.09090909090909091
+          },
+          "smc_choch": {
+            "n": 13,
+            "available": 11,
+            "median": 0.0,
+            "mean": 0.18181818181818182
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 13,
+          "available": 13,
+          "median": 163.0324276,
+          "mean": 624.9472283461538
+        },
+        "adr20_pct": {
+          "n": 13,
+          "available": 13,
+          "median": 3.3022831289544268,
+          "mean": 3.7205167482746706
+        },
+        "turnover_pct": {
+          "n": 13,
+          "available": 13,
+          "median": 0.43618677042801557,
+          "mean": 0.4927580008240948
+        },
+        "adr_pct": {
+          "n": 13,
+          "available": 13,
+          "median": 0.5189814814814815,
+          "mean": 0.5331857127464416
+        },
+        "gap_today_adr": {
+          "n": 13,
+          "available": 13,
+          "median": -0.09083090381751047,
+          "mean": 0.09044200425552286
+        },
+        "gap_previous_adr": {
+          "n": 13,
+          "available": 13,
+          "median": -0.01486023262833566,
+          "mean": 0.015331531234540409
+        },
+        "relative_volume": {
+          "n": 13,
+          "available": 13,
+          "median": 0.7923094068311811,
+          "mean": 0.7999662519253902
+        },
+        "stop_adr": {
+          "n": 13,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 13,
+          "available": 13,
+          "median": 919.0,
+          "mean": 888.0769230769231
+        },
+        "held": {
+          "n": 13,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 13,
+          "available": 13,
+          "median": 1251.0,
+          "mean": 1235.2307692307693
+        },
+        "recent_early_stop_rate": {
+          "n": 13,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 13,
+          "yes": 13
+        },
+        "warmed": {
+          "n": 13,
+          "yes": 13
+        },
+        "is_etf": {
+          "n": 13,
+          "yes": 0
+        }
+      },
+      "v4": {
+        "n": 19,
+        "market": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 12,
+            "松动": 7,
+            "下跌": 0,
+            "修复": 0
+          },
+          "stable": 13,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": 0.7515297350780129,
+            "mean": 0.5052208059241433
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": 2.023321498386744,
+            "mean": 1.538972818876919
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.15789473684210525
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 1.0,
+            "mean": 0.21052631578947367
+          }
+        },
+        "iwm": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 0,
+            "松动": 3,
+            "下跌": 16,
+            "修复": 0
+          },
+          "stable": 18,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -2.354967009310481,
+            "mean": -2.229716890187253
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -2.9905184511418357,
+            "mean": -2.9620406056547433
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -1.2105263157894737
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.42105263157894735
+          }
+        },
+        "stock": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 0,
+            "松动": 12,
+            "下跌": 7,
+            "修复": 0
+          },
+          "stable": 14,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.41632916788793484,
+            "mean": -0.46887499232544944
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.19903843629606327,
+            "mean": -0.17789257724800625
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": 0.3157894736842105
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.10526315789473684
+          }
+        },
+        "peer": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 3,
+            "松动": 8,
+            "下跌": 4,
+            "修复": 4
+          },
+          "stable": 17,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.2777441615591423,
+            "mean": -0.3987227826242637
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": 0.046292499721597984,
+            "mean": -0.24800507302443164
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.10526315789473684
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.21052631578947367
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 19,
+          "available": 19,
+          "median": 2228.9549824,
+          "mean": 3659.318175494737
+        },
+        "adr20_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 5.342758721609188,
+          "mean": 5.3934819727758665
+        },
+        "turnover_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.9706506364922206,
+          "mean": 0.9462767854791795
+        },
+        "adr_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.8803921568627451,
+          "mean": 0.8721339210877112
+        },
+        "gap_today_adr": {
+          "n": 19,
+          "available": 19,
+          "median": 0.049030268503635975,
+          "mean": 0.09964026524794208
+        },
+        "gap_previous_adr": {
+          "n": 19,
+          "available": 19,
+          "median": -0.06982807715328092,
+          "mean": -0.17254738266185674
+        },
+        "relative_volume": {
+          "n": 19,
+          "available": 19,
+          "median": 0.8997882882906721,
+          "mean": 1.053838081488476
+        },
+        "stop_adr": {
+          "n": 19,
+          "available": 19,
+          "median": 0.5000000000000002,
+          "mean": 0.49999999999999983
+        },
+        "listing_days": {
+          "n": 19,
+          "available": 19,
+          "median": 938.0,
+          "mean": 831.0526315789474
+        },
+        "held": {
+          "n": 19,
+          "available": 19,
+          "median": 8.0,
+          "mean": 8.421052631578947
+        },
+        "scope_width": {
+          "n": 19,
+          "available": 19,
+          "median": 1275.0,
+          "mean": 1242.1052631578948
+        },
+        "recent_early_stop_rate": {
+          "n": 19,
+          "available": 19,
+          "median": 0.4,
+          "mean": 0.4736842105263159
+        },
+        "stop_touched": {
+          "n": 19,
+          "yes": 5
+        },
+        "stop_recovered": {
+          "n": 5,
+          "yes": 2
+        },
+        "reentered_10": {
+          "n": 11,
+          "yes": 1
+        },
+        "in_snapshot": {
+          "n": 19,
+          "yes": 19
+        },
+        "warmed": {
+          "n": 19,
+          "yes": 18
+        },
+        "is_etf": {
+          "n": 19,
+          "yes": 0
+        }
+      },
+      "v4_base": {
+        "n": 19,
+        "market": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 12,
+            "松动": 7,
+            "下跌": 0,
+            "修复": 0
+          },
+          "stable": 13,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": 0.7515297350780129,
+            "mean": 0.5052208059241433
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": 2.023321498386744,
+            "mean": 1.538972818876919
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.15789473684210525
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 1.0,
+            "mean": 0.21052631578947367
+          }
+        },
+        "iwm": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 0,
+            "松动": 3,
+            "下跌": 16,
+            "修复": 0
+          },
+          "stable": 18,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -2.354967009310481,
+            "mean": -2.229716890187253
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -2.9905184511418357,
+            "mean": -2.9620406056547433
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": -1.0,
+            "mean": -1.2105263157894737
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.42105263157894735
+          }
+        },
+        "stock": {
+          "available": 19,
+          "missing": 0,
+          "stages": {
+            "上升": 4,
+            "松动": 2,
+            "下跌": 12,
+            "修复": 1
+          },
+          "stable": 18,
+          "stability_n": 19,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -0.9435953182267692,
+            "mean": -0.44803868263030794
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 19,
+            "median": -1.4363071689785987,
+            "mean": 0.6598014199152661
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.47368421052631576
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 19,
+            "median": 0.0,
+            "mean": -0.15789473684210525
+          }
+        },
+        "peer": {
+          "available": 18,
+          "missing": 1,
+          "stages": {
+            "上升": 2,
+            "松动": 7,
+            "下跌": 7,
+            "修复": 2
+          },
+          "stable": 15,
+          "stability_n": 18,
+          "ext_ema21_adr": {
+            "n": 19,
+            "available": 18,
+            "median": -0.7041727270325524,
+            "mean": -0.6347375585653098
+          },
+          "ext_ema50_adr": {
+            "n": 19,
+            "available": 18,
+            "median": -0.8158949197270018,
+            "mean": -0.6388543505886797
+          },
+          "smc_bos": {
+            "n": 19,
+            "available": 18,
+            "median": -1.0,
+            "mean": -0.9444444444444444
+          },
+          "smc_choch": {
+            "n": 19,
+            "available": 18,
+            "median": 0.0,
+            "mean": -0.2777777777777778
+          }
+        },
+        "dollar_vol20_M": {
+          "n": 19,
+          "available": 19,
+          "median": 126.27064,
+          "mean": 1655.167066063158
+        },
+        "adr20_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 2.7822747095822087,
+          "mean": 3.059670490339969
+        },
+        "turnover_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.2992217898832685,
+          "mean": 0.4207855226034431
+        },
+        "adr_pct": {
+          "n": 19,
+          "available": 19,
+          "median": 0.4221514508138712,
+          "mean": 0.4555237816714421
+        },
+        "gap_today_adr": {
+          "n": 19,
+          "available": 19,
+          "median": 0.1028842553208275,
+          "mean": 0.08244871340163927
+        },
+        "gap_previous_adr": {
+          "n": 19,
+          "available": 19,
+          "median": -0.05664878485879772,
+          "mean": -0.05770837301780545
+        },
+        "relative_volume": {
+          "n": 19,
+          "available": 19,
+          "median": 0.9052187099305826,
+          "mean": 0.9445330581095187
+        },
+        "stop_adr": {
+          "n": 19,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "listing_days": {
+          "n": 19,
+          "available": 19,
+          "median": 938.0,
+          "mean": 936.9473684210526
+        },
+        "held": {
+          "n": 19,
+          "available": 0,
+          "median": null,
+          "mean": null
+        },
+        "scope_width": {
+          "n": 19,
+          "available": 19,
+          "median": 1275.0,
+          "mean": 1242.1052631578948
+        },
+        "recent_early_stop_rate": {
+          "n": 19,
+          "available": 19,
+          "median": 0.4,
+          "mean": 0.4736842105263159
+        },
+        "stop_touched": {
+          "n": 0,
+          "yes": 0
+        },
+        "stop_recovered": {
+          "n": 0,
+          "yes": 0
+        },
+        "reentered_10": {
+          "n": 0,
+          "yes": 0
+        },
+        "in_snapshot": {
+          "n": 19,
+          "yes": 19
+        },
+        "warmed": {
+          "n": 19,
+          "yes": 19
+        },
+        "is_etf": {
+          "n": 19,
+          "yes": 0
+        }
+      }
+    }
+  },
+  "monthly": {
+    "trader": {
+      "2026-01": {
+        "trades": 15,
+        "repeat_entries": 4,
+        "median_interval": 0.0
+      },
+      "2026-02": {
+        "trades": 9,
+        "repeat_entries": 1,
+        "median_interval": 4.0
+      },
+      "2026-03": {
+        "trades": 8,
+        "repeat_entries": 1,
+        "median_interval": 16.5
+      },
+      "2026-04": {
+        "trades": 7,
+        "repeat_entries": 0,
+        "median_interval": 24.0
+      },
+      "2026-05": {
+        "trades": 6,
+        "repeat_entries": 2,
+        "median_interval": 19.5
+      },
+      "2026-06": {
+        "trades": 10,
+        "repeat_entries": 2,
+        "median_interval": 16.5
+      },
+      "2026-07": {
+        "trades": 10,
+        "repeat_entries": 5,
+        "median_interval": 5.5
+      },
+      "2026-08": {
+        "trades": 5,
+        "repeat_entries": 0,
+        "median_interval": 138.0
+      },
+      "2026-09": {
+        "trades": 12,
+        "repeat_entries": 3,
+        "median_interval": 63.0
+      },
+      "2026-10": {
+        "trades": 5,
+        "repeat_entries": 1,
+        "median_interval": 34.5
+      }
+    },
+    "v4": {
+      "2026-01": {
+        "trades": 39,
+        "repeat_entries": 2,
+        "median_interval": 13.5
+      },
+      "2026-02": {
+        "trades": 34,
+        "repeat_entries": 3,
+        "median_interval": 13.0
+      },
+      "2026-03": {
+        "trades": 60,
+        "repeat_entries": 11,
+        "median_interval": 20.0
+      },
+      "2026-04": {
+        "trades": 29,
+        "repeat_entries": 2,
+        "median_interval": 15.0
+      },
+      "2026-05": {
+        "trades": 19,
+        "repeat_entries": 0,
+        "median_interval": 30.0
+      },
+      "2026-06": {
+        "trades": 29,
+        "repeat_entries": 2,
+        "median_interval": 39.5
+      },
+      "2026-07": {
+        "trades": 33,
+        "repeat_entries": 1,
+        "median_interval": 58.5
+      },
+      "2026-08": {
+        "trades": 36,
+        "repeat_entries": 1,
+        "median_interval": 25.5
+      },
+      "2026-09": {
+        "trades": 40,
+        "repeat_entries": 8,
+        "median_interval": 17.0
+      },
+      "2026-10": {
+        "trades": 26,
+        "repeat_entries": 0,
+        "median_interval": 21.0
+      }
+    },
+    "v4_equity_return": {
+      "2026-01": -0.08372706842093047,
+      "2026-02": -0.1159373166570723,
+      "2026-03": -0.2665105789936143,
+      "2026-04": 0.2849595098214206,
+      "2026-05": 0.7001130443340713,
+      "2026-06": 0.017460979285139677,
+      "2026-07": -0.32292724584668975,
+      "2026-08": -0.03237026146652022,
+      "2026-09": 0.17319540410363676,
+      "2026-10": -0.0764824835542316
+    }
+  },
+  "sample": {
+    "trader": 87,
+    "v4": 345,
+    "precision": {
+      "exact": 77,
+      "chart": 10
+    },
+    "etf_trades": {
+      "US.GLD": 4,
+      "US.SLV": 5,
+      "US.QQQ": 1,
+      "US.USO": 1
+    }
+  },
+  "sources": {
+    "ledger_sha256": "e650899b3a3b4b4d02b8f6ba70cef76e285da244d9932c3be87279b65368c764",
+    "account_sha256": "76e09370a6a01ccb365803587f921a8ec421d5acfa67c520840e7ce93dd1e98f",
+    "daily_manifest_sha256": "812054a6f67600b4df2dde3d093c1a8062ae9632d1c9f34e7f8189aaf301d9ca",
+    "benchmark_manifest_sha256": "c75ecd0b127efccbc0b66fc8576891ddc115dd3ced6f2ea4ce9f8c782a2b0c35",
+    "etf_manifest_sha256": "840bb2e43e72e1f7873093d6f4c389b2e078434e652bf5a8f403b184e5d59bce"
+  },
+  "max_rss_kib": 390264
+}

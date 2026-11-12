@@ -42,12 +42,13 @@ def profile_view(trader, line='merge'):
     limits = {'capital_profile': cap_name,
               'capital': {k: cap[k] for k in ('initial', 'maintenance', 'margin_rate')},
               'deleverage_methods': capital['deleverage_methods'],
-              'regime': {k: regime[k] for k in ('enabled', 'max_states', 'max_switches', 'max_overrides_per_line_state')},
-              'regime_status': regime['calendar']['status'],
+              'legacy_regime': {k: regime[k] for k in ('enabled', 'max_states', 'max_switches', 'max_overrides_per_line_state')},
+              'legacy_regime_status': regime['calendar']['status'],
               'matching': settings.get('user', {}).get('matching'),
-              'regime_accept': settings['accept']['regime']}
+              'legacy_regime_accept': settings['accept']['regime']}
     return ('用户目标：' + '；'.join(item['quote'] for item in settings['goal']) + '\n' +
             '档案约束：' + json.dumps(limits, ensure_ascii=False, separators=(',', ':')) + '\n' +
+            '情境画像：' + settings.get('stage', {}).get('report', '缺失') + '\n' +
             '档内用量、减仓方法、单只上限和持仓数可优化；档位、验收档和追保时点由用户定。\n' +
             '各线按完整账户匹配度择优；行情层冻结规则不变。\n')
 

@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 
-from studies.trader_replication.rflow import events, machine, planlint, rounds, runner
+from studies.trader_replication.rflow import context, events, machine, planlint, rounds, runner
 
 
 class PlanTests(unittest.TestCase):
@@ -45,6 +45,14 @@ class PlanTests(unittest.TestCase):
                      'upper_bound': {'value': 4, 'how': 'eligible segments'},
                      'candidates': {'T1': {'trade': {'stop': 'close'}}}, 'needs_code': False,
                      'selection_rule': 'max_score_then_first'}
+        self.plan['context_factors'] = {name: {'decision': '证据不足', 'basis': '测试数据缺失'}
+                                        for name in context.factor_ids()}
+
+    def write_context_report(self, folder, plan):
+        header = ['因素', '当前 '+plan['compare'], *plan['candidates']]
+        rows = [header] + [[name]+['证据不足']*(len(header)-1) for name in context.factor_ids()]
+        (folder/'rounds/R001/REPORT_CN.md').write_text(
+            '\n'.join('| '+' | '.join(row)+' |' for row in rows), encoding='utf-8')
 
     def test_valid_plan_and_candidate_count(self):
         self.assertTrue(planlint.validate(self.plan, '理由', self.state, self.cfg)['ok'])
@@ -574,6 +582,7 @@ for path in (inputs/'holdout-inputs.json', flow/'rounds/R1/inputs/holdout-inputs
                 rounds.prereg(folder)
                 self.assertIsNone(runner.run(folder)['selected'])
                 rounds.verify(folder)
+                self.write_context_report(folder, plan)
                 self.assertEqual(rounds.record(folder), 'branch')
             self.assertEqual(calls, ['selection'])
             self.assertFalse(rounds.state(folder)['rounds']['R001']['holdout_used'])
@@ -649,6 +658,7 @@ for path in (inputs/'holdout-inputs.json', flow/'rounds/R1/inputs/holdout-inputs
                     rounds.verify(folder)
                 evidence.write_text(original)
                 rounds.verify(folder)
+                self.write_context_report(folder, plan)
                 self.assertEqual(rounds.record(folder), 'accepted')
             final = rounds.state(folder)
             self.assertEqual(calls, [('T1', 'selection'), ('T1', 'holdout')])

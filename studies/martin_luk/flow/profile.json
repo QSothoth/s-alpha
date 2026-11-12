@@ -424,5 +424,168 @@
         "entries": 52
       }
     }
+  },
+  "stage": {
+    "quotes": [
+      {
+        "text": "领涨名单里的只数越来越少、落后名单越来越多，就是市况变差",
+        "source": "notes/RULES_CN.md ③ 名单宽度当市况；lS9z@1:36:18、VKNE@3:50:41"
+      },
+      {
+        "text": "最看重自己新仓的反馈；其次看 QQQ、IWM 是否在均线上方、是否过度伸展；指数回调到 9/21 EMA 时最该进攻；IWM 跑赢 QQQ 时不容易深跌，少做空",
+        "source": "notes/RULES_CN.md ⑦ 市况；VKNE@3:47:36–3:50:11、3:58:32"
+      },
+      {
+        "text": "2025 年除 12 月外约三成利润来自空头；最好的空头是第一次跌破 50 EMA 后第一次反抽到 50 EMA",
+        "source": "notes/RULES_CN.md ⑧ 空头"
+      }
+    ],
+    "distribution": {
+      "selection": {
+        "2024": {
+          "trader": {
+            "n": 13,
+            "stock_ema21_adr": {
+              "n": 13,
+              "available": 12,
+              "median": 0.3023064091541104,
+              "mean": 0.5219706922803358
+            },
+            "peer_coverage": 6
+          },
+          "trader_base": {
+            "n": 13,
+            "stock_ema21_adr": {
+              "n": 13,
+              "available": 12,
+              "median": 0.02804750678953974,
+              "mean": -0.11804745633907025
+            },
+            "peer_coverage": 11
+          },
+          "v4": {
+            "n": 356,
+            "stock_ema21_adr": {
+              "n": 356,
+              "available": 356,
+              "median": 1.4565126950166862,
+              "mean": 1.6467038303240153
+            },
+            "peer_coverage": 279
+          },
+          "v4_base": {
+            "n": 356,
+            "stock_ema21_adr": {
+              "n": 356,
+              "available": 356,
+              "median": 0.17045023167431952,
+              "mean": 0.15303697403290514
+            },
+            "peer_coverage": 315
+          }
+        },
+        "2025": {
+          "trader": {
+            "n": 21,
+            "stock_ema21_adr": {
+              "n": 21,
+              "available": 20,
+              "median": 0.6163751450942332,
+              "mean": 0.5115972193776195
+            },
+            "peer_coverage": 15
+          },
+          "trader_base": {
+            "n": 21,
+            "stock_ema21_adr": {
+              "n": 21,
+              "available": 21,
+              "median": 0.12111526332492414,
+              "mean": 0.3227740085490793
+            },
+            "peer_coverage": 18
+          },
+          "v4": {
+            "n": 361,
+            "stock_ema21_adr": {
+              "n": 361,
+              "available": 361,
+              "median": 1.2337101836233224,
+              "mean": 1.3767309519363555
+            },
+            "peer_coverage": 277
+          },
+          "v4_base": {
+            "n": 361,
+            "stock_ema21_adr": {
+              "n": 361,
+              "available": 361,
+              "median": -0.05887172130182331,
+              "mean": 0.005323116554811712
+            },
+            "peer_coverage": 309
+          }
+        }
+      },
+      "summary": "stage-profile-selection.json",
+      "sha256": "f5e734c8900a19d85e51fa22e1349897f02e691a3c467d97612e4cf6f2284a64"
+    },
+    "mapping": {
+      "objects": [
+        "QQQ",
+        "IWM",
+        "same-day peers",
+        "stock",
+        "daily scope",
+        "own feedback"
+      ],
+      "indicators": [
+        "ext_ema21_adr",
+        "ext_ema50_adr",
+        "smc_bos",
+        "smc_choch"
+      ],
+      "basis": "原话及选择年台账与配对样本对照；四档只为试算复核，无新增硬线。"
+    },
+    "factors": {
+      "F0": {
+        "decision": "本轮使用",
+        "basis": "公开资料偏向赢单，逐表列来源与样本量。"
+      },
+      "F1": {
+        "decision": "不使用",
+        "basis": "个股延伸两年方向一致，作为后续候选线索；当前没有新增阶段规则。"
+      },
+      "F2": {
+        "decision": "证据不足",
+        "basis": "分年分半年公开笔数太少，不能假定本人做法静态。"
+      },
+      "F3": {
+        "decision": "不使用",
+        "basis": "本人两年偏向高 ADR；v4 已同方向，成交额年度差距不一致。"
+      },
+      "F4": {
+        "decision": "证据不足",
+        "basis": "本人缺成交价或止损价；日 K 无法识别盘中先后。"
+      },
+      "F5": {
+        "decision": "证据不足",
+        "basis": "本人公开交易不完整，且缺逐日出场；承接 R004。"
+      },
+      "F6": {
+        "decision": "不使用",
+        "basis": "R004 九段逐一核对，缺失或暖机不足不补行情。"
+      },
+      "F7": {
+        "decision": "证据不足",
+        "basis": "跳空和放量只作代理，当日值不能当作入场前已知。"
+      },
+      "F8": {
+        "decision": "证据不足",
+        "basis": "本人没有可核实的同期月度收益。"
+      }
+    },
+    "report": "STAGE_PROFILE_CN.md",
+    "sha256": "551b04a487e783bf0f74da9932aaa468d7b37450bb0f425e6108e48d39fbfb1c"
   }
 }

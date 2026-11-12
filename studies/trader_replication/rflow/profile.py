@@ -41,6 +41,8 @@ def split(config, directory):
 def load(directory, *, selection_only=False):
     directory = Path(directory)
     profile = read(directory/'profile.json')
+    if selection_only:
+        profile.pop('stage', None)
     profile.pop('flow_adapter', None)
     profile.pop('config_evaluator', None)
     files = profile.pop('behaviour_card_files')

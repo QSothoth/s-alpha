@@ -1,6 +1,6 @@
 ---
 name: trader-replication
-description: 按公开交易员的流程复刻，分别评估行情、选股、交易、衔接和合并结果。不产生交易许可，不下单，不接 custody。
+description: 按公开交易员的流程复刻，用情境画像评估选股、交易、衔接和合并结果。不产生交易许可，不下单，不接 custody。
 ---
 
 # 复刻公开交易员
@@ -13,7 +13,7 @@ description: 按公开交易员的流程复刻，分别评估行情、选股、�
 /opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow profile martin_luk
 ```
 
-当前实现提供状态、迁移、摘要、档案、历史查询和轮次命令。运行方式及已知限制见 [rflow 说明](../../studies/trader_replication/rflow/README_CN.md)；`flow init` 和起步命令属于后续步骤。旧 `WORKFLOW_CN.md` 与 WF 轮次保留为历史记录。
+`rflow profile` 在画像缺失时调用该交易员登记的画像生成器；目前只接入 Martin。开轮前先生成情境画像，按[情境因素清单](references/CONTEXT_FACTORS_CN.md)逐项对照本人、系统与同池同日基准。当前实现提供状态、迁移、摘要、档案、历史查询和轮次命令。运行方式及已知限制见 [rflow 说明](../../studies/trader_replication/rflow/README_CN.md)；`flow init` 和完整起步命令尚未实现。旧 `WORKFLOW_CN.md` 与 WF 轮次保留为历史记录。
 
 遵守根目录和 `studies/AGENTS.md`，以及[核心规则](references/RULES_CORE_CN.md)：
 
@@ -21,7 +21,7 @@ description: 按公开交易员的流程复刻，分别评估行情、选股、�
 2. 使用批准的冻结数据与日频信息，不拉新数据。按日的白名单补充数据可用。
 3. 选择年用于选择；留出年按预登记评测，不进入下一轮设计。
 4. 遵守候选数量与参数范围。预登记先于运行。
-5. 权重、硬线和增分门槛由用户档案提供，接受判定调用 `rflow.scoring.accept_by_score`，总账只追加。
+5. 权重、硬线和增分门槛由用户档案提供，接受判定调用 `rflow.scoring.accept_by_score`，总账只追加。阶段分布先作为诊断，不改五项打分。
 6. 候选比较当前完整系统，其余线使用冻结配置；双方覆盖均用选择期末已完成的同一批段。
 7. 统一报告收益、覆盖、盈亏比、胜率和有足够公开样本的多空匹配度；缺少必要凭据时不接受。
 8. 历史轮次的数字、判定与报告不回改。

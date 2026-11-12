@@ -286,7 +286,8 @@ class MartinReferenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)/'flow'
             folder.mkdir()
-            for name in ('profile.json', 'datasets.lock.json', 'score_evidence.json', 'selection_evidence.json'):
+            for name in ('profile.json', 'datasets.lock.json', 'score_evidence.json', 'selection_evidence.json',
+                         'STAGE_PROFILE_CN.md'):
                 shutil.copyfile(source/name, folder/name)
             shutil.copytree(source/'behaviour', folder/'behaviour')
             (folder/'selection_support').mkdir()
@@ -327,6 +328,14 @@ class MartinReferenceTests(unittest.TestCase):
             (source/'holdout-inputs.json').write_text('{"2026": "must not be read"}')
             components = {line: {'version': line} for line in ('regime', 'selection', 'trading', 'merge')}
             cfg = profile.load(flow)
+            support = flow/'selection_support'
+            (support/'us').mkdir(parents=True)
+            for name in ('bars_raw.csv.gz', 'actions.csv.gz'):
+                (support/'us'/name).write_bytes(b'fixture')
+            (support/'manifest.json').write_text(json.dumps({
+                'selection_end': '2025-12-31', 'data_identity': rflow_adapter.data_identity(cfg),
+                'files': {f'us/{name}': rounds.digest(support/'us'/name)
+                          for name in ('bars_raw.csv.gz', 'actions.csv.gz')}}))
             for line in ('trading', 'merge'):
                 path = flow/'frozen'/line/(line+'.json')
                 path.parent.mkdir(parents=True)

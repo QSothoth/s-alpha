@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import re
 
-from . import events, machine, planlint, profile, scoring, versions
+from . import context, events, machine, planlint, profile, scoring, versions
 from .adopt import ROOT
 
 
@@ -33,6 +33,10 @@ def fingerprint(directory, cfg, root=ROOT):
              root/cfg['legs']['path'], Path(adapter.__file__), *adapter.fingerprint_paths(cfg),
              *(root/'studies/trader_replication'/name for name in ('pipeline.py', 'funnel.py', 'mainleg.py', 'gate.py')),
              *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'choice.py', 'g1_martin.py', 'versions.py', 'planlint.py'))]
+    paths.extend([context.CHECKLIST, root/'studies/trader_replication/rflow/context.py'])
+    stage_report = manifest.get('stage', {}).get('report')
+    if stage_report:
+        paths.append(directory/stage_report)
     paths.append(root/'studies/trader_replication/rflow/scoring.py')
     if (directory/'score_evidence.json').exists():
         paths.append(directory/'score_evidence.json')
@@ -100,6 +104,7 @@ def open_round(directory, line, scope='common', kind='strategy'):
     directory = Path(directory)
     cfg = profile.load(directory)
     current = state(directory)
+    context.validate_profile(directory, cfg)
     if line not in (*planlint.SECTIONS, 'joint') or kind not in ('strategy', 'patch', 'bootstrap'):
         raise ValueError('invalid line or round kind')
     if kind == 'strategy' and machine.pending_merge(current) and line != 'joint':
@@ -167,10 +172,13 @@ def review(directory, passed, reason=None):
     from studies.trader_replication import pipeline
 
     directory = Path(directory)
-    _, current = active(directory)
+    state_now, current = active(directory)
     cfg = profile.load(directory)
     guard(directory, current, cfg)
-    plan_bytes(directory, current)
+    plan = json.loads(plan_bytes(directory, current))
+    if passed:
+        why = (directory/current['plan_path']).parent/'WHY_CN.md'
+        planlint.validate(plan, why.read_text(encoding='utf-8'), state_now, cfg)
     if not passed and not reason:
         raise ValueError('a rejected review requires a reason')
     event = {'type': 'review_passed' if passed else 'review_rejected',
@@ -303,7 +311,9 @@ def record(directory):
     state_now, current = active(directory)
     cfg = profile.load(directory)
     guard(directory, current, cfg)
-    plan_bytes(directory, current)
+    plan = json.loads(plan_bytes(directory, current))
+    if 'context_factors' in plan:
+        context.validate_report(directory/'rounds'/current['id']/'REPORT_CN.md', plan)
     result_path = directory/'rounds'/current['id']/'result.json'
     if digest(result_path) != current.get('result_sha256'):
         raise ValueError('result changed after verification')

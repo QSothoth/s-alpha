@@ -28,18 +28,28 @@ def selection(cut, directory, flow=None):
         cfg = profile.load(flow, selection_only=True)
         manifest = profile.read(directory/'manifest.json')
         prepared_path = flow/'rounds'/manifest['round']/'inputs/selection-inputs.json'
+        candidate = manifest.get('candidate')
+        change = manifest.get('plan', {}).get('candidates', {}).get(candidate, {})
+        daily_only = change.get('selection', {}).get('gate') == 'turnover20'
+        candidate_picks = flow/'rounds'/manifest['round']/'work'/f'selection-picks-{candidate}.json'
         settings = json.loads(IE.PROFILE.read_text(encoding='utf-8'))
         denied = [ROOT/item['path'] for item in cfg['datasets'].get('artifacts', [])]
         denied += [ROOT/item['path'] for item in cfg['datasets'].get('derived_caches', [])]
         denied += [ROOT/item['path'] for item in cfg['datasets']['items']]
         worker.install_guard(cfg, directory, 'selection', flow, denied,
-                             [prepared_path, prepared_path.parent/'selection-panel'])
+                             [prepared_path, prepared_path.parent/'selection-panel'] +
+                             ([candidate_picks] if daily_only else []))
 
     if flow is None:
         ds = TD.dataset('us', 'frozen', version='trader-data-v1')
         p = panel.build(ds, upto=cut, write_cache=False)
     else:
-        ds = TD.FolderDataset(directory/'support', 'us')
+        support_folder = directory/'support'
+        if daily_only:
+            from studies.martin_luk import rflow_daily
+            support_folder = directory/f'support-{cut}'
+            rflow_daily.cut_support(directory/'support', support_folder, cut)
+        ds = TD.FolderDataset(support_folder, 'us')
         prepared = json.loads(prepared_path.read_text())
         panel_dir = directory/f'panel-{cut}'
         panel_dir.mkdir()
@@ -70,16 +80,19 @@ def selection(cut, directory, flow=None):
             if values.shape != (len(prepared['calendar']), len(codes)):
                 raise ValueError('selection options dimensions differ')
             return values[:stop], {}
-        previous = IE.SP.benchmark
-        previous_options = IE.SP.option_volume
-        IE.SP.benchmark = selection_benchmark
-        IE.SP.option_volume = selection_options
-        try:
-            result = IE.selection(p, ds, 'frozen', profile=settings,
-                                  progress=lambda message: print(message, flush=True))
-        finally:
-            IE.SP.benchmark = previous
-            IE.SP.option_volume = previous_options
+        if daily_only:
+            from studies.martin_luk import rflow_daily
+            with rflow_daily.daily_inputs(p, prepared['qqq'][:stop]):
+                result = IE.selection(p, ds, 'frozen', profile=settings,
+                                      progress=lambda message: print(message, flush=True))
+        else:
+            previous, previous_options = IE.SP.benchmark, IE.SP.option_volume
+            IE.SP.benchmark, IE.SP.option_volume = selection_benchmark, selection_options
+            try:
+                result = IE.selection(p, ds, 'frozen', profile=settings,
+                                      progress=lambda message: print(message, flush=True))
+            finally:
+                IE.SP.benchmark, IE.SP.option_volume = previous, previous_options
     daily, offset = {}, 0
     for t, scope, kept, raw in zip(result['night_indices'], result['scopes'], result['kept'], result['raw']):
         stop = offset + len(kept)
@@ -95,7 +108,8 @@ def selection(cut, directory, flow=None):
         saved = json.loads((ROOT/'studies/martin_luk/reports/s0_work/picks/IE47.json').read_text())
     else:
         # The round's prepared copy contains only selection-period picks and no later cache.
-        saved = {prepared['calendar'][int(i)]: names for i, names in prepared['picks'].items()}
+        recorded = json.loads(candidate_picks.read_text())['picks'] if daily_only else prepared['picks']
+        saved = {prepared['calendar'][int(i)]: names for i, names in recorded.items()}
     mismatches = [day for day, names in result['picks'].items()
                   if day < str(p['days'][-1]) and saved.get(day, []) != names]
     output = dict(cut=cut, digest=p['digest'], days=list(map(str, p['days'])),
@@ -222,6 +236,8 @@ def data_check(directory, flow=None):
         from . import profile, worker
         cfg = profile.load(flow, selection_only=True)
         manifest = profile.read(directory/'manifest.json')
+        change = manifest.get('plan', {}).get('candidates', {}).get(manifest.get('candidate'), {})
+        daily_only = change.get('selection', {}).get('gate') == 'turnover20'
         prepared = json.loads((flow/'rounds'/manifest['round']/'inputs/selection-inputs.json').read_text())
         pin = panels.pinned()
         sources = [(ROOT/item['path']).resolve() for item in cfg['datasets']['items']]
@@ -240,7 +256,10 @@ def data_check(directory, flow=None):
         benchmark = compare_benchmark(prepared['calendar'], prepared['qqq'],
                                       ROOT/'data/martin-luk-benchmarks-v1/US.QQQ.csv')
         print('checking frozen dataset checksums', flush=True)
-        clean_cfg = dict(cfg, datasets=dict(cfg['datasets'], artifacts=[], evaluation=[]))
+        clean_cfg = dict(cfg, datasets=dict(cfg['datasets'], artifacts=[], evaluation=[],
+                                            items=[item for item in cfg['datasets']['items']
+                                                   if item.get('scope') != 'evaluation_only' and
+                                                   (not daily_only or item['name'] != 'trader-options-v1')]))
         whitelist = datasets.check(clean_cfg, checksums_only=True)
         digest = ds.digest()
         result = {'ok': raw['ok'] and adjusted['ok'] and benchmark['ok'] and whitelist['ok']
@@ -346,6 +365,10 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
         rules = {'candidate': rflow_evaluator.configured_rules(base, candidate)}
         watch = candidate.get('trade', {}).get('watch_retry', watch_retry)
         book = rflow_evaluator.watch_book(A, book, picks, watch)
+    stage_trace = None
+    if candidate is not None and candidate.get('trade', {}).get('max_extension_adr') is not None:
+        from studies.martin_luk import rflow_daily
+        book, stage_trace = rflow_daily.filter_extension(A, book, candidate['trade']['max_extension_adr'])
     short_trace = {}
     if candidate is not None:
         mode = candidate.get('trade', {}).get('short_mode', short_mode)
@@ -364,6 +387,8 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
         np.save(snapshot/f'{key}.npy', A[key], allow_pickle=False)
     for key, value in short_trace.items():
         np.save(snapshot/f'short-{key}.npy', value, allow_pickle=False)
+    if stage_trace is not None:
+        np.save(snapshot/'stage-extension.npy', stage_trace, allow_pickle=False)
     save(snapshot/'book.json', D.clean(book))
     save(snapshot/'inputs.json', dict(days=days, picks=[picks.get(day, []) for day in days],
                                       rules={k: asdict(v) for k, v in rules.items()},
@@ -410,6 +435,8 @@ def compare_execution(directory):
             names = ['e9', 'e21', 'e8_scale']
             if (folder/'wf03_confirm.npy').exists():
                 names.append('wf03_confirm')
+            if (folder/'stage-extension.npy').exists():
+                names.append('stage-extension')
             data['ema'] = {k: np.load(folder/f'{k}.npy', mmap_mode='r') for k in names}
             data['ema'].update({f'short-{k}': np.load(folder/f'short-{k}.npy', mmap_mode='r')
                                 for k in data.get('short_trace', [])})

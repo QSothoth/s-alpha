@@ -26,8 +26,19 @@ def run(directory, work):
     source = Path(job['source']).resolve()
     if not source.is_relative_to(directory/'rounds') or set(job['sha256']) != set(NAMES):
         raise ValueError('selection seed is outside the recorded rounds or has missing files')
-    allowed = {(source/name).resolve() for name in NAMES}
-    if any(not path.is_relative_to(source) for path in allowed):
+    support = directory/'selection_support'
+    manifest = profile.read(support/'manifest.json')
+    daily_names = ('us/bars_raw.csv.gz', 'us/actions.csv.gz')
+    if (manifest['selection_end'] != job['end'] or
+            manifest['data_identity'] != rflow_adapter.data_identity(cfg)):
+        raise ValueError('selection daily support identity differs')
+    daily_files = {name: manifest['files'][name] for name in daily_names}
+    selection_profile = profile.read(rflow_adapter.D.HOME/'reports/ie47_profile.json')
+    seed_files = {(source/name).resolve() for name in NAMES}
+    support_files = {(support/name).resolve() for name in daily_names}
+    allowed = seed_files | support_files
+    if (any(not path.is_relative_to(source) for path in seed_files) or
+            any(not path.is_relative_to(support) for path in support_files)):
         raise ValueError('selection seed contains a path outside its directory')
     denied = rflow_adapter.guarded_sources(cfg, {'candidates': {'selection': {}}}, 'selection')
     denied.append(source/'holdout-inputs.json')
@@ -95,6 +106,14 @@ def run(directory, work):
             shutil.copyfile(src, copied)
             if rounds.digest(copied) != job['sha256'][relative]:
                 raise ValueError('selection seed changed while copying: '+relative)
+    for name, expected in daily_files.items():
+        src, dst = support/name, work/'daily'/name
+        if rounds.digest(src) != expected or shutil.disk_usage(work).free < 800*1024*1024 + src.stat().st_size:
+            raise ValueError('selection daily support changed or disk space is insufficient')
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        if rounds.digest(dst) != expected:
+            raise ValueError('selection daily support changed while copying')
     snapshot['panel'] = str((work/'selection-panel').resolve())
     snapshot['bench_panel'] = str((work/'selection-bench').resolve())
     for line in ('trading', 'merge'):
@@ -103,6 +122,8 @@ def run(directory, work):
         snapshot[line+'_watch_retry'] = job['watch_retry'][line]
     snapshot['short_mode'] = job['short_mode']
     snapshot['short_daily_limit'] = job['short_daily_limit']
+    snapshot['daily_support'] = str((work/'daily').resolve())
+    snapshot['selection_profile'] = selection_profile
     profile.write(work/'selection-inputs.json', snapshot, compact=True)
     profile.write(work/'selection-isolation.json', {'source_round': job['round'], 'blocked': blocked}, compact=True)
 

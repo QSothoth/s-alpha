@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import subprocess
 
-from . import adopt, brief, events, machine, profile, rounds, scoring, versions
+from . import adopt, brief, context, events, machine, profile, rounds, scoring, versions
 
 
 def status(trader):
@@ -119,6 +119,17 @@ def main():
             scores = profile.read(evidence)['rounds'] if evidence.exists() else {}
             print(brief.ledger(state, args.line, args.mechanism, scores=scores))
         elif args.command == 'profile':
+            _, directory = adopt.trader_paths(args.trader)
+            try:
+                context.validate_profile(directory, profile.load(directory))
+            except ValueError:
+                if rounds.state(directory)['active_round']:
+                    raise ValueError('cannot regenerate a context profile during a round')
+                adapter = profile.adapter(directory)
+                if not hasattr(adapter, 'build_context_profile'):
+                    raise ValueError('this trader has no context profile generator')
+                adapter.build_context_profile(directory)
+                context.validate_profile(directory, profile.load(directory))
             print(brief.profile_view(args.trader, args.line or 'merge'), end='')
         elif args.command == 'next':
             _, _, state = brief.state_for(args.trader)

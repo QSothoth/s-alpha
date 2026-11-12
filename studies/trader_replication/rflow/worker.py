@@ -13,7 +13,8 @@ def install_guard(cfg, work, phase, directory, denied=(), selection_reads=()):
     from studies.trader_replication import funnel
 
     data_root = (ROOT/'data').resolve()
-    allowed = [(ROOT/item['path']).resolve() for item in cfg['datasets']['items']]
+    allowed = [(ROOT/item['path']).resolve() for item in cfg['datasets']['items']
+               if item.get('scope') != 'evaluation_only']
     allowed += [(ROOT/item['path']).resolve() for item in cfg['datasets'].get('derived_caches', [])
                 if item.get('producer', '').startswith('studies.trader_data')]
     artifacts = {(ROOT/item['path']).resolve() for item in cfg['datasets'].get('artifacts', [])}
@@ -71,11 +72,13 @@ def main():
     candidate, phase = str(candidate), str(phase)
     cfg = profile.load(directory, selection_only=phase == 'selection')
     plan = profile.read(plan_path)
+    cfg.pop('stage', None)
+    plan.pop('context_factors', None)
     work = output.parent
     sys.dont_write_bytecode = True
     adapter = profile.adapter(directory)
     inputs = Path(plan.get('_rflow', {}).get('inputs', work))
-    selection_reads = [inputs/'selection-inputs.json', inputs/'selection-panel', inputs/'selection-bench']
+    selection_reads = [inputs/'selection-inputs.json', inputs/'selection-panel', inputs/'selection-bench', inputs/'daily']
     install_guard(cfg, work, phase, directory, adapter.guarded_sources(cfg, plan, phase), selection_reads)
     if phase == 'selection':
         years = set(map(str, cfg['selection_years']))

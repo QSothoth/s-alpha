@@ -106,6 +106,9 @@ def stage(directory, inputs, destination):
     cfg = profile.load(directory, selection_only=True)
     source = directory/'selection_support'
     manifest = profile.read(source/'manifest.json')
+    audit = profile.read(destination/'manifest.json')
+    change = audit['plan']['candidates'].get(audit.get('candidate'), {})
+    daily_only = change.get('selection', {}).get('gate') == 'turnover20'
     snapshot = profile.read(inputs/'selection-inputs.json')
     panel = Path(snapshot['panel'])
     if (manifest['selection_end'] != snapshot['end'] or
@@ -114,7 +117,8 @@ def stage(directory, inputs, destination):
             manifest['days_sha256'] != sha(panel/'days.npy') or
             manifest['codes_sha256'] != sha(panel/'codes.npy')):
         raise ValueError('selection support identity differs')
-    names = manifest['files']
+    names = {name: digest for name, digest in manifest['files'].items()
+             if not daily_only or name.startswith('us/')}
     allowed = {(source/name).resolve() for name in names}
     if any(not path.is_relative_to(source) for path in allowed):
         raise ValueError('selection support path escapes source')

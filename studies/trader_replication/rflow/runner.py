@@ -66,7 +66,7 @@ def choose(plan, candidates, cfg, require_g1=True, proofs=None):
                     scoring.accept_by_score(item['record'], item['reference'], cfg, g1=g1))
         item['decision'] = decision
         accepted = decision['status'] in ('accepted', 'eligible', 'frozen')
-        if accepted and (not require_g1 or g1 is True):
+        if accepted and name not in plan.get('diagnostic_candidates', []) and (not require_g1 or g1 is True):
             if line == 'regime':
                 score = item['stability']['minimum']
             else:
@@ -98,7 +98,8 @@ def guarded_choose(plan, candidates, cfg, *, directory, work, index, require_g1=
         selection[name] = item
     request = work/f'choice-{index}.json'
     response = work/f'choice-{index}-result.json'
-    profile.write(request, {'plan': {'line': plan['line'], 'selection_rule': plan['selection_rule']},
+    profile.write(request, {'plan': {'line': plan['line'], 'selection_rule': plan['selection_rule'],
+                                     'diagnostic_candidates': plan.get('diagnostic_candidates', [])},
                             'candidates': selection, 'cfg': settings,
                             'require_g1': require_g1, 'proofs': proofs}, compact=True)
     env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
@@ -120,7 +121,7 @@ def independent_g1(directory, current, plan, candidate, cfg):
     rounds.guard(directory, active, cfg)
     if active['id'] != current['id'] or json.loads(rounds.plan_bytes(directory, active)) != plan:
         raise ValueError('G1 round or plan changed')
-    profile.write(destination/'manifest.json', {'round': active['id'], 'plan': plan,
+    profile.write(destination/'manifest.json', {'round': active['id'], 'plan': plan, 'candidate': candidate,
                   'selection_version': state_now['components']['selection']['version']}, compact=True)
     steps = profile.adapter(directory).g1_steps(directory, candidate, destination, plan)
     tag = next(item['name'] for item in cfg['datasets']['items'] if item['name'].startswith('trader-data-'))
