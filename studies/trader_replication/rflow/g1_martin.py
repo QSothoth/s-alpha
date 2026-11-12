@@ -394,6 +394,8 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     else:
         from studies.martin_luk import rflow_evaluator
         rules = {'candidate': rflow_evaluator.configured_rules(base, candidate)}
+        if rules['candidate'].pdh_entry:
+            book, metadata = rflow_evaluator.pdh_book(A, picks)
         watch = candidate.get('trade', {}).get('watch_retry', watch_retry)
         book = rflow_evaluator.watch_book(A, book, picks, watch)
     stage_trace = None

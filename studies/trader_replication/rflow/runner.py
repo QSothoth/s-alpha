@@ -272,10 +272,19 @@ def run(directory):
         candidates = {name: run_worker(directory, evaluated_current, evaluated_plan, cfg, name, 'selection')
                       for name in plan['candidates']}
         ablations = {}
+        evaluated = {name: (plan['candidates'][name], item) for name, item in candidates.items()}
         for name, control in controls.items():
             equivalent = baseline_ablation(directory, plan, control, comparison)
-            item = ({'record': comparison, 'reference': comparison} if equivalent else
-                    run_worker(directory, evaluated_current, evaluated_plan, cfg, name, 'selection'))
+            reused = next((source for source, (change, _) in evaluated.items()
+                           if change == control['candidate']), None)
+            if equivalent:
+                item = {'record': comparison, 'reference': comparison}
+            elif reused is not None:
+                item = deepcopy(evaluated[reused][1])
+                profile.write(work/f'selection-{name}.json', item, compact=True)
+            else:
+                item = run_worker(directory, evaluated_current, evaluated_plan, cfg, name, 'selection')
+                evaluated[name] = (control['candidate'], item)
             if comparison is not None and item.get('reference') != comparison:
                 raise ValueError('ablation comparison differs from the frozen reference')
             ablations[name] = {'parent': control['parent'], 'without': control['without'],
@@ -283,6 +292,8 @@ def run(directory):
                                                                                    item['reference'], cfg)}
             if equivalent:
                 ablations[name]['equivalent_to_reference'] = True
+            elif reused is not None:
+                ablations[name]['reused_from'] = reused
         if comparison is not None:
             for item in candidates.values():
                 if item.get('reference') != comparison:

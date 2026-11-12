@@ -436,6 +436,33 @@
         "merge": "R003_S1"
       }
     },
+    "identity": {
+      "reference": {
+        "version": "v4",
+        "components": {
+          "regime": "B4_PCT2",
+          "selection": "IE47",
+          "trading": "R003_S1",
+          "conversion": "WF05_J3",
+          "merge": "R003_S1"
+        }
+      },
+      "sha256": [
+        "2cb6aa652a6506f0d5cb4e734dbba761e4fed328b25ccb10c76b0d2ec4c6db20",
+        "2e6a5916b7d9279b66c3c217a77fce11f017d0a8b8be8c7438071f9dcc61d512",
+        "e650899b3a3b4b4d02b8f6ba70cef76e285da244d9932c3be87279b65368c764",
+        "17515b9547172aab83957ada4629c4bc7c6313ffc9c56144d192d85307df1597",
+        "70942d22f33fecbdc0260a83ae9bb4b4111de3ef6a663d800f3b6e548820d4f5",
+        "5b882d398954aa05017d010dd0646868c418bc8a532bcb72305a3a49e8a14a8b",
+        "88b765c5908023ab2344673c2fbda861116ba8ffd7606f1762af26b81987347e",
+        "93b95ac7029b450f8fd3d65bf913d0bf14600b3c27b50a743a77f63923e27d48",
+        "5fe20e02bd14f87fee1a22efa9b79b3b8463dd93f71e8c113ccd0434746b3a18",
+        "dd025e3cd44dc45047b5fb7cabac372a45b73574deff7343d46dc0ab98db98e5",
+        "2a835dc4b7517d2b565ed606d294e7d08ab0feea46ace27d70fa08a72f5336fe",
+        "776accc81f441b277e43f551be15841213a2cfa7be80444b32c929b264207db2",
+        "5bc893f388ce0e177db7572b5a7e9bc6ab3771ed6fac894052aff24f97ebbc03"
+      ]
+    },
     "quotes": [
       {
         "text": "领涨名单里的只数越来越少、落后名单越来越多，就是市况变差",
@@ -537,8 +564,8 @@
           }
         }
       },
-      "summary": "rounds/R003/context-profile-v4-bc9f9e9ad2eb3fd1.json",
-      "sha256": "bc9f9e9ad2eb3fd108e87898c56a3cf2a908d5c8735cc10f1f77a7f33166ad4f"
+      "summary": "rounds/R003/context-profile-v4-0197c3da28df0acf.json",
+      "sha256": "0197c3da28df0acfcc557cb09648d1658fe05f180224ab3381443c1d304d42f6"
     },
     "mapping": {
       "objects": [
@@ -602,7 +629,7 @@
         "basis": "依据本版本画像和当轮问题逐项判断。"
       }
     },
-    "report": "STAGE_PROFILE_v4_9b516832fda9f5da_CN.md",
-    "sha256": "9b516832fda9f5dab807866b4df64919167d4b3fc66125cbec2f6e580b87c44c"
+    "report": "STAGE_PROFILE_v4_d4a265ed86b9b78c_CN.md",
+    "sha256": "d4a265ed86b9b78cd4538bc00a1c778c0564714f4e8abfac6a338ed368e1cf85"
   }
 }

@@ -126,6 +126,8 @@ class Rules:
     gross_cost: bool = False        # the gross room of an entry or add includes its buying cost (no margin is drawn)
     cap_adds_entry: bool = False    # adds stay inside the entry's own max_position (the tuple's), not only the policy's
     intraday_kinds: tuple = ()      # entry kinds filled during the day (open, limit or stop level), never at the close
+    pdh_entry: bool = False        # PDH entries close below their fill on the entry session
+    probe_stop_1r: bool = False    # unconfirmed longs use their original stop intraday from the next session
     rotate_min_days: int = 0        # rotation only sells a long held at least this many sessions
     rotate_below: float = 0.0       # > 0: a close long entry with no slot or room sells the weakest long held since an
                                     # earlier day and up less than this fraction, at this close, then opens
@@ -468,6 +470,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         return max(price, l[d, q.j]) if q.side > 0 else min(price, h[d, q.j])
 
     def close_window(q, d):
+        if rules.probe_stop_1r and q.side > 0 and not q.confirmed:
+            return False
         if rules.probe_hard_mult and q.side > 0:
             age = session[d] - session[q.d0]
             if rules.confirmed_close_stop and q.confirmed:
@@ -479,6 +483,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
 
     def live_stop(q, d):
         """The stop that runs at the open and intraday (close_stop_days: the hard stop inside the window)."""
+        if rules.probe_stop_1r and q.side > 0 and not q.confirmed:
+            return q.stop0
         if daily_tolerance is not None and q.side > 0:
             return q.disaster_stop
         if close_window(q, d):
@@ -1414,6 +1420,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             j, s = q.j, q.side
             if preopen_entry_close_add and q.d0 == d:
                 try_adds(q, d)
+            if q.d0 == d and rules.pdh_entry and q.kind == 'ie47_pdh':
+                if c[d, j] < q.fill:
+                    close_part(q, q.size, float(c[d, j]), d, 'pdh_close_failure')
+                continue
             if q.d0 == d and entry_close_stops and s > 0:
                 hard = live_stop(q, d)
                 if l[d, j] <= hard:

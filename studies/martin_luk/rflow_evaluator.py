@@ -128,7 +128,40 @@ def configured_rules(base, change):
             allocate.update(rotate_rmax_r=proposed.rotate_rmax_r, rotate_min_days=proposed.rotate_min_days)
         if 'p30' in allocate_flags:
             allocate['max_position'] = proposed.max_position
-    return replace(base, **trade, **allocate)
+    rules = replace(base, **trade, **allocate)
+    if rules.pdh_entry and 'ie47_pdh' not in rules.intraday_kinds:
+        rules = replace(rules, intraday_kinds=tuple(rules.intraday_kinds)+('ie47_pdh',))
+    return rules
+
+
+def pdh_book(A, picks):
+    days, codes = list(map(str, A['days'])), list(map(str, A['codes']))
+    columns = {code: j for j, code in enumerate(codes)}
+    book, metadata, watching = [[] for _ in days], {}, {}
+    for d in range(1, len(days)):
+        for rank, code in enumerate(picks.get(days[d-1], ())):
+            if code not in columns:
+                raise ValueError('IE47 pick not on the common panel: '+code)
+            watching[columns[code]] = (d-1, d-1+IE.E6['E6c']['observe'], rank)
+        for j, (born, expiry, rank) in list(watching.items()):
+            if d > expiry:
+                del watching[j]
+                continue
+            opening, high, prior_high, prior_low, adr = (A[k][t, j] for k, t in
+                (('open', d), ('high', d), ('high', d-1), ('low', d-1), ('adr', d-1)))
+            if not np.isfinite((opening, high, prior_high, prior_low, adr)).all() or min(
+                    opening, high, prior_high, prior_low, adr) <= 0 or high < prior_high:
+                continue
+            del watching[j]
+            cap = min(.05, float(adr)/200)
+            if cap < .01:
+                continue
+            fill = float(max(opening, prior_high))
+            stop = float(min(max(prior_low, fill*(1-cap)), fill*.99))
+            book[d].append(((rank, born, codes[j]), j, 1, fill, stop, 'ie47_pdh', None, None, .30))
+            metadata[codes[j], days[d]] = {'origin': days[d], 'observed': days[born], 'attempt': 1}
+        book[d].sort(key=lambda e: e[0])
+    return book, metadata
 
 
 def market(snapshot):
@@ -234,6 +267,8 @@ def bench_record(A, snapshot, change, legs, cfg):
     offered = {int(key): names for key, names in snapshot['combined'].items()}
     book = wf03_trading.entry_book(A, offered)
     picks = {snapshot['calendar'][index]: names for index, names in offered.items()}
+    if rules.pdh_entry:
+        book, _ = pdh_book(A, picks)
     watch = change.get('trade', {}).get('watch_retry', snapshot.get('trading_watch_retry'))
     book = watch_book(A, book, picks, watch)
     limit = change.get('trade', {}).get('max_extension_adr')
@@ -332,6 +367,8 @@ def evaluate(plan, candidate, phase, cfg):
                 json.dump(replacement, stream, ensure_ascii=False, allow_nan=False)
     else:
         A, picks, metadata, long_book = dict(baseline_A), baseline_picks, baseline_metadata, baseline_book
+        if change.get('trade', {}).get('pdh_entry'):
+            long_book, metadata = pdh_book(A, picks)
         candidate_long_book = watch_book(A, long_book, picks, watch)
     limit = change.get('trade', {}).get('max_extension_adr')
     if limit is not None:

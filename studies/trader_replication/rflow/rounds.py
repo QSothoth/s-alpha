@@ -275,6 +275,12 @@ def verify(directory):
                 raise ValueError('ablation is not equivalent to the frozen reference')
         elif item['result'] != profile.read(work/f'selection-{name}.json'):
             raise ValueError('ablation result differs from the worker output')
+        if 'reused_from' in item:
+            source = item['reused_from']
+            if (source not in expanded['candidates'] or
+                    expanded['candidates'][source] != control['candidate'] or
+                    item['result'] != profile.read(work/f'selection-{source}.json')):
+                raise ValueError('reused ablation does not match its source configuration and output')
         if comparison is not None and item['result'].get('reference') != comparison:
             raise ValueError('ablation comparison differs from the frozen reference')
         if item['decision'] != scoring.accept_by_score(item['result']['record'], item['result']['reference'], cfg):

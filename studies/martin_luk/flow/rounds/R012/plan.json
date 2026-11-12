@@ -1,0 +1,115 @@
+{
+  "line": "joint",
+  "scope": "common",
+  "kind": "strategy",
+  "mechanism": [
+    "pdh_stop_entry_close_failure",
+    "unconfirmed_intraday_stop",
+    "position_limits",
+    "confirmed_winner_pyramid"
+  ],
+  "quotes": [
+    "owner 2026-11-12 R12 裁定：突破点入场，当天不成立就走，未确认真 1R。",
+    "notes/RULES_CN.md：走势证实后扩仓，盈亏比优先。"
+  ],
+  "profile_items": [
+    "stage.distribution",
+    "stage.mapping",
+    "user.matching",
+    "capital.acceptance_profile"
+  ],
+  "context_factors": {
+    "F0": {
+      "decision": "本轮使用",
+      "basis": "公开台账不完整且偏赢单；2024、2025 多头市场标签有效样本为 12、21 笔，逐表列分母。"
+    },
+    "F1": {
+      "decision": "本轮使用",
+      "basis": "沿用前夜 QQQ 和池宽 E8；收盘后续加仓不改变冻结行情开关。"
+    },
+    "F2": {
+      "decision": "本轮使用",
+      "basis": "本人 2024、2025 样本和状态分年报告；年度个股延伸差异同向，但半年样本小，不拟合半年开关。"
+    },
+    "F3": {
+      "decision": "本轮使用",
+      "basis": "领涨过滤池宽低于自己的 20 晚均值时 E8 减半；本轮不改选股池。"
+    },
+    "F4": {
+      "decision": "证据不足",
+      "basis": "前夜 PDH 与前低/ADR 可确定订单与计划止损；当日高开、高点及收盘决定执行，不用当日低点定初始止损。"
+    },
+    "F5": {
+      "decision": "本轮使用",
+      "basis": "X4、X5 持仓 16、每日新多 8；其余维持 v4。"
+    },
+    "F6": {
+      "decision": "不使用",
+      "basis": "R004 九段的扫描、过滤、点名与暖机缺口逐项报告，不为个股加例外。"
+    },
+    "F7": {
+      "decision": "证据不足",
+      "basis": "跳空与相对成交量只是代理，当日收盘量不能作为前夜订单输入。"
+    },
+    "F8": {
+      "decision": "本轮使用",
+      "basis": "本人无同期月收益来源；对照 2025 年 5–10 月账户倍数和回撤。"
+    }
+  },
+  "compare": "v4",
+  "upper_bound": {
+    "value": 1503,
+    "how": "选择期输入全日历合计 1503 次 IE47 提名；每次观察至多消耗一次首次突破，重复提名可重置，实际两年首次触发上限更低；该数未加空头。"
+  },
+  "candidates": {
+    "X1": {
+      "trade": {
+        "pdh_entry": true
+      }
+    },
+    "X2": {
+      "trade": {
+        "pdh_entry": true,
+        "probe_stop_1r": true
+      }
+    },
+    "X3": {
+      "trade": {
+        "probe_stop_1r": true
+      }
+    },
+    "X4": {
+      "trade": {
+        "pdh_entry": true,
+        "probe_stop_1r": true
+      },
+      "allocate": {
+        "max_open": 16,
+        "max_new_long": 8
+      }
+    },
+    "X5": {
+      "trade": {
+        "pdh_entry": true,
+        "probe_stop_1r": true,
+        "proof_pyramid": "A1"
+      },
+      "allocate": {
+        "max_open": 16,
+        "max_new_long": 8
+      }
+    }
+  },
+  "needs_code": true,
+  "code_paths": [
+    "studies/martin_luk/wf05_engine.py",
+    "studies/martin_luk/rflow_evaluator.py",
+    "studies/trader_replication/rflow/g1_martin.py",
+    "studies/trader_replication/rflow/runner.py",
+    "studies/trader_replication/rflow/rounds.py"
+  ],
+  "timing_tests": [
+    "studies/martin_luk/tests/test_r12_timing.py"
+  ],
+  "selection_rule": "max_score_then_first"
+}
