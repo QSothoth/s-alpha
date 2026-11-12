@@ -1235,7 +1235,7 @@
       "kind": "strategy",
       "review_limit": 2,
       "fingerprint": "74fef720b8e1dbe108d19bb649aecb92000c1968cacf66edca987ffdfb05b692",
-      "step": "RAN",
+      "step": "VERIFIED",
       "reviews": 0,
       "holdout_used": false,
       "plan_path": "rounds/R004/plan.json",
@@ -1276,7 +1276,8 @@
         "selection-panel/turnover.npy": "8edbbb06d171d095d437b1f41e91575b064f9f5c1d4fda2feb1bdc3cb04b8f10",
         "selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198"
       },
-      "g1_sha256": {}
+      "g1_sha256": {},
+      "result_sha256": "5798451f0b12c305cd8b66ea95b786ca804c1aa96a414e011383fa6a32b13685"
     }
   },
   "active_round": "R004",
