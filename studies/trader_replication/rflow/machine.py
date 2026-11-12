@@ -87,6 +87,19 @@ def transition(state, event):
         if state['lifecycle'] == 'NEW':
             raise ValueError('initialize before importing history')
         state['history'].append(deepcopy(payload))
+    elif kind == 'standard_change':
+        changes = state.get('standard_changes', [])
+        if (state['lifecycle'] == 'NEW' or state['active_round'] or
+                payload.get('version') != state['current_version'] or not state['current_version'] or
+                payload.get('by') not in ('user', 'owner') or
+                not isinstance(payload.get('authority'), str) or not payload['authority'].strip() or
+                not isinstance(payload.get('from'), str) or not payload['from'].strip() or
+                not isinstance(payload.get('to'), str) or not payload['to'].strip() or
+                payload['from'] == payload['to'] or
+                (changes and changes[-1]['to'] != payload['from']) or
+                not isinstance(payload.get('before'), dict) or not isinstance(payload.get('after'), dict)):
+            raise ValueError('standard change requires authority, a current version, scores and no active round')
+        state.setdefault('standard_changes', []).append(deepcopy(payload))
     elif kind == 'g1_checked':
         version = payload.get('version')
         if version not in state.get('g1', {}) or payload.get('status') not in ('passed', 'failed', 'unchecked'):

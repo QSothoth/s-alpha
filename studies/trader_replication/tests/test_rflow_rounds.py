@@ -341,6 +341,7 @@ class PlanTests(unittest.TestCase):
         self.assertFalse(runner.g1_passed(g1))
 
     def test_record_freezes_native_components_when_new_code_was_registered(self):
+        from functools import partial
         from types import SimpleNamespace
         from unittest.mock import Mock
 
@@ -351,6 +352,8 @@ class PlanTests(unittest.TestCase):
                          {'path': f"frozen/{line}/{component['version']}.json", 'sha256': 'a'*64})
             with patch.object(rounds, 'guard'), patch.object(rounds.profile, 'load', return_value=cfg), \
                  patch.object(rounds.profile, 'adapter', return_value=SimpleNamespace(save_cache=cache)), \
+                 patch.object(rounds.scoring, 'accept_by_score',
+                              side_effect=partial(rounds.scoring.accept_by_score, standard='v1')), \
                  patch.object(rounds.profile, 'write'), patch.object(rounds.versions, 'render'), \
                  patch.object(rounds, 'checkpoint'):
                 self.assertEqual(rounds.record(folder), 'accepted')

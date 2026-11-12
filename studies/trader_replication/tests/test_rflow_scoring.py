@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from studies.trader_replication.rflow import profile, rounds, runner, scoring, versions
+from studies.trader_replication.rflow import events, machine, profile, rounds, runner, scoring, versions
 
 
 class MatchScoreTests(unittest.TestCase):
@@ -24,11 +24,11 @@ class MatchScoreTests(unittest.TestCase):
     def score(self, row):
         return scoring.match_score({'annual': {'2024': row}}, self.cfg)
 
-    def test_symmetric_ratio_and_missing_targets_redistribute_weights(self):
+    def test_return_and_short_remain_symmetric_and_missing_targets_redistribute_weights(self):
         low = dict(self.row, **{'return': 0., 'payoff': 2.5, 'win': .1, 'short_share': .1})
         high = dict(self.row, **{'return': 3., 'payoff': 10., 'win': .4, 'short_share': .4})
         a, b = self.score(low), self.score(high)
-        for key in ('return', 'payoff', 'win', 'short'):
+        for key in ('return', 'short'):
             self.assertEqual(a['annual']['2024']['parts'][key]['score'], 50.)
             self.assertEqual(a['annual']['2024']['parts'][key]['score'],
                              b['annual']['2024']['parts'][key]['score'])
@@ -39,6 +39,37 @@ class MatchScoreTests(unittest.TestCase):
         self.assertEqual(result['parts']['short']['excluded'], 'no_sourced_target')
         self.assertEqual(result['parts']['payoff']['excluded'], 'no_sourced_target')
         self.assertAlmostEqual(result['score'], (30+30*7/15+15)/75*100)
+
+    def test_payoff_is_one_sided_at_and_above_the_sourced_target(self):
+        for actual, expected in ((0., 0.), (2.5, 50.), (4.999, 99.98), (5., 100.), (5.001, 100.), (10., 100.)):
+            with self.subTest(actual=actual):
+                part = self.score(dict(self.row, payoff=actual))['annual']['2024']['parts']['payoff']
+                self.assertAlmostEqual(part['score'], expected)
+        self.card['payoff'] = 0.
+        self.assertEqual(self.score(dict(self.row, payoff=0.))['annual']['2024']['parts']['payoff']['score'], 100.)
+        self.assertEqual(self.score(dict(self.row, payoff=1.))['annual']['2024']['parts']['payoff']['score'], 100.)
+
+    def test_win_is_one_sided_at_and_below_thirty_percent(self):
+        for actual, expected in ((0., 100.), (.1, 100.), (.299, 100.), (.3, 100.),
+                                 (.301, 100*.3/.301), (.4, 75.), (1., 30.)):
+            with self.subTest(actual=actual):
+                part = self.score(dict(self.row, win=actual))['annual']['2024']['parts']['win']
+                self.assertAlmostEqual(part['score'], expected)
+                self.assertEqual(part['target'], .3)
+
+    def test_one_sided_items_still_require_valid_evidence_and_sourced_targets(self):
+        for key, invalid in (('win', -.01), ('win', 1.01), ('win', None), ('win', float('nan')),
+                             ('payoff', -.01), ('payoff', None), ('payoff', float('inf'))):
+            with self.subTest(key=key, invalid=invalid):
+                result = self.score(dict(self.row, **{key: invalid}))
+                self.assertIsNone(result['score'])
+                self.assertIn(key, result['annual']['2024']['missing'])
+        for key in ('win', 'payoff'):
+            with self.subTest(key=key):
+                self.card['sources'][key] = None
+                self.assertEqual(self.score(self.row)['annual']['2024']['parts'][key]['excluded'],
+                                 'no_sourced_target')
+                self.card['sources'][key] = 's'
 
     def test_missing_own_side_is_excluded_but_missing_coverage_is_not_zero(self):
         row = dict(self.row, short_share=None)
@@ -152,15 +183,46 @@ class MatchScoreTests(unittest.TestCase):
         for name, expected, equal, promotion in (('v0', 55.33, 57.79, 55.75815),
                                                   ('v1', 40.47, 45.78, 39.85789),
                                                   ('v2', 60.40, 69.72, 60.11751)):
-            score, holdout = versions.scores(rows[name], cfg, root)
+            record = versions.account(rows[name], cfg, root)
+            score = scoring.match_score(record, cfg, standard='v1')
+            holdout = scoring.match_score(record, cfg, [cfg['holdout']['year']], standard='v1')
             self.assertAlmostEqual(score['score'], expected, delta=.02)
-            self.assertAlmostEqual(versions.selection_score(rows[name], cfg, root)['score'], promotion, places=4)
+            selected = versions.selection_account(rows[name], cfg, root)
+            self.assertAlmostEqual(scoring.match_score(selected, cfg, standard='v1')['score'], promotion, places=4)
             self.assertEqual(score['worst_year'], '2025')
             self.assertIsNotNone(holdout['annual']['2026']['score'])
             alternate = deepcopy(cfg)
             alternate['user']['matching']['weights'] = {'return': 25, 'coverage': 25, 'payoff': 25,
                                                          'win': 25, 'short': 0}
-            self.assertAlmostEqual(versions.scores(rows[name], alternate, root)[0]['score'], equal, delta=.02)
+            self.assertAlmostEqual(scoring.match_score(record, alternate, standard='v1')['score'], equal, delta=.02)
+
+    def test_standard_change_records_baseline_without_rewriting_old_events(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            flow = Path(tmp)
+            events.append(flow, [{'type': 'adopted', 'data': {'lifecycle': 'ITERATING', 'current_version': 'v4'}}])
+            old = (flow/'events.jsonl').read_bytes()
+            change = {'type': 'standard_change', 'data': {'version': 'v4', 'from': 'v1', 'to': 'v2',
+                      'by': 'owner', 'authority': 'User decision', 'before': {'score': 66.},
+                      'after': {'score': 70.}}}
+            state = events.append(flow, [change])
+            self.assertTrue((flow/'events.jsonl').read_bytes().startswith(old))
+            self.assertEqual(state['standard_changes'], [change['data']])
+            self.assertEqual(machine.replay(events.read(flow/'events.jsonl')), state)
+            busy = dict(state, active_round='R001')
+            with self.assertRaises(ValueError):
+                machine.transition(busy, change)
+            with self.assertRaises(ValueError):
+                machine.transition(state, change)
+
+    def test_saved_decision_replays_under_v1_and_new_decisions_identify_v2(self):
+        root = Path(__file__).resolve().parents[2]/'martin_luk/flow'
+        cfg = profile.load(root)
+        item = profile.read(root/'rounds/R003/result.json')['candidates']['S1']
+        old = scoring.accept_by_score(item['record'], item['reference'], cfg, g1=True, standard='v1')
+        self.assertEqual(old, item['decision'])
+        current = scoring.accept_by_score(item['record'], item['reference'], cfg, g1=True)
+        self.assertEqual(current['standard'], 'v2')
+        self.assertNotEqual(current['candidate']['score'], old['candidate']['score'])
 
     def test_every_line_compares_the_current_version_on_completed_segments(self):
         from studies.martin_luk import rflow_adapter

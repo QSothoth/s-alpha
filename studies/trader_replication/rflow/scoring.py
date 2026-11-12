@@ -2,6 +2,10 @@
 import math
 
 
+MATCHING_STANDARD = 'v2'
+WIN_TARGET = 0.30
+
+
 def _number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
@@ -16,8 +20,10 @@ def _ratio(actual, target):
     return min(actual / target, target / actual)
 
 
-def match_score(record, cfg, years=None):
+def match_score(record, cfg, years=None, *, standard=MATCHING_STANDARD):
     """Use only sourced targets; missing required account evidence makes a year unscorable."""
+    if standard not in ('v1', 'v2'):
+        raise ValueError('unknown matching standard')
     rules = cfg['user']['matching']
     weights = rules['weights']
     scale = sum(weights.values())
@@ -58,6 +64,12 @@ def match_score(record, cfg, years=None):
                     if name in ('win', 'short') and (
                             not _number(actual) or actual > 1 or not _number(target) or target > 1):
                         ratio = None
+                    if ratio is not None and standard == 'v2':
+                        if name == 'payoff' and actual >= target:
+                            ratio = 1.0
+                        elif name == 'win':
+                            target = WIN_TARGET
+                            ratio = 1.0 if actual <= target else _ratio(actual, target)
                 if ratio is None:
                     missing.append(name)
                     reason = 'missing_or_invalid_account_evidence'
@@ -78,11 +90,11 @@ def match_score(record, cfg, years=None):
     return {'score': average, 'worst_year': worst, 'annual': annual}
 
 
-def accept_by_score(candidate, reference, cfg, *, g1=None):
+def accept_by_score(candidate, reference, cfg, *, g1=None, standard=MATCHING_STANDARD):
     """A score-qualified candidate remains provisional until its independent G1 passes."""
     rules = cfg['user']['matching']
-    candidate_score = match_score(candidate, cfg)
-    reference_score = match_score(reference, cfg)
+    candidate_score = match_score(candidate, cfg, standard=standard)
+    reference_score = match_score(reference, cfg, standard=standard)
     checks = []
     selected_rows = []
     for year in map(str, cfg['selection_years']):
@@ -116,7 +128,8 @@ def accept_by_score(candidate, reference, cfg, *, g1=None):
     comparable = all(check['ok'] for check in checks if check['rule'] == 'segment_set')
     gain = a - b if comparable and a is not None and b is not None else None
     qualified = gain is not None and gain >= rules['min_gain'] - 1e-12 and all(c['ok'] for c in checks)
-    return {'status': ('accepted' if g1 is True else 'eligible' if g1 is None else 'branch')
+    return {**({'standard': standard} if standard != 'v1' else {}),
+            'status': ('accepted' if g1 is True else 'eligible' if g1 is None else 'branch')
             if qualified else 'branch', 'candidate': candidate_score, 'reference': reference_score,
             'gain': gain, 'min_gain': rules['min_gain'], 'checks': checks, 'g1': g1,
             'holdout_used_for_selection': False}

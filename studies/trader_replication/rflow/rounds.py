@@ -482,7 +482,8 @@ def repair_cache(directory, rid):
             digest(evidence_path) != proof['sha256'] or not runner.g1_passed(profile.read(evidence_path)['candidate'])):
         raise ValueError('accepted candidate has not passed G1')
     cfg = profile.load(directory)
-    if (scoring.accept_by_score(item['record'], item['reference'], cfg, g1=True) != item['decision'] or
+    if (scoring.accept_by_score(item['record'], item['reference'], cfg, g1=True,
+                                standard=item['decision'].get('standard', 'v1')) != item['decision'] or
             item['decision']['status'] != 'accepted'):
         raise ValueError('recorded decision differs from the verified result')
     components = recorded.get('components', {})

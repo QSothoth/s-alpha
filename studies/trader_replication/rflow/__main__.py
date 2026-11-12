@@ -16,6 +16,7 @@ def status(trader):
     state = machine.replay(journal)
     cfg = profile.load(directory)
     print(f"交易员：{trader}；状态：{state['lifecycle']}；当前版本：{state['current_version']}")
+    print(f'匹配度标准：{scoring.MATCHING_STANDARD}')
     print('当前轮次：' + (state['active_round'] or '无') + '；待合并：' + ('是' if machine.pending_merge(state) else '否'))
     print('冻结线：' + '；'.join(f"{k}={v['version']}" for k, v in state['components'].items()))
     numbered = [v for v in state['versions'] if v['version'].startswith('v') and v['version'][1:].isdigit()]

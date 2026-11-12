@@ -16,6 +16,8 @@
 
 候选在其余线冻结时按完整账户计分；覆盖仅用选择期末已完成的段，候选和当前版本逐段核对并另报待定数。相对当前版本增分并通过三条硬线后，再独立核对 G1。G1 通过后才可接受；多个合格候选取最高分。`run`、`verify` 和 `record` 使用 `rflow.scoring` 复算；`pipeline.accept` 保留给历史重放。接受非行情候选后登记新的完整版本及选择期凭据。留出只测一次，只检查是否亏损，不参与选择。分数公式、权重与成功标准见[衡量标准](../../../skills/trader-replication/references/STANDARD_CN.md)。
 
+匹配度标准改变时，`standard_change` 事件记录授权、前后标准和当前版本的前后分数。该事件只允许在没有进行中轮次时追加。`status` 显示当前代码使用的标准，并按该标准重算版本分数；历史结果和判定保持原样。`scoring.match_score` 的 `standard='v1'` 可用于复算旧口径，默认使用当前 v2。
+
 检查点只被阻断事项挡住。用户可以通过 `flow decision '<事项>' --value '<决定>' --by user` 记录决定；用户明确授权负责人的标准事项可以用 `--by owner --authority '<授权依据>'` 记录。调用者声明的 `--by` 不提供身份认证。2026-11-11 的四项决定已经记入事件，前向记录暂不开。
 
 未指定 `worker` 时，使用档案登记的配置评测器。Martin 支持交易、衔接和联动轮的 `trade`、`allocate` 配置，Q1/Q2/Q3、C2/M3/P30 开关，以及 `trade.short_mode` 的 `Z15` 和 `F50`。`trade.watch_retry` 可选择 21 EMA 持续观察的 `trend` 或最多 30 只的 `trend30`，`off` 可关闭；`trade.short_daily_limit` 可设置 Z15 的每日空头订单上限。`trade.market_decline_risk` 可在画像的 QQQ 下跌状态下停止新多或将风险再减半；`trade.entry_priority` 可在名额可能不足时按前一晚个股 EMA21 延伸度排序。这些配置随接受的组件缓存保存，并用于后续基准和独立 G1。修改原生评测器时，在任务书设置 `needs_code=true` 并登记 `code_paths` 和 `timing_tests`。流程在预登记前运行测试，再固定代码摘要。任务书、理由、评测器、评分实现、评分凭据及登记代码的摘要在轮次中受检查。
