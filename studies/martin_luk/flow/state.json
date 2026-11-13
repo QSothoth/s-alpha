@@ -1,5 +1,5 @@
 {
-  "lifecycle": "CHECKPOINT",
+  "lifecycle": "ITERATING",
   "rounds": {
     "WF04": {
       "id": "WF04",
@@ -10004,21 +10004,7 @@
     }
   ],
   "approvals": {},
-  "run_history": [
-    {
-      "id": "R020",
-      "line": "joint",
-      "status": "accepted",
-      "progress": true,
-      "cell": "joint:common",
-      "holdout_return": -0.23866052256821435,
-      "review_failures": 0,
-      "success": false,
-      "mechanism": "climactic_turnover, position_reduction",
-      "verdict": "accepted",
-      "selected": "M2"
-    }
-  ],
+  "run_history": [],
   "source_hashes": {
     "state.json": "05b90ee1daa5d549b9438129bd5d6d82e304da506cb7a9503acbe376e5de6569",
     "config.json": "2778a59595c7aaaac8835efb03fb32249d90a58e7931fcd13c62fd023702fb3a",
