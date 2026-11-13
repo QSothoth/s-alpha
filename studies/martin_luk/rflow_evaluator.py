@@ -258,6 +258,10 @@ def measured_record(A, snapshot, picks, rules, book, record, legs, cfg, turnover
         pool=D.CandidatePool(A['codes'], possible), raw=book, filtered=book, offered=book,
         states=np.asarray(snapshot['states']), cards=cfg['behaviour_card'],
         tolerance=cfg['hard_lines']['behaviour_tolerance'], entry_delay=1)
+    matching = cfg.get('user', {}).get('matching', {})
+    minimum, full = matching.get('coverage_min_weight', .10), matching.get('coverage_full_capture', .5)
+    effective = funnel.effective_coverage(A, record, chosen,
+        min_weight=minimum, full_capture=full)
     weights = [row['coverage']['peak_weight'] for row in measured['per_leg'] if row['coverage']['peak_held'] is True]
     def annual_row(year):
         stats = measured['annual'][year]['account']
@@ -269,10 +273,17 @@ def measured_record(A, snapshot, picks, rules, book, record, legs, cfg, turnover
         trades = [trade for trade in record['trades'] if trade['entry'].startswith(year)]
         sides = [trade.get('side') for trade in trades]
         segment_ids = sorted(row['key'] for row in measured['per_leg'] if row['year'] == year)
+        segments = [item for leg, item in zip(chosen, effective) if str(A['days'][leg['first']]).startswith(year)]
+        available = bool(segments) and all(item['score'] is not None for item in segments)
+        invested = funnel.trade_stats(trades, invested=True)['payoff_invested']
         return {'peak_held': None if unknown else held, 'peak_unknown': unknown,
                 'peak_pending': pending, 'segment_ids': segment_ids,
                 'segments': len(segment_ids),
                 'return': stats['return'], 'win': stats['win'], 'payoff': stats['payoff'],
+                'payoff_invested': invested,
+                'effective_coverage': sum(item['score'] for item in segments)/len(segments) if available else None,
+                'capture_full_count': sum(item['capture'] >= full for item in segments)
+                    if available else None,
                 'trades': stats['n'], 'closed': stats['closed'],
                 'short_share': sum(side == -1 for side in sides)/len(sides)
                 if sides and all(side in (-1, 1) for side in sides) else None}
@@ -280,7 +291,8 @@ def measured_record(A, snapshot, picks, rules, book, record, legs, cfg, turnover
         'selection': {'behaviour_within': sum(measured['annual'][year]['behaviour_gap']['within'] for year in years),
                       'peak_weight_median': float(np.median(weights)) if weights else None},
         'per_leg_diagnostic': [{'key': row['key'], 'layer': row.get('layer'), 'reason': row.get('reason'),
-                                'peak_held': row['coverage']['peak_held']} for row in measured['per_leg']],
+                                'peak_held': row['coverage']['peak_held'], **detail}
+                               for row, detail in zip(measured['per_leg'], effective)],
         'uses_bar_turnover_selection': turnover_selection})
     stats = {year: measured['annual'][year]['account'] for year in years}
     return result, D.clean(stats)

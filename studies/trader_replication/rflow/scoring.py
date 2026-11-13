@@ -2,7 +2,7 @@
 import math
 
 
-MATCHING_STANDARD = 'v3'
+MATCHING_STANDARD = 'v4'
 WIN_TARGET = 0.30
 
 
@@ -22,7 +22,7 @@ def _ratio(actual, target):
 
 def match_score(record, cfg, years=None, *, standard=MATCHING_STANDARD):
     """Use only sourced targets; missing required account evidence makes a year unscorable."""
-    if standard not in ('v1', 'v2', 'v3'):
+    if standard not in ('v1', 'v2', 'v3', 'v4'):
         raise ValueError('unknown matching standard')
     rules = cfg['user']['matching']
     weights = rules['weights']
@@ -39,8 +39,10 @@ def match_score(record, cfg, years=None, *, standard=MATCHING_STANDARD):
                         and side.get('sample_n', 0) >= rules['min_side_sample'])
         values = {
             'return': (row.get('return'), card.get('return'), bool(sources.get('return'))),
-            'coverage': (row.get('peak_held'), row.get('segments'), True),
-            'payoff': (row.get('payoff'), card.get('payoff'), bool(sources.get('payoff'))),
+            'coverage': ((row.get('effective_coverage'), 1, True) if standard == 'v4'
+                         else (row.get('peak_held'), row.get('segments'), True)),
+            'payoff': (row.get('payoff_invested' if standard == 'v4' else 'payoff'),
+                       card.get('payoff'), bool(sources.get('payoff'))),
             'win': (row.get('win'), card.get('win'), bool(sources.get('win'))),
             'short': (row.get('short_share'),
                       side_values.get('short', {}).get('fraction', 0) if side_sourced else None,
@@ -56,7 +58,7 @@ def match_score(record, cfg, years=None, *, standard=MATCHING_STANDARD):
             else:
                 if name == 'return':
                     ratio = _ratio(actual + 1, target + 1) if _number(actual) and _number(target) else None
-                    if ratio is not None and standard == 'v3' and actual >= target:
+                    if ratio is not None and standard in ('v3', 'v4') and actual >= target:
                         ratio = 1.0
                 elif name == 'coverage':
                     ratio = (actual / target if _number(actual) and _number(target)
@@ -66,7 +68,7 @@ def match_score(record, cfg, years=None, *, standard=MATCHING_STANDARD):
                     if name in ('win', 'short') and (
                             not _number(actual) or actual > 1 or not _number(target) or target > 1):
                         ratio = None
-                    if ratio is not None and standard in ('v2', 'v3'):
+                    if ratio is not None and standard in ('v2', 'v3', 'v4'):
                         if name == 'payoff' and actual >= target:
                             ratio = 1.0
                         elif name == 'win':

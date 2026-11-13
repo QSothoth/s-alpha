@@ -20,24 +20,41 @@ def account(version, cfg, directory):
 def selection_account(version, cfg, directory):
     """Use only the saved selection-period coverage for promotion comparisons."""
     if 'selection_annual' in version:
-        return {'annual': deepcopy(version['selection_annual'])}
-    path = Path(directory)/'selection_evidence.json'
-    evidence = profile.read(path) if path.exists() else {}
-    cutoff = max(map(str, cfg['selection_years']))+'-12-31'
-    if evidence.get('cutoff') != cutoff or evidence.get('legs_sha256') != cfg['legs']['sha256']:
-        return {'annual': {}}
-    held = evidence.get('versions', {}).get(version['version'], {})
-    full = account(version, cfg, directory)['annual']
-    annual = {}
-    for year in map(str, cfg['selection_years']):
-        coverage = evidence.get('annual', {}).get(year)
-        if coverage is None or year not in held:
-            continue
-        row = {key: full[year].get(key) for key in
-               ('return', 'win', 'payoff', 'trades', 'closed', 'short_share')}
-        row.update(peak_held=held[year], segments=len(coverage['segment_ids']),
-                   segment_ids=coverage['segment_ids'], peak_pending=coverage['peak_pending'])
-        annual[year] = row
+        annual = deepcopy(version['selection_annual'])
+    else:
+        path = Path(directory)/'selection_evidence.json'
+        evidence = profile.read(path) if path.exists() else {}
+        cutoff = max(map(str, cfg['selection_years']))+'-12-31'
+        if evidence.get('cutoff') != cutoff or evidence.get('legs_sha256') != cfg['legs']['sha256']:
+            return {'annual': {}}
+        held = evidence.get('versions', {}).get(version['version'], {})
+        full = account(version, cfg, directory)['annual']
+        annual = {}
+        for year in map(str, cfg['selection_years']):
+            coverage = evidence.get('annual', {}).get(year)
+            if coverage is None or year not in held:
+                continue
+            row = {key: full[year].get(key) for key in
+                   ('return', 'win', 'payoff', 'trades', 'closed', 'short_share')}
+            row.update(peak_held=held[year], segments=len(coverage['segment_ids']),
+                       segment_ids=coverage['segment_ids'], peak_pending=coverage['peak_pending'])
+            annual[year] = row
+    path = Path(directory)/'matching-v4.json'
+    if path.is_file():
+        evidence = profile.read(path)
+        matching = cfg['user']['matching']
+        if (evidence.get('cutoff') == max(map(str, cfg['selection_years']))+'-12-31' and
+                evidence.get('legs_sha256') == cfg['legs']['sha256'] and
+                evidence.get('coverage_min_weight') == matching.get('coverage_min_weight') and
+                evidence.get('coverage_full_capture') == matching.get('coverage_full_capture')):
+            saved = evidence.get('versions', {}).get(version['version'], {}).get('annual', {})
+            for year, row in annual.items():
+                facts = saved.get(year, {})
+                if (facts.get('segment_ids') == row.get('segment_ids') and
+                        facts.get('peak_pending') == row.get('peak_pending')):
+                    for key in ('effective_coverage', 'capture_full_count', 'payoff_invested'):
+                        if key not in row and key in facts:
+                            row[key] = facts[key]
     return {'annual': annual}
 
 

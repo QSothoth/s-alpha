@@ -1,4 +1,5 @@
 from copy import deepcopy
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -19,10 +20,11 @@ class MatchScoreTests(unittest.TestCase):
                     'behaviour_card': {'2024': self.card}}
         self.row = {'return': 1., 'peak_held': 7, 'segments': 15, 'win': .2, 'payoff': 5.,
                     'short_share': .2, 'trades': 52, 'closed': 52,
+                    'effective_coverage': 7/15, 'payoff_invested': 5.,
                     'segment_ids': [f'leg-{i}' for i in range(15)], 'peak_pending': 0}
 
     def score(self, row):
-        return scoring.match_score({'annual': {'2024': row}}, self.cfg)
+        return scoring.match_score({'annual': {'2024': row}}, self.cfg, standard='v3')
 
     def test_return_and_short_remain_symmetric_and_missing_targets_redistribute_weights(self):
         low = dict(self.row, **{'return': 0., 'payoff': 2.5, 'win': .1, 'short_share': .1})
@@ -91,20 +93,20 @@ class MatchScoreTests(unittest.TestCase):
     def test_gain_boundary_hard_lines_and_g1(self):
         reference = {'annual': {'2024': dict(self.row)}}
         candidate = {'annual': {'2024': dict(self.row, peak_held=8)}}
-        result = scoring.accept_by_score(candidate, reference, self.cfg)
+        result = scoring.accept_by_score(candidate, reference, self.cfg, standard='v3')
         self.assertAlmostEqual(result['gain'], 2.)
         self.assertEqual(result['status'], 'eligible')
-        self.assertEqual(scoring.accept_by_score(candidate, reference, self.cfg, g1=True)['status'], 'accepted')
-        self.assertEqual(scoring.accept_by_score(candidate, reference, self.cfg, g1=False)['status'], 'branch')
+        self.assertEqual(scoring.accept_by_score(candidate, reference, self.cfg, g1=True, standard='v3')['status'], 'accepted')
+        self.assertEqual(scoring.accept_by_score(candidate, reference, self.cfg, g1=False, standard='v3')['status'], 'branch')
         for key, invalid in (('return', -.01), ('win', .351), ('trades', 51), ('closed', 0)):
             changed = deepcopy(candidate)
             changed['annual']['2024'][key] = invalid
-            self.assertEqual(scoring.accept_by_score(changed, reference, self.cfg, g1=True)['status'], 'branch')
+            self.assertEqual(scoring.accept_by_score(changed, reference, self.cfg, g1=True, standard='v3')['status'], 'branch')
 
     def test_pending_segments_are_excluded_and_matching_sets_can_be_accepted(self):
         reference = {'annual': {'2024': dict(self.row, peak_pending=3)}}
         candidate = {'annual': {'2024': dict(self.row, peak_held=9, peak_pending=3)}}
-        result = scoring.accept_by_score(candidate, reference, self.cfg, g1=True)
+        result = scoring.accept_by_score(candidate, reference, self.cfg, g1=True, standard='v3')
         self.assertEqual(result['status'], 'accepted')
         self.assertEqual(result['candidate']['annual']['2024']['parts']['coverage']['target'], 15)
         self.assertEqual(result['candidate']['annual']['2024']['parts']['coverage']['actual'], 9)
@@ -116,7 +118,7 @@ class MatchScoreTests(unittest.TestCase):
         for ids in (['different'] + self.row['segment_ids'][1:], None,
                     [self.row['segment_ids'][0]] * 15):
             candidate['annual']['2024']['segment_ids'] = ids
-            result = scoring.accept_by_score(candidate, reference, self.cfg, g1=True)
+            result = scoring.accept_by_score(candidate, reference, self.cfg, g1=True, standard='v3')
             self.assertEqual(result['status'], 'branch')
             self.assertIsNone(result['gain'])
             self.assertFalse(next(check['ok'] for check in result['checks'] if check['rule'] == 'segment_set'))
@@ -124,7 +126,7 @@ class MatchScoreTests(unittest.TestCase):
     def test_highest_score_selected_after_independent_g1(self):
         ref = {'annual': {'2024': self.row}}
         plan = {'line': 'trading', 'selection_rule': 'max_score_then_first'}
-        candidates = {name: {'record': {'annual': {'2024': dict(self.row, peak_held=held)}}, 'reference': ref}
+        candidates = {name: {'record': {'annual': {'2024': dict(self.row, peak_held=held, effective_coverage=held/15)}}, 'reference': ref}
                       for name, held in (('A', 8), ('B', 10))}
         self.assertEqual(runner.choose(plan, candidates, self.cfg, require_g1=False), 'B')
         self.assertEqual(runner.choose(plan, candidates, self.cfg, proofs={'A': {'passed': True},
@@ -132,7 +134,7 @@ class MatchScoreTests(unittest.TestCase):
 
     def test_guarded_choice_receives_only_selection_cards(self):
         reference = {'annual': {'2024': self.row}}
-        candidates = {name: {'record': {'annual': {'2024': dict(self.row, peak_held=held)}}, 'reference': reference}
+        candidates = {name: {'record': {'annual': {'2024': dict(self.row, peak_held=held, effective_coverage=held/15)}}, 'reference': reference}
                       for name, held in (('A', 8), ('B', 10))}
         plan = {'line': 'trading', 'selection_rule': 'max_score_then_first'}
         self.cfg['behaviour_card']['2026'] = {'private_holdout': 98765}
@@ -156,7 +158,7 @@ class MatchScoreTests(unittest.TestCase):
         ref = {'annual': {year: dict(self.row, peak_held=0) for year in ('2024', '2025')}}
         candidate = {'annual': {'2024': dict(self.row, peak_held=15, win=.4, trades=100, closed=100),
                                 '2025': dict(self.row, peak_held=15, win=.2, trades=100, closed=100)}}
-        result = scoring.accept_by_score(candidate, ref, self.cfg, g1=True)
+        result = scoring.accept_by_score(candidate, ref, self.cfg, g1=True, standard='v3')
         win = next(row for row in result['checks'] if row['rule'] == 'win_rate')
         self.assertAlmostEqual(win['value'], .3)
         self.assertTrue(win['ok'])
@@ -171,13 +173,14 @@ class MatchScoreTests(unittest.TestCase):
     def test_holdout_cannot_change_selection(self):
         reference = {'annual': {'2024': dict(self.row)}}
         candidate = {'annual': {'2024': dict(self.row, peak_held=8), '2026': {'return': -1.}}}
-        before = scoring.accept_by_score(candidate, reference, self.cfg, g1=True)
+        before = scoring.accept_by_score(candidate, reference, self.cfg, g1=True, standard='v3')
         candidate['annual']['2026']['return'] = 1000.
-        self.assertEqual(scoring.accept_by_score(candidate, reference, self.cfg, g1=True), before)
+        self.assertEqual(scoring.accept_by_score(candidate, reference, self.cfg, g1=True, standard='v3'), before)
 
     def test_saved_versions_and_equal_weight_crosscheck(self):
         root = Path(__file__).resolve().parents[2]/'martin_luk/flow'
-        cfg = profile.load(root)
+        selection_only = bool(os.environ.get('RFLOW_SELECTION_ONLY'))
+        cfg = profile.load(root, selection_only=selection_only)
         state = rounds.state(root)
         rows = {v['version']: v for v in state['versions']}
         for name, expected, equal, promotion in (('v0', 55.33, 57.79, 55.75815),
@@ -185,12 +188,14 @@ class MatchScoreTests(unittest.TestCase):
                                                   ('v2', 60.40, 69.72, 60.11751)):
             record = versions.account(rows[name], cfg, root)
             score = scoring.match_score(record, cfg, standard='v1')
-            holdout = scoring.match_score(record, cfg, [cfg['holdout']['year']], standard='v1')
+            holdout = (None if selection_only else
+                       scoring.match_score(record, cfg, [cfg['holdout']['year']], standard='v1'))
             self.assertAlmostEqual(score['score'], expected, delta=.02)
             selected = versions.selection_account(rows[name], cfg, root)
             self.assertAlmostEqual(scoring.match_score(selected, cfg, standard='v1')['score'], promotion, places=4)
             self.assertEqual(score['worst_year'], '2025')
-            self.assertIsNotNone(holdout['annual']['2026']['score'])
+            if holdout is not None:
+                self.assertIsNotNone(holdout['annual']['2026']['score'])
             alternate = deepcopy(cfg)
             alternate['user']['matching']['weights'] = {'return': 25, 'coverage': 25, 'payoff': 25,
                                                          'win': 25, 'short': 0}
@@ -214,15 +219,17 @@ class MatchScoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 machine.transition(state, change)
 
-    def test_saved_decision_replays_under_v1_and_new_decisions_identify_v3(self):
+    def test_saved_decision_replays_under_v1_and_new_decisions_identify_v4(self):
         root = Path(__file__).resolve().parents[2]/'martin_luk/flow'
-        cfg = profile.load(root)
-        item = profile.read(root/'rounds/R003/result.json')['candidates']['S1']
+        from studies.martin_luk.flow.rounds.R003.reconciliation.recalculate import recorded_candidates
+
+        cfg = profile.load(root, selection_only=True)
+        item = recorded_candidates(root/'rounds/R003/result.json')['S1']
         old = scoring.accept_by_score(item['record'], item['reference'], cfg, g1=True, standard='v1')
         self.assertEqual(old, item['decision'])
         current = scoring.accept_by_score(item['record'], item['reference'], cfg, g1=True)
-        self.assertEqual(current['standard'], 'v3')
-        self.assertNotEqual(current['candidate']['score'], old['candidate']['score'])
+        self.assertEqual(current['standard'], 'v4')
+        self.assertIsNone(current['candidate']['score'])
 
     def test_every_line_compares_the_current_version_on_completed_segments(self):
         from studies.martin_luk import rflow_adapter

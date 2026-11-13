@@ -72,7 +72,10 @@ class ConfigurationEvaluatorTests(unittest.TestCase):
                                                     'closed': 1},
                                         'behaviour_gap': {'within': 0}}}}
         record = {'trades': [{'entry': '2025-01-02', 'side': 1}]}
-        with patch.object(rflow_evaluator.funnel, 'measure', return_value=measured):
+        effective = [{'key': measured['per_leg'][0]['key'], 'capture': .6, 'score': 1.}]
+        with patch.object(rflow_evaluator.funnel, 'measure', return_value=measured), \
+             patch.object(rflow_evaluator.funnel, 'effective_coverage', return_value=effective), \
+             patch.object(rflow_evaluator.funnel, 'trade_stats', return_value={'payoff_invested': 2.}):
             result, _ = rflow_evaluator.measured_record(market, snapshot, {}, None, {}, record,
                                                          [{'first': 0}], cfg)
         year = result['annual']['2025']
@@ -82,8 +85,12 @@ class ConfigurationEvaluatorTests(unittest.TestCase):
         self.assertEqual(year['peak_held'], 1)
         self.assertEqual(year['peak_unknown'], 0)
         self.assertEqual(year['short_share'], 0)
+        self.assertEqual(year['effective_coverage'], 1.)
+        self.assertEqual(year['capture_full_count'], 1)
         measured['per_leg'][0]['coverage']['peak_held'] = None
-        with patch.object(rflow_evaluator.funnel, 'measure', return_value=measured):
+        with patch.object(rflow_evaluator.funnel, 'measure', return_value=measured), \
+             patch.object(rflow_evaluator.funnel, 'effective_coverage', return_value=effective), \
+             patch.object(rflow_evaluator.funnel, 'trade_stats', return_value={'payoff_invested': 2.}):
             result, _ = rflow_evaluator.measured_record(market, snapshot, {}, None, {}, record,
                                                          [{'first': 0}], cfg)
         self.assertIsNone(result['annual']['2025']['peak_held'])

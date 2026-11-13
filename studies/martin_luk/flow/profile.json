@@ -422,7 +422,9 @@
         "annual_return": 0.0,
         "win_rate": 0.35,
         "entries": 52
-      }
+      },
+      "coverage_min_weight": 0.1,
+      "coverage_full_capture": 0.5
     }
   },
   "stage": {

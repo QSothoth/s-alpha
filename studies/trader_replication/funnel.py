@@ -7,6 +7,7 @@ from contextvars import ContextVar
 import importlib
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -102,14 +103,117 @@ def holding_coverage(A, record, rules, legs):
     return coverage
 
 
-def trade_stats(trades):
+def trade_stats(trades, *, invested=False):
     closed = [t for t in trades if t['why'] != 'end']
     wins, losses = [t['ret'] for t in closed if t['ret'] > 0], [t['ret'] for t in closed if t['ret'] <= 0]
-    return dict(n=len(trades), closed=len(closed), win=len(wins)/len(closed) if closed else None,
+    result = dict(n=len(trades), closed=len(closed), win=len(wins)/len(closed) if closed else None,
         payoff=float(np.mean(wins)/-np.mean(losses)) if wins and losses and np.mean(losses) < 0 else None,
         days=float(np.mean([t['days'] for t in closed])) if closed else None,
         mean_r=float(np.mean([t['r'] for t in closed])) if closed else None,
         pnl=sum(t['pnl'] for t in trades))
+    if invested:
+        returns = []
+        for trade in closed:
+            value = trade.get('ret_invested')
+            if value is None:
+                events = trade.get('executions')
+                entries = [e for e in events or [] if e.get('action') in ('entry', 'add')]
+                if entries and all(isinstance(e.get('price'), (int, float)) and
+                                   isinstance(e.get('shares'), (int, float)) and
+                                   math.isfinite(e['price']) and math.isfinite(e['shares']) and
+                                   e['price'] > 0 and e['shares'] > 0 for e in entries):
+                    amount = sum(e['price'] * e['shares'] for e in entries)
+                    value = trade.get('pnl') / amount if isinstance(trade.get('pnl'), (int, float)) else None
+            if not isinstance(value, (int, float)) or not math.isfinite(value):
+                returns = []
+                break
+            returns.append(value)
+        win_values = [v for t, v in zip(closed, returns) if t['ret'] > 0]
+        loss_values = [v for t, v in zip(closed, returns) if t['ret'] <= 0]
+        result['payoff_invested'] = (float(np.mean(win_values)/-np.mean(loss_values))
+                                     if win_values and loss_values and np.mean(loss_values) < 0 else None)
+    return result
+
+
+def effective_coverage(A, record, legs, *, min_weight=.10, full_capture=.5):
+    """Measure selected legs from close weights and actual long executions."""
+    days = list(map(str, A['days']))
+    index = {day: i for i, day in enumerate(days)}
+    codes = {str(code): j for j, code in enumerate(A['codes'])}
+    curve = record.get('curve', {})
+    equity = dict(zip(curve.get('days', []), curve.get('equity', [])))
+    events = defaultdict(lambda: defaultdict(list))
+    incomplete = set()
+    for trade in record.get('trades', []):
+        if trade.get('side') != 1:
+            continue
+        if not isinstance(trade.get('executions'), list) or not trade['executions']:
+            incomplete.add(trade['code'])
+            continue
+        for event in trade['executions']:
+            if event.get('action') != 'end':
+                events[trade['code']][event.get('time')].append(event)
+    rows = []
+    for leg in legs:
+        start, peak, code = leg['first'], leg['peak'], leg['code']
+        row = {'key': leg['key'], 'capture': None, 'score': None, 'gain': None, 'max_weight': None}
+        try:
+            if code in incomplete or code not in codes or start < 1 or peak >= len(days) or start > peak:
+                raise ValueError('缺逐笔成交或段价格')
+            prices = A['close'][:, codes[code]]
+            prices = [float(prices[i]) for i in range(start-1, peak+1)]
+            if any(not math.isfinite(p) or p <= 0 for p in prices):
+                raise ValueError('缺段价格')
+            if any(not isinstance(equity.get(days[i]), (int, float)) or
+                   not math.isfinite(equity[days[i]]) or equity[days[i]] <= 0
+                   for i in range(start-1, peak+1)):
+                raise ValueError('缺收盘权益')
+            gain = math.log(prices[-1]/prices[0])
+            if gain <= 0:
+                raise ValueError('段涨幅不为正')
+            shares, capture, maximum = 0., 0., 0.
+            by_day = events[code]
+            for day, fills in by_day.items():
+                if day not in index:
+                    raise ValueError('成交日期缺失')
+                if index[day] >= start:
+                    continue
+                for fill in fills:
+                    shares += fill['shares'] * (1 if fill['action'] in ('entry', 'add') else -1)
+            for i in range(start, peak+1):
+                prior = shares
+                prior_weight = prior * prices[i-start] / equity[days[i-1]]
+                buys, sells = [], []
+                for fill in by_day.get(days[i], []):
+                    quantity, price = fill.get('shares'), fill.get('price')
+                    if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+                               for v in (quantity, price)):
+                        raise ValueError('成交价格或数量缺失')
+                    if fill['action'] in ('entry', 'add'):
+                        shares += quantity
+                        buys.append((quantity, price))
+                    else:
+                        shares -= quantity
+                        sells.append((quantity, price))
+                if shares < -1e-9:
+                    raise ValueError('成交持仓不一致')
+                shares = max(0., shares)
+                weight = shares * prices[i-start+1] / equity[days[i]]
+                maximum = max(maximum, weight)
+                if prior_weight >= min_weight and shares > 1e-10:
+                    capture += math.log(prices[i-start+1]/prices[i-start])
+                elif prior_weight >= min_weight and sells:
+                    avg = sum(q*p for q, p in sells)/sum(q for q, _ in sells)
+                    capture += math.log(avg/prices[i-start])
+                elif prior_weight < min_weight <= weight and buys:
+                    avg = sum(q*p for q, p in buys)/sum(q for q, _ in buys)
+                    capture += math.log(prices[i-start+1]/avg)
+            capture = min(1., max(0., capture/gain))
+            row.update(capture=capture, score=min(1., capture/full_capture), gain=gain, max_weight=maximum)
+        except (KeyError, TypeError, ValueError, IndexError) as exc:
+            row['missing'] = str(exc)
+        rows.append(row)
+    return rows
 
 
 def behaviour_gap(stats, card, tolerance):

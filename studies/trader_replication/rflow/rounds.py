@@ -56,6 +56,8 @@ def fingerprint(directory, cfg, root=ROOT):
         paths.append(directory/'score_evidence.json')
     if (directory/'selection_evidence.json').exists():
         paths.append(directory/'selection_evidence.json')
+    if (directory/'matching-v4.json').exists():
+        paths.append(directory/'matching-v4.json')
     if (directory/'selection_support/manifest.json').exists():
         paths.append(directory/'selection_support/manifest.json')
     entries = []

@@ -16,7 +16,7 @@ def main():
         raise ValueError('selection years changed')
     saved_versions = {v['version']: v for v in state['versions']}
     baseline = versions.selection_account(saved_versions['v4'], cfg, FLOW)
-    base_score = scoring.match_score(baseline, cfg)['score']
+    base_score = scoring.match_score(baseline, cfg, standard='v2')['score']
     rows = []
     for name in ('v1', 'v2', 'v3', 'v4'):
         record = versions.selection_account(saved_versions[name], cfg, FLOW)
@@ -50,7 +50,7 @@ def main():
           '2024 收益 / 覆盖 | 2025 收益 / 覆盖 | 年度不亏 | 胜率 ≤35% | 每年 ≥52 笔 | 当轮 G1 | 事后标记 |')
     print('|---|---:|---:|---:|---:|---:|---|---|---|---|---|')
     for name, record, old, g1, candidate in rows:
-        decision = scoring.accept_by_score(record, baseline, cfg)
+        decision = scoring.accept_by_score(record, baseline, cfg, standard='v2')
         new = decision['candidate']
         if new['score'] is None or not all(c['ok'] for c in decision['checks'] if c['rule'] == 'segment_set'):
             raise ValueError(f'{name}: incomplete or noncomparable selection evidence')
