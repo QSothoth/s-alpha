@@ -17,6 +17,61 @@ def overview(directory, current, cfg):
     return rflow_overview.overview(directory, current, cfg)
 
 
+def process_evidence(directory, current, cfg, *, account_path=None, input_round=None, rules=None):
+    """Recompute report-only evidence from the registered selection inputs."""
+    import numpy as np
+    from studies.martin_luk import stage_refresh
+    from studies.trader_replication.rflow import diagnostics, layers, profile, rounds
+
+    directory = Path(directory)
+    if account_path is None:
+        version, account_path = stage_refresh.recorded_account(directory, current)
+        input_round = version['name'].split('_', 1)[0]
+    round_state = current['rounds'][input_round]
+    snapshot = profile.read(rounds.input_path(directory, round_state)/'selection-inputs.json')
+    panel = Path(snapshot['panel'])
+    A = {name: np.load(panel/f'{name}.npy', mmap_mode='r', allow_pickle=False)
+         for name in ('days', 'codes', 'close', 'high')}
+    if list(map(str, A['days'])) != snapshot['calendar'] or str(A['days'][-1]) > snapshot['end']:
+        raise ValueError('process reports require the frozen selection-only calendar')
+    account = profile.read(account_path)
+    if account['candidate']['curve']['days'][-1] > snapshot['end']:
+        raise ValueError('process reports require a selection-only account')
+    if rules is None:
+        rules = local_cache(directory, cfg, 'merge', current['components']['merge'])['rules']
+    picks = {snapshot['calendar'][int(k)]: v for k, v in snapshot['picks'].items()}
+    candidate_name = Path(account_path).stem.removeprefix('selection-account-')
+    replacement = Path(account_path).with_name(f'selection-picks-{candidate_name}.json')
+    if replacement.is_file():
+        picks = {snapshot['calendar'][int(k)]: v for k, v in profile.read(replacement)['picks'].items()}
+    return {'layers': layers.measure(A, account, snapshot['legs'], cfg['selection_years']),
+            'rates': diagnostics.measure(account, A=A, picks=picks, rules=rules),
+            'account_sha256': rounds.digest(account_path)}
+
+
+def process_report(directory, rid):
+    from studies.trader_replication.rflow import diagnostics, layers, profile, rounds
+
+    directory = Path(directory)
+    current = rounds.state(directory)
+    cfg = profile.load(directory, selection_only=True)
+    folder = directory/'rounds'/rid
+    plan, result = profile.read(folder/'plan.json'), profile.read(folder/'result.json')
+    if plan['compare'] != current['current_version']:
+        raise ValueError('round process report comparison is no longer the current version')
+    base = process_evidence(directory, current, cfg)
+    lines = ['## 逐层时点表与台账发生率', '', f"### 现行 {plan['compare']}", '',
+             *layers.render(base['layers']), '', *diagnostics.render(base['rates']), '']
+    for name in plan['candidates']:
+        rules = result['candidates'][name]['frozen_cache']['merge']['rules']
+        evidence = process_evidence(directory, current, cfg,
+            account_path=folder/'work'/f'selection-account-{name}.json', input_round=rid, rules=rules)
+        lines += [f'### 候选 {name} 相对 {plan["compare"]}', '',
+                  *layers.render(evidence['layers'], base['layers']), '',
+                  *diagnostics.render(evidence['rates']), '']
+    return lines
+
+
 def build_context_profile(directory):
     from studies.martin_luk import stage_refresh
     from studies.trader_replication.rflow import rounds

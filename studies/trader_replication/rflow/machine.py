@@ -113,6 +113,12 @@ def transition(state, event):
             raise ValueError('round already exists')
         if payload.get('kind') not in ('strategy', 'patch', 'bootstrap'):
             raise ValueError('invalid round kind')
+        if 'layer_check_version' in payload:
+            from .layers import TARGETS
+            baseline = payload.get('layer_baseline')
+            if (payload['layer_check_version'] != 1 or not isinstance(baseline, dict) or
+                    baseline.get('largest_loss_layer') not in TARGETS):
+                raise ValueError('new round requires a supported timing-layer baseline')
         if payload['kind'] == 'strategy' and 'g1' in state:
             g1 = state['g1'].get(state['current_version'])
             if not isinstance(g1, dict) or g1.get('status') != 'passed':
@@ -134,6 +140,12 @@ def transition(state, event):
                 raise ValueError('preregistration needs a plan hash')
             if kind == 'run_started' and payload.get('plan_sha256') != current.get('plan_sha256'):
                 raise ValueError('plan changed after preregistration')
+            if kind == 'plan_registered' and current.get('layer_check_version') == 1:
+                from . import layers
+                names = payload.get('layer_candidates')
+                if not isinstance(names, list) or not names:
+                    raise ValueError('new rounds require candidate layer targets')
+                layers.validate_targets({**payload, 'candidates': dict.fromkeys(names)}, current['layer_baseline'])
             current.update({k: deepcopy(v) for k, v in payload.items() if k != 'round'})
             current['step'] = after
             if kind == 'recorded':

@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import re
 
-from . import events, machine, profile, scoring
+from . import events, layers, machine, profile, scoring
 
 NAMES = {'A': '覆盖漏斗', 'B': '收益差距归因', 'C': '逐笔画像对照',
          'D': '原话对照表', 'E': '分层上限', 'F': '试过什么', 'G': '未解问题清单'}
@@ -38,6 +38,8 @@ def render(current, evidence=None):
     lines = ['# 交易员复刻全景', '',
              f"当前版本：{current.get('current_version') or '未量'}。", '',
              MARKER + json.dumps(metadata, ensure_ascii=False, sort_keys=True) + ' -->', '']
+    if evidence.get('timing_layers'):
+        lines += ['## 逐层时点表（选择期，报告项）', '', *layers.render(evidence['timing_layers']), '']
     for key, title in NAMES.items():
         lines += [f'## {key} {title}', '']
         if key == 'G':
@@ -59,6 +61,8 @@ def refresh(directory):
     cfg = profile.load(directory)
     adapter = profile.adapter(directory)
     evidence = adapter.overview(directory, current, cfg) if hasattr(adapter, 'overview') else {}
+    if hasattr(adapter, 'process_evidence'):
+        evidence['timing_layers'] = adapter.process_evidence(directory, current, cfg)['layers']
     path = directory/'overview-diagnosis.json'
     if path.is_file():
         apply_diagnosis(directory, current, cfg, evidence)

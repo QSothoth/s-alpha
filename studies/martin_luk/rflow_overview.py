@@ -622,6 +622,7 @@ def overview(directory, current, cfg):
             stages = None
     sections = {}
     sections['A'] = funnel(evidence, version if valid_v4 or valid_summary else None, selection_years, holdout, row, issues, start_pools)
+    sections['A'].insert(0, '旧漏斗只看段内有没有信号，不看早晚；及时性见首屏逐层时点表。')
     sections['B'] = yearly_b(directory, cfg, row, account, daily, stages, issues)
     sections['C'] = profile_section(cfg, row, account, daily, issues)
     sections['D'] = rules_section(directory, version if valid_v4 else None, issues)

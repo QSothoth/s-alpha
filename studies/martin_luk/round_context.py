@@ -110,6 +110,8 @@ def main(round_id, flow=None):
            '数值括号是有效数 / 总数；本表不改变五项匹配度。','',
            f'| 版本 | 两年平均匹配度 | 相对 {reference} | 2024 匹配度 | 2025 匹配度 | 独立 G1 |',
            '|---|---:|---:|---:|---:|---|']
+    from studies.martin_luk import rflow_adapter
+    lines[2:2] = [*rflow_adapter.process_report(flow, round_id), '## 匹配度与情境对照', '']
     first=result['candidates'][candidates[0]]['decision']['reference']
     lines.append(f"| {reference} | {score_text(first['score'])} | — | {score_text(first['annual']['2024']['score'])} | "
                  f"{score_text(first['annual']['2025']['score'])} | 既有版本通过 |")

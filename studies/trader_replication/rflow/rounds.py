@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import re
 
-from . import context, events, machine, overview, planlint, profile, scoring, versions
+from . import context, events, layers, machine, overview, planlint, profile, scoring, versions
 from .adopt import ROOT
 
 
@@ -43,7 +43,7 @@ def fingerprint(directory, cfg, root=ROOT):
              root/'skills/trader-replication/references/RULES_CORE_CN.md',
              root/cfg['legs']['path'], Path(adapter.__file__), *adapter.fingerprint_paths(cfg),
              *(root/'studies/trader_replication'/name for name in ('pipeline.py', 'funnel.py', 'mainleg.py', 'gate.py')),
-             *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'choice.py', 'g1_martin.py', 'versions.py', 'planlint.py', 'overview.py'))]
+             *(root/'studies/trader_replication/rflow'/name for name in ('rounds.py', 'runner.py', 'worker.py', 'choice.py', 'g1_martin.py', 'versions.py', 'planlint.py', 'overview.py', 'layers.py', 'diagnostics.py'))]
     paths.extend([context.CHECKLIST, root/'studies/trader_replication/rflow/context.py'])
     stage_report = manifest.get('stage', {}).get('report')
     if stage_report:
@@ -117,6 +117,10 @@ def checkpoint_config(cfg):
             cfg['user']['matching']['hard_lines']['annual_return']}} if 'user' in cfg else cfg
 
 
+def current_layers(directory, current, cfg):
+    return profile.adapter(directory).process_evidence(directory, current, cfg)['layers']
+
+
 def open_round(directory, line, scope='common', kind='strategy'):
     from studies.trader_replication import datasets
     from studies.trader_replication import profile as profile_check
@@ -134,6 +138,7 @@ def open_round(directory, line, scope='common', kind='strategy'):
     rid = f'R{max(numbers, default=0)+1:03d}'
     payload = {'id': rid, 'line': line, 'scope': scope, 'kind': kind,
                'review_limit': cfg['checkpoint']['review_failures'], 'fingerprint': fingerprint(directory, cfg)}
+    payload.update(layer_check_version=1, layer_baseline=current_layers(directory, current, cfg))
     machine.transition(current, {'type': 'round_opened', 'data': payload})
     _, errors = profile_check.inspect(cfg)
     if errors:
@@ -159,6 +164,12 @@ def plan(directory, source, why_source):
         raise ValueError('plan line, scope, and kind must match the open round')
     result = planlint.validate(candidate, why, state_now, cfg)
     overview.validate_plan(candidate, overview.require_current(directory, state_now), cfg.get('holdout', {}).get('year'))
+    layer_fields = {}
+    if current.get('layer_check_version') == 1:
+        baseline = current_layers(directory, state_now, cfg)
+        if baseline != current['layer_baseline']:
+            raise ValueError('current timing layers changed since opening the round')
+        layer_fields = layers.validate_targets(candidate, baseline)
     if not candidate.get('worker'):
         profile.adapter(directory).validate_plan(candidate, cfg)
     target = directory/'rounds'/current['id']
@@ -166,7 +177,10 @@ def plan(directory, source, why_source):
     (target/'plan.json').write_bytes(data)
     (target/'WHY_CN.md').write_text(why, encoding='utf-8')
     payload = {'round': current['id'], 'plan_path': str((target/'plan.json').relative_to(directory)),
-               'plan_sha256': hashlib.sha256(data).hexdigest(), 'why_sha256': digest(target/'WHY_CN.md')}
+               'plan_sha256': hashlib.sha256(data).hexdigest(), 'why_sha256': digest(target/'WHY_CN.md'),
+               **layer_fields}
+    if layer_fields:
+        payload['layer_candidates'] = list(candidate['candidates'])
     events.append(directory, [{'type': 'plan_registered', 'data': payload}])
     return result
 
@@ -214,7 +228,10 @@ def review(directory, passed, reason=None):
         if any(row['rule'] == 'review_failures' for row in outcome['reasons']):
             batch += [{'type': 'aborted', 'data': abort_data(directory, current, 'review_rejected')},
                       {'type': 'checkpoint', 'data': {'reasons': outcome['reasons']}}]
-    return events.append(directory, batch)
+    result = events.append(directory, batch)
+    if any(event['type'] == 'checkpoint' for event in batch):
+        checkpoint(directory)
+    return result
 
 
 def prereg(directory):
@@ -524,6 +541,27 @@ def repair_cache(directory, rid):
         'components': repaired}}])
 
 
+def checkpoint_layers(directory, table, *, same_checkpoint=False):
+    """Update only the generated block and preserve the existing A–G answers."""
+    target = Path(directory)/'CHECKPOINT_CN.md'
+    text = target.read_text(encoding='utf-8') if target.exists() else '# 检查点\n'
+    pattern = r'<!-- rflow-timing: (.+?) -->\n.*?<!-- /rflow-timing -->\n?'
+    match = re.search(pattern, text, re.S)
+    previous = json.loads(match[1]) if match else None
+    prior = previous.get('previous') if previous and same_checkpoint else (
+        previous['current'] if previous else None)
+    current = table['largest_loss_layer']
+    change = ('首次基线，无上一检查点' if prior is None else
+              ('没变' if current == prior else '变了')+f'（上一检查点：{prior}）')
+    metadata = json.dumps({'current': current, 'previous': prior}, ensure_ascii=False)
+    block = '\n'.join([f'<!-- rflow-timing: {metadata} -->', '## 重算逐层时点表', '',
+                        *layers.render(table), '', f'最大损失层：{current}，相比上一检查点{change}。',
+                        '<!-- /rflow-timing -->', ''])
+    text = re.sub(pattern, lambda _: block, text, count=1, flags=re.S) if match else text+'\n'+block
+    target.write_text(text, encoding='utf-8')
+    return {'largest_loss_layer': current, 'previous': prior, 'annual': table['annual']}
+
+
 def checkpoint(directory, *, manual=False, write_report=True):
     from studies.trader_replication import pipeline
 
@@ -547,6 +585,7 @@ def checkpoint(directory, *, manual=False, write_report=True):
               '## 对照全景页的方向审查', '',
               *(f'{key}：待填写' for key in overview.NAMES), '']
     if write_report:
+        table = current_layers(directory, current, cfg) if (directory/'profile.json').is_file() else None
         target = directory/'CHECKPOINT_CN.md'
         if current['lifecycle'] == 'CHECKPOINT' and target.exists():
             previous = target.read_text(encoding='utf-8')
@@ -555,9 +594,15 @@ def checkpoint(directory, *, manual=False, write_report=True):
                     stream.write('\n## 对照全景页的方向审查\n\n' +
                                  '\n'.join(f'{key}：待填写' for key in overview.NAMES) + '\n')
         else:
-            target.write_text('\n'.join(report), encoding='utf-8')
+            previous = target.read_text(encoding='utf-8') if target.exists() else ''
+            block = re.search(r'<!-- rflow-timing: .+?<!-- /rflow-timing -->\n?', previous, re.S)
+            target.write_text('\n'.join(report)+(block[0] if block else ''), encoding='utf-8')
+        if table is not None:
+            outcome['timing_layers'] = checkpoint_layers(directory, table,
+                same_checkpoint=current['lifecycle'] == 'CHECKPOINT')
     if (outcome['stop'] or manual) and current['lifecycle'] not in ('CHECKPOINT', 'SUCCESS'):
-        events.append(directory, [{'type': 'checkpoint', 'data': {'reasons': outcome['reasons'], 'manual': manual}}])
+        events.append(directory, [{'type': 'checkpoint', 'data': {'reasons': outcome['reasons'], 'manual': manual,
+            **({'timing_layers': outcome['timing_layers']} if 'timing_layers' in outcome else {})}}])
     return outcome
 
 

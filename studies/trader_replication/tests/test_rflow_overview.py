@@ -123,6 +123,7 @@ class OverviewTests(unittest.TestCase):
                 'issues': [{'id': 'A-gap-2025', 'text': '覆盖差距', 'impact': 2}]}
             (folder/'OVERVIEW_CN.md').write_text(overview.render(current, evidence))
             plan = dict(self.plan, line='trading', scope='common', kind='strategy', worker='test')
+            plan.update(current_max_loss_layer='点名', layer_targets={'C1': {'layer': '点名'}})
             plan['rule_sources'] = {}
             source, why = folder/'draft.json', folder/'why.md'
             source.write_text(json.dumps(plan))
@@ -131,6 +132,7 @@ class OverviewTests(unittest.TestCase):
             with patch.object(rounds.profile, 'load', return_value=cfg), \
                  patch.object(rounds.context, 'validate_profile'), \
                  patch.object(rounds, 'fingerprint', return_value='fixed'), \
+                 patch.object(rounds, 'current_layers', return_value={'largest_loss_layer': '点名'}), \
                  patch.object(profile_check, 'inspect', return_value=({}, [])), \
                  patch.object(datasets, 'check', return_value={'can_start_round': True}), \
                  patch.object(rounds.planlint, 'validate', return_value={'ok': True}):
