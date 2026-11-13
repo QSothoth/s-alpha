@@ -282,10 +282,10 @@ def funnel(evidence, current, years, holdout_year, version_row, issues, start_po
     if data:
         lines += ['', '两年合计：信号 {}/{}，峰前持有 {}/{}。'.format(
             sum(bool(r.get('signal_day')) for r in data), len(data), sum(bool(r.get('peak_held')) for r in data), len(data)),
-            '', '| 段 | 起涨日可用池 | 曾在池 | 信号 | 买入 | 状态与直接原因 |', '|---|---|---|---|---|---|']
+            '', '| 段 | 起涨日可用池 | 曾在池 | 信号 | 买入 | 吃到比例 | 状态与直接原因 |', '|---|---|---|---|---|---:|---|']
         for r in data:
             in_pool = '未量' if r['key'] not in start_pools else ('是' if start_pools[r['key']] else '否')
-            lines.append(f"| {r['key']} | {in_pool} | {'是' if r['filtered_days'] else '否'} | {r['signal_day'] or '无'} | {r['first_fill'] or '无'} | {r['reason']} |")
+            lines.append(f"| {r['key']} | {in_pool} | {'是' if r['filtered_days'] else '否'} | {r['signal_day'] or '无'} | {r['first_fill'] or '无'} | {fmt(r.get('capture'))} | {r['reason']} |")
     else:
         lines += ['', '逐段状态与直接原因：未量。']
     return lines
@@ -380,7 +380,7 @@ def profile_section(cfg, version_row, account, daily, issues):
         card, annual = cfg['behaviour_card'].get(year, {}), annuals.get(year, {})
         trades = [t for t in (account or {}).get('trades', []) if t['entry'].startswith(year)]
         closed = [t for t in trades if t.get('why') != 'end']
-        losses = [t for t in closed if t['pnl'] < 0]
+        losses = [t for t in closed if t['pnl'] <= 0]
         wins = [t for t in closed if t['pnl'] > 0]
         def med(rows, key):
             vals = [t[key] for t in rows if isinstance(t.get(key), (int, float))]
@@ -388,12 +388,17 @@ def profile_section(cfg, version_row, account, daily, issues):
         def avg(rows, key):
             vals = [t[key] for t in rows if isinstance(t.get(key), (int, float))]
             return mean(vals) if vals else None
+        valid_returns = all(isinstance(t.get('ret_invested'), (int, float)) and
+                            math.isfinite(t['ret_invested']) for t in closed)
+        win_return, loss_return = avg(wins, 'ret_invested'), avg(losses, 'ret_invested')
+        payoff = (win_return/-loss_return if valid_returns and win_return is not None and
+                  loss_return is not None and loss_return < 0 else None)
         first = [e['shares']*e['price']/prior[t['entry']] for t in trades for e in t.get('executions', [])
                  if e['action'] == 'entry' and prior.get(t['entry'])]
         daily_year = [r for date, r in rows_daily.items() if date.startswith(year)]
         pairs = [('笔数', card.get('n'), annual.get('trades'), '.0f'),
                  ('胜率', card.get('win'), annual.get('win'), '.1%'),
-                 ('盈亏比', card.get('payoff'), annual.get('payoff'), '.2f'),
+                 ('盈亏比 / 投入', card.get('payoff'), payoff, '.2f'),
                  ('亏损单中位 / 投入', None, med(losses, 'ret_invested'), '.1%'),
                  ('亏损单中位 / R', None, med(losses, 'r'), '.2f'),
                  ('赢单平均 / 投入', {'2024': .15, '2025': .141}.get(year), avg(wins, 'ret_invested'), '.1%'),
@@ -406,7 +411,7 @@ def profile_section(cfg, version_row, account, daily, issues):
             marker = '**超过 20%**' if different else ('未量' if target is None or actual is None else '≤20%')
             lines.append(f'| {year} | {label} | {fmt(target, spec)} | {fmt(actual, spec)} | {marker} |')
             if different:
-                issue(issues, 'C-'+year+'-'+re.sub('[^a-z0-9]+','-', {'笔数':'trades','胜率':'win','盈亏比':'payoff','赢单平均 / 投入':'win-avg'}.get(label, label.lower())).strip('-'),
+                issue(issues, 'C-'+year+'-'+re.sub('[^a-z0-9]+','-', {'笔数':'trades','胜率':'win','盈亏比 / 投入':'payoff','赢单平均 / 投入':'win-avg'}.get(label, label.lower())).strip('-'),
                       f'{year} {label}本人 {fmt(target,spec)}、版本 {fmt(actual,spec)}，相对差距超过 20%', min(15., 5*abs(actual-target)/abs(target)))
     lines += ['', '本人笔数、胜率、盈亏比及赢单均值来源：`studies/martin_luk/notes/SOURCES.md`；没有来源的本人指标标为未量。',
               '2026 留出*逐笔画像：未量（未拆分留出记录）。']
@@ -477,10 +482,20 @@ def ceiling(evidence, current, issues, later=None):
 
 
 def tried(directory, current, cfg, version_row):
+    from studies.martin_luk.flow.rounds.R003.reconciliation.recalculate import recorded_candidates
+
     categories = ('选股', '入场', '止损离场', '仓位市况', '名额', '空头')
     grouped = {x: [] for x in categories}
     older = {x: 0 for x in categories}
     selection = version_row.get('selection_annual', {})
+    evidence_path = directory/'matching-v4.json'
+    evidence = read(evidence_path) if evidence_path.is_file() else {}
+    settings = cfg['user']['matching']
+    if (evidence.get('cutoff') != max(map(str, cfg['selection_years']))+'-12-31' or
+            evidence.get('legs_sha256') != cfg['legs']['sha256'] or
+            evidence.get('coverage_min_weight') != settings.get('coverage_min_weight') or
+            evidence.get('coverage_full_capture') != settings.get('coverage_full_capture')):
+        evidence = {}
     for row in current.get('history', []):
         if re.fullmatch(r'R\d{3}', str(row.get('id', ''))):
             continue
@@ -501,7 +516,7 @@ def tried(directory, current, cfg, version_row):
         folder = directory/'rounds'/rid
         if not (folder/'plan.json').is_file() or not (folder/'result.json').is_file():
             continue
-        plan, result = read(folder/'plan.json'), read(folder/'result.json')
+        plan, result = read(folder/'plan.json'), recorded_candidates(folder/'result.json')
         for name, candidate in plan.get('candidates', {}).items():
             words = json.dumps(candidate, ensure_ascii=False).lower()
             tags = set()
@@ -512,7 +527,7 @@ def tried(directory, current, cfg, version_row):
             if any(k in words for k in ('slot', 'max_open', 'max_new', 'capacity', 'priority', 'room', 'rotate')): tags.add('名额')
             if 'short' in words or '空头' in words: tags.add('空头')
             if not tags: tags.add({'selection':'选股', 'trading':'止损离场', 'conversion':'仓位市况', 'regime':'仓位市况'}.get(plan.get('line'), '仓位市况'))
-            item = result.get('candidates', {}).get(name, {})
+            item = result.get(name, {})
             decision = item.get('decision', {})
             record = item.get('record', {})
             annual = record.get('annual', {})
@@ -522,10 +537,15 @@ def tried(directory, current, cfg, version_row):
                 annual.get(y, {}).get('peak_pending') == row.get('peak_pending')
                 for y, row in selection.items())
             score = scoring.match_score(record, cfg)['score'] if comparable else None
+            saved = evidence.get('candidates', {}).get(rid+'/'+name, {})
+            source = (directory.parents[2]/saved.get('source', '')).resolve()
+            if (score is None and comparable and source.is_file() and
+                    source.is_relative_to(directory.parents[2]) and sha(source) == saved.get('sha256')):
+                score = saved.get('score')
             for tag in tags:
                 grouped[tag].append((rid, name, score, decision.get('status', '未量')))
-    lines = ['结构化候选只计本流程已记账且保有计划和结果的轮次。更早历史按账本条目计数，条目可能含多个候选，其候选数未量。候选按配置关键词分环节，一项可计入多个环节。最好结果只对段身份与当前版本相同的候选按 v3 事后重算，不改变原判。',
-             '| 环节 | 结构化候选数 | 更早历史条目 | v3 最好结果 | 一句话结论 |', '|---|---:|---:|---|---|']
+    lines = ['结构化候选只计本流程已记账且保有计划和结果的轮次。更早历史按账本条目计数，条目可能含多个候选，其候选数未量。候选按配置关键词分环节，一项可计入多个环节。最好结果只包括段身份一致、保有 v4 评分凭据的候选，不改变原判。',
+             '| 环节 | 结构化候选数 | 更早历史条目 | v4 最好结果 | 一句话结论 |', '|---|---:|---:|---|---|']
     conclusions = {
         '选股': 'R013 有在池无信号段；段内先知选股同时受原执行影响。',
         '入场': '日线确认与本人盘中入场不等同，R013 仍有信号缺口。',
@@ -585,6 +605,19 @@ def overview(directory, current, cfg):
         if valid_summary:
             account, daily = summary['account'], summary['daily']
             evidence = {**evidence, 'segments': summary['segments']}
+            matching_path = directory/'matching-v4.json'
+            if matching_path.is_file():
+                matching = read(matching_path)
+                own = matching.get('versions', {}).get(version, {})
+                settings = cfg['user']['matching']
+                if (matching.get('cutoff') == max(selection_years)+'-12-31' and
+                        matching.get('legs_sha256') == cfg['legs']['sha256'] and
+                        matching.get('coverage_min_weight') == settings['coverage_min_weight'] and
+                        matching.get('coverage_full_capture') == settings['coverage_full_capture'] and
+                        own.get('sha256') == summary.get('account_sha256')):
+                    captures = {item['key']: item['capture'] for item in own.get('segments', [])}
+                    evidence['segments'] = [{**item, 'capture': captures.get(item['key'])}
+                                            for item in summary['segments']]
             start_pools = summary['start_pools']
             stages = None
     sections = {}

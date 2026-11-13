@@ -424,7 +424,8 @@
         "entries": 52
       },
       "coverage_min_weight": 0.1,
-      "coverage_full_capture": 0.5
+      "coverage_full_capture": 0.5,
+      "coverage_authority": "用户 2026-11-12 要求 owner 复核本轮迭代真实效果并完善后再开下一轮；衡量标准由 owner 确定（2026-11-11 授权）。"
     }
   },
   "stage": {

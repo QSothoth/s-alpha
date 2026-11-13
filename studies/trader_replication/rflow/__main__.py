@@ -24,7 +24,7 @@ def status(trader):
         score, holdout = versions.scores(version, cfg, directory)
         selected = versions.selection_score(version, cfg, directory)
         print(f"{version['version']} 匹配度：转正口径 {versions.format_score(selected['score'])}；"
-              f"完整年度口径 {versions.format_score(score['score'])}；最低年：{selected['worst_year'] or '—'}")
+              f"完整年度口径（v3 历史） {versions.format_score(score['score'])}；最低年：{selected['worst_year'] or '—'}")
         selection = versions.selection_account(version, cfg, directory)['annual']
         for year, row in selected['annual'].items():
             evidence = selection.get(year, {})
@@ -32,7 +32,7 @@ def status(trader):
                   f"；待定 {evidence.get('peak_pending', '—')} 段")
         for year, row in {**score['annual'], **holdout['annual']}.items():
             label = year + (' 留出*' if year == str(cfg['holdout']['year']) else '')
-            print('  完整年度 ' + versions.format_year(label, row))
+            print('  完整年度（v3 历史） ' + versions.format_year(label, row))
     current = next((v for v in state['versions'] if v['version'] == state['current_version']), None)
     if current:
         score = versions.selection_score(current, cfg, directory)

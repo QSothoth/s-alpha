@@ -1,10 +1,13 @@
 import math
+import json
+from pathlib import Path
+import tempfile
 import unittest
 
 import numpy as np
 
 from studies.trader_replication import funnel
-from studies.trader_replication.rflow import scoring
+from studies.trader_replication.rflow import scoring, versions
 
 
 class EffectiveCoverageTests(unittest.TestCase):
@@ -83,6 +86,27 @@ class EffectiveCoverageTests(unittest.TestCase):
         old = scoring.match_score({'annual': {'2024': row}}, cfg, standard='v3')['annual']['2024']
         self.assertEqual(old['parts']['coverage']['score'], 100.)
         self.assertEqual(old['parts']['payoff']['score'], 100.)
+
+    def test_saved_version_evidence_requires_matching_segments_and_parameters(self):
+        row = {'segment_ids': ['X'], 'peak_pending': 3}
+        version = {'version': 'v1', 'selection_annual': {'2024': row}}
+        cfg = {'selection_years': ['2024'], 'legs': {'sha256': 'legs'}, 'user': {'matching': {
+            'coverage_min_weight': .1, 'coverage_full_capture': .5}}}
+        evidence = {'cutoff': '2024-12-31', 'legs_sha256': 'legs', 'coverage_min_weight': .1,
+                    'coverage_full_capture': .5, 'versions': {'v1': {'annual': {'2024': {
+                        **row, 'effective_coverage': .75, 'capture_full_count': 1,
+                        'payoff_invested': 2.}}}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'matching-v4.json'
+            path.write_text(json.dumps(evidence))
+            loaded = versions.selection_account(version, cfg, tmp)['annual']['2024']
+            self.assertEqual(loaded['effective_coverage'], .75)
+            cfg['user']['matching']['coverage_min_weight'] = .15
+            self.assertNotIn('effective_coverage', versions.selection_account(version, cfg, tmp)['annual']['2024'])
+            cfg['user']['matching']['coverage_min_weight'] = .1
+            evidence['versions']['v1']['annual']['2024']['segment_ids'] = ['other']
+            path.write_text(json.dumps(evidence))
+            self.assertNotIn('effective_coverage', versions.selection_account(version, cfg, tmp)['annual']['2024'])
 
 
 if __name__ == '__main__':

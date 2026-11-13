@@ -63,9 +63,10 @@ def selection_score(version, cfg, directory):
 
 
 def scores(version, cfg, directory):
+    """Preserve the previously reported full-period v3 summary, including holdout."""
     record = account(version, cfg, directory)
-    chosen = scoring.match_score(record, cfg)
-    holdout = scoring.match_score(record, cfg, [cfg['holdout']['year']])
+    chosen = scoring.match_score(record, cfg, standard='v3')
+    holdout = scoring.match_score(record, cfg, [cfg['holdout']['year']], standard='v3')
     return chosen, holdout
 
 
@@ -105,9 +106,9 @@ def render(state, path):
                 label = year + (' 留出*' if year == '2026' else '')
                 lines.append(f"| {version['version']} | {label} | {leverage} | {row['return']:+.1%} | "
                              f"{row['max_gross']:.2f} | {row['peak_held']}/{row['segments']} |")
-    lines.extend(['', '## 匹配度（L2.8，完整年度段表口径）', '',
+    lines.extend(['', '## 历史匹配度（L2.8，v3 完整年度段表口径）', '',
                   '分项按 0–100 报告；按档案权重加权，未计项的权重按比例分配。'
-                  f'按 {scoring.MATCHING_STANDARD} 口径计算；版本分数是选择年均值；留出*只报告。'
+                  '保留 v3 历史口径；版本分数是选择年均值；留出*只报告。'
                   '此表仅在留出后读数，不参与转正。历史版本按当时规则接受。', '',
                   '| 版本 | 选择年均值 | 最低年 | 年份 | 年度分 | 收益 | 覆盖 | 盈亏比 | 胜率 | 多空 |',
                   '|---|---:|---|---|---:|---:|---:|---:|---:|---:|'])
@@ -129,9 +130,9 @@ def render(state, path):
         lines.extend(['', '未计或缺失：' + '；'.join(notes) + '。'])
     lines.extend(['', '## 匹配度（L2.8，转正口径）', '',
                   '覆盖只计选择期末已完成的段；待定段另列，不进分子和分母。'
-                  '本表与完整年度段表口径不能互作比较基准。', '',
-                  '| 版本 | 选择年均值 | 最低年 | 年份 | 年度分 | 峰前持有 / 已完成 | 待定 |',
-                  '|---|---:|---|---|---:|---:|---:|'])
+                  f'按 {scoring.MATCHING_STANDARD} 标准计分；本表与历史完整年度口径不能互作比较基准。', '',
+                  '| 版本 | 选择年均值 | 最低年 | 年份 | 年度分 | 有效覆盖均分 | 峰前持有（旧）/ 已完成 | 待定 |',
+                  '|---|---:|---|---|---:|---:|---:|---:|'])
     for item in state['versions']:
         name = item['version']
         if name.startswith('v') and name[1:].isdigit() and 'user' in cfg:
@@ -141,8 +142,10 @@ def render(state, path):
                 coverage = account_row['annual'].get(year, {})
                 held, total, pending = (coverage.get(key, '—') for key in
                                         ('peak_held', 'segments', 'peak_pending'))
+                effective = coverage.get('effective_coverage')
+                effective = '—' if effective is None else f'{effective:.1%}'
                 lines.append(f"| {name} | {format_score(selected['score'])} | {selected['worst_year'] or '—'} | {year} | "
-                             f"{format_score(row['score'])} | {held}/{total} | {pending} |")
+                             f"{format_score(row['score'])} | {effective} | {held}/{total} | {pending} |")
     lines.extend(['', 'v0 的旧 G1 凭据已通过，尚未迁入本流程的事件状态；'
                   '详见[原凭据](../workflow/rounds/WF00/G1_master.json)。'
                   'L5 保留冻结加前向记录的定义，用户决定暂不开前向记录，流程没有实现 L5 判定。'
