@@ -40,7 +40,7 @@ class ReplayReconciliationTest(unittest.TestCase):
         code = ('import json,sys; from pathlib import Path; '
                 'from studies.martin_luk import short_v0_isolated as s; '
                 'from studies.trader_replication.rflow import profile; '
-                'print(json.dumps(s.install_guard(profile.load(s.FLOW),Path(sys.argv[1]))))')
+                'print(json.dumps(s.install_guard(profile.load(s.FLOW, selection_only=True),Path(sys.argv[1]))))')
         with tempfile.TemporaryDirectory() as tmp:
             result = subprocess.run([sys.executable, '-c', code, tmp], check=True, capture_output=True, text=True,
                                     env=dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1'))

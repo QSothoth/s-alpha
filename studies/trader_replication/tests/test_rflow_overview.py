@@ -170,6 +170,44 @@ class OverviewTests(unittest.TestCase):
             overview.apply_diagnosis(folder, self.current, {'selection_years': ['2024', '2025']}, result)
             self.assertIn('未量', '\n'.join(result['sections']['E']))
 
+    def test_v4_diagnosis_requires_v4_coverage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            source = folder/'evidence.json'
+            source.write_text('evidence')
+            row = {'description': '选择期情景', 'score': 50,
+                   'coverage': {'2024': {'held': 2, 'segments': 9},
+                                '2025': {'held': 3, 'segments': 19}}}
+            data = {'version': 'v4', 'components': {'trading': 'T1'}, 'cutoff': '2025-12-31',
+                    'source': {'path': 'evidence.json', 'sha256': hashlib.sha256(b'evidence').hexdigest()},
+                    'layers': {key: row for key in ('sorting', 'capacity', 'timing', 'selection')}}
+            path = folder/'overview-diagnosis.json'
+            cfg = {'selection_years': ['2024', '2025'], 'user': {'matching': {'coverage_min_weight': .1}}}
+            path.write_text(json.dumps(data))
+            evidence = {'issues': [], 'sections': {}}
+            overview.apply_diagnosis(folder, self.current, cfg, evidence)
+            self.assertIsNone(evidence['diagnosis_version'])
+            data['standard'] = 'v4'
+            for part in row['coverage'].values():
+                part.update(effective_coverage=.25, capture_full_count=1)
+            path.write_text(json.dumps(data))
+            evidence = {'issues': [], 'sections': {}}
+            overview.apply_diagnosis(folder, self.current, cfg, evidence)
+            self.assertEqual(evidence['diagnosis_version'], 'v4')
+            self.assertIn('25.0%', '\n'.join(evidence['sections']['E']))
+
+    def test_profile_payoff_uses_invested_returns(self):
+        from studies.martin_luk import rflow_overview
+
+        cfg = {'selection_years': ['2024'], 'capital': {'acceptance_profile': 'L2.8'},
+               'behaviour_card': {'2024': {'payoff': 5.}}}
+        version = {'scorecard': {'L2.8': {'2024': {'payoff': 99., 'trades': 2, 'win': .5}}}}
+        trades = [{'entry': '2024-01-02', 'why': 'stop', 'pnl': pnl, 'ret_invested': ret,
+                   'r': 1., 'days': 1, 'executions': []} for pnl, ret in ((1., .2), (-1., -.05))]
+        account = {'curve': {'days': ['2024-01-02'], 'equity': [1.]}, 'trades': trades}
+        lines = rflow_overview.profile_section(cfg, version, account, None, [])
+        self.assertIn('| 2024 | 盈亏比 / 投入 | 5.00 | 4.00 |', '\n'.join(lines))
+
     def test_checkpoint_requires_a_real_answer_for_each_section(self):
         answers = '\n'.join(f'{key}：证据已核对，下一方向已说明。' for key in overview.NAMES)
         overview.validate_checkpoint(answers)

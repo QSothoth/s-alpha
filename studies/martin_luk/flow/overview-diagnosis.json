@@ -1,5 +1,6 @@
 {
   "version": "v5",
+  "standard": "v4",
   "components": {
     "regime": "B4_PCT2",
     "selection": "IE47",
@@ -9,63 +10,79 @@
   },
   "cutoff": "2025-12-31",
   "source": {
-    "path": "rounds/R020_DIAGNOSE/results.json",
-    "sha256": "5ee6ede720c604dd52a488601413613d2f5213c16eae969ba72c166bcadd81a4"
+    "path": "rounds/R020_DIAGNOSE_V4/results.json",
+    "sha256": "1f7b5b9189ae5455ac0652c4f7ec1595fe2f98bb927117634cb3179816398da9"
   },
   "layers": {
     "sorting": {
       "description": "同成交时点先知排序",
-      "score": 77.14464483560047,
+      "score": 61.57183420034342,
       "coverage": {
         "2024": {
           "held": 6,
-          "segments": 9
+          "segments": 9,
+          "effective_coverage": 0.4336139268214468,
+          "capture_full_count": 2
         },
         "2025": {
           "held": 11,
-          "segments": 19
+          "segments": 19,
+          "effective_coverage": 0.3191831127856426,
+          "capture_full_count": 3
         }
       }
     },
     "capacity": {
       "description": "先知排序并放宽名额",
-      "score": 77.16627146541035,
+      "score": 61.57130875374026,
       "coverage": {
         "2024": {
           "held": 6,
-          "segments": 9
+          "segments": 9,
+          "effective_coverage": 0.4336139268214468,
+          "capture_full_count": 2
         },
         "2025": {
           "held": 11,
-          "segments": 19
+          "segments": 19,
+          "effective_coverage": 0.31918311278564254,
+          "capture_full_count": 3
         }
       }
     },
     "timing": {
       "description": "指定逆风月停新多",
-      "score": 75.26266594906664,
+      "score": 64.8073701812213,
       "coverage": {
         "2024": {
           "held": 4,
-          "segments": 9
+          "segments": 9,
+          "effective_coverage": 0.27803291941326175,
+          "capture_full_count": 1
         },
         "2025": {
           "held": 6,
-          "segments": 19
+          "segments": 19,
+          "effective_coverage": 0.2611095025030393,
+          "capture_full_count": 3
         }
       }
     },
     "selection": {
       "description": "仅事后段内股票",
-      "score": 54.997578322032375,
+      "score": 52.87023516122958,
       "coverage": {
         "2024": {
           "held": 6,
-          "segments": 9
+          "segments": 9,
+          "effective_coverage": 0.6815237874520331,
+          "capture_full_count": 4
         },
         "2025": {
           "held": 11,
-          "segments": 19
+          "segments": 19,
+          "effective_coverage": 0.36934391657181714,
+          "capture_full_count": 4
         }
       }
     }

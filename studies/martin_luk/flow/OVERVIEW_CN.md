@@ -2,7 +2,7 @@
 
 当前版本：v5。
 
-<!-- rflow-overview: {"body_sha256": "7527aa376ee12f2f734fa0c535941787ad6b90e13d89dfff6753929f53772512", "diagnosis_evidence": [{"path": "overview-diagnosis.json", "sha256": "87d9ac4ecfcda07ad9fa23fe8e40fbc078ac02a0e0c3e8725630f3f90340eac6"}, {"path": "rounds/R020_DIAGNOSE/results.json", "sha256": "5ee6ede720c604dd52a488601413613d2f5213c16eae969ba72c166bcadd81a4"}], "diagnosis_version": "v5", "identity": "24fe290560994af1fbb7b25dbb73e02327ec444d09d7405ed779a9aa0762db0a", "version": "v5"} -->
+<!-- rflow-overview: {"body_sha256": "2d5d9c679055300a022fcb7a708ce747ca3ed41211d71d997f79b8d659f7d095", "diagnosis_evidence": [{"path": "overview-diagnosis.json", "sha256": "f4071ddb65fbbe03a201a807b2310a6f9f6beb66a12a2fef4f658681fcebbe87"}, {"path": "rounds/R020_DIAGNOSE_V4/results.json", "sha256": "1f7b5b9189ae5455ac0652c4f7ec1595fe2f98bb927117634cb3179816398da9"}], "diagnosis_version": "v5", "identity": "61584c19310a39a27aa461a49d41a94f11b31384a5fda98c9250c2933f429331", "version": "v5"} -->
 
 ## A 覆盖漏斗
 
@@ -187,10 +187,10 @@
 分层诊断版本：v5；当前版本：v5。
 | 环节 | 诊断说明 | 分数 | 分年覆盖 |
 |---|---|---:|---|
-| 排序 | 同成交时点先知排序 | 77.14 | 2024 6/9；2025 11/19 |
-| 名额 | 先知排序并放宽名额 | 77.17 | 2024 6/9；2025 11/19 |
-| 时机 | 指定逆风月停新多 | 75.26 | 2024 4/9；2025 6/19 |
-| 选股 | 仅事后段内股票 | 55.00 | 2024 6/9；2025 11/19 |
+| 排序 | 同成交时点先知排序 | 61.57 | 2024 43.4%（满分 2/9；峰前旧 6/9）；2025 31.9%（满分 3/19；峰前旧 11/19） |
+| 名额 | 先知排序并放宽名额 | 61.57 | 2024 43.4%（满分 2/9；峰前旧 6/9）；2025 31.9%（满分 3/19；峰前旧 11/19） |
+| 时机 | 指定逆风月停新多 | 64.81 | 2024 27.8%（满分 1/9；峰前旧 4/9）；2025 26.1%（满分 3/19；峰前旧 6/19） |
+| 选股 | 仅事后段内股票 | 52.87 | 2024 68.2%（满分 4/9；峰前旧 6/9）；2025 36.9%（满分 4/19；峰前旧 11/19） |
 
 ## F 试过什么
 

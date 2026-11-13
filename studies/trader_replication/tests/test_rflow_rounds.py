@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -119,13 +120,19 @@ class PlanTests(unittest.TestCase):
 
     def test_workflow_fingerprint_includes_the_plan_scanner(self):
         folder = rounds.ROOT/'studies/martin_luk/flow'
-        cfg = rounds.profile.load(folder)
-        before = rounds.fingerprint(folder, cfg)
+        selection_only = bool(os.environ.get('RFLOW_SELECTION_ONLY'))
+        cfg = rounds.profile.load(folder, selection_only=selection_only)
         original = rounds.digest
+        excluded = {(folder/'behaviour/2026.json').resolve(), (folder/'score_evidence.json').resolve(),
+                    (rounds.ROOT/cfg['legs']['path']).resolve()} if selection_only else set()
+        def digest(path):
+            return 'f'*64 if Path(path).resolve() in excluded else original(path)
+        with patch.object(rounds, 'digest', side_effect=digest):
+            before = rounds.fingerprint(folder, cfg)
         for scanner in (rounds.ROOT/'studies/trader_replication/rflow/planlint.py',
                         rounds.ROOT/'studies/trader_replication/rflow/overview.py',
                         rounds.ROOT/'studies/martin_luk/rflow_overview.py'):
-            with patch.object(rounds, 'digest', side_effect=lambda path: '0'*64 if Path(path) == scanner else original(path)):
+            with patch.object(rounds, 'digest', side_effect=lambda path: '0'*64 if Path(path) == scanner else digest(path)):
                 self.assertNotEqual(before, rounds.fingerprint(folder, cfg))
 
     def test_registered_plan_change_is_rejected_before_running(self):
@@ -347,6 +354,7 @@ class PlanTests(unittest.TestCase):
         g1['win_rate']['status'] = 'unchecked'
         self.assertFalse(runner.g1_passed(g1))
 
+    @unittest.skipIf(os.environ.get('RFLOW_SELECTION_ONLY'), 'fixture copies recorded holdout evidence')
     def test_record_freezes_native_components_when_new_code_was_registered(self):
         from functools import partial
         from types import SimpleNamespace
@@ -370,6 +378,7 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(cache.call_count, 2)
             self.assertTrue(all(state['components'][line].get('cache') for line in ('trading', 'merge')))
 
+    @unittest.skipIf(os.environ.get('RFLOW_SELECTION_ONLY'), 'fixture copies recorded holdout evidence')
     def test_recorded_native_cache_can_be_repaired_without_rerunning(self):
         from types import SimpleNamespace
 
@@ -467,10 +476,12 @@ class PlanTests(unittest.TestCase):
 
     def test_empty_martin_ablation_matches_recorded_reference(self):
         folder = rounds.ROOT/'studies/martin_luk/flow'
+        if os.environ.get('RFLOW_SELECTION_ONLY'):
+            self.assertFalse(rounds.state(folder)['rounds']['R006']['holdout_used'])
         result = json.loads((folder/'rounds/R006/result.json').read_text())
         actual = result['ablations']['M2__ablation_1']['result']
         self.assertEqual(actual['record']['annual'], actual['reference']['annual'])
-        cfg = rounds.profile.load(folder)
+        cfg = rounds.profile.load(folder, selection_only=bool(os.environ.get('RFLOW_SELECTION_ONLY')))
         from studies.trader_replication.rflow import scoring
         self.assertEqual(scoring.accept_by_score(actual['record'], actual['reference'], cfg),
                          scoring.accept_by_score(actual['reference'], actual['reference'], cfg))
@@ -627,9 +638,10 @@ for path in (inputs/'holdout-inputs.json', flow/'rounds/R1/inputs/holdout-inputs
                     selection_rule='max_score_then_first')
         base = {'return': 2., 'peak_held': 1, 'segments': 4, 'win': .2, 'payoff': 5.,
                 'trades': 60, 'closed': 60, 'short_share': 0., 'max_gross': 1.,
-                'segment_ids': ['a', 'b', 'c', 'd'], 'peak_pending': 0}
+                'segment_ids': ['a', 'b', 'c', 'd'], 'peak_pending': 0,
+                'effective_coverage': .25, 'payoff_invested': 5.}
         ref = {'annual': {year: dict(base) for year in ('2024', '2025')}}
-        candidate = {'annual': {year: dict(base, peak_held=3) for year in ('2024', '2025')}}
+        candidate = {'annual': {year: dict(base, peak_held=3, effective_coverage=.75) for year in ('2024', '2025')}}
         ref['annual']['2025']['peak_pending'] = candidate['annual']['2025']['peak_pending'] = 3
         cuts = [{'cut': d, 'ok': True} for d in ('2024-09-30', '2025-09-30')]
         g1 = {'data': {'ok': True}, 'fills': {'ok': True, 'executions': 1, 'n_bad': 0},

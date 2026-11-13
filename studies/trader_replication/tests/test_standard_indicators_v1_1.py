@@ -1,6 +1,7 @@
 """v1.1 inclusion, exact earlier values and per-indicator causal clocks."""
 import json
 import hashlib
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -301,6 +302,7 @@ class V11IndicatorsTest(unittest.TestCase):
         self.assertTrue(set(old) <= {0, 1})
         self.assertEqual(set(current), {0, 1, 2})
 
+    @unittest.skipIf(os.environ.get('RFLOW_SELECTION_ONLY'), 'legacy cache includes full-period market data')
     def test_44_legacy_columns_match_old_cache_and_price_is_checked_against_raw(self):
         path = dedup.GAP/'ie39_work/pool_legacy.npz'
         old_path = dedup.GAP/'ie29_work/indicators_h4nan_v2.npz'

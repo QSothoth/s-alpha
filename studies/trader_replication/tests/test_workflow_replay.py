@@ -1,5 +1,6 @@
 """Frozen real-data consistency checks required by WF00 (never fit a candidate)."""
 from pathlib import Path
+import os
 import unittest
 
 import numpy as np
@@ -10,6 +11,7 @@ from studies.trader_replication.config import Config
 
 
 @unittest.skipUnless((D.REPORTS/'p5_work/accounts/S3_BOTH/summary.json').exists(), 'frozen artifacts unavailable')
+@unittest.skipIf(os.environ.get('RFLOW_SELECTION_ONLY'), 'full-period accounts include the holdout')
 class FrozenReplay(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -54,9 +55,10 @@ class HoldoutContextTests(unittest.TestCase):
                 etf.mkdir()
                 with self.assertRaises(OSError):
                     stage_profile.verify_inputs()
-        fixture = holdout_fixture()
-        fixture['sources']['etf_manifest_sha256'] = None
-        self.assertIn('补充 ETF 日线未取得', stage_holdout.render(fixture))
+        if not os.environ.get('RFLOW_SELECTION_ONLY'):
+            fixture = holdout_fixture()
+            fixture['sources']['etf_manifest_sha256'] = None
+            self.assertIn('补充 ETF 日线未取得', stage_holdout.render(fixture))
 
 
 def holdout_fixture():

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from studies.martin_luk import stage_refresh
+from studies.martin_luk import stage_profile, stage_refresh
 from studies.trader_replication.rflow import context
 
 
@@ -16,6 +16,9 @@ class StageRefreshTests(unittest.TestCase):
         summary = json.loads(fixture.read_text(encoding='utf-8'))
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
+            ledger = folder/'trades.csv'
+            ledger.write_text('synthetic test ledger', encoding='utf-8')
+            self.enterContext(patch.object(stage_profile, 'LEDGER', ledger))
             account = folder/'rounds/R099/work/selection-account-A.json'
             account.parent.mkdir(parents=True)
             account.write_text('{}', encoding='utf-8')

@@ -60,6 +60,10 @@ class EffectiveCoverageTests(unittest.TestCase):
         self.assertIsNone(missing['score'])
         self.assertIn('权益', missing['missing'])
         self.assertIsNone(self.measure([], prices=[10, 11, 12, 11, 10, 9])['score'])
+        curve = {'days': self.days, 'equity': [100.] * len(self.days)}
+        self.assertIsNone(funnel.effective_coverage(self.A, {'curve': curve}, [self.leg])[0]['score'])
+        unknown_side = {'curve': curve, 'trades': [{'code': 'US.X', 'executions': []}]}
+        self.assertIsNone(funnel.effective_coverage(self.A, unknown_side, [self.leg])[0]['score'])
 
     def test_invested_payoff_and_legacy_payoff(self):
         common = {'why': 'close', 'days': 1, 'r': 1}
@@ -86,6 +90,9 @@ class EffectiveCoverageTests(unittest.TestCase):
         old = scoring.match_score({'annual': {'2024': row}}, cfg, standard='v3')['annual']['2024']
         self.assertEqual(old['parts']['coverage']['score'], 100.)
         self.assertEqual(old['parts']['payoff']['score'], 100.)
+        row['segments'] = 0
+        self.assertIn('coverage', scoring.match_score({'annual': {'2024': row}}, cfg, standard='v4')
+                      ['annual']['2024']['missing'])
 
     def test_saved_version_evidence_requires_matching_segments_and_parameters(self):
         row = {'segment_ids': ['X'], 'peak_pending': 3}

@@ -235,7 +235,7 @@ class MatchScoreTests(unittest.TestCase):
         from studies.martin_luk import rflow_adapter
 
         root = Path(__file__).resolve().parents[2]/'martin_luk/flow'
-        cfg, state = profile.load(root), rounds.state(root)
+        cfg, state = profile.load(root, selection_only=True), rounds.state(root)
         state['current_version'] = 'v2'
         references = [rflow_adapter.reference(state, cfg, line, directory=root)
                       for line in ('selection', 'trading', 'conversion', 'merge')]

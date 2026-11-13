@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import tempfile
 import unittest
 from copy import deepcopy
@@ -8,6 +9,7 @@ from studies.trader_replication.rflow import events, machine, planlint
 
 
 class RehearsalTests(unittest.TestCase):
+    @unittest.skipIf(os.environ.get('RFLOW_SELECTION_ONLY'), 'rebuild reads full-period source accounts')
     def test_promotion_evidence_reproduces_from_pinned_accounts(self):
         from studies.martin_luk import rflow_selection_evidence
         from studies.trader_replication.rflow import profile

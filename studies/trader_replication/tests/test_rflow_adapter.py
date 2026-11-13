@@ -5,6 +5,7 @@ import hashlib
 import gzip
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -336,6 +337,7 @@ class MartinReferenceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'SHA mismatch'):
                 rflow_adapter.reference(state, self.cfg, 'trading', directory=folder)
 
+    @unittest.skipIf(os.environ.get('RFLOW_SELECTION_ONLY'), 'copies the full behaviour-card directory')
     def test_flow_copy_has_same_fingerprint_and_registered_adapter(self):
         source = rounds.ROOT/'studies/martin_luk/flow'
         cfg = profile.load(source)
@@ -345,7 +347,7 @@ class MartinReferenceTests(unittest.TestCase):
             folder.mkdir()
             stage = profile.read(source/'profile.json')['stage']
             for name in ('profile.json', 'datasets.lock.json', 'score_evidence.json', 'selection_evidence.json',
-                         stage['report'], stage['distribution']['summary']):
+                         'matching-v4.json', stage['report'], stage['distribution']['summary']):
                 (folder/name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source/name, folder/name)
             shutil.copytree(source/'behaviour', folder/'behaviour')

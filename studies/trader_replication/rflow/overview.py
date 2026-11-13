@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import re
 
-from . import events, machine, profile
+from . import events, machine, profile, scoring
 
 NAMES = {'A': '覆盖漏斗', 'B': '收益差距归因', 'C': '逐笔画像对照',
          'D': '原话对照表', 'E': '分层上限', 'F': '试过什么', 'G': '未解问题清单'}
@@ -21,7 +21,9 @@ def identity(current):
     relevant = {'version': current.get('current_version'),
                 'components': {k: v.get('version') for k, v in current.get('components', {}).items()},
                 'history': current.get('history', []), 'decisions': current.get('decisions', {}),
-                'approvals': current.get('approvals', {})}
+                'approvals': current.get('approvals', {}),
+                'matching_standard': scoring.MATCHING_STANDARD,
+                'standard_change': (current.get('standard_changes') or [{}])[-1].get('to')}
     return hashlib.sha256(json.dumps(relevant, sort_keys=True, ensure_ascii=False,
                                      separators=(',', ':')).encode()).hexdigest()
 
@@ -84,6 +86,9 @@ def apply_diagnosis(directory, current, cfg, evidence):
         years = list(map(str, cfg['selection_years']))
         if data.get('cutoff') != max(years)+'-12-31':
             raise ValueError('诊断截止日与选择年不符')
+        matching = cfg.get('user', {}).get('matching', {})
+        if 'coverage_min_weight' in matching and data.get('standard') != scoring.MATCHING_STANDARD:
+            raise ValueError('分层诊断的匹配度标准已过期')
         labels = {'sorting': '排序', 'capacity': '名额', 'timing': '时机', 'selection': '选股'}
         rows = data['layers']
         lines = [f"分层诊断版本：{data['version']}；当前版本：{current.get('current_version')}。",
@@ -100,7 +105,16 @@ def apply_diagnosis(directory, current, cfg, evidence):
                 held, total = coverage[year]['held'], coverage[year]['segments']
                 if type(held) is not int or type(total) is not int or not 0 <= held <= total or total == 0:
                     raise ValueError(f'{label}诊断的 {year} 覆盖无效')
-                text.append(f'{year} {held}/{total}')
+                if data.get('standard') == 'v4':
+                    effective = coverage[year].get('effective_coverage')
+                    full = coverage[year].get('capture_full_count')
+                    if (isinstance(effective, bool) or not isinstance(effective, (int, float)) or
+                            not math.isfinite(effective) or not 0 <= effective <= 1 or
+                            type(full) is not int or not 0 <= full <= total):
+                        raise ValueError(f'{label}诊断的 {year} 有效覆盖无效')
+                    text.append(f'{year} {effective:.1%}（满分 {full}/{total}；峰前旧 {held}/{total}）')
+                else:
+                    text.append(f'{year} {held}/{total}')
             lines.append(f"| {label} | {explanation} | {score:.2f} | {'；'.join(text)} |")
         components = {k: v.get('version') for k, v in current.get('components', {}).items()}
         valid = data['version'] == current.get('current_version') and data['components'] == components

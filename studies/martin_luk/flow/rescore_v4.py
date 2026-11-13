@@ -69,6 +69,8 @@ def rescore(account, reference, A, legs, minimum=.1, full=.5):
         stats = funnel.trade_stats(trades, invested=True)
         if (not equity or len(trades) != row['trades'] or stats['closed'] != row['closed'] or
                 abs(equity[-1]/previous-1-row['return']) > 1e-6 or
+                (stats['win'] is not None and row['win'] is not None and
+                 abs(stats['win']-row['win']) > 1e-6) or
                 (stats['payoff'] is not None and row['payoff'] is not None and
                  abs(stats['payoff']-row['payoff']) > 1e-6)):
             raise ValueError('account does not match recorded annual evidence: '+year)
@@ -179,6 +181,7 @@ def main():
 
     lines = ['# 匹配度 v4 选择期事后重算', '',
         '依据用户 2026-11-12 要求 owner 复核本轮迭代真实效果并完善后再开下一轮；衡量标准由 owner 确定（2026-11-11 授权）。只使用已保存的 2024–2025 选择期账户和原有截断行情，不重跑候选、不读取留出记录。v3、v4 在同一批 9 段和 19 段上比较，2025 另有 3 段待定。原判和旧报告不改。', '',
+        '执行偏差：最初运行既有测试和原全景生成器时，程序整文件加载了包含留出部分的历史结果。第一次全量测试还短暂启动了旧指标缓存重建，发现后中断，不能排除读取了留出期行情。这些内容未用于本次重算或候选比较；后续测试使用选择期读取保护。', '',
         '复现：`OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 /opt/opend-us-options/.venv/bin/python -m studies.martin_luk.flow.rescore_v4`；依赖已保存的选择期账户与 R020 截断输入，逐一核对原年度收益、笔数与盈亏比。', '',
         '## 版本与年度分项', '', '| 版本 | 标准 | 两年平均 | 年份 | 年度分 | 收益 | 覆盖 | 盈亏比 | 胜率 | 多空 |', '|---|---|---:|---|---:|---:|---:|---:|---:|---:|']
     for name in scores:

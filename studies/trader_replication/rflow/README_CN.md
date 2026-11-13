@@ -23,7 +23,7 @@
 
 G 的影响分只用于排序，不是匹配度，也不预测转正收益。Martin 适配对信号与持有缺口按覆盖权重乘百分点计算，对收益缺口按账户倍数差计算；亏损日、画像差距和无出处项使用有限的诊断优先级。留出项单独列出，不能作为候选依据。
 
-新版本的分层诊断由研究者另行完成，不通过 `overview` 运行。把诊断结果与来源凭据放在该交易员 `flow/` 下，并写 `overview-diagnosis.json`。字段包括 `version`、`components`（当前各组件名称及版本）、`cutoff`（最后选择年的 12 月 31 日）、`source`（`path` 和 `sha256`）及 `layers`。`layers` 包含 `sorting`、`capacity`、`timing`、`selection` 四项，每项填写 `description`、0–100 的 `score`，以及每个选择年的 `coverage`（`held` 和 `segments` 整数）。`path` 相对 `flow/`，摘要是该来源文件的 SHA256。运行 `overview` 后，机器检查格式、来源摘要、选择年和版本组件；研究者仍须核对诊断内容、上限假设及是否严格只用选择期。Martin 的历史 v4 无此文件时沿用 R013 凭据。来源缺失或诊断不完整时 E 标“未量”，不能开策略轮。
+新版本的分层诊断由研究者另行完成，不通过 `overview` 运行。把诊断结果与来源凭据放在该交易员 `flow/` 下，并写 `overview-diagnosis.json`。字段包括 `version`、`standard`、`components`（当前各组件名称及版本）、`cutoff`（最后选择年的 12 月 31 日）、`source`（`path` 和 `sha256`）及 `layers`。`layers` 包含 `sorting`、`capacity`、`timing`、`selection` 四项，每项填写 `description`、0–100 的 `score`，以及每个选择年的 `coverage`。`coverage` 保留旧口径的 `held` 和 `segments` 整数；v4 还需填写 0–1 的 `effective_coverage` 和整数 `capture_full_count`。`path` 相对 `flow/`，摘要是该来源文件的 SHA256。运行 `overview` 后，机器检查格式、标准、来源摘要、选择年和版本组件；研究者仍须核对诊断内容、上限假设及是否严格只用选择期。Martin 的历史 v4 无此文件时沿用 R013 凭据。来源缺失或诊断不完整时 E 标“未量”，不能开策略轮。
 
 Martin 的页面复用 R013、R014 D0、R004、账户和 R015 情境报告。R013 与 R014 D0 使用的历史计分口径不同，不能直接比高低。选择年的 2025 年末有三段待定，另列不纳入 19 段分母。起涨日可用池取前一交易日收盘后的过滤池；段内曾在池可以发生在起涨日之后。逐日损益按保存的成交和日收盘重建，输入文件逐项校验摘要，结果按内容摘要缓存在 `flow/cache/overview/`。最大单票只比较昨收与今收，不能代表盘中峰值。单票当日贡献以成交净现金流和收盘估值计算，分母是前收权益。分年阶段结果与 R015 两年合计核对。中间文件被清理后，相关项目写“未量”。历史尝试表完整计数结构化且已记账的候选，更早历史只能统计账本条目，候选数未量。
 
@@ -42,6 +42,8 @@ Martin 的页面复用 R013、R014 D0、R004、账户和 R015 情境报告。R01
 候选在其余线冻结时按完整账户计分；覆盖仅用选择期末已完成的段，候选和当前版本逐段核对并另报待定数。相对当前版本增分并通过三条硬线后，再独立核对 G1。G1 通过后才可接受；多个合格候选取最高分。`run`、`verify` 和 `record` 使用 `rflow.scoring` 复算；`pipeline.accept` 保留给历史重放。接受非行情候选后登记新的完整版本及选择期凭据。留出只测一次，只检查是否亏损，不参与选择。分数公式、权重与成功标准见[衡量标准](../../../skills/trader-replication/references/STANDARD_CN.md)。
 
 匹配度标准改变时，`standard_change` 事件记录授权、前后标准和当前版本的前后分数。该事件只允许在没有进行中轮次时追加。`status` 显示当前代码使用的标准，并按该标准重算选择期版本分数；完整年度摘要注明历史 v3。历史结果和判定保持原样。`scoring.match_score` 默认使用 v4；指定 `standard='v1'`、`'v2'` 或 `'v3'` 可复算旧口径。
+
+只允许使用选择期记录的验证可设置 `RFLOW_SELECTION_ONLY=1` 和 `PYTHONPATH=studies/trader_replication/tests/selection_only:.`，再运行测试。保护器拒绝读取已知的完整期行情、留出台账和留出文件；依赖这些凭据的测试标为跳过，不视为通过。子进程收到读取拒绝。该保护器只用于测试，不替代流程的选择期守卫。
 
 检查点只被阻断事项挡住。恢复前在 `CHECKPOINT_CN.md` 的 `A：` 至 `G：` 各填一条对照全景页的方向审查，运行 `flow resume martin_luk`；也可用 `--resume-why <文件>` 传入同格式文本。机器检查七行是否填写，不判断论证内容。用户可以通过 `flow decision '<事项>' --value '<决定>' --by user` 记录决定；用户明确授权负责人的标准事项可以用 `--by owner --authority '<授权依据>'` 记录。调用者声明的 `--by` 不提供身份认证。2026-11-11 的四项决定已经记入事件，前向记录暂不开。
 

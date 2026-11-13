@@ -39,7 +39,9 @@ def match_score(record, cfg, years=None, *, standard=MATCHING_STANDARD):
                         and side.get('sample_n', 0) >= rules['min_side_sample'])
         values = {
             'return': (row.get('return'), card.get('return'), bool(sources.get('return'))),
-            'coverage': ((row.get('effective_coverage'), 1, True) if standard == 'v4'
+            'coverage': ((row.get('effective_coverage') if type(row.get('segments')) is int and
+                          row['segments'] > 0 else None, 1, True)
+                         if standard == 'v4'
                          else (row.get('peak_held'), row.get('segments'), True)),
             'payoff': (row.get('payoff_invested' if standard == 'v4' else 'payoff'),
                        card.get('payoff'), bool(sources.get('payoff'))),

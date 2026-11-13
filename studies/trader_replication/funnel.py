@@ -137,18 +137,30 @@ def trade_stats(trades, *, invested=False):
 
 def effective_coverage(A, record, legs, *, min_weight=.10, full_capture=.5):
     """Measure selected legs from close weights and actual long executions."""
+    if not 0 <= min_weight <= 1 or not 0 < full_capture <= 1:
+        raise ValueError('invalid effective coverage parameters')
     days = list(map(str, A['days']))
     index = {day: i for i, day in enumerate(days)}
     codes = {str(code): j for j, code in enumerate(A['codes'])}
     curve = record.get('curve', {})
     equity = dict(zip(curve.get('days', []), curve.get('equity', [])))
     events = defaultdict(lambda: defaultdict(list))
-    incomplete = set()
-    for trade in record.get('trades', []):
+    trades = record.get('trades')
+    incomplete, unknown_trades = set(), not isinstance(trades, list)
+    for trade in trades if isinstance(trades, list) else []:
+        if trade.get('side') not in (-1, 1):
+            if trade.get('code'):
+                incomplete.add(trade['code'])
+            else:
+                unknown_trades = True
+            continue
         if trade.get('side') != 1:
             continue
         if not isinstance(trade.get('executions'), list) or not trade['executions']:
-            incomplete.add(trade['code'])
+            if trade.get('code'):
+                incomplete.add(trade['code'])
+            else:
+                unknown_trades = True
             continue
         for event in trade['executions']:
             if event.get('action') != 'end':
@@ -158,7 +170,7 @@ def effective_coverage(A, record, legs, *, min_weight=.10, full_capture=.5):
         start, peak, code = leg['first'], leg['peak'], leg['code']
         row = {'key': leg['key'], 'capture': None, 'score': None, 'gain': None, 'max_weight': None}
         try:
-            if code in incomplete or code not in codes or start < 1 or peak >= len(days) or start > peak:
+            if unknown_trades or code in incomplete or code not in codes or start < 1 or peak >= len(days) or start > peak:
                 raise ValueError('缺逐笔成交或段价格')
             prices = A['close'][:, codes[code]]
             prices = [float(prices[i]) for i in range(start-1, peak+1)]
