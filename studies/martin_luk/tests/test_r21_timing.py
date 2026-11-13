@@ -120,6 +120,16 @@ class FocusTimingTests(unittest.TestCase):
         self.assertAlmostEqual(C.without_top(trial, base), -.2)
         self.assertAlmostEqual(C.without_top(trial, base, 3), -.5)
 
+    def test_stop_exactly_matches_unchanged_e6c_entry_book(self):
+        from studies.martin_luk import ie47_e1 as IE
+        for low, adr in ((101.8, 8.), (99., 8.), (90., 8.), (90., 16.), (90., 1.)):
+            with self.subTest(low=low, adr=adr):
+                a, _ = self.setup_market()
+                a['low'][8, 0], a['adr'][7, 0] = low, adr
+                original = IE.entry_book(a, {str(a['days'][7]): [a['codes'][0]]}, **IE.E6['E6c'])[0][8]
+                expected = original[0][4] if original else None
+                self.assertEqual(F.close_stop(102., low, adr), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

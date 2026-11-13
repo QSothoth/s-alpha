@@ -1,11 +1,17 @@
 """Causal pullback setups; only the executing account can qualify a K1 signal."""
 import numpy as np
 
-from . import ie47_e1 as IE
-
 K1 = 'focus_pullback'
 K1B = 'nominated_pullback'
 KINDS = (K1, K1B)
+
+
+def close_stop(fill, low, adr):
+    """E6c's unchanged 1% floor and min(5%, prior ADR/2) cap; tested against its entry book."""
+    width, cap = max(.01, (fill-low)/fill), min(.05, adr/200)
+    if width > cap+1e-12:
+        return None if cap < .01 else fill*(1-cap)
+    return float(min(low, fill*.99))
 
 
 def build(A, book, picks, rules):
@@ -35,7 +41,7 @@ def build(A, book, picks, rules):
                         and c[d-1, j] >= e21[d-1, j] and c[d, j] > h[d-1, j]):
                     continue
                 fill = float(c[d, j])
-                stop = IE.close_stop(fill, float(l[d, j]), float(A['adr'][d-1, j]))
+                stop = close_stop(fill, float(l[d, j]), float(A['adr'][d-1, j]))
                 if stop is None:
                     continue
                 # This is a causal superset for sizing inputs, never an account qualification.

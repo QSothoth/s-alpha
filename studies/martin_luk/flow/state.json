@@ -2748,6 +2748,18 @@
           "ok": true
         }
       }
+    },
+    "R021": {
+      "id": "R021",
+      "line": "joint",
+      "scope": "common",
+      "kind": "strategy",
+      "review_limit": 2,
+      "fingerprint": "b73ccd8d24037096a29975bd65685edb1218305c57522ad72ef8fd993995ee02",
+      "step": "ABORTED",
+      "reviews": 0,
+      "holdout_used": false,
+      "reason": "R021计划登记静态扫描命中ie47_e1.py原有data/trader-options-live字面量；未运行候选。撤回大文件辅助函数抽取，在新增模块保留等价E6c算法并用单测对照原入口，提交后顺延重开，候选定义与判定不变。"
     }
   },
   "active_round": null,
@@ -10001,6 +10013,14 @@
       "mechanism": "climactic_turnover, position_reduction",
       "verdict": "accepted",
       "selected": "M2"
+    },
+    {
+      "id": "R021",
+      "line": "joint",
+      "scope": "common",
+      "verdict": "aborted",
+      "mechanism": "",
+      "reason": "R021计划登记静态扫描命中ie47_e1.py原有data/trader-options-live字面量；未运行候选。撤回大文件辅助函数抽取，在新增模块保留等价E6c算法并用单测对照原入口，提交后顺延重开，候选定义与判定不变。"
     }
   ],
   "approvals": {},

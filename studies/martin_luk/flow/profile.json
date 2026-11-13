@@ -430,29 +430,29 @@
   },
   "stage": {
     "reference": {
-      "version": "v4",
+      "version": "v5",
       "components": {
         "regime": "B4_PCT2",
         "selection": "IE47",
-        "trading": "R003_S1",
+        "trading": "R020_M2",
         "conversion": "WF05_J3",
-        "merge": "R003_S1"
+        "merge": "R020_M2"
       }
     },
     "identity": {
       "reference": {
-        "version": "v4",
+        "version": "v5",
         "components": {
           "regime": "B4_PCT2",
           "selection": "IE47",
-          "trading": "R003_S1",
+          "trading": "R020_M2",
           "conversion": "WF05_J3",
-          "merge": "R003_S1"
+          "merge": "R020_M2"
         }
       },
       "sha256": [
         "2cb6aa652a6506f0d5cb4e734dbba761e4fed328b25ccb10c76b0d2ec4c6db20",
-        "2e6a5916b7d9279b66c3c217a77fce11f017d0a8b8be8c7438071f9dcc61d512",
+        "045a56d89155c02131bfa6a1dae646de091e8ee53680dc795608a37baea99818",
         "e650899b3a3b4b4d02b8f6ba70cef76e285da244d9932c3be87279b65368c764",
         "17515b9547172aab83957ada4629c4bc7c6313ffc9c56144d192d85307df1597",
         "70942d22f33fecbdc0260a83ae9bb4b4111de3ef6a663d800f3b6e548820d4f5",
@@ -504,24 +504,24 @@
             "peer_coverage": 11
           },
           "system": {
-            "n": 356,
+            "n": 380,
             "stock_ema21_adr": {
-              "n": 356,
-              "available": 356,
-              "median": 1.4565126950166862,
-              "mean": 1.6467038303240153
+              "n": 380,
+              "available": 380,
+              "median": 1.496324965716957,
+              "mean": 1.7554805545366094
             },
-            "peer_coverage": 279
+            "peer_coverage": 299
           },
           "system_base": {
-            "n": 356,
+            "n": 380,
             "stock_ema21_adr": {
-              "n": 356,
-              "available": 356,
-              "median": 0.17045023167431952,
-              "mean": 0.15303697403290514
+              "n": 380,
+              "available": 380,
+              "median": 0.30729074717844396,
+              "mean": 0.24216321482410774
             },
-            "peer_coverage": 315
+            "peer_coverage": 326
           }
         },
         "2025": {
@@ -546,29 +546,29 @@
             "peer_coverage": 18
           },
           "system": {
-            "n": 361,
+            "n": 385,
             "stock_ema21_adr": {
-              "n": 361,
-              "available": 361,
-              "median": 1.2337101836233224,
-              "mean": 1.3767309519363555
+              "n": 385,
+              "available": 385,
+              "median": 1.2361097533362773,
+              "mean": 1.420945531783213
             },
-            "peer_coverage": 277
+            "peer_coverage": 296
           },
           "system_base": {
-            "n": 361,
+            "n": 385,
             "stock_ema21_adr": {
-              "n": 361,
-              "available": 361,
-              "median": -0.05887172130182331,
-              "mean": 0.005323116554811712
+              "n": 385,
+              "available": 385,
+              "median": 0.1845545921637227,
+              "mean": 0.15169800256387467
             },
-            "peer_coverage": 309
+            "peer_coverage": 339
           }
         }
       },
-      "summary": "rounds/R003/context-profile-v4-0197c3da28df0acf.json",
-      "sha256": "0197c3da28df0acfcc557cb09648d1658fe05f180224ab3381443c1d304d42f6"
+      "summary": "rounds/R020/context-profile-v5-b303a3a9fc45a806.json",
+      "sha256": "b303a3a9fc45a8064bf9f280900e9b9e5c120c512a82d56f39ca147bb4f5802f"
     },
     "mapping": {
       "objects": [
@@ -588,9 +588,9 @@
       "components": {
         "regime": "B4_PCT2",
         "selection": "IE47",
-        "trading": "R003_S1",
+        "trading": "R020_M2",
         "conversion": "WF05_J3",
-        "merge": "R003_S1"
+        "merge": "R020_M2"
       },
       "basis": "画像使用原话和选择年对照；策略采用项及其依据见对应组件的预登记计划。"
     },
@@ -632,7 +632,7 @@
         "basis": "依据本版本画像和当轮问题逐项判断。"
       }
     },
-    "report": "STAGE_PROFILE_v4_d4a265ed86b9b78c_CN.md",
-    "sha256": "d4a265ed86b9b78cd4538bc00a1c778c0564714f4e8abfac6a338ed368e1cf85"
+    "report": "STAGE_PROFILE_v5_10843c846fec54a7_CN.md",
+    "sha256": "10843c846fec54a721fe6fc8c8132d8d20a0a80750c5ccf1ac7d04139396a194"
   }
 }

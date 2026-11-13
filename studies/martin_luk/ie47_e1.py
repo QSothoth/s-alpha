@@ -304,15 +304,6 @@ def execution_rules(candidate='E1'):
                    risk_low=.0025, buy_cost=buy, sell_cost=sell)
 
 
-def close_stop(fill, low, adr, wide='cap', cap_max=.05):
-    """E6 close-confirmed same-day-low stop, with its original 1% floor and ADR cap."""
-    width = max(.01, (fill-low)/fill)
-    cap = min(cap_max, adr/200)
-    if wide != 'keep' and width > cap+1e-12:
-        return None if wide == 'skip' or cap < .01 else fill*(1-cap)
-    return float(min(low, fill*.99))
-
-
 def entry_book(A, picks, observe=5, close_confirmed=False, wide='skip', cap_max=.05, pullback=False, setup=False):
     """③⑤ watch t+1..t+N; ④⑤ strict PDH break; ⑤ no chase; ⑥ prior-low/ADR stop.
 
@@ -354,11 +345,12 @@ def entry_book(A, picks, observe=5, close_confirmed=False, wide='skip', cap_max=
                 fill = float(c[d, j])
                 width = max(.01, (fill-float(l[d, j]))/fill)
                 cap = min(cap_max, float(A['adr'][d-1, j])/200)
-                stop = close_stop(fill, float(l[d, j]), float(A['adr'][d-1, j]), wide, cap_max)
+                stop = float(min(l[d, j], fill*.99))
                 if wide != 'keep' and width > cap+1e-12:
                     if wide == 'skip' or cap < .01:
                         events.append(dict(code=codes[j], day=days[d], why='wide_stop'))
                         continue
+                    stop = fill*(1-cap)
                     events.append(dict(code=codes[j], day=days[d], why='capped', width=width))
                 day_exit, kind = None, CLOSE_KIND if breakout > h[d-1, j] else PB_KIND
             else:
