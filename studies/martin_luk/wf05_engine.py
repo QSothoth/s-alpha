@@ -140,6 +140,8 @@ class Rules:
     intraday_kinds: tuple = ()      # entry kinds filled during the day (open, limit or stop level), never at the close
     pdh_entry: bool = False        # PDH entries close below their fill on the entry session
     probe_stop_1r: bool = False    # unconfirmed longs use their original stop intraday from the next session
+    focus_pullback: bool = False  # repeat a leader pullback after a long fill in the prior 20 sessions
+    nominated_pullback: bool = False  # also allow IE47 nominations in the prior 20 sessions
     rotate_min_days: int = 0        # rotation only sells a long held at least this many sessions
     rotate_below: float = 0.0       # > 0: a close long entry with no slot or room sells the weakest long held since an
                                     # earlier day and up less than this fraction, at this close, then opens
@@ -881,6 +883,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         q.avg = ((q.avg or q.fill) * q.size + val) / (q.size + val / price)
         q.size += val / price
         q.invested += val
+        if q.side > 0:
+            recent_longs[q.j] = int(session[d])
         if audit:
             q.executions.append(dict(time=str(dates[d]), action='add', price=float(price), shares=float(val / price)))
         if stop_price is not None:
@@ -1042,6 +1046,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 out.append((False, (pr, k, side, c[d, k], c[d, k] * (1 - side * pct), kind_, None) + tuple(e[7:10])))
         return out
 
+    recent_longs = {}
     preplanned = None
     gap_moc_exits = []
 
@@ -1078,6 +1083,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     new_longs=new_longs, new_all=new_all, same_code=j in pos,
                     priority=pr, reason='pending')
                 track['entry_attempts'].append(attempt)
+            if kind in ('focus_pullback', 'nominated_pullback') and j in pos:
+                if attempt is not None:
+                    attempt['reason'] = 'same_code'
+                continue
             blocked = entry_block(j, side, d, group)
             if group is not None and group_fills[group] >= 3:
                 blocked = 'group_limit'
@@ -1088,6 +1097,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             if month_blocked:
                 if attempt is not None:
                     attempt['reason'] = 'month'
+                if rules.focus_pullback or rules.nominated_pullback:
+                    continue
                 break
             if side > 0 and ((rules.block_double_weak and scale is not None and scale[d] <= .25)
                              or (trial_braked and rules.trial_feedback == 'limit' and defensive_new_longs >= 1)):
@@ -1179,6 +1190,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                            cash_after=float(cash), positions_after=len(pos),
                            gross_after=float(gross_open(d) / opening_equity) if opening_equity > 0 else None)
             if opened:
+                if side > 0:
+                    recent_longs[j] = int(session[d])
                 new_all += 1
                 year_new += 1
                 if daily_tolerance is not None and side > 0:
@@ -1266,6 +1279,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         q.high_since_entry = max(q.high_since_entry, float(h[d, j]))
 
     for d in range(d0, d1):
+        focus_recent = dict(recent_longs) if rules.focus_pullback else {}
         if daily_tolerance is not None:
             week = date.fromisoformat(str(dates[d])).isocalendar()[:2]
             if week != tol_week:
@@ -1645,6 +1659,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                             c[d, q.j]/q.fill, q.d0, str(px['codes'][q.j]))
                 for q in sorted(held, key=weakness)[:-2]:
                     close_part(q, q.size, float(c[d, q.j]), d, 'theme_cap')
+        if rules.focus_pullback or rules.nominated_pullback:
+            from . import rflow_focus
+            late = rflow_focus.resolve(late, int(session[d]), focus_recent)
+            if track is not None:
+                track.setdefault('focus_book', {})[d] = late
         if late:
             take(late, d, cash + value(d), False)
         if rules.reentry_days:

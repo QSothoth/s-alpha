@@ -94,6 +94,8 @@ def guarded_choose(plan, candidates, cfg, *, directory, work, index, require_g1=
         else:
             item = {key: {'annual': {year: value for year, value in row[key].get('annual', {}).items()
                                      if year in years}} for key in ('record', 'reference')}
+            if 'credibility' in row['record']:
+                item['record']['credibility'] = row['record']['credibility']
         if 'g1' in row:
             item['g1'] = row['g1']
         selection[name] = item

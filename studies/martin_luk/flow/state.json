@@ -10605,14 +10605,8 @@
     }
   },
   "checkpoint": {
-    "reasons": [
-      {
-        "rule": "holdout_loss",
-        "value": -0.23866052256821435,
-        "threshold": 0.0
-      }
-    ],
-    "manual": false
+    "reasons": [],
+    "manual": true
   },
   "standard_changes": [
     {

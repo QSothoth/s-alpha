@@ -34,6 +34,8 @@ def watch_book(A, book, picks, mode):
 def validate_plan(plan, cfg):
     if plan['line'] not in ('selection', 'trading', 'conversion', 'joint'):
         raise ValueError('Martin configuration evaluator does not support this line')
+    if plan.get('credibility_checks') not in (None, ['positive_all_profiles', 'positive_without_top1']):
+        raise ValueError('unsupported credibility checks')
     if list(map(str, cfg['selection_years'])) != ['2024', '2025']:
         raise ValueError('the registered Martin execution bench requires its frozen selection years')
     defaults = wf05_engine.Rules()
@@ -181,7 +183,8 @@ def market(snapshot):
         with np.errstate(all='ignore'):
             A['adr'][:, part] = screens.rolling(
                 A['high'][:, part].astype(float)/A['low'][:, part].astype(float)-1, 20, 'mean')*100
-    A['e9'], A['e21'] = (screens.ema(A['close'], n) for n in (9, 21))
+    A['e9'], A['e21'], A['e50'] = (screens.ema(A['close'], n) for n in (9, 21, 50))
+    A['_focus_picks'] = {snapshot['calendar'][int(k)]: v for k, v in snapshot.get('picks', {}).items()}
     A['e8_scale'] = IE.regime_scale(snapshot['qqq'], snapshot['counts'], IE.E8['E8c'])
     A['_qqq_ohlcv'] = snapshot.get('qqq_ohlcv')
     A['_stage_panel'] = {key: np.load(panel/f'{key}.npy', mmap_mode='r')[:stop]
@@ -217,6 +220,9 @@ def market_run60(A):
 
 
 def simulate(A, book, rules, metadata, end):
+    from studies.martin_luk import rflow_focus
+    source_book = book
+    book = rflow_focus.build(A, book, A.get('_focus_picks', {}), rules)
     ema = {key: A[key] for key in ('e9', 'e21', 'e8_scale')}
     if rules.drawdown_aggressive:
         ema['idx_run60'] = market_run60(A)
@@ -225,7 +231,12 @@ def simulate(A, book, rules, metadata, end):
         ema['market_stage'], ema['peer_stage'] = r14_stage.entry_stages(A, book, peers=rules.block_peer_stage)
     if rules.stage_accelerator:
         from studies.martin_luk import r14_stage
-        ema['stage_accelerator'] = r14_stage.acceleration(A, A['_stage_panel'], book)
+        cache = A.get('_acceleration_cache')
+        key = (rules.focus_pullback, rules.nominated_pullback)
+        if cache is None or cache[0] is not source_book or cache[1] != key:
+            cache = (source_book, key, r14_stage.acceleration(A, A['_stage_panel'], book))
+            A['_acceleration_cache'] = cache
+        ema['stage_accelerator'] = cache[2]
     if rules.proof_confirm_signal == 'wf03_confirm':
         ema['wf03_confirm'] = wf03_trading.confirm_signal(A)
     if rules.proof_add_signal:
@@ -245,11 +256,21 @@ def simulate(A, book, rules, metadata, end):
         funnel._EXECUTING.reset(token)
     for trade in trades:
         trade.update(metadata.get((trade['code'], trade['entry']), {'attempt': 1, 'origin': trade['entry']}))
-    return D.clean(dict(curve=dict(days=days, equity=curve), trades=trades,
-                        attempts=track['entry_attempts'])), D.clean(track)
+    record = dict(curve=dict(days=days, equity=curve), trades=trades, attempts=track['entry_attempts'])
+    if 'focus_book' in track:
+        record['focus_signals'] = [dict(day=str(A['days'][d]), code=str(A['codes'][e[1]]),
+            kind=e[5], fill=e[3], stop=e[4]) for d, row in track.pop('focus_book').items()
+            for e in row if e[5] in rflow_focus.KINDS]
+    return D.clean(record), D.clean(track)
 
 
 def measured_record(A, snapshot, picks, rules, book, record, legs, cfg, turnover_selection=False):
+    if 'focus_signals' in record:
+        book = [list(row) for row in book]
+        dates = {str(day): d for d, day in enumerate(A['days'])}
+        columns = {str(code): j for j, code in enumerate(A['codes'])}
+        for row in record['focus_signals']:
+            book[dates[row['day']]].append(((0,), columns[row['code']], 1, row['fill'], row['stop'], row['kind'], None))
     years = list(map(str, cfg['selection_years']))
     chosen = [leg for leg in legs if str(A['days'][leg['first']])[:4] in years]
     possible = {int(key): names for key, names in snapshot['upstream_order'].items()}
@@ -309,6 +330,9 @@ def bench_record(A, snapshot, change, legs, cfg):
     offered = {int(key): names for key, names in snapshot['combined'].items()}
     book = wf03_trading.entry_book(A, offered)
     picks = {snapshot['calendar'][index]: names for index, names in offered.items()}
+    A['_focus_picks'] = picks
+    if rules.focus_pullback or rules.nominated_pullback:
+        A['e50'] = screens.ema(A['close'], 50)
     if rules.pdh_entry:
         book, _ = pdh_book(A, picks)
     watch = change.get('trade', {}).get('watch_retry', snapshot.get('trading_watch_retry'))
@@ -453,6 +477,24 @@ def evaluate(plan, candidate, phase, cfg):
                         raise ValueError('current baseline replay differs: '+year+' '+key)
         record, risk_track = simulate(A, book, rules, metadata, snapshot['end'])
         measured, stats = measured_record(A, snapshot, picks, rules, book, record, legs, cfg, turnover_selection)
+        if plan.get('credibility_checks'):
+            from copy import deepcopy
+            from studies.martin_luk import rflow_credibility
+            from studies.trader_replication.rflow import scoring
+            if scoring.accept_by_score(measured, runtime['reference'], cfg)['status'] == 'eligible':
+                evidence = {'profiles': {'L2.8': {'candidate': deepcopy(measured),
+                    'reference': runtime['reference']}},
+                    'increment_without_top1': rflow_credibility.without_top(record, baseline)}
+                for profile_name in ('L1', 'L2'):
+                    trial_rules = capital.candidate_rules(rules, cfg['capital'], profile_name, 'weakest_first')
+                    trial, _ = simulate(A, book, trial_rules, metadata, snapshot['end'])
+                    trial_measured, _ = measured_record(A, snapshot, picks, trial_rules, book, trial, legs, cfg)
+                    base_policy = capital.candidate_rules(baseline_rules, cfg['capital'], profile_name, 'weakest_first')
+                    base_account, _ = simulate(baseline_A, baseline_book, base_policy, baseline_metadata, snapshot['end'])
+                    base_measured, _ = measured_record(baseline_A, baseline_snapshot, baseline_picks,
+                        base_policy, baseline_book, base_account, legs, cfg)
+                    evidence['profiles'][profile_name] = {'candidate': trial_measured, 'reference': base_measured}
+                measured['credibility'] = evidence
         if plan['line'] == 'trading':
             bench, bench_rules, bench_stats = bench_record(A, snapshot, change, legs, cfg)
             frozen_cache['trading'] = {'reference': bench, 'rules': bench_rules, 'behaviour_stats': bench_stats,

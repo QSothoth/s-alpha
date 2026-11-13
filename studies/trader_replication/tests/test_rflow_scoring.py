@@ -103,6 +103,24 @@ class MatchScoreTests(unittest.TestCase):
             changed['annual']['2024'][key] = invalid
             self.assertEqual(scoring.accept_by_score(changed, reference, self.cfg, g1=True, standard='v3')['status'], 'branch')
 
+    def test_registered_credibility_checks_can_block_an_otherwise_accepted_candidate(self):
+        reference = {'annual': {'2024': dict(self.row, effective_coverage=.3)}}
+        candidate = {'annual': {'2024': dict(self.row, effective_coverage=.5)}}
+        self.assertEqual(scoring.accept_by_score(candidate, reference, self.cfg, g1=True)['status'], 'accepted')
+        evidence = {'profiles': {name: {'candidate': deepcopy(candidate), 'reference': deepcopy(reference)}
+                                for name in ('L1', 'L2', 'L2.8')}, 'increment_without_top1': .1}
+        candidate['credibility'] = evidence
+        self.assertEqual(scoring.accept_by_score(candidate, reference, self.cfg, g1=True)['status'], 'accepted')
+        evidence['profiles']['L1']['candidate'] = deepcopy(reference)
+        result = scoring.accept_by_score(candidate, reference, self.cfg, g1=True)
+        self.assertEqual(result['status'], 'branch')
+        self.assertFalse(next(c for c in result['checks'] if c['rule'] == 'credible_positive_profiles')['ok'])
+        evidence['profiles']['L1']['candidate'] = deepcopy(evidence['profiles']['L2']['candidate'])
+        evidence['increment_without_top1'] = 0.
+        result = scoring.accept_by_score(candidate, reference, self.cfg, g1=True)
+        self.assertEqual(result['status'], 'branch')
+        self.assertFalse(next(c for c in result['checks'] if c['rule'] == 'credible_without_top1')['ok'])
+
     def test_pending_segments_are_excluded_and_matching_sets_can_be_accepted(self):
         reference = {'annual': {'2024': dict(self.row, peak_pending=3)}}
         candidate = {'annual': {'2024': dict(self.row, peak_held=9, peak_pending=3)}}

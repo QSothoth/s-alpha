@@ -369,7 +369,7 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
                 with np.errstate(all='ignore'):
                     spread = np.asarray(A['high'][:, col], float)/np.asarray(A['low'][:, col], float)-1
                 A['adr'][:, col] = P3.luk.rolling_mean(spread[:, None], 20)[:, 0]*100
-        A['e9'], A['e21'] = (screens.ema(A['close'], n) for n in (9, 21))
+        A['e9'], A['e21'], A['e50'] = (screens.ema(A['close'], n) for n in (9, 21, 50))
         qqq, _ = supplemental.benchmark('US.QQQ', A['days'], 'frozen')
         A['e8_scale'] = IE.regime_scale(qqq, chosen['counts'], IE.E8['E8c'])
     days = list(map(str, A['days']))
@@ -421,6 +421,9 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
             from studies.martin_luk import rflow_shorts
             book, rules['candidate'] = rflow_shorts.build(A, panel_dir, book, rules['candidate'], mode,
                                                           short_trace, max_daily=limit)
+    if candidate is not None:
+        from studies.martin_luk import rflow_focus
+        book = rflow_focus.build(A, book, picks, rules['candidate'])
     if any(policy.proof_confirm_signal == 'wf03_confirm' for policy in rules.values()):
         A['wf03_confirm'] = wf03_trading.confirm_signal(A)
     for policy in rules.values():
@@ -435,7 +438,7 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
             A['stage_accelerator'] = r14_stage.acceleration(A, A['_stage_panel'], book)
     snapshot = directory/f'execution-{cut}'
     snapshot.mkdir(exist_ok=True)
-    for key in ('e9', 'e21', 'e8_scale', *(['wf03_confirm'] if 'wf03_confirm' in A else [])):
+    for key in ('e9', 'e21', 'e8_scale', *(['e50'] if 'e50' in A else []), *(['wf03_confirm'] if 'wf03_confirm' in A else [])):
         np.save(snapshot/f'{key}.npy', A[key], allow_pickle=False)
     for policy in rules.values():
         if policy.proof_add_signal:
@@ -507,6 +510,8 @@ def compare_execution(directory):
             data['days'] = np.asarray(data['days'])
             data['book'] = json.loads((folder/'book.json').read_text())
             names = ['e9', 'e21', 'e8_scale']
+            if (folder/'e50.npy').exists():
+                names.append('e50')
             for name in ('proof_a', 'proof_b'):
                 if (folder/f'{name}.npy').exists():
                     names.append(name)

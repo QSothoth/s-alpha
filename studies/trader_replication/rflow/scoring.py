@@ -130,6 +130,9 @@ def accept_by_score(candidate, reference, cfg, *, g1=None, standard=MATCHING_STA
     limit = rules['hard_lines']['win_rate']
     checks.append({'rule': 'win_rate', 'year': None, 'value': win, 'closed': closed,
                    'threshold': limit, 'ok': win is not None and win <= limit + 1e-12})
+    if 'credibility' in candidate:
+        from studies.martin_luk.rflow_credibility import check
+        checks.extend(check(candidate['credibility'], cfg))
     a, b = candidate_score['score'], reference_score['score']
     comparable = all(check['ok'] for check in checks if check['rule'] == 'segment_set')
     gain = a - b if comparable and a is not None and b is not None else None
