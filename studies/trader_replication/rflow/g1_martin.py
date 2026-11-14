@@ -41,7 +41,8 @@ def selection(cut, directory, flow=None):
         denied += [ROOT/item['path'] for item in cfg['datasets']['items']]
         worker.install_guard(cfg, directory, 'selection', flow, denied,
                              [prepared_path, prepared_path.parent/'selection-panel'] +
-                             ([candidate_picks] if change.get('selection', {}).get('gate') else []))
+                             ([candidate_picks] if change.get('selection', {}).get('gate') or
+                               change.get('selection', {}).get('bands') else []))
 
     if flow is None:
         ds = TD.dataset('us', 'frozen', version='trader-data-v1')
@@ -113,12 +114,28 @@ def selection(cut, directory, flow=None):
     daily = fingerprints(result)
     risk_daily = fingerprints(original) if flow is not None and original_breadth else {}
     counts = np.bincount(result['row_t'], minlength=len(p['days'])).tolist()
+    if flow is not None and change.get('selection', {}).get('bands'):
+        from studies.martin_luk import rflow_bands
+        band_work = directory/f'bands-{cut}'
+        band_work.mkdir()
+        band_snapshot = dict(prepared, panel=str(panel_dir), end=cut,
+            calendar=list(map(str, p['days'])), qqq=prepared['qqq'][:stop],
+            daily_support=str(support_folder))
+        fitted = manifest['plan']['preference_bands']
+        cube = rflow_bands.features(band_snapshot, band_work, directory/'support/options.npy', fitted['option_sha256'])
+        picks = rflow_bands.select(cube, band_snapshot['calendar'], list(map(str, p['codes'])), fitted,
+            change['selection']['bands'], 'crossfit', prepared['selection_profile'])
+        for t, day in enumerate(band_snapshot['calendar']):
+            raw = np.ascontiguousarray(cube[t]).tobytes()
+            daily[day] = hashlib.sha256(daily.get(day, '').encode()+raw).hexdigest()
+        del cube
+        result['picks'] = {band_snapshot['calendar'][int(t)]: names for t, names in picks.items()}
     if flow is None:
         saved = json.loads((ROOT/'studies/martin_luk/reports/s0_work/picks/IE47.json').read_text())
     else:
         # The round's prepared copy contains only selection-period picks and no later cache.
         recorded = (json.loads(candidate_picks.read_text())['picks']
-                    if change.get('selection', {}).get('gate') else prepared['picks'])
+                    if change.get('selection', {}).get('gate') or change.get('selection', {}).get('bands') else prepared['picks'])
         saved = {prepared['calendar'][int(i)]: names for i, names in recorded.items()}
     mismatches = [day for day, names in result['picks'].items()
                   if day < str(p['days'][-1]) and saved.get(day, []) != names]
@@ -385,6 +402,12 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     base = capital.candidate_rules(base, cfg['capital'], cfg['capital']['acceptance_profile'], 'weakest_first')
     if bench_inputs is None:
         book, _, base, metadata = wf02_joint.build(A, picks, base)
+        if candidate is not None and candidate.get('selection', {}).get('bands'):
+            from studies.martin_luk import rflow_bands
+            book, metadata = rflow_bands.entry_book(A, picks, base, candidate['selection']['bands'])
+        if candidate is not None and candidate.get('selection', {}).get('stop_band'):
+            from studies.martin_luk import rflow_bands
+            book = rflow_bands.narrow_book(book, candidate['selection']['stop_band'])
     else:
         offered = {int(t): names for t, names in bench_inputs['combined'].items() if int(t) < stop-1}
         book, metadata = wf03_trading.entry_book(A, offered), {}

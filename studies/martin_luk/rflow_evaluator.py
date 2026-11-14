@@ -43,10 +43,18 @@ def validate_plan(plan, cfg):
         if set(change)-{'selection', 'trade', 'allocate'}:
             raise ValueError('unsupported Martin configuration section')
         selection = change.get('selection', {})
-        if (set(selection)-{'gate', 'breadth'} or
+        if (set(selection)-{'gate', 'breadth', 'bands', 'stop_band'} or
                 selection.get('gate') not in (None, 'turnover20', 'turnover20_50', 'turnover20_60', 'turnover20_70') or
                 selection.get('breadth') not in (None, 'v4')):
             raise ValueError('unsupported selection control')
+        if 'bands' in selection:
+            from studies.martin_luk import rflow_bands
+            if selection['bands'] not in rflow_bands.MODES or not plan.get('selection_only'):
+                raise ValueError('preference bands require a selection-only registered mode')
+            if 'preference_bands' not in plan or selection.get('gate'):
+                raise ValueError('preference bands require fitted constants and no gate replacement')
+        if 'stop_band' in selection and selection['stop_band'] != [.02, .035]:
+            raise ValueError('unsupported preference stop band')
         if selection.get('gate') == 'turnover20' and name not in plan.get('diagnostic_candidates', []):
             raise ValueError('80th percentile turnover replacement is diagnostic only')
         if selection.get('breadth') == 'v4' and name not in plan.get('diagnostic_candidates', []):
@@ -432,7 +440,25 @@ def evaluate(plan, candidate, phase, cfg):
     if 'entry-extension' in base_traces:
         baseline_A['_entry_rank'] = base_traces['entry-extension']
     turnover_selection = gate is not None
-    if turnover_selection:
+    band_mode = change.get('selection', {}).get('bands')
+    if band_mode:
+        from studies.martin_luk import rflow_bands
+        settings = plan['preference_bands']
+        cube = rflow_bands.features(snapshot, runtime['work'],
+            Path(runtime['work'])/'band-options.npy', settings['option_sha256'])
+        selected = rflow_bands.select(cube, snapshot['calendar'], list(map(str, baseline_A['codes'])),
+            settings, band_mode, plan.get('bands_fit', 'crossfit'), snapshot['selection_profile'])
+        del cube
+        replacement = {'picks': selected}
+        # Market breadth, the short arm and all risk controls retain their v5 inputs.
+        snapshot = dict(snapshot, **replacement)
+        A = dict(baseline_A)
+        picks = {snapshot['calendar'][int(key)]: value for key, value in selected.items()}
+        long_book, metadata = rflow_bands.entry_book(A, picks, base, band_mode)
+        candidate_long_book = watch_book(A, long_book, picks, watch)
+        with (Path(runtime['work'])/f'selection-picks-{candidate}.json').open('x', encoding='utf-8') as stream:
+            json.dump(replacement, stream, ensure_ascii=False, allow_nan=False)
+    elif turnover_selection:
         replacement = rflow_daily.selection(snapshot, rflow_daily.gate_percentile(gate))
         snapshot = dict(snapshot, **replacement)
         A = market(snapshot)
@@ -449,6 +475,9 @@ def evaluate(plan, candidate, phase, cfg):
         if change.get('trade', {}).get('pdh_entry'):
             long_book, metadata = pdh_book(A, picks)
         candidate_long_book = watch_book(A, long_book, picks, watch)
+    if change.get('selection', {}).get('stop_band'):
+        from studies.martin_luk import rflow_bands
+        candidate_long_book = rflow_bands.narrow_book(candidate_long_book, change['selection']['stop_band'])
     limit = change.get('trade', {}).get('max_extension_adr')
     if limit is not None:
         candidate_long_book, _ = rflow_daily.filter_extension(A, candidate_long_book, limit)

@@ -20,7 +20,7 @@ def execution(directory, candidate, destination, cut):
         raise ValueError('independent G1 does not support this frozen selection')
     change = plan['candidates'][candidate]
     original_counts = prepared['counts']
-    if change.get('selection', {}).get('gate'):
+    if change.get('selection', {}).get('gate') or change.get('selection', {}).get('bands'):
         replacement = json.loads((directory/'rounds'/manifest['round']/'work'/
                                   f'selection-picks-{candidate}.json').read_text())
         prepared = dict(prepared, **replacement)
