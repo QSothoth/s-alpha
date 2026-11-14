@@ -2,7 +2,7 @@
 
 当前版本：v5。
 
-<!-- rflow-overview: {"body_sha256": "164b53c43c004ae717506286b99c43eaa91d171ddd145dcec20c14a270714e2f", "diagnosis_evidence": [{"path": "overview-diagnosis.json", "sha256": "f4071ddb65fbbe03a201a807b2310a6f9f6beb66a12a2fef4f658681fcebbe87"}, {"path": "rounds/R020_DIAGNOSE_V4/results.json", "sha256": "1f7b5b9189ae5455ac0652c4f7ec1595fe2f98bb927117634cb3179816398da9"}], "diagnosis_version": "v5", "identity": "f8fecb789a40ff421b70510e1fa8b5044dade890ca9a5e52e5e8366a421c4a21", "version": "v5"} -->
+<!-- rflow-overview: {"body_sha256": "2f0330da81b5862c4fc504d9972c1499b02342decef4c2f9da66d9f5ec99ce00", "diagnosis_evidence": [{"path": "overview-diagnosis.json", "sha256": "f4071ddb65fbbe03a201a807b2310a6f9f6beb66a12a2fef4f658681fcebbe87"}, {"path": "rounds/R020_DIAGNOSE_V4/results.json", "sha256": "1f7b5b9189ae5455ac0652c4f7ec1595fe2f98bb927117634cb3179816398da9"}], "diagnosis_version": "v5", "identity": "d8b997f52a2cd5af93fde2a69959c208e573a55a35b78ba1851448df22d10d49", "version": "v5"} -->
 
 ## 逐层时点表（选择期，报告项）
 
@@ -219,9 +219,9 @@
 结构化候选只计本流程已记账且保有计划和结果的轮次。更早历史按账本条目计数，条目可能含多个候选，其候选数未量。候选按配置关键词分环节，一项可计入多个环节。最好结果只包括段身份一致、保有 v4 评分凭据的候选，不改变原判。
 | 环节 | 结构化候选数 | 更早历史条目 | v4 最好结果 | 一句话结论 |
 |---|---:|---:|---|---|
-| 选股 | 6 | 62 | R025/K4 60.38（原判 branch） | 未量 |
+| 选股 | 11 | 62 | R025/K4 60.38（原判 branch） | 未量 |
 | 入场 | 6 | 75 | 未量（无可比结果） | 未量 |
-| 止损离场 | 24 | 59 | R025/K4 60.38（原判 branch） | 未量 |
+| 止损离场 | 25 | 59 | R025/K4 60.38（原判 branch） | 未量 |
 | 仓位市况 | 37 | 58 | R020/M2 57.57（原判 accepted） | 未量 |
 | 名额 | 14 | 10 | R025/K4 60.38（原判 branch） | 未量 |
 | 空头 | 3 | 4 | 未量（无可比结果） | 未量 |
