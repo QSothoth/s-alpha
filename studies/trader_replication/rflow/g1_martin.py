@@ -441,6 +441,8 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     snapshot.mkdir(exist_ok=True)
     for key in ('e9', 'e21', 'e8_scale', *(['e50'] if 'e50' in A else []), *(['wf03_confirm'] if 'wf03_confirm' in A else [])):
         np.save(snapshot/f'{key}.npy', A[key], allow_pickle=False)
+    if any(p.yield_mature_winner or p.fresh_ignition_order for p in rules.values()):
+        np.save(snapshot/'adr.npy', A['adr'], allow_pickle=False)
     if '_roster' in A:
         np.save(snapshot/'roster.npy', A['_roster'], allow_pickle=False)
     for policy in rules.values():
@@ -465,6 +467,8 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     if cut == '2025-12-31':
         for version, policy in rules.items():
             ema = {k: A[k] for k in ('e9', 'e21', 'e8_scale')}
+            if policy.yield_mature_winner or policy.fresh_ignition_order:
+                ema['adr'] = A['adr']
             if 'wf03_confirm' in A:
                 ema['wf03_confirm'] = A['wf03_confirm']
             if policy.proof_add_signal:
@@ -515,6 +519,8 @@ def compare_execution(directory):
             data['days'] = np.asarray(data['days'])
             data['book'] = json.loads((folder/'book.json').read_text())
             names = ['e9', 'e21', 'e8_scale']
+            if (folder/'adr.npy').exists():
+                names.append('adr')
             if (folder/'e50.npy').exists():
                 names.append('e50')
             if (folder/'roster.npy').exists():

@@ -1,0 +1,20 @@
+..............................               total        used        free      shared  buff/cache   available
+Mem:            3927        1651         371           0        2191        2276
+Swap:           2303         913        1390
+..               total        used        free      shared  buff/cache   available
+Mem:            3927        1649         373           0        2191        2278
+Swap:           2303         913        1390
+...               total        used        free      shared  buff/cache   available
+Mem:            3927        1650         372           0        2191        2277
+Swap:           2303         913        1390
+..........               total        used        free      shared  buff/cache   available
+Mem:            3927        1658         364           0        2191        2269
+Swap:           2303         913        1390
+..               total        used        free      shared  buff/cache   available
+Mem:            3927        1658         364           0        2191        2269
+Swap:           2303         913        1390
+.....
+----------------------------------------------------------------------
+Ran 52 tests in 24.255s
+
+OK

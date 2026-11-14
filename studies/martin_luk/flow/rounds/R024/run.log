@@ -1,0 +1,13 @@
+               total        used        free      shared  buff/cache   available
+Mem:            3927        1624         178           0        2407        2303
+Swap:           2303         904        1399
+               total        used        free      shared  buff/cache   available
+Mem:            3927        1593         110           0        2506        2334
+Swap:           2303         909        1394
+/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/shorts.py:78: RuntimeWarning: Mean of empty slice
+  mean = np.nanmean(r, axis=1)
+               total        used        free      shared  buff/cache   available
+Mem:            3927        1597         443           0        2168        2329
+Swap:           2303         913        1390
+/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/shorts.py:78: RuntimeWarning: Mean of empty slice
+  mean = np.nanmean(r, axis=1)

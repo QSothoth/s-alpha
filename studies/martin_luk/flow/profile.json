@@ -567,8 +567,8 @@
           }
         }
       },
-      "summary": "rounds/R020/context-profile-v5-b303a3a9fc45a806.json",
-      "sha256": "b303a3a9fc45a8064bf9f280900e9b9e5c120c512a82d56f39ca147bb4f5802f"
+      "summary": "rounds/R020/context-profile-v5-323bce1deab28a47.json",
+      "sha256": "323bce1deab28a4786ff380f0cd8b638d381c38c4753aee2ae303c9b3ae46c33"
     },
     "mapping": {
       "objects": [
@@ -632,8 +632,8 @@
         "basis": "依据本版本画像和当轮问题逐项判断。"
       }
     },
-    "report": "STAGE_PROFILE_v5_10843c846fec54a7_CN.md",
-    "sha256": "10843c846fec54a721fe6fc8c8132d8d20a0a80750c5ccf1ac7d04139396a194"
+    "report": "STAGE_PROFILE_v5_2ab662f1c35af0a7_CN.md",
+    "sha256": "2ab662f1c35af0a79045069774929b828ea2680edbcf8f43581a66fe25ed476b"
   },
   "same_name_style": {
     "date": "2026-11-13",
