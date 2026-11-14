@@ -1,0 +1,18 @@
+{
+  "source_round": "R028",
+  "source_pin": {
+    "code": "832b3c98c4df29890747977540aac1d88fb2c6462e7510dcadfb4e3edeb1eccf",
+    "sha256": "18cda6f006281951d42d326722675be19710d2d7d8bf38bea3f286912e030ddd",
+    "end": "2025-12-31",
+    "reuse": [
+      "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/rounds/R027/work/band-features.npy",
+      "997f8eca267927fb25e4f19c3a418be5dca153b822ea3bb9a02c5c781a2eaf3a"
+    ],
+    "shape": [
+      752,
+      3433,
+      45
+    ]
+  },
+  "hardlink_readonly": true
+}

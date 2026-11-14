@@ -1,0 +1,13 @@
+{
+  "native_verified_event": 362,
+  "native_result_sha256": "c7f603681a51df5ec6b5103a80656aafc2f3b5839d1aa9a861739d6a93d82943",
+  "recorded": true,
+  "preregistered_code_unchanged": true,
+  "selected": null,
+  "independent_g1": [],
+  "holdout_used": false,
+  "formal_aborts": 0,
+  "stage1_commit": "200f8db",
+  "report_evidence_peak_mib": 539.8671875,
+  "independent_peak_mib": 402.5390625
+}
