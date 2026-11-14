@@ -1,5 +1,7 @@
 # martin_luk：复刻 Martin Luk 的动量波段体系
 
+> **当前状态只看 [reports/STATUS_CN.md](reports/STATUS_CN.md)**（2026-11-14 起维护的唯一现状文档）。以下为历史脉络。
+
 2026-10-16 用户要求在现有数据上复刻 Martin Luk（USIC 2024 +283%、2025 +969.8%）的超额收益；R1–R18 的结论与对照见 [FINAL_CN](reports/FINAL_CN.md)。2026-10-17 起作为 [trader-replication](../../skills/trader-replication/SKILL.md) 的第一个例子，用他公开的 137 笔真实交易逐环节逼近（第一阶段 R19–R28 按像不像与超额；第二阶段 R29–R74 直接逼近他的收益），过程与结论见 [REPLICATION_CN](reports/REPLICATION_CN.md)，逐轮记录见 [ROUNDS_CN](notes/ROUNDS_CN.md)。各轮预登记在 `notes/`（R42 起候选在 `notes/rounds/R*.json`），结果在 `reports/`。
 
 最终（样本内、同段择优）：美股 2024 +288%（他 +283%）、2025 +221%（他 +970%）、2026 至 10-16 +95%，回撤 61%，同池随机入场中位 −48%；同一配置港股 −67%、A 股 −41%。系统实际买到他的有日期买入只有 5/42、0/40；2024 年主要来自 1–2 月开的三笔，晚两三个月开始跑只剩 +6%～+25%。不是对他交易的复刻，也不是交易依据。
