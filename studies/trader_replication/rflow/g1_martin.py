@@ -42,7 +42,7 @@ def selection(cut, directory, flow=None):
         worker.install_guard(cfg, directory, 'selection', flow, denied,
                              [prepared_path, prepared_path.parent/'selection-panel'] +
                              ([candidate_picks] if change.get('selection', {}).get('gate') or
-                               change.get('selection', {}).get('bands') else []))
+                               change.get('selection', {}).get('bands') or change.get('selection', {}).get('likelihood') else []))
 
     if flow is None:
         ds = TD.dataset('us', 'frozen', version='trader-data-v1')
@@ -130,15 +130,31 @@ def selection(cut, directory, flow=None):
             daily[day] = hashlib.sha256(daily.get(day, '').encode()+raw).hexdigest()
         del cube
         result['picks'] = {band_snapshot['calendar'][int(t)]: names for t, names in picks.items()}
+    if flow is not None and change.get('selection', {}).get('likelihood'):
+        import shutil
+        from studies.martin_luk import rflow_likelihood as L
+        likelihood_work = directory/f'likelihood-{cut}'
+        likelihood_work.mkdir()
+        shutil.copyfile(directory/'support/options.npy', likelihood_work/'band-options.npy')
+        likelihood_snapshot = dict(prepared, panel=str(panel_dir), end=cut,
+            calendar=list(map(str, p['days'])), qqq=prepared['qqq'][:stop],
+            daily_support=str(support_folder))
+        cube = L.build_features(likelihood_snapshot, likelihood_work)
+        picks = L.select(cube, likelihood_snapshot['calendar'], list(map(str, p['codes'])),
+            manifest['plan']['preference_likelihood'], change['selection']['likelihood'])
+        for t, day in enumerate(likelihood_snapshot['calendar']):
+            daily[day] = hashlib.sha256(daily.get(day, '').encode()+np.ascontiguousarray(cube[t]).tobytes()).hexdigest()
+        del cube
+        result['picks'] = {likelihood_snapshot['calendar'][int(t)]: names for t,names in picks.items()}
     if flow is None:
         saved = json.loads((ROOT/'studies/martin_luk/reports/s0_work/picks/IE47.json').read_text())
     else:
         # The round's prepared copy contains only selection-period picks and no later cache.
         recorded = (json.loads(candidate_picks.read_text())['picks']
-                    if change.get('selection', {}).get('gate') or change.get('selection', {}).get('bands') else prepared['picks'])
+                    if change.get('selection', {}).get('gate') or change.get('selection', {}).get('bands') or change.get('selection', {}).get('likelihood') else prepared['picks'])
         saved = {prepared['calendar'][int(i)]: names for i, names in recorded.items()}
     mismatches = [day for day, names in result['picks'].items()
-                  if day < str(p['days'][-1]) and saved.get(day, []) != names]
+                  if (day < str(p['days'][-1]) or (flow is not None and change.get('selection', {}).get('likelihood'))) and saved.get(day, []) != names]
     risk_counts = (np.bincount(original['row_t'], minlength=len(p['days'])).tolist()
                    if flow is not None and original_breadth else counts)
     output = dict(cut=cut, digest=p['digest'], days=list(map(str, p['days'])),
@@ -392,7 +408,7 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     days = list(map(str, A['days']))
     if days != chosen['days']:
         raise ValueError('market and native selection calendars differ')
-    picks = {day: chosen['picks'].get(day, []) for day in days[:-1]}
+    picks = {day: chosen['picks'].get(day, []) for day in (days if candidate is not None and candidate.get('selection', {}).get('likelihood') else days[:-1])}
     cfg = cfg or D.read(D.FLOW/'config.json')
     if base_rules is None:
         base = D.rules_for('C062')
@@ -405,6 +421,9 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
         if candidate is not None and candidate.get('selection', {}).get('bands'):
             from studies.martin_luk import rflow_bands
             book, metadata = rflow_bands.entry_book(A, picks, base, candidate['selection']['bands'])
+        if candidate is not None and candidate.get('selection', {}).get('likelihood'):
+            from studies.martin_luk import rflow_likelihood as L
+            book, metadata = L.entry_book(A, picks, base)
         if candidate is not None and candidate.get('selection', {}).get('stop_band'):
             from studies.martin_luk import rflow_bands
             book = rflow_bands.narrow_book(book, candidate['selection']['stop_band'])

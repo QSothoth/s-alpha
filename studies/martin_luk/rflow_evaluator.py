@@ -43,10 +43,15 @@ def validate_plan(plan, cfg):
         if set(change)-{'selection', 'trade', 'allocate'}:
             raise ValueError('unsupported Martin configuration section')
         selection = change.get('selection', {})
-        if (set(selection)-{'gate', 'breadth', 'bands', 'stop_band'} or
+        if (set(selection)-{'gate', 'breadth', 'bands', 'stop_band', 'likelihood'} or
                 selection.get('gate') not in (None, 'turnover20', 'turnover20_50', 'turnover20_60', 'turnover20_70') or
                 selection.get('breadth') not in (None, 'v4')):
             raise ValueError('unsupported selection control')
+        if 'likelihood' in selection:
+            from studies.martin_luk import rflow_likelihood
+            if (selection['likelihood'] not in rflow_likelihood.MODES or not plan.get('selection_only')
+                    or 'preference_likelihood' not in plan or selection.get('gate') or selection.get('bands')):
+                raise ValueError('likelihood requires selection-only fitted constants and its own front end')
         if 'bands' in selection:
             from studies.martin_luk import rflow_bands
             if selection['bands'] not in rflow_bands.MODES or not plan.get('selection_only'):
@@ -441,7 +446,21 @@ def evaluate(plan, candidate, phase, cfg):
         baseline_A['_entry_rank'] = base_traces['entry-extension']
     turnover_selection = gate is not None
     band_mode = change.get('selection', {}).get('bands')
-    if band_mode:
+    likelihood = change.get('selection', {}).get('likelihood')
+    if likelihood:
+        from studies.martin_luk import rflow_likelihood as L
+        cube = L.build_features(snapshot, runtime['work'])
+        selected = L.select(cube, snapshot['calendar'], list(map(str, baseline_A['codes'])),
+                            plan['preference_likelihood'], likelihood, plan.get('likelihood_fit', 'crossfit'))
+        del cube
+        replacement = {'picks': selected}
+        snapshot = dict(snapshot, **replacement)
+        A = dict(baseline_A)
+        picks = {snapshot['calendar'][int(key)]: value for key, value in selected.items()}
+        candidate_long_book, metadata = L.entry_book(A, picks, base)
+        with (Path(runtime['work'])/f'selection-picks-{candidate}.json').open('x', encoding='utf-8') as stream:
+            json.dump(replacement, stream, ensure_ascii=False, allow_nan=False)
+    elif band_mode:
         from studies.martin_luk import rflow_bands
         settings = plan['preference_bands']
         cube = rflow_bands.features(snapshot, runtime['work'],

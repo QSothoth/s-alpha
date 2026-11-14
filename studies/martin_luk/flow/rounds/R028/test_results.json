@@ -1,0 +1,34 @@
+{
+  "timing": {
+    "exit": 0,
+    "tests": 10,
+    "log": "/tmp/r028-timing-final.log"
+  },
+  "custody": {
+    "exit": 0,
+    "seconds": 46.69226789474487,
+    "log": "/tmp/r028-custody-tests.log"
+  },
+  "watch": {
+    "exit": 0,
+    "seconds": 0.3219940662384033,
+    "log": "/tmp/r028-watch-tests.log"
+  },
+  "martin": {
+    "exit": 1,
+    "tests": 495,
+    "skipped": 2,
+    "known_errors": 1,
+    "log": "/tmp/r028-martin-final.log"
+  },
+  "trader_replication": {
+    "exit": 0,
+    "seconds": 86.29454183578491,
+    "log": "/tmp/r028-trader_replication-tests.log"
+  },
+  "initial_timing": {
+    "exit": 1,
+    "seconds": 0.8224949836730957,
+    "log": "/tmp/r028-timing-tests.log"
+  }
+}
