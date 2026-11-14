@@ -2,7 +2,7 @@
 
 当前版本：v5。
 
-<!-- rflow-overview: {"body_sha256": "1a64092d52c5b7b3646d48999ed1d3b306e09a67967867e4431942a431f6aa95", "diagnosis_evidence": [{"path": "overview-diagnosis.json", "sha256": "f4071ddb65fbbe03a201a807b2310a6f9f6beb66a12a2fef4f658681fcebbe87"}, {"path": "rounds/R020_DIAGNOSE_V4/results.json", "sha256": "1f7b5b9189ae5455ac0652c4f7ec1595fe2f98bb927117634cb3179816398da9"}], "diagnosis_version": "v5", "identity": "7ba59a6b6935804b1fb15ec9c4de9fa3b70e6b828e74942abd19564d5e39871b", "version": "v5"} -->
+<!-- rflow-overview: {"body_sha256": "d244bd899a8422595b47df4b2153a6cf308c387a1f566c3266a563767012ec6a", "diagnosis_evidence": [{"path": "overview-diagnosis.json", "sha256": "f4071ddb65fbbe03a201a807b2310a6f9f6beb66a12a2fef4f658681fcebbe87"}, {"path": "rounds/R020_DIAGNOSE_V4/results.json", "sha256": "1f7b5b9189ae5455ac0652c4f7ec1595fe2f98bb927117634cb3179816398da9"}], "diagnosis_version": "v5", "identity": "aebeab2dbba78c16e9ad17efe64855a68547ff906017c8c84019f6e5f056a663", "version": "v5"} -->
 
 ## 逐层时点表（选择期，报告项）
 
@@ -221,9 +221,9 @@
 |---|---:|---:|---|---|
 | 选股 | 5 | 62 | 未量（无可比结果） | 未量 |
 | 入场 | 6 | 75 | 未量（无可比结果） | 未量 |
-| 止损离场 | 16 | 59 | R020/M2 57.57（原判 accepted） | 未量 |
-| 仓位市况 | 35 | 58 | R020/M2 57.57（原判 accepted） | 未量 |
-| 名额 | 6 | 10 | 未量（无可比结果） | 未量 |
+| 止损离场 | 20 | 59 | R020/M2 57.57（原判 accepted） | 未量 |
+| 仓位市况 | 36 | 58 | R020/M2 57.57（原判 accepted） | 未量 |
+| 名额 | 10 | 10 | R023/L3 47.15（原判 branch） | 未量 |
 | 空头 | 3 | 4 | 未量（无可比结果） | 未量 |
 
 ## G 未解问题清单

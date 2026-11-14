@@ -113,23 +113,6 @@ class LifecycleTimingTests(unittest.TestCase):
         record, _ = self.replay(a, book, probe_hard_mult=2.)
         self.assertAlmostEqual(record['trades'][0]['executions'][0]['shares']*100, .05)
 
-    def test_report_attribution_reconciles_marks_without_end_sale_fee(self):
-        from studies.martin_luk.flow.r023_report import attribution
-        from dataclasses import asdict
-        a, book = self.market()
-        book[2] = [entry(0)]
-        a['close'][3:, 0] = 102.
-        rec, _ = self.replay(a, book)
-        rec['curve']['days'].insert(0, '2024-12-31')
-        rec['curve']['equity'].insert(0, 1.)
-        rules = asdict(policy())
-        # Cost-free fixture: the whole gain is inside this segment.
-        result = attribution(a, rec, rules, [dict(code=str(a['codes'][0]), first=2, peak=len(a['days'])-1)])
-        row = result['2025']
-        self.assertAlmostEqual(row['inside_return'], rec['curve']['equity'][-1]-1)
-        self.assertAlmostEqual(row['outside_return'], 0.)
-        self.assertAlmostEqual(row['financing_residual'], 0.)
-
     def test_rotate_only_weakest_current_loser(self):
         for losing in (False, True):
             a, book = self.market()

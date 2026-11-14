@@ -1,5 +1,5 @@
 {
-  "lifecycle": "ITERATING",
+  "lifecycle": "CHECKPOINT",
   "rounds": {
     "WF04": {
       "id": "WF04",
@@ -2760,6 +2760,925 @@
       "reviews": 0,
       "holdout_used": false,
       "reason": "R021计划登记静态扫描命中ie47_e1.py原有data/trader-options-live字面量；未运行候选。撤回大文件辅助函数抽取，在新增模块保留等价E6c算法并用单测对照原入口，提交后顺延重开，候选定义与判定不变。"
+    },
+    "R022": {
+      "id": "R022",
+      "line": "joint",
+      "scope": "common",
+      "kind": "strategy",
+      "review_limit": 2,
+      "fingerprint": "c9346d75aec19d259e64da5728b14836391571428cd293bfb8d135dbc1421525",
+      "step": "ABORTED",
+      "reviews": 0,
+      "holdout_used": false,
+      "plan_path": "rounds/R022/plan.json",
+      "plan_sha256": "a305307e81fbcc8cef84868f73031a263f61a8073100ce65be97ba73db27498a",
+      "why_sha256": "563a82ec8523d2e30c92b392ea71fcc41136a9aa8ce355d701c578b2cd7755b4",
+      "reason": "owner 叫停（用户 2026-11-13 同意直接结束）：三个候选回放已出，覆盖与收益均低于 v5（有效覆盖 30% 降到 12–20%），G1 未核完；方向审查发现最大损失在上游点名太晚（及时信号 11/28），不在再买。本轮不作判定，初步数字只作记录。",
+      "code_sha256": {
+        "studies/martin_luk/rflow_focus.py": "f6c1eaa29dcf6638f935a8cd75df081171a0e81482a7b9ac2775cf33d00caeaf",
+        "studies/martin_luk/rflow_credibility.py": "b90459953a2226e8efa1e257d57ba0412bbc6a994386e9ffabbed30a1b2ea2f9",
+        "studies/martin_luk/rflow_evaluator.py": "792528160532d3eb9637392841e8c313e57ac6b10f6086e281b6285628ccf409",
+        "studies/martin_luk/rflow_adapter.py": "412a99e5e6868635a5cf5ba68f62ca50f5dff78f867cc2be6ff9b488ea49fe3c",
+        "studies/martin_luk/wf05_engine.py": "c44178bc0a08fe87d3f546909d3255a7aac1524fdd1b08fabee9833f445a8043",
+        "studies/trader_replication/rflow/g1_martin.py": "377eeb46ecd1bcef2665b1b164fbff35b565970e762e7798902e5a40361d68ec",
+        "studies/trader_replication/rflow/scoring.py": "715baf8fc697ec22b08dc7b7918cc31ba1b103ec1938fd23dc3fa0e494694db6",
+        "studies/trader_replication/rflow/runner.py": "4671ace9d64261ce82a82a4fdf99de4ac7d9ed1ece96afdee5098667c712367c",
+        "studies/martin_luk/tests/test_r21_timing.py": "6ae79f93ba62fc802520de57c19b6334856442b4e7ee4fca9237c5285aad1fcb"
+      },
+      "worker_path": "studies/martin_luk/rflow_evaluator.py",
+      "worker_sha256": "792528160532d3eb9637392841e8c313e57ac6b10f6086e281b6285628ccf409",
+      "input_sha256": {
+        "daily/us/actions.csv.gz": "f7e98e700dd213e968a9a72560c09d508602b6ea803f68ee48a8b52a257d9bb5",
+        "daily/us/bars_raw.csv.gz": "1cf065412b686492b62d1555111a8c50f241ad0c7f253dfe1f6deb1d12fe915a",
+        "selection-bench/adr.npy": "384e5c08ebb18807bab734daad0a92610e636d119f6533a2ddff523be433b135",
+        "selection-bench/close.npy": "0bf319dd50bd307560ceb8f019ed813730babd5b78ce1f6f72586d975a2d6652",
+        "selection-bench/e21.npy": "7b88499d19c9eef485f8c672dc2886aa5a4c657d0601dc8cbbe908426ff2612d",
+        "selection-bench/e9.npy": "664c5285e448c2f38ee203d9e984a62e6df7a96048394ef73d1af66aaf57448d",
+        "selection-bench/high.npy": "7e27ff90bc0b0140f2e20d147b32ea1fe37d4e08a0f80d0fe5da570cf19bc421",
+        "selection-bench/low.npy": "14a11e61509295a293f8884fabf1426ee88659aacf458eaf507c410bcd2ee2a1",
+        "selection-bench/open.npy": "df28aa58e3a81bedb742dec13235ceabf1a11140e74f82a729ab89e0d36e910c",
+        "selection-inputs.json": "3ad7a5ed94b212f035eb0612ceca756b9ccba467f520a9e3c1464fbe60833622",
+        "selection-isolation.json": "28d349922916fe4adf3e7c62074b7707a24a17d494b27a5f5131a600dc301138",
+        "selection-job.json": "b8fd2f20e411431cb3fb8b642bb344ea354ac1685e66a63fc161c9f600a24e67",
+        "selection-panel/close.npy": "3afbe9fad65cd6cab69317b2af2b5531b72e1574e386380eaabbbebda5cb4d70",
+        "selection-panel/codes.npy": "58bbe987038c4702ef4ff7cdf5ae687b1b15adb22653c8332f3e30ab33340ee3",
+        "selection-panel/days.npy": "00bae788eb86d08af17871402cc7dc04cebd59f2471a4e574bdc35e5228f8b0a",
+        "selection-panel/high.npy": "c65e9d3d0cf0981c971639aedb41429cfb497f7c112aac5c9ed992a05c5ac486",
+        "selection-panel/low.npy": "47553f3de46368c29ffaff373ad05f06976eab16f087e368beef672a3877651f",
+        "selection-panel/open.npy": "40ce98adcf49978e9fd93cce0d09900cd6a8e1465bfb61e7263b0ac22e77082d",
+        "selection-panel/raw_close.npy": "8130c65846044b35a0a5f65f93bc41a048c819989a18af5aa827e0598be7bc24",
+        "selection-panel/turnover.npy": "8edbbb06d171d095d437b1f41e91575b064f9f5c1d4fda2feb1bdc3cb04b8f10",
+        "selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198"
+      },
+      "input_path": "cache/inputs/e5613294371a5f581b05a4094351e4b4035988d8a3051153230b6d0cbe443acf"
+    },
+    "R023": {
+      "id": "R023",
+      "line": "joint",
+      "scope": "common",
+      "kind": "strategy",
+      "review_limit": 2,
+      "fingerprint": "53c946d865262b29d2f2b49695d50bcf2f190ef29bc4d06e3e884c8d624d6fcf",
+      "layer_check_version": 1,
+      "layer_baseline": {
+        "years": [
+          "2024",
+          "2025"
+        ],
+        "annual": {
+          "2024": {
+            "total": 9,
+            "counts": {
+              "daily": 7,
+              "signal": 5,
+              "fill": 4,
+              "weight": 2,
+              "capture": 1
+            },
+            "losses": {
+              "点名": 2,
+              "触发": null,
+              "名额": 1,
+              "仓位": 2,
+              "持有": 1
+            },
+            "missing": {
+              "daily": [
+                "US.AMC:2024-05-13:2024-05-14",
+                "US.GME:2024-05-13:2024-05-14"
+              ],
+              "signal": [
+                "US.AMC:2024-05-13:2024-05-14",
+                "US.GME:2024-05-13:2024-05-14",
+                "US.COIN:2024-11-06:2024-12-06",
+                "US.LMND:2024-11-19:2024-11-25"
+              ],
+              "fill": [
+                "US.AMC:2024-05-13:2024-05-14",
+                "US.GME:2024-05-13:2024-05-14",
+                "US.SOFI:2024-11-05:2025-01-24",
+                "US.COIN:2024-11-06:2024-12-06",
+                "US.LMND:2024-11-19:2024-11-25"
+              ],
+              "weight": [
+                "US.COIN:2024-02-07:2024-03-25",
+                "US.AMC:2024-05-13:2024-05-14",
+                "US.GME:2024-05-13:2024-05-14",
+                "US.SOFI:2024-11-05:2025-01-24",
+                "US.COIN:2024-11-06:2024-12-06",
+                "US.LMND:2024-11-19:2024-11-25",
+                "US.SOUN:2024-11-21:2024-12-26"
+              ],
+              "capture": [
+                "US.SMCI:2024-01-05:2024-03-08",
+                "US.COIN:2024-02-07:2024-03-25",
+                "US.AMC:2024-05-13:2024-05-14",
+                "US.GME:2024-05-13:2024-05-14",
+                "US.SOFI:2024-11-05:2025-01-24",
+                "US.COIN:2024-11-06:2024-12-06",
+                "US.LMND:2024-11-19:2024-11-25",
+                "US.SOUN:2024-11-21:2024-12-26"
+              ]
+            }
+          },
+          "2025": {
+            "total": 19,
+            "counts": {
+              "daily": 19,
+              "signal": 6,
+              "fill": 5,
+              "weight": 5,
+              "capture": 3
+            },
+            "losses": {
+              "点名": 13,
+              "触发": null,
+              "名额": 1,
+              "仓位": 0,
+              "持有": 2
+            },
+            "missing": {
+              "daily": [],
+              "signal": [
+                "US.SMR:2025-01-02:2025-01-23",
+                "US.TEM:2025-01-02:2025-02-14",
+                "US.BBAI:2025-02-04:2025-02-13",
+                "US.UPST:2025-05-01:2025-07-29",
+                "US.CRCL:2025-07-01:2025-07-18",
+                "US.PL:2025-09-08:2025-10-08",
+                "US.IONQ:2025-09-09:2025-10-13",
+                "US.TSLA:2025-09-10:2025-11-03",
+                "US.AMPX:2025-09-11:2025-10-15",
+                "US.ACHR:2025-10-01:2025-10-15",
+                "US.AMD:2025-10-01:2025-10-29",
+                "US.ASTS:2025-10-01:2025-10-16",
+                "US.RIVN:2025-11-25:2025-12-22"
+              ],
+              "fill": [
+                "US.SMR:2025-01-02:2025-01-23",
+                "US.TEM:2025-01-02:2025-02-14",
+                "US.BBAI:2025-02-04:2025-02-13",
+                "US.UPST:2025-05-01:2025-07-29",
+                "US.CRCL:2025-07-01:2025-07-18",
+                "US.FUTU:2025-07-07:2025-09-05",
+                "US.PL:2025-09-08:2025-10-08",
+                "US.IONQ:2025-09-09:2025-10-13",
+                "US.TSLA:2025-09-10:2025-11-03",
+                "US.AMPX:2025-09-11:2025-10-15",
+                "US.ACHR:2025-10-01:2025-10-15",
+                "US.AMD:2025-10-01:2025-10-29",
+                "US.ASTS:2025-10-01:2025-10-16",
+                "US.RIVN:2025-11-25:2025-12-22"
+              ],
+              "weight": [
+                "US.SMR:2025-01-02:2025-01-23",
+                "US.TEM:2025-01-02:2025-02-14",
+                "US.BBAI:2025-02-04:2025-02-13",
+                "US.UPST:2025-05-01:2025-07-29",
+                "US.CRCL:2025-07-01:2025-07-18",
+                "US.FUTU:2025-07-07:2025-09-05",
+                "US.PL:2025-09-08:2025-10-08",
+                "US.IONQ:2025-09-09:2025-10-13",
+                "US.TSLA:2025-09-10:2025-11-03",
+                "US.AMPX:2025-09-11:2025-10-15",
+                "US.ACHR:2025-10-01:2025-10-15",
+                "US.AMD:2025-10-01:2025-10-29",
+                "US.ASTS:2025-10-01:2025-10-16",
+                "US.RIVN:2025-11-25:2025-12-22"
+              ],
+              "capture": [
+                "US.SMR:2025-01-02:2025-01-23",
+                "US.TEM:2025-01-02:2025-02-14",
+                "US.BBAI:2025-02-04:2025-02-13",
+                "US.OKLO:2025-05-01:2025-07-29",
+                "US.UPST:2025-05-01:2025-07-29",
+                "US.IONQ:2025-05-08:2025-05-28",
+                "US.CRCL:2025-07-01:2025-07-18",
+                "US.FUTU:2025-07-07:2025-09-05",
+                "US.PL:2025-09-08:2025-10-08",
+                "US.IONQ:2025-09-09:2025-10-13",
+                "US.TSLA:2025-09-10:2025-11-03",
+                "US.AMPX:2025-09-11:2025-10-15",
+                "US.ACHR:2025-10-01:2025-10-15",
+                "US.AMD:2025-10-01:2025-10-29",
+                "US.ASTS:2025-10-01:2025-10-16",
+                "US.RIVN:2025-11-25:2025-12-22"
+              ]
+            }
+          },
+          "all": {
+            "total": 28,
+            "counts": {
+              "daily": 26,
+              "signal": 11,
+              "fill": 9,
+              "weight": 7,
+              "capture": 4
+            },
+            "losses": {
+              "点名": 15,
+              "触发": null,
+              "名额": 2,
+              "仓位": 2,
+              "持有": 3
+            },
+            "missing": {
+              "daily": [
+                "US.AMC:2024-05-13:2024-05-14",
+                "US.GME:2024-05-13:2024-05-14"
+              ],
+              "signal": [
+                "US.AMC:2024-05-13:2024-05-14",
+                "US.GME:2024-05-13:2024-05-14",
+                "US.COIN:2024-11-06:2024-12-06",
+                "US.LMND:2024-11-19:2024-11-25",
+                "US.SMR:2025-01-02:2025-01-23",
+                "US.TEM:2025-01-02:2025-02-14",
+                "US.BBAI:2025-02-04:2025-02-13",
+                "US.UPST:2025-05-01:2025-07-29",
+                "US.CRCL:2025-07-01:2025-07-18",
+                "US.PL:2025-09-08:2025-10-08",
+                "US.IONQ:2025-09-09:2025-10-13",
+                "US.TSLA:2025-09-10:2025-11-03",
+                "US.AMPX:2025-09-11:2025-10-15",
+                "US.ACHR:2025-10-01:2025-10-15",
+                "US.AMD:2025-10-01:2025-10-29",
+                "US.ASTS:2025-10-01:2025-10-16",
+                "US.RIVN:2025-11-25:2025-12-22"
+              ],
+              "fill": [
+                "US.AMC:2024-05-13:2024-05-14",
+                "US.GME:2024-05-13:2024-05-14",
+                "US.SOFI:2024-11-05:2025-01-24",
+                "US.COIN:2024-11-06:2024-12-06",
+                "US.LMND:2024-11-19:2024-11-25",
+                "US.SMR:2025-01-02:2025-01-23",
+                "US.TEM:2025-01-02:2025-02-14",
+                "US.BBAI:2025-02-04:2025-02-13",
+                "US.UPST:2025-05-01:2025-07-29",
+                "US.CRCL:2025-07-01:2025-07-18",
+                "US.FUTU:2025-07-07:2025-09-05",
+                "US.PL:2025-09-08:2025-10-08",
+                "US.IONQ:2025-09-09:2025-10-13",
+                "US.TSLA:2025-09-10:2025-11-03",
+                "US.AMPX:2025-09-11:2025-10-15",
+                "US.ACHR:2025-10-01:2025-10-15",
+                "US.AMD:2025-10-01:2025-10-29",
+                "US.ASTS:2025-10-01:2025-10-16",
+                "US.RIVN:2025-11-25:2025-12-22"
+              ],
+              "weight": [
+                "US.COIN:2024-02-07:2024-03-25",
+                "US.AMC:2024-05-13:2024-05-14",
+                "US.GME:2024-05-13:2024-05-14",
+                "US.SOFI:2024-11-05:2025-01-24",
+                "US.COIN:2024-11-06:2024-12-06",
+                "US.LMND:2024-11-19:2024-11-25",
+                "US.SOUN:2024-11-21:2024-12-26",
+                "US.SMR:2025-01-02:2025-01-23",
+                "US.TEM:2025-01-02:2025-02-14",
+                "US.BBAI:2025-02-04:2025-02-13",
+                "US.UPST:2025-05-01:2025-07-29",
+                "US.CRCL:2025-07-01:2025-07-18",
+                "US.FUTU:2025-07-07:2025-09-05",
+                "US.PL:2025-09-08:2025-10-08",
+                "US.IONQ:2025-09-09:2025-10-13",
+                "US.TSLA:2025-09-10:2025-11-03",
+                "US.AMPX:2025-09-11:2025-10-15",
+                "US.ACHR:2025-10-01:2025-10-15",
+                "US.AMD:2025-10-01:2025-10-29",
+                "US.ASTS:2025-10-01:2025-10-16",
+                "US.RIVN:2025-11-25:2025-12-22"
+              ],
+              "capture": [
+                "US.SMCI:2024-01-05:2024-03-08",
+                "US.COIN:2024-02-07:2024-03-25",
+                "US.AMC:2024-05-13:2024-05-14",
+                "US.GME:2024-05-13:2024-05-14",
+                "US.SOFI:2024-11-05:2025-01-24",
+                "US.COIN:2024-11-06:2024-12-06",
+                "US.LMND:2024-11-19:2024-11-25",
+                "US.SOUN:2024-11-21:2024-12-26",
+                "US.SMR:2025-01-02:2025-01-23",
+                "US.TEM:2025-01-02:2025-02-14",
+                "US.BBAI:2025-02-04:2025-02-13",
+                "US.OKLO:2025-05-01:2025-07-29",
+                "US.UPST:2025-05-01:2025-07-29",
+                "US.IONQ:2025-05-08:2025-05-28",
+                "US.CRCL:2025-07-01:2025-07-18",
+                "US.FUTU:2025-07-07:2025-09-05",
+                "US.PL:2025-09-08:2025-10-08",
+                "US.IONQ:2025-09-09:2025-10-13",
+                "US.TSLA:2025-09-10:2025-11-03",
+                "US.AMPX:2025-09-11:2025-10-15",
+                "US.ACHR:2025-10-01:2025-10-15",
+                "US.AMD:2025-10-01:2025-10-29",
+                "US.ASTS:2025-10-01:2025-10-16",
+                "US.RIVN:2025-11-25:2025-12-22"
+              ]
+            }
+          }
+        },
+        "segments": [
+          {
+            "key": "US.SMCI:2024-01-05:2024-03-08",
+            "year": "2024",
+            "signal_day": "2024-01-08",
+            "first_fill": "2024-01-08",
+            "remaining_daily": 0.9916503826976119,
+            "remaining_signal": 0.9246490412856068,
+            "remaining_fill": 0.9246490412856068,
+            "max_weight": 0.35671929580303335,
+            "capture": 0.29763844465047246,
+            "passed": {
+              "daily": true,
+              "signal": true,
+              "fill": true,
+              "weight": true,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.COIN:2024-02-07:2024-03-25",
+            "year": "2024",
+            "signal_day": "2024-02-07",
+            "first_fill": "2024-02-22",
+            "remaining_daily": 0.9777663449989848,
+            "remaining_signal": 0.9777663449989848,
+            "remaining_fill": 0.5809063510568561,
+            "max_weight": 0.04791403612937424,
+            "capture": 0.0,
+            "passed": {
+              "daily": true,
+              "signal": true,
+              "fill": true,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.AMC:2024-05-13:2024-05-14",
+            "year": "2024",
+            "signal_day": null,
+            "first_fill": null,
+            "remaining_daily": 0.32416350883545264,
+            "remaining_signal": null,
+            "remaining_fill": null,
+            "max_weight": 0.0,
+            "capture": 0.0,
+            "passed": {
+              "daily": false,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.GME:2024-05-13:2024-05-14",
+            "year": "2024",
+            "signal_day": null,
+            "first_fill": null,
+            "remaining_daily": 0.45833903812936816,
+            "remaining_signal": null,
+            "remaining_fill": null,
+            "max_weight": 0.0,
+            "capture": 0.0,
+            "passed": {
+              "daily": false,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.SOFI:2024-11-05:2025-01-24",
+            "year": "2024",
+            "signal_day": "2024-11-06",
+            "first_fill": "2025-01-16",
+            "remaining_daily": 0.9079343792953221,
+            "remaining_signal": 0.84026426909896,
+            "remaining_fill": 0.1909414881975964,
+            "max_weight": 0.24691898615792207,
+            "capture": 0.16636592346348622,
+            "passed": {
+              "daily": true,
+              "signal": true,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.COIN:2024-11-06:2024-12-06",
+            "year": "2024",
+            "signal_day": "2024-11-08",
+            "first_fill": "2024-11-08",
+            "remaining_daily": 0.5262993685302882,
+            "remaining_signal": 0.4168280669990407,
+            "remaining_fill": 0.4168280669990407,
+            "max_weight": 0.33516464817519,
+            "capture": 0.4168280669990411,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.LMND:2024-11-19:2024-11-25",
+            "year": "2024",
+            "signal_day": "2024-11-20",
+            "first_fill": "2024-11-20",
+            "remaining_daily": 0.604475767321865,
+            "remaining_signal": 0.22946274676480297,
+            "remaining_fill": 0.22946274676480297,
+            "max_weight": 0.18042186010607944,
+            "capture": 0.036681625710163666,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.SOUN:2024-11-21:2024-12-26",
+            "year": "2024",
+            "signal_day": "2024-11-29",
+            "first_fill": "2024-11-29",
+            "remaining_daily": 0.9392327968445734,
+            "remaining_signal": 0.7218542842444731,
+            "remaining_fill": 0.7218542842444731,
+            "max_weight": 0.05664759618285838,
+            "capture": 0.0,
+            "passed": {
+              "daily": true,
+              "signal": true,
+              "fill": true,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.QUBT:2024-12-16:2024-12-18",
+            "year": "2024",
+            "signal_day": "2024-12-16",
+            "first_fill": "2024-12-16",
+            "remaining_daily": 0.6259561319855973,
+            "remaining_signal": 0.6259561319855973,
+            "remaining_fill": 0.6259561319855973,
+            "max_weight": 0.3,
+            "capture": 0.6259561319855973,
+            "passed": {
+              "daily": true,
+              "signal": true,
+              "fill": true,
+              "weight": true,
+              "capture": true
+            }
+          },
+          {
+            "key": "US.SMR:2025-01-02:2025-01-23",
+            "year": "2025",
+            "signal_day": null,
+            "first_fill": null,
+            "remaining_daily": 1.0255304672902248,
+            "remaining_signal": null,
+            "remaining_fill": null,
+            "max_weight": 0.0,
+            "capture": 0.0,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.TEM:2025-01-02:2025-02-14",
+            "year": "2025",
+            "signal_day": "2025-01-30",
+            "first_fill": "2025-01-30",
+            "remaining_daily": 0.9852098207464404,
+            "remaining_signal": 0.4589889586697758,
+            "remaining_fill": 0.4589889586697758,
+            "max_weight": 0.2632758706401632,
+            "capture": 0.45540581351334797,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.BBAI:2025-02-04:2025-02-13",
+            "year": "2025",
+            "signal_day": "2025-02-05",
+            "first_fill": "2025-02-05",
+            "remaining_daily": 0.8221390637894186,
+            "remaining_signal": 0.3804115788633575,
+            "remaining_fill": 0.3804115788633575,
+            "max_weight": 0.07100983296071973,
+            "capture": 0.0,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.OKLO:2025-05-01:2025-07-29",
+            "year": "2025",
+            "signal_day": "2025-05-06",
+            "first_fill": "2025-05-06",
+            "remaining_daily": 0.9061864492661037,
+            "remaining_signal": 0.8281025618536162,
+            "remaining_fill": 0.8281025618536162,
+            "max_weight": 0.1010214745261107,
+            "capture": 0.0,
+            "passed": {
+              "daily": true,
+              "signal": true,
+              "fill": true,
+              "weight": true,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.UPST:2025-05-01:2025-07-29",
+            "year": "2025",
+            "signal_day": "2025-07-02",
+            "first_fill": "2025-07-02",
+            "remaining_daily": 1.0044275364067172,
+            "remaining_signal": 0.17603059630571535,
+            "remaining_fill": 0.17603059630571535,
+            "max_weight": 0.3085380612183043,
+            "capture": 0.06169505083673461,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.HOOD:2025-05-07:2025-07-18",
+            "year": "2025",
+            "signal_day": "2025-05-12",
+            "first_fill": "2025-05-12",
+            "remaining_daily": 0.967575595280257,
+            "remaining_signal": 0.7968434690484134,
+            "remaining_fill": 0.7968434690484134,
+            "max_weight": 0.3326142832574427,
+            "capture": 0.6913612426699286,
+            "passed": {
+              "daily": true,
+              "signal": true,
+              "fill": true,
+              "weight": true,
+              "capture": true
+            }
+          },
+          {
+            "key": "US.IONQ:2025-05-08:2025-05-28",
+            "year": "2025",
+            "signal_day": "2025-05-08",
+            "first_fill": "2025-05-08",
+            "remaining_daily": 0.8191158489720406,
+            "remaining_signal": 0.8191158489720406,
+            "remaining_fill": 0.8191158489720406,
+            "max_weight": 0.1718060932756774,
+            "capture": 0.0320213111028402,
+            "passed": {
+              "daily": true,
+              "signal": true,
+              "fill": true,
+              "weight": true,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.CRCL:2025-07-01:2025-07-18",
+            "year": "2025",
+            "signal_day": null,
+            "first_fill": null,
+            "remaining_daily": 0.714321397842453,
+            "remaining_signal": null,
+            "remaining_fill": null,
+            "max_weight": 0.0,
+            "capture": 0.0,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.FUTU:2025-07-07:2025-09-05",
+            "year": "2025",
+            "signal_day": "2025-07-09",
+            "first_fill": "2025-08-21",
+            "remaining_daily": 0.9745705794435379,
+            "remaining_signal": 0.6366735489695488,
+            "remaining_fill": 0.08633631832129533,
+            "max_weight": 0.06302169250230673,
+            "capture": 0.0,
+            "passed": {
+              "daily": true,
+              "signal": true,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.PL:2025-09-08:2025-10-08",
+            "year": "2025",
+            "signal_day": "2025-09-29",
+            "first_fill": "2025-09-29",
+            "remaining_daily": 0.550346927284975,
+            "remaining_signal": 0.22805780750196952,
+            "remaining_fill": 0.22805780750196952,
+            "max_weight": 0.3000746496611254,
+            "capture": 0.22805780750196944,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.QBTS:2025-09-08:2025-10-15",
+            "year": "2025",
+            "signal_day": "2025-09-09",
+            "first_fill": "2025-09-09",
+            "remaining_daily": 0.9969627894527268,
+            "remaining_signal": 0.9537076241335574,
+            "remaining_fill": 0.9537076241335574,
+            "max_weight": 0.33196684560804884,
+            "capture": 0.9325247596501507,
+            "passed": {
+              "daily": true,
+              "signal": true,
+              "fill": true,
+              "weight": true,
+              "capture": true
+            }
+          },
+          {
+            "key": "US.IONQ:2025-09-09:2025-10-13",
+            "year": "2025",
+            "signal_day": "2025-09-15",
+            "first_fill": "2025-09-15",
+            "remaining_daily": 0.8985969614613973,
+            "remaining_signal": 0.47322177521690206,
+            "remaining_fill": 0.47322177521690206,
+            "max_weight": 0.3001870299587555,
+            "capture": 0.4732217752169025,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.RGTI:2025-09-09:2025-10-14",
+            "year": "2025",
+            "signal_day": "2025-09-17",
+            "first_fill": "2025-09-17",
+            "remaining_daily": 0.9348144992346664,
+            "remaining_signal": 0.7154718284889319,
+            "remaining_fill": 0.7154718284889319,
+            "max_weight": 0.36343191383503837,
+            "capture": 0.698826623941356,
+            "passed": {
+              "daily": true,
+              "signal": true,
+              "fill": true,
+              "weight": true,
+              "capture": true
+            }
+          },
+          {
+            "key": "US.TSLA:2025-09-10:2025-11-03",
+            "year": "2025",
+            "signal_day": null,
+            "first_fill": null,
+            "remaining_daily": 0.9921320325983116,
+            "remaining_signal": null,
+            "remaining_fill": null,
+            "max_weight": 0.0,
+            "capture": 0.0,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.AMPX:2025-09-11:2025-10-15",
+            "year": "2025",
+            "signal_day": "2025-09-18",
+            "first_fill": "2025-09-18",
+            "remaining_daily": 0.8547797751456256,
+            "remaining_signal": 0.35360998137941674,
+            "remaining_fill": 0.35360998137941674,
+            "max_weight": 0.3000608941462095,
+            "capture": 0.027764290712063593,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.ACHR:2025-10-01:2025-10-15",
+            "year": "2025",
+            "signal_day": "2025-10-09",
+            "first_fill": null,
+            "remaining_daily": 0.9228656603343479,
+            "remaining_signal": 0.09365780264576669,
+            "remaining_fill": null,
+            "max_weight": 0.0,
+            "capture": 0.0,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.AMD:2025-10-01:2025-10-29",
+            "year": "2025",
+            "signal_day": "2025-10-24",
+            "first_fill": "2025-10-24",
+            "remaining_daily": 0.9722382641573802,
+            "remaining_signal": 0.08988617911113476,
+            "remaining_fill": 0.08988617911113476,
+            "max_weight": 0.11952754059695024,
+            "capture": 0.036232752095872,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.ASTS:2025-10-01:2025-10-16",
+            "year": "2025",
+            "signal_day": "2025-10-08",
+            "first_fill": null,
+            "remaining_daily": 0.7527469661273711,
+            "remaining_signal": 0.16199322032440402,
+            "remaining_fill": null,
+            "max_weight": 0.0,
+            "capture": 0.0,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          },
+          {
+            "key": "US.RIVN:2025-11-25:2025-12-22",
+            "year": "2025",
+            "signal_day": "2025-12-18",
+            "first_fill": "2025-12-18",
+            "remaining_daily": 0.929547119278847,
+            "remaining_signal": 0.19422625102990176,
+            "remaining_fill": 0.19422625102990176,
+            "max_weight": 0.02365427207415262,
+            "capture": 0.0,
+            "passed": {
+              "daily": true,
+              "signal": false,
+              "fill": false,
+              "weight": false,
+              "capture": false
+            }
+          }
+        ],
+        "largest_loss_layer": "点名",
+        "note": "按段首前收至峰值收盘的对数涨幅，剩余 ≥50% 算及时；成交层也按成交日收盘。各行独立计数，仓位行在及时成交上加条件。实际吃到调用 matching v4 有效覆盖算法。“点名”损失为日 K 上限到及时信号，合含点名与触发；此表不能拆开两者。仅报告，不计分。"
+      },
+      "step": "RECORDED",
+      "reviews": 0,
+      "holdout_used": false,
+      "plan_path": "rounds/R023/plan.json",
+      "plan_sha256": "3f2ef688a3793d7e8cb12f80515204237a83db9696c856a108233a6cd38a1272",
+      "why_sha256": "0399f5fc2712c234ac1bc6b51b17317be9d9d0c016cfbc756358afbff985f180",
+      "current_max_loss_layer": "点名",
+      "layer_targets": {
+        "L1": {
+          "layer": "触发",
+          "off_target_reason": "触发损失合并计在点名行内；点名本体由L4瞄准。"
+        },
+        "L2": {
+          "layer": "仓位",
+          "off_target_reason": "95%两倍距离定仓、68%首仓低于10%；与M1成对把及时成交转为吃到。"
+        },
+        "L3": {
+          "layer": "持有",
+          "off_target_reason": "10%盈利换出；SMCI/OKLO/IONQ三段卡持有。"
+        },
+        "L4": {
+          "layer": "点名"
+        },
+        "D1": {
+          "layer": "点名"
+        }
+      },
+      "layer_candidates": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "D1"
+      ],
+      "reason": null,
+      "code_sha256": {
+        "studies/martin_luk/rflow_lifecycle.py": "ea09debcaf3ba1aef7fcdfe18fd598c9e73a3a40b5ff49124b4e5c95204b4ee0",
+        "studies/martin_luk/rflow_evaluator.py": "2c1068eb55f4aa619fdfbabce165e78ab4b550df53b50d75f02e52e780e6ff35",
+        "studies/martin_luk/rflow_focus.py": "f6c1eaa29dcf6638f935a8cd75df081171a0e81482a7b9ac2775cf33d00caeaf",
+        "studies/martin_luk/wf05_engine.py": "0cc5b79947be7042b00edd6517deb5e84529073516f48a22f57ed4559a24572e",
+        "studies/trader_replication/rflow/g1_martin.py": "946a30c660ebea487c1226cd121e188b3f0996db20ff35e4af685282f2dc385f",
+        "studies/trader_replication/rflow/diagnostics.py": "14cb6d218d6a274577b7450b1628718ea9c2c2d3d5f74009a56da6f1007ce9e0",
+        "studies/trader_replication/rflow/runner.py": "1d1aca7f1c229433b0c61006cfaa0f0cdf5ed79f7cc0c6e6b681e18e22cbab23",
+        "studies/trader_replication/rflow/rounds.py": "2cd41be198a6a96d0084e12edc4058c950d7d736c1314b29bdcd1fd5d4d97c82",
+        "studies/trader_replication/rflow/planlint.py": "8b029b2f38c6458cc64d8b08c5839f0efb02af8e363189727bb0eec7a64a37f7",
+        "studies/martin_luk/rflow_adapter.py": "057e16fe452ee01d6707cafb77bf8ce565189eef285ea4e4a12875d37b709f75",
+        "studies/martin_luk/tests/test_r23_timing.py": "1682137ceb8bcfc2f086622f0111a5a319b5463789d5a9dae77e2d93cd536b08"
+      },
+      "worker_path": "studies/martin_luk/rflow_evaluator.py",
+      "worker_sha256": "2c1068eb55f4aa619fdfbabce165e78ab4b550df53b50d75f02e52e780e6ff35",
+      "input_sha256": {
+        "daily/us/actions.csv.gz": "f7e98e700dd213e968a9a72560c09d508602b6ea803f68ee48a8b52a257d9bb5",
+        "daily/us/bars_raw.csv.gz": "1cf065412b686492b62d1555111a8c50f241ad0c7f253dfe1f6deb1d12fe915a",
+        "selection-bench/adr.npy": "384e5c08ebb18807bab734daad0a92610e636d119f6533a2ddff523be433b135",
+        "selection-bench/close.npy": "0bf319dd50bd307560ceb8f019ed813730babd5b78ce1f6f72586d975a2d6652",
+        "selection-bench/e21.npy": "7b88499d19c9eef485f8c672dc2886aa5a4c657d0601dc8cbbe908426ff2612d",
+        "selection-bench/e9.npy": "664c5285e448c2f38ee203d9e984a62e6df7a96048394ef73d1af66aaf57448d",
+        "selection-bench/high.npy": "7e27ff90bc0b0140f2e20d147b32ea1fe37d4e08a0f80d0fe5da570cf19bc421",
+        "selection-bench/low.npy": "14a11e61509295a293f8884fabf1426ee88659aacf458eaf507c410bcd2ee2a1",
+        "selection-bench/open.npy": "df28aa58e3a81bedb742dec13235ceabf1a11140e74f82a729ab89e0d36e910c",
+        "selection-inputs.json": "8fff06b9de621b4539807430904f82395c72149b3ab4129524b6ebf6fdd4302c",
+        "selection-isolation.json": "28d349922916fe4adf3e7c62074b7707a24a17d494b27a5f5131a600dc301138",
+        "selection-job.json": "b8fd2f20e411431cb3fb8b642bb344ea354ac1685e66a63fc161c9f600a24e67",
+        "selection-panel/close.npy": "3afbe9fad65cd6cab69317b2af2b5531b72e1574e386380eaabbbebda5cb4d70",
+        "selection-panel/codes.npy": "58bbe987038c4702ef4ff7cdf5ae687b1b15adb22653c8332f3e30ab33340ee3",
+        "selection-panel/days.npy": "00bae788eb86d08af17871402cc7dc04cebd59f2471a4e574bdc35e5228f8b0a",
+        "selection-panel/high.npy": "c65e9d3d0cf0981c971639aedb41429cfb497f7c112aac5c9ed992a05c5ac486",
+        "selection-panel/low.npy": "47553f3de46368c29ffaff373ad05f06976eab16f087e368beef672a3877651f",
+        "selection-panel/open.npy": "40ce98adcf49978e9fd93cce0d09900cd6a8e1465bfb61e7263b0ac22e77082d",
+        "selection-panel/raw_close.npy": "8130c65846044b35a0a5f65f93bc41a048c819989a18af5aa827e0598be7bc24",
+        "selection-panel/turnover.npy": "8edbbb06d171d095d437b1f41e91575b064f9f5c1d4fda2feb1bdc3cb04b8f10",
+        "selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198"
+      },
+      "input_path": "cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b",
+      "g1_sha256": {},
+      "result_sha256": "6d08ebaf72eb4251c1dc5b798515158ef46d640e976ffb5005dc96437746df48",
+      "history": {
+        "id": "R023",
+        "line": "joint",
+        "status": "branch",
+        "progress": false,
+        "cell": "joint:common",
+        "holdout_return": null,
+        "review_failures": 0,
+        "selection_only": true,
+        "promotion_deferred": false,
+        "mechanism": "named_lifecycle, native_capacity_reserve, probe_stop_and_sizing, keep_profitable_positions, historical_roster",
+        "verdict": "branch",
+        "selected": null
+      }
     }
   },
   "active_round": null,
@@ -10021,10 +10940,47 @@
       "verdict": "aborted",
       "mechanism": "",
       "reason": "R021计划登记静态扫描命中ie47_e1.py原有data/trader-options-live字面量；未运行候选。撤回大文件辅助函数抽取，在新增模块保留等价E6c算法并用单测对照原入口，提交后顺延重开，候选定义与判定不变。"
+    },
+    {
+      "id": "R022",
+      "line": "joint",
+      "scope": "common",
+      "verdict": "aborted",
+      "mechanism": "focus_pullback, probe_original_stop",
+      "reason": "owner 叫停（用户 2026-11-13 同意直接结束）：三个候选回放已出，覆盖与收益均低于 v5（有效覆盖 30% 降到 12–20%），G1 未核完；方向审查发现最大损失在上游点名太晚（及时信号 11/28），不在再买。本轮不作判定，初步数字只作记录。"
+    },
+    {
+      "id": "R023",
+      "line": "joint",
+      "status": "branch",
+      "progress": false,
+      "cell": "joint:common",
+      "holdout_return": null,
+      "review_failures": 0,
+      "selection_only": true,
+      "promotion_deferred": false,
+      "mechanism": "named_lifecycle, native_capacity_reserve, probe_stop_and_sizing, keep_profitable_positions, historical_roster",
+      "verdict": "branch",
+      "selected": null
     }
   ],
   "approvals": {},
-  "run_history": [],
+  "run_history": [
+    {
+      "id": "R023",
+      "line": "joint",
+      "status": "branch",
+      "progress": false,
+      "cell": "joint:common",
+      "holdout_return": null,
+      "review_failures": 0,
+      "selection_only": true,
+      "promotion_deferred": false,
+      "mechanism": "named_lifecycle, native_capacity_reserve, probe_stop_and_sizing, keep_profitable_positions, historical_roster",
+      "verdict": "branch",
+      "selected": null
+    }
+  ],
   "source_hashes": {
     "state.json": "05b90ee1daa5d549b9438129bd5d6d82e304da506cb7a9503acbe376e5de6569",
     "config.json": "2778a59595c7aaaac8835efb03fb32249d90a58e7931fcd13c62fd023702fb3a",
@@ -10626,7 +11582,265 @@
   },
   "checkpoint": {
     "reasons": [],
-    "manual": true
+    "manual": true,
+    "timing_layers": {
+      "largest_loss_layer": "点名",
+      "previous": "点名",
+      "annual": {
+        "2024": {
+          "total": 9,
+          "counts": {
+            "daily": 7,
+            "signal": 5,
+            "fill": 4,
+            "weight": 2,
+            "capture": 1
+          },
+          "losses": {
+            "点名": 2,
+            "触发": null,
+            "名额": 1,
+            "仓位": 2,
+            "持有": 1
+          },
+          "missing": {
+            "daily": [
+              "US.AMC:2024-05-13:2024-05-14",
+              "US.GME:2024-05-13:2024-05-14"
+            ],
+            "signal": [
+              "US.AMC:2024-05-13:2024-05-14",
+              "US.GME:2024-05-13:2024-05-14",
+              "US.COIN:2024-11-06:2024-12-06",
+              "US.LMND:2024-11-19:2024-11-25"
+            ],
+            "fill": [
+              "US.AMC:2024-05-13:2024-05-14",
+              "US.GME:2024-05-13:2024-05-14",
+              "US.SOFI:2024-11-05:2025-01-24",
+              "US.COIN:2024-11-06:2024-12-06",
+              "US.LMND:2024-11-19:2024-11-25"
+            ],
+            "weight": [
+              "US.COIN:2024-02-07:2024-03-25",
+              "US.AMC:2024-05-13:2024-05-14",
+              "US.GME:2024-05-13:2024-05-14",
+              "US.SOFI:2024-11-05:2025-01-24",
+              "US.COIN:2024-11-06:2024-12-06",
+              "US.LMND:2024-11-19:2024-11-25",
+              "US.SOUN:2024-11-21:2024-12-26"
+            ],
+            "capture": [
+              "US.SMCI:2024-01-05:2024-03-08",
+              "US.COIN:2024-02-07:2024-03-25",
+              "US.AMC:2024-05-13:2024-05-14",
+              "US.GME:2024-05-13:2024-05-14",
+              "US.SOFI:2024-11-05:2025-01-24",
+              "US.COIN:2024-11-06:2024-12-06",
+              "US.LMND:2024-11-19:2024-11-25",
+              "US.SOUN:2024-11-21:2024-12-26"
+            ]
+          }
+        },
+        "2025": {
+          "total": 19,
+          "counts": {
+            "daily": 19,
+            "signal": 6,
+            "fill": 5,
+            "weight": 5,
+            "capture": 3
+          },
+          "losses": {
+            "点名": 13,
+            "触发": null,
+            "名额": 1,
+            "仓位": 0,
+            "持有": 2
+          },
+          "missing": {
+            "daily": [],
+            "signal": [
+              "US.SMR:2025-01-02:2025-01-23",
+              "US.TEM:2025-01-02:2025-02-14",
+              "US.BBAI:2025-02-04:2025-02-13",
+              "US.UPST:2025-05-01:2025-07-29",
+              "US.CRCL:2025-07-01:2025-07-18",
+              "US.PL:2025-09-08:2025-10-08",
+              "US.IONQ:2025-09-09:2025-10-13",
+              "US.TSLA:2025-09-10:2025-11-03",
+              "US.AMPX:2025-09-11:2025-10-15",
+              "US.ACHR:2025-10-01:2025-10-15",
+              "US.AMD:2025-10-01:2025-10-29",
+              "US.ASTS:2025-10-01:2025-10-16",
+              "US.RIVN:2025-11-25:2025-12-22"
+            ],
+            "fill": [
+              "US.SMR:2025-01-02:2025-01-23",
+              "US.TEM:2025-01-02:2025-02-14",
+              "US.BBAI:2025-02-04:2025-02-13",
+              "US.UPST:2025-05-01:2025-07-29",
+              "US.CRCL:2025-07-01:2025-07-18",
+              "US.FUTU:2025-07-07:2025-09-05",
+              "US.PL:2025-09-08:2025-10-08",
+              "US.IONQ:2025-09-09:2025-10-13",
+              "US.TSLA:2025-09-10:2025-11-03",
+              "US.AMPX:2025-09-11:2025-10-15",
+              "US.ACHR:2025-10-01:2025-10-15",
+              "US.AMD:2025-10-01:2025-10-29",
+              "US.ASTS:2025-10-01:2025-10-16",
+              "US.RIVN:2025-11-25:2025-12-22"
+            ],
+            "weight": [
+              "US.SMR:2025-01-02:2025-01-23",
+              "US.TEM:2025-01-02:2025-02-14",
+              "US.BBAI:2025-02-04:2025-02-13",
+              "US.UPST:2025-05-01:2025-07-29",
+              "US.CRCL:2025-07-01:2025-07-18",
+              "US.FUTU:2025-07-07:2025-09-05",
+              "US.PL:2025-09-08:2025-10-08",
+              "US.IONQ:2025-09-09:2025-10-13",
+              "US.TSLA:2025-09-10:2025-11-03",
+              "US.AMPX:2025-09-11:2025-10-15",
+              "US.ACHR:2025-10-01:2025-10-15",
+              "US.AMD:2025-10-01:2025-10-29",
+              "US.ASTS:2025-10-01:2025-10-16",
+              "US.RIVN:2025-11-25:2025-12-22"
+            ],
+            "capture": [
+              "US.SMR:2025-01-02:2025-01-23",
+              "US.TEM:2025-01-02:2025-02-14",
+              "US.BBAI:2025-02-04:2025-02-13",
+              "US.OKLO:2025-05-01:2025-07-29",
+              "US.UPST:2025-05-01:2025-07-29",
+              "US.IONQ:2025-05-08:2025-05-28",
+              "US.CRCL:2025-07-01:2025-07-18",
+              "US.FUTU:2025-07-07:2025-09-05",
+              "US.PL:2025-09-08:2025-10-08",
+              "US.IONQ:2025-09-09:2025-10-13",
+              "US.TSLA:2025-09-10:2025-11-03",
+              "US.AMPX:2025-09-11:2025-10-15",
+              "US.ACHR:2025-10-01:2025-10-15",
+              "US.AMD:2025-10-01:2025-10-29",
+              "US.ASTS:2025-10-01:2025-10-16",
+              "US.RIVN:2025-11-25:2025-12-22"
+            ]
+          }
+        },
+        "all": {
+          "total": 28,
+          "counts": {
+            "daily": 26,
+            "signal": 11,
+            "fill": 9,
+            "weight": 7,
+            "capture": 4
+          },
+          "losses": {
+            "点名": 15,
+            "触发": null,
+            "名额": 2,
+            "仓位": 2,
+            "持有": 3
+          },
+          "missing": {
+            "daily": [
+              "US.AMC:2024-05-13:2024-05-14",
+              "US.GME:2024-05-13:2024-05-14"
+            ],
+            "signal": [
+              "US.AMC:2024-05-13:2024-05-14",
+              "US.GME:2024-05-13:2024-05-14",
+              "US.COIN:2024-11-06:2024-12-06",
+              "US.LMND:2024-11-19:2024-11-25",
+              "US.SMR:2025-01-02:2025-01-23",
+              "US.TEM:2025-01-02:2025-02-14",
+              "US.BBAI:2025-02-04:2025-02-13",
+              "US.UPST:2025-05-01:2025-07-29",
+              "US.CRCL:2025-07-01:2025-07-18",
+              "US.PL:2025-09-08:2025-10-08",
+              "US.IONQ:2025-09-09:2025-10-13",
+              "US.TSLA:2025-09-10:2025-11-03",
+              "US.AMPX:2025-09-11:2025-10-15",
+              "US.ACHR:2025-10-01:2025-10-15",
+              "US.AMD:2025-10-01:2025-10-29",
+              "US.ASTS:2025-10-01:2025-10-16",
+              "US.RIVN:2025-11-25:2025-12-22"
+            ],
+            "fill": [
+              "US.AMC:2024-05-13:2024-05-14",
+              "US.GME:2024-05-13:2024-05-14",
+              "US.SOFI:2024-11-05:2025-01-24",
+              "US.COIN:2024-11-06:2024-12-06",
+              "US.LMND:2024-11-19:2024-11-25",
+              "US.SMR:2025-01-02:2025-01-23",
+              "US.TEM:2025-01-02:2025-02-14",
+              "US.BBAI:2025-02-04:2025-02-13",
+              "US.UPST:2025-05-01:2025-07-29",
+              "US.CRCL:2025-07-01:2025-07-18",
+              "US.FUTU:2025-07-07:2025-09-05",
+              "US.PL:2025-09-08:2025-10-08",
+              "US.IONQ:2025-09-09:2025-10-13",
+              "US.TSLA:2025-09-10:2025-11-03",
+              "US.AMPX:2025-09-11:2025-10-15",
+              "US.ACHR:2025-10-01:2025-10-15",
+              "US.AMD:2025-10-01:2025-10-29",
+              "US.ASTS:2025-10-01:2025-10-16",
+              "US.RIVN:2025-11-25:2025-12-22"
+            ],
+            "weight": [
+              "US.COIN:2024-02-07:2024-03-25",
+              "US.AMC:2024-05-13:2024-05-14",
+              "US.GME:2024-05-13:2024-05-14",
+              "US.SOFI:2024-11-05:2025-01-24",
+              "US.COIN:2024-11-06:2024-12-06",
+              "US.LMND:2024-11-19:2024-11-25",
+              "US.SOUN:2024-11-21:2024-12-26",
+              "US.SMR:2025-01-02:2025-01-23",
+              "US.TEM:2025-01-02:2025-02-14",
+              "US.BBAI:2025-02-04:2025-02-13",
+              "US.UPST:2025-05-01:2025-07-29",
+              "US.CRCL:2025-07-01:2025-07-18",
+              "US.FUTU:2025-07-07:2025-09-05",
+              "US.PL:2025-09-08:2025-10-08",
+              "US.IONQ:2025-09-09:2025-10-13",
+              "US.TSLA:2025-09-10:2025-11-03",
+              "US.AMPX:2025-09-11:2025-10-15",
+              "US.ACHR:2025-10-01:2025-10-15",
+              "US.AMD:2025-10-01:2025-10-29",
+              "US.ASTS:2025-10-01:2025-10-16",
+              "US.RIVN:2025-11-25:2025-12-22"
+            ],
+            "capture": [
+              "US.SMCI:2024-01-05:2024-03-08",
+              "US.COIN:2024-02-07:2024-03-25",
+              "US.AMC:2024-05-13:2024-05-14",
+              "US.GME:2024-05-13:2024-05-14",
+              "US.SOFI:2024-11-05:2025-01-24",
+              "US.COIN:2024-11-06:2024-12-06",
+              "US.LMND:2024-11-19:2024-11-25",
+              "US.SOUN:2024-11-21:2024-12-26",
+              "US.SMR:2025-01-02:2025-01-23",
+              "US.TEM:2025-01-02:2025-02-14",
+              "US.BBAI:2025-02-04:2025-02-13",
+              "US.OKLO:2025-05-01:2025-07-29",
+              "US.UPST:2025-05-01:2025-07-29",
+              "US.IONQ:2025-05-08:2025-05-28",
+              "US.CRCL:2025-07-01:2025-07-18",
+              "US.FUTU:2025-07-07:2025-09-05",
+              "US.PL:2025-09-08:2025-10-08",
+              "US.IONQ:2025-09-09:2025-10-13",
+              "US.TSLA:2025-09-10:2025-11-03",
+              "US.AMPX:2025-09-11:2025-10-15",
+              "US.ACHR:2025-10-01:2025-10-15",
+              "US.AMD:2025-10-01:2025-10-29",
+              "US.ASTS:2025-10-01:2025-10-16",
+              "US.RIVN:2025-11-25:2025-12-22"
+            ]
+          }
+        }
+      }
+    }
   },
   "standard_changes": [
     {
