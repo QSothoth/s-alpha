@@ -1,0 +1,43 @@
+{
+  "status": "passed",
+  "checks": {
+    "v5": {
+      "trades": 855,
+      "pool_trades": 0,
+      "first_or_prior_snapshots": 11,
+      "status": "passed"
+    },
+    "L4": {
+      "trades": 1034,
+      "pool_trades": 329,
+      "first_or_prior_snapshots": 25,
+      "status": "passed"
+    },
+    "L1": {
+      "trades": 1187,
+      "pool_trades": 360,
+      "first_or_prior_snapshots": 24,
+      "status": "passed"
+    },
+    "D1": {
+      "trades": 933,
+      "pool_trades": 188,
+      "first_or_prior_snapshots": 0,
+      "status": "passed"
+    }
+  },
+  "custody_tests": 238,
+  "outputs_sha256": {
+    "LOG_CN.md": "1a3525f79cd73dae16cdbe4a5e3cea38f1a130d7d3fa76732a17628ab84ec43b",
+    "REPORT_CN.md": "dc6d32e859fad974f412b9f8948b16d29db585a93ec918c1f25469175d7fc437",
+    "RETRY_CHAINS_CN.md": "bd5275ed3b95020346c7aeab1765d8b4f5e71754f30c480260c54774ac9bfffc",
+    "audit-D1.json": "c447d49661f98bf92f601cbe2a9c5f78e43f005d485d2613edb513d3b5a8ac82",
+    "audit-L1.json": "47ce6f605b47a86c6ae3d0be4eb31874f2a463e70d24888656ce872460f2941a",
+    "audit-L4.json": "06eb1b401e3907b7c2671ef63211479a0e5d8c826cf73f64ed71721447538130",
+    "audit-v5.json": "05afdcb51c6b8babdbf14a48d42e4bd9c99ab01edf822c708378332e4d7ab9c4",
+    "audit.py": "05d28642c698dfcd512c37b7bf95cdfc9c00c80639e7b6eefc4c4b6f51d92bb5",
+    "manifest.json": "b86c5651d6f262e89d5d3f8173f8c85c4b28d5bcbeeba16cd317a5d71f605d89",
+    "report.py": "3685fc7dcc49105e365f100011ff87ef97c5166162bcb8d5ce3c4a9be02866d6",
+    "verify.py": "7e275b5c0adeb6fefbe79d4cb59d7faaf97bf06c2d3da6d5d55b1143ce0e08a4"
+  }
+}

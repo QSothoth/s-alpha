@@ -1,0 +1,60 @@
+{
+  "inputs": {
+    "studies/martin_luk/flow/datasets.lock.json": "2cb6aa652a6506f0d5cb4e734dbba761e4fed328b25ccb10c76b0d2ec4c6db20",
+    "studies/martin_luk/flow/state.json": "d58a600bb77be51af2aca77eb50569f4dd8fb7c6fa30a0612eae53f18bc4b21f",
+    "studies/martin_luk/rflow_lifecycle.py": "ea09debcaf3ba1aef7fcdfe18fd598c9e73a3a40b5ff49124b4e5c95204b4ee0",
+    "studies/martin_luk/wf05_engine.py": "0cc5b79947be7042b00edd6517deb5e84529073516f48a22f57ed4559a24572e",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-bench/adr.npy": "384e5c08ebb18807bab734daad0a92610e636d119f6533a2ddff523be433b135",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-bench/close.npy": "0bf319dd50bd307560ceb8f019ed813730babd5b78ce1f6f72586d975a2d6652",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-bench/e21.npy": "7b88499d19c9eef485f8c672dc2886aa5a4c657d0601dc8cbbe908426ff2612d",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-bench/e9.npy": "664c5285e448c2f38ee203d9e984a62e6df7a96048394ef73d1af66aaf57448d",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-bench/high.npy": "7e27ff90bc0b0140f2e20d147b32ea1fe37d4e08a0f80d0fe5da570cf19bc421",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-bench/low.npy": "14a11e61509295a293f8884fabf1426ee88659aacf458eaf507c410bcd2ee2a1",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-bench/open.npy": "df28aa58e3a81bedb742dec13235ceabf1a11140e74f82a729ab89e0d36e910c",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-inputs.json": "8fff06b9de621b4539807430904f82395c72149b3ab4129524b6ebf6fdd4302c",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-isolation.json": "28d349922916fe4adf3e7c62074b7707a24a17d494b27a5f5131a600dc301138",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-job.json": "b8fd2f20e411431cb3fb8b642bb344ea354ac1685e66a63fc161c9f600a24e67",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-panel/close.npy": "3afbe9fad65cd6cab69317b2af2b5531b72e1574e386380eaabbbebda5cb4d70",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-panel/codes.npy": "58bbe987038c4702ef4ff7cdf5ae687b1b15adb22653c8332f3e30ab33340ee3",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-panel/days.npy": "00bae788eb86d08af17871402cc7dc04cebd59f2471a4e574bdc35e5228f8b0a",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-panel/high.npy": "c65e9d3d0cf0981c971639aedb41429cfb497f7c112aac5c9ed992a05c5ac486",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-panel/low.npy": "47553f3de46368c29ffaff373ad05f06976eab16f087e368beef672a3877651f",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-panel/open.npy": "40ce98adcf49978e9fd93cce0d09900cd6a8e1465bfb61e7263b0ac22e77082d",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-panel/raw_close.npy": "8130c65846044b35a0a5f65f93bc41a048c819989a18af5aa827e0598be7bc24",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-panel/turnover.npy": "8edbbb06d171d095d437b1f41e91575b064f9f5c1d4fda2feb1bdc3cb04b8f10",
+    "studies/martin_luk/flow/cache/inputs/cc4a77c48d91baaa0e13ee7e8c41a9d91d0f8a907c149c58ef70e3bdda67092b/selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198",
+    "studies/martin_luk/flow/rounds/R023/result.json": "6d08ebaf72eb4251c1dc5b798515158ef46d640e976ffb5005dc96437746df48",
+    "studies/martin_luk/flow/rounds/R020/work/selection-account-M2.json": "045a56d89155c02131bfa6a1dae646de091e8ee53680dc795608a37baea99818",
+    "studies/martin_luk/flow/overview-account-v5.json": "bacef9df87d7448359adee8762b57ded08c264572c5c27957a647952cea9897e",
+    "studies/martin_luk/flow/rounds/R023/work/selection-account-L4.json": "9800772ca5ce0d45e578e514dfde302948f1659996307e83845de238fdae4bc6",
+    "studies/martin_luk/flow/rounds/R023/work/selection-account-L1.json": "185ae9af396b6b1b54d2a68ddbe2e5df335aeb7c6594f965bf9af8c664e57569",
+    "studies/martin_luk/flow/rounds/R023/work/selection-account-D1.json": "956612cc22232223c26aff21a43c0c3f279092ab13fda91e41df39deb1c2d188"
+  },
+  "active_months": [
+    "2024-01",
+    "2024-02",
+    "2024-05",
+    "2024-11",
+    "2024-12",
+    "2025-01",
+    "2025-02",
+    "2025-05",
+    "2025-07",
+    "2025-09",
+    "2025-10",
+    "2025-11"
+  ],
+  "segments": 28,
+  "controls": "passed",
+  "peak_rss_mib": 185.828125,
+  "python": "/opt/opend-us-options/.venv/bin/python",
+  "panel_shape": [
+    752,
+    3433
+  ],
+  "implementation_sha256": {
+    "studies/martin_luk/flow/rounds/R023_OCCUPANCY/audit.py": "05d28642c698dfcd512c37b7bf95cdfc9c00c80639e7b6eefc4c4b6f51d92bb5",
+    "studies/trader_replication/rflow/layers.py": "1b5c08f405280129bca61c5809e67ac95390aabd2846d8a90cf5b134f2e5008d",
+    "studies/trader_replication/funnel.py": "b196aba0edb157db870ec5da19150830660206c29386a02f1822bd7206891463"
+  }
+}
