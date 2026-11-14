@@ -49,6 +49,25 @@ def recognize(A,account,picks,mode):
     return result
 
 
+def overlaps(A, account, oldfit, plan):
+    """Keep the historical comparison and add every dimension selected this round."""
+    import numpy as np
+    value=R.overlaps(A,account,oldfit,'crossfit');value.pop('fold_score_overlap')
+    selected={c['name'] for ms in plan['preference_likelihood'].values()
+        for models in ms.values() for model in models.values() for c in model['dimensions']}
+    existing={r['id'] for r in value['dimensions']}
+    raw=np.load(R.P.WORK/'features.npy',mmap_mode='r')
+    di={str(d):i for i,d in enumerate(A['days'])};ci={str(c):j for j,c in enumerate(A['codes'])}
+    longs=[t for t in account['trades'] if t['side']>0]
+    for item in R.P.read(R.P.OUT/'result.json')['distributions']:
+        if item['name'] not in selected or item['id'] in existing:continue
+        x=np.array([raw[di[t['entry']]+item['offset'],ci[t['code']],R.P.FI[item['name']]] for t in longs])
+        lo,hi=item['his']['p25'],item['his']['p75'];finite=np.isfinite(x)
+        value['dimensions'].append(dict(id=item['id'],name=item['name'],offset=item['offset'],
+            inside=int((finite&(x>=lo)&(x<=hi)).sum()),complete=int(finite.sum()),total=len(x),low=lo,high=hi))
+    return value
+
+
 def evidence():
     plan=R.P.read(OUT/'plan.json');expanded=R.P.read(WORK/'plan-expanded.json')
     snapshot=R.P.read(Path(expanded['_rflow']['inputs'])/'selection-inputs.json')
@@ -81,7 +100,7 @@ def evidence():
         account=saved['candidate'];altered=dict(snapshot,picks=selected)
         measured,_=R.E.measured_record(A,altered,picks,rules,book,account,snapshot['legs'],cfg)
         if list(differences(measured['annual'],expected['annual'])):raise ValueError('measurement differs: '+label)
-        preference=R.overlaps(A,account,oldfit,'crossfit');preference.pop('fold_score_overlap')
+        preference=overlaps(A,account,oldfit,plan)
         item=dict(layers=R.layers.measure(A,account,snapshot['legs']),measured=measured,
             score=R.scoring.match_score(measured,cfg),attribution=R.attribution(A,account,asdict(rules),snapshot['legs']),
             preference=preference,recognition=recognize(A,account,picks,mode),
@@ -182,9 +201,12 @@ def render():
         lines.append(f"| {n} | {'.'.join(a['without'])} | {source} | {R.scoring.match_score(r,cfg)['score']:.2f} | {pct(r['annual']['2024']['return'])} | {pct(r['annual']['2025']['return'])} |")
     lines+=['','## 7. 情境因素','','| 因素 | v5 | '+' | '.join(names)+' |','|---|---|'+'---|'*5]
     for f,item in plan['context_factors'].items():
-        lines.append('| '+f+' | '+('冻结IE47、原生触发与执行；详见现行画像' if f not in ('F0','F6','F8') else item['basis'])+' | '+' | '.join(item['basis'] for _ in names)+' |')
+        lines.append('| '+f+' | '+('冻结IE47、原生触发与执行；详见现行画像' if f not in ('F0','F6','F8') else item['basis'])+' | '+' | '.join(item['basis'].replace('|rho|','abs(rho)') for _ in names)+' |')
     lines+=['','## 8. 核对与停止','',
         '单进程、BLAS单线程、MemoryMax=850M，flow/cache/inputs只读。独立核对、原始输入摘要、实际止损、真实截断前缀与名单重建见independent_checks.json；仓库测试与既有错误见TESTS_CN.md。没有修改冻结IE47、v4、已记账历史或启动采集。',
+        '', '主结果的及时信号为10–13/28，L1/L3均未达到14/28信号与11/28成交目标；最大损失层全部仍为点名。L2及时成交10/28比v5多1段，但吃到仍为4段；L1/L4/L5吃到6段比v5多2段，匹配度仍低约15分，不能只按覆盖改善把它们称为更好的方向。',
+        '', '前五偏好重合从v5的5.9%升至9.4%–12.4%，已接近或超过本人9.1%，实际当日认票仍只有3–5/33；偏好描述更像不等于认出具体股票。选中的曲线多为头部，2024拟合折另偏好五日回撤/ADR的低端；本轮选中维度未见中段峰值，不外推其他未选指标也没有中段偏好。',
+        '', '五候选两年段内损益贡献均为正，段外多数亏损；这和v5在2024靠段外利润的结构不同，但总体收益及三档分差没有共同成立。L1/L3的2024、L5的2025仍亏损，L3不加杠杆两年也亏；只否定本轮7维似然、离散分档、固定K与v5执行的组合，不否定本人偏好或方法。',
         '', f"选中候选：{result['selected'] or '无'}；独立G1：{list(result['g1']) or '未启动（无候选达门槛）'}；selection_only不晋升完整版本。无转正按任务停在检查点，不开下一轮。",'', '## 收尾日志','']
     def part(n):
         c=counts(n);return f"{n}及时信号/成交/吃到={c['signal']}/{c['fill']}/{c['capture']}（各/28），匹配度{e[n]['score']['score']:.2f}"

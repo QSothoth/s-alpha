@@ -268,5 +268,10 @@
   "inputs_unchanged": true,
   "feature_sha256": "18cda6f006281951d42d326722675be19710d2d7d8bf38bea3f286912e030ddd",
   "holdout_used": false,
-  "peak_rss_mib": 507.48046875
+  "L5_width_range": [
+    0.019999999999999928,
+    0.035000000000000135
+  ],
+  "same_28_legs": true,
+  "peak_rss_mib": 654.26171875
 }
