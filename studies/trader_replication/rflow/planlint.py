@@ -144,6 +144,8 @@ def validate(plan, why, state, cfg, root=ROOT):
         raise ValueError('needs_code must be a boolean')
     if not isinstance(plan.get('g1_all', False), bool):
         raise ValueError('g1_all must be a boolean')
+    if not isinstance(plan.get('selection_only', False), bool):
+        raise ValueError('selection_only must be a boolean')
     if plan['needs_code']:
         code = _paths(root, plan.get('code_paths') or [])
         tests = _paths(root, plan.get('timing_tests') or [], tests=True)

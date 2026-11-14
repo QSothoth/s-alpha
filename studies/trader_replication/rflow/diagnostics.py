@@ -80,7 +80,8 @@ def measure(account, *, A=None, picks=None, rules=None, nights=None, cooldown=10
         rows['late_break'] = rate(late, completed,
             '全部观察窗完整的点名；第6日起、下次点名前首次收盘越前高，末次截至样本末')
 
-    stops = [t for t in longs if t.get('why') in ('stop', 'gap_stop', 'close_stop')]
+    stops = [t for t in longs if t.get('kind', '').startswith('ie47')
+             and t.get('why') in ('stop', 'gap_stop', 'close_stop')]
     missing_stop = (unknown_side or any('why' not in t for t in longs) or
                     any(t.get('observed') not in di or t.get('exit') not in di for t in stops))
     if calendar is None or attempts is None or missing_stop:
@@ -88,7 +89,10 @@ def measure(account, *, A=None, picks=None, rules=None, nights=None, cooldown=10
                                         '缺交易日历、止损 observed/exit 或 attempts')
     else:
         by_code = defaultdict(list)
-        for a in ie:
+        for a in attempts:
+            if not (a.get('kind', '').startswith('ie47') or
+                    a.get('kind') in ('persistent_close_pdh', 'roster_close_pdh')):
+                continue
             by_code[a['code']].append(a['day'])
         for days in by_code.values():
             days.sort()
@@ -102,7 +106,7 @@ def measure(account, *, A=None, picks=None, rules=None, nights=None, cooldown=10
                 n += count > 0
                 signals += count
         rows['retry_in_cooldown'] = dict(rate(n, total,
-            '止损在点名后第10日前且完整余窗可观察；退出当日不计，统计实际 IE47 尝试'),
+            '原生IE47止损在点名后第10日前且余窗完整；退出当日不计，后续信号含生命周期与名册'),
             signals=signals)
 
     risks = {(r.get('code'), r['day']): r for r in saved.get('risk_track', {}).get('long_risks', [])}
@@ -121,7 +125,7 @@ def measure(account, *, A=None, picks=None, rules=None, nights=None, cooldown=10
         risk_fraction = risk/(width*max(1., rules.get('probe_hard_mult', 0.)))
         available += 1
         small += fraction < .1
-        doubled += rules.get('probe_hard_mult') == 2 and math.isclose(
+        doubled += not rules.get('stop_sizing_1r') and rules.get('probe_hard_mult') == 2 and math.isclose(
             fraction, risk_fraction, rel_tol=1e-7, abs_tol=1e-10)
     missing = None if available == len(entries) else '缺原始定仓规则、requested_risk、risk_budget 或首笔成交；不缩小分母'
     rows['small_entry'] = rate(small if not missing else None, len(entries),

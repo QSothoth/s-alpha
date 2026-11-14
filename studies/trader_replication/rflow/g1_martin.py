@@ -422,8 +422,9 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
             book, rules['candidate'] = rflow_shorts.build(A, panel_dir, book, rules['candidate'], mode,
                                                           short_trace, max_daily=limit)
     if candidate is not None:
-        from studies.martin_luk import rflow_focus
+        from studies.martin_luk import rflow_focus, rflow_lifecycle
         book = rflow_focus.build(A, book, picks, rules['candidate'])
+        book = rflow_lifecycle.build(A, book, picks, rules['candidate'])
     if any(policy.proof_confirm_signal == 'wf03_confirm' for policy in rules.values()):
         A['wf03_confirm'] = wf03_trading.confirm_signal(A)
     for policy in rules.values():
@@ -440,6 +441,8 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
     snapshot.mkdir(exist_ok=True)
     for key in ('e9', 'e21', 'e8_scale', *(['e50'] if 'e50' in A else []), *(['wf03_confirm'] if 'wf03_confirm' in A else [])):
         np.save(snapshot/f'{key}.npy', A[key], allow_pickle=False)
+    if '_roster' in A:
+        np.save(snapshot/'roster.npy', A['_roster'], allow_pickle=False)
     for policy in rules.values():
         if policy.proof_add_signal:
             np.save(snapshot/f'{policy.proof_add_signal}.npy', A[policy.proof_add_signal], allow_pickle=False)
@@ -474,6 +477,8 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
             ema['always'] = np.broadcast_to(True, A['close'].shape)
             track = {'entry_attempts': []}
             px = P3.px(A)
+            from studies.martin_luk import rflow_lifecycle
+            px.update(rflow_lifecycle.inputs(A, picks, policy))
             if policy.climax_exit:
                 px['turnover'] = A['_stage_panel']['turnover']
             if '_entry_rank' in A:
@@ -512,6 +517,8 @@ def compare_execution(directory):
             names = ['e9', 'e21', 'e8_scale']
             if (folder/'e50.npy').exists():
                 names.append('e50')
+            if (folder/'roster.npy').exists():
+                names.append('roster')
             for name in ('proof_a', 'proof_b'):
                 if (folder/f'{name}.npy').exists():
                     names.append(name)

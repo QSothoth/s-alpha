@@ -1,0 +1,598 @@
+{
+  "account_differences": [],
+  "score": {
+    "score": 57.56663942596104,
+    "worst_year": "2025",
+    "annual": {
+      "2024": {
+        "score": 67.60427426486875,
+        "parts": {
+          "return": {
+            "actual": 2.547636367452227,
+            "target": 2.83,
+            "score": 92.6275813956195,
+            "weight": 30,
+            "excluded": null
+          },
+          "coverage": {
+            "actual": 0.3150031246273697,
+            "target": 1,
+            "score": 31.500312462736968,
+            "weight": 30,
+            "excluded": null
+          },
+          "payoff": {
+            "actual": 2.8684928936249783,
+            "target": 5.0,
+            "score": 57.369857872499566,
+            "weight": 15,
+            "excluded": null
+          },
+          "win": {
+            "actual": 0.24819277108433735,
+            "target": 0.3,
+            "score": 100.0,
+            "weight": 15,
+            "excluded": null
+          },
+          "short": {
+            "actual": 0.08433734939759036,
+            "target": null,
+            "score": null,
+            "weight": 10,
+            "excluded": "no_sourced_target"
+          }
+        },
+        "missing": [],
+        "included_weight": 90
+      },
+      "2025": {
+        "score": 47.52900458705334,
+        "parts": {
+          "return": {
+            "actual": 3.447366126448009,
+            "target": 9.698,
+            "score": 41.571939862105154,
+            "weight": 30,
+            "excluded": null
+          },
+          "coverage": {
+            "actual": 0.2962525053662874,
+            "target": 1,
+            "score": 29.625250536628737,
+            "weight": 30,
+            "excluded": null
+          },
+          "payoff": {
+            "actual": 2.9143386499246304,
+            "target": 6.7142857142857135,
+            "score": 43.40504372228173,
+            "weight": 15,
+            "excluded": null
+          },
+          "win": {
+            "actual": 0.23448275862068965,
+            "target": 0.3,
+            "score": 100.0,
+            "weight": 15,
+            "excluded": null
+          },
+          "short": {
+            "actual": 0.125,
+            "target": 0.2682926829268293,
+            "score": 46.590909090909086,
+            "weight": 10,
+            "excluded": null
+          }
+        },
+        "missing": [],
+        "included_weight": 100
+      }
+    }
+  },
+  "description": {
+    "M1": {
+      "signals": 7570,
+      "daily": {
+        "n": 502,
+        "min": 0,
+        "median": 14.0,
+        "p90": 30.900000000000034,
+        "max": 52,
+        "histogram": {
+          "0": 24,
+          "1": 31,
+          "2": 20,
+          "3": 18,
+          "4": 18,
+          "5": 14,
+          "6": 17,
+          "7": 15,
+          "8": 11,
+          "9": 13,
+          "10": 17,
+          "11": 21,
+          "12": 16,
+          "13": 14,
+          "14": 18,
+          "15": 15,
+          "16": 16,
+          "17": 14,
+          "18": 16,
+          "19": 17,
+          "20": 14,
+          "21": 13,
+          "22": 6,
+          "23": 16,
+          "24": 10,
+          "25": 6,
+          "26": 8,
+          "27": 7,
+          "28": 10,
+          "29": 10,
+          "30": 6,
+          "31": 5,
+          "32": 5,
+          "33": 3,
+          "34": 1,
+          "35": 2,
+          "36": 2,
+          "37": 6,
+          "38": 6,
+          "39": 5,
+          "40": 5,
+          "41": 2,
+          "42": 1,
+          "44": 1,
+          "46": 2,
+          "47": 1,
+          "49": 1,
+          "50": 1,
+          "51": 1,
+          "52": 1
+        }
+      },
+      "positions": {
+        "n": 502,
+        "min": 0,
+        "median": 10.0,
+        "p90": 11.0,
+        "max": 11,
+        "histogram": {
+          "0": 2,
+          "1": 1,
+          "2": 6,
+          "3": 6,
+          "4": 7,
+          "5": 18,
+          "6": 17,
+          "7": 10,
+          "8": 31,
+          "9": 29,
+          "10": 177,
+          "11": 198
+        }
+      },
+      "timely": [
+        {
+          "code": "US.SMCI",
+          "first": "2024-01-05",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.COIN",
+          "first": "2024-02-07",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.AMC",
+          "first": "2024-05-13",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.GME",
+          "first": "2024-05-13",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.SOFI",
+          "first": "2024-11-05",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.COIN",
+          "first": "2024-11-06",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.LMND",
+          "first": "2024-11-19",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.SOUN",
+          "first": "2024-11-21",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.QUBT",
+          "first": "2024-12-16",
+          "timely": false,
+          "union_native": true
+        },
+        {
+          "code": "US.SMR",
+          "first": "2025-01-02",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.TEM",
+          "first": "2025-01-02",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.BBAI",
+          "first": "2025-02-04",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.OKLO",
+          "first": "2025-05-01",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.UPST",
+          "first": "2025-05-01",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.HOOD",
+          "first": "2025-05-07",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.IONQ",
+          "first": "2025-05-08",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.CRCL",
+          "first": "2025-07-01",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.FUTU",
+          "first": "2025-07-07",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.PL",
+          "first": "2025-09-08",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.QBTS",
+          "first": "2025-09-08",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.IONQ",
+          "first": "2025-09-09",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.RGTI",
+          "first": "2025-09-09",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.TSLA",
+          "first": "2025-09-10",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.AMPX",
+          "first": "2025-09-11",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.ACHR",
+          "first": "2025-10-01",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.AMD",
+          "first": "2025-10-01",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.ASTS",
+          "first": "2025-10-01",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.RIVN",
+          "first": "2025-11-25",
+          "timely": true,
+          "union_native": true
+        }
+      ],
+      "timely_count": 20,
+      "union_native_count": 21
+    },
+    "M7": {
+      "signals": 3441,
+      "daily": {
+        "n": 502,
+        "min": 0,
+        "median": 4.0,
+        "p90": 17.0,
+        "max": 46,
+        "histogram": {
+          "0": 68,
+          "1": 67,
+          "2": 46,
+          "3": 48,
+          "4": 36,
+          "5": 35,
+          "6": 27,
+          "7": 17,
+          "8": 22,
+          "9": 10,
+          "10": 18,
+          "11": 5,
+          "12": 7,
+          "13": 15,
+          "14": 9,
+          "15": 9,
+          "16": 6,
+          "17": 8,
+          "18": 2,
+          "19": 6,
+          "20": 4,
+          "21": 6,
+          "23": 2,
+          "24": 5,
+          "25": 2,
+          "26": 5,
+          "27": 1,
+          "29": 2,
+          "30": 3,
+          "31": 3,
+          "32": 1,
+          "33": 2,
+          "35": 2,
+          "37": 1,
+          "44": 1,
+          "46": 1
+        }
+      },
+      "positions": {
+        "n": 502,
+        "min": 0,
+        "median": 10.0,
+        "p90": 11.0,
+        "max": 11,
+        "histogram": {
+          "0": 1,
+          "1": 2,
+          "2": 3,
+          "3": 6,
+          "4": 9,
+          "5": 16,
+          "6": 18,
+          "7": 21,
+          "8": 24,
+          "9": 31,
+          "10": 124,
+          "11": 247
+        }
+      },
+      "timely": [
+        {
+          "code": "US.SMCI",
+          "first": "2024-01-05",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.COIN",
+          "first": "2024-02-07",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.AMC",
+          "first": "2024-05-13",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.GME",
+          "first": "2024-05-13",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.SOFI",
+          "first": "2024-11-05",
+          "timely": false,
+          "union_native": true
+        },
+        {
+          "code": "US.COIN",
+          "first": "2024-11-06",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.LMND",
+          "first": "2024-11-19",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.SOUN",
+          "first": "2024-11-21",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.QUBT",
+          "first": "2024-12-16",
+          "timely": false,
+          "union_native": true
+        },
+        {
+          "code": "US.SMR",
+          "first": "2025-01-02",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.TEM",
+          "first": "2025-01-02",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.BBAI",
+          "first": "2025-02-04",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.OKLO",
+          "first": "2025-05-01",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.UPST",
+          "first": "2025-05-01",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.HOOD",
+          "first": "2025-05-07",
+          "timely": false,
+          "union_native": true
+        },
+        {
+          "code": "US.IONQ",
+          "first": "2025-05-08",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.CRCL",
+          "first": "2025-07-01",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.FUTU",
+          "first": "2025-07-07",
+          "timely": false,
+          "union_native": true
+        },
+        {
+          "code": "US.PL",
+          "first": "2025-09-08",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.QBTS",
+          "first": "2025-09-08",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.IONQ",
+          "first": "2025-09-09",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.RGTI",
+          "first": "2025-09-09",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.TSLA",
+          "first": "2025-09-10",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.AMPX",
+          "first": "2025-09-11",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.ACHR",
+          "first": "2025-10-01",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.AMD",
+          "first": "2025-10-01",
+          "timely": false,
+          "union_native": false
+        },
+        {
+          "code": "US.ASTS",
+          "first": "2025-10-01",
+          "timely": true,
+          "union_native": true
+        },
+        {
+          "code": "US.RIVN",
+          "first": "2025-11-25",
+          "timely": false,
+          "union_native": false
+        }
+      ],
+      "timely_count": 13,
+      "union_native_count": 17
+    }
+  },
+  "resources": {
+    "threads": 1,
+    "peak_rss_mib": 419.62109375,
+    "python": "/opt/opend-us-options/.venv/bin/python"
+  },
+  "input_path": "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/cache/inputs/928972f258a80744285fe4b22375f0bc40711c56097a8dd3dab4b9fe48306f75",
+  "description_note": "M1为v5+M1+M2+M3，M7为v5+M7；信号含same_code及其他账户挡单；名额分布为完整账户收盘。并集用FLOWFIX逐段原生及时信号复核。"
+}

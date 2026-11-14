@@ -221,6 +221,66 @@ class PlanTests(unittest.TestCase):
             timing.assert_called_once()
             g1.assert_called_once()
 
+    def test_selection_only_winner_never_reads_holdout_or_promotes(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from studies.trader_replication import datasets
+        self.state['versions'] = [{'version': 'v2', 'components': {}}]
+        plan = dict(self.plan, selection_only=True)
+        phases = []
+        def prepare(state, cfg, inputs, phase):
+            phases.append(phase)
+            (inputs/f'{phase}-inputs.json').write_text('{}')
+        adapter = SimpleNamespace(validate_plan=Mock(), prepare=prepare)
+        def choose(plan, candidates, cfg, **kwargs):
+            for row in candidates.values():
+                row['decision'] = {'status': 'accepted'}
+            return 'T1'
+        def worker(directory, current, expanded, cfg, name, phase):
+            phases.append(phase)
+            value = {'record': {}, 'reference': {}}
+            (directory/'rounds/R001/work'/f'{phase}-{name}.json').write_text(json.dumps(value))
+            return value
+        def g1(directory, current, plan, name, cfg):
+            path = directory/'rounds/R001/g1'/name/'g1.json'
+            path.parent.mkdir(parents=True)
+            path.write_text('{"candidate": {}}')
+            return {'passed': True, 'sha256': rounds.digest(path)}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            events.append(folder, [{'type': 'adopted', 'data': dict(self.state, lifecycle='READY')},
+                {'type': 'round_opened', 'data': dict(id='R001', line='trading', scope='common',
+                    kind='strategy', fingerprint='fixed', review_limit=2)}])
+            source, why = folder/'draft.json', folder/'WHY_CN.md'
+            source.write_text(json.dumps(plan)); why.write_text('理由')
+            with patch.object(rounds.profile, 'load', return_value=self.cfg), \
+                 patch.object(rounds.profile, 'adapter', return_value=adapter), \
+                 patch.object(rounds.profile, 'evaluator', return_value='studies/martin_luk/rflow_evaluator.py'), \
+                 patch.object(rounds, 'fingerprint', return_value='fixed'), \
+                 patch.object(rounds, 'reference', return_value={}), \
+                 patch.object(datasets, 'scan', return_value={'ok': True}), \
+                 patch.object(runner, 'guarded_choose', side_effect=choose), \
+                 patch.object(runner, 'independent_g1', side_effect=g1), \
+                 patch.object(runner, 'run_worker', side_effect=worker):
+                rounds.plan(folder, source, why); rounds.review(folder, True); rounds.prereg(folder)
+                self.assertEqual(runner.run(folder)['selected'], 'T1')
+                path = folder/'rounds/R001/result.json'
+                events.append(folder, [{'type': 'verified', 'data': dict(round='R001', result_sha256=rounds.digest(path))}])
+                self.write_context_report(folder, plan)
+                with patch.object(rounds, 'guard'), \
+                     patch.object(rounds.scoring, 'accept_by_score', return_value={'status': 'accepted'}), \
+                     patch.object(runner, 'g1_passed', return_value=True), \
+                     patch.object(rounds.versions, 'render'), \
+                     patch.object(rounds, 'checkpoint'):
+                    self.assertEqual(rounds.record(folder), 'branch')
+            state = rounds.state(folder)
+            self.assertEqual(state['current_version'], 'v2')
+            self.assertTrue(state['history'][-1]['promotion_deferred'])
+            self.assertFalse(state['rounds']['R001']['holdout_used'])
+            self.assertNotIn('holdout', phases)
+        with self.assertRaisesRegex(ValueError, 'forbids'):
+            runner.run_worker(None, None, {'selection_only': True}, None, 'T1', 'holdout')
+
     def test_journal_rejects_a_second_holdout_event(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

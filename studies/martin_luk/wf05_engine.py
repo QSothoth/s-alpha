@@ -142,6 +142,11 @@ class Rules:
     probe_stop_1r: bool = False    # unconfirmed longs use their original stop intraday from the next session
     focus_pullback: bool = False  # repeat a leader pullback after a long fill in the prior 20 sessions
     nominated_pullback: bool = False  # also allow IE47 nominations in the prior 20 sessions
+    persistent_watch: bool = False  # IE47 names persist 60 sessions after nomination or account execution
+    historical_roster: bool = False  # historical explosive movers may trigger at the close
+    reserve_native_slot: bool = False  # watch signals leave one max_open slot for native nominations
+    stop_sizing_1r: bool = False  # initial longs size on stop0, independent of the probe hard stop
+    rotate_losers_only: bool = False  # close-time rotation may evict only a currently losing position
     rotate_min_days: int = 0        # rotation only sells a long held at least this many sessions
     rotate_below: float = 0.0       # > 0: a close long entry with no slot or room sells the weakest long held since an
                                     # earlier day and up less than this fraction, at this close, then opens
@@ -570,6 +575,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         q.cash += flow
         q.size -= size
         q.exits.append((d, price, size, why))
+        if rules.persistent_watch and q.j in lifecycle_recent and why != 'end':
+            lifecycle_recent[q.j] = d
         if why != 'end':
             sold_today.add(q.j)
         if audit:
@@ -688,6 +695,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 candidates = [q for q in pos.values() if q.side > 0 and q.d0 < d
                     and not q.confirmed and not (q.avg if rules.rotate_actual_adds else q.adds or q.sig_adds)
                     and np.isfinite(c[d, q.j]) and 0 < c[d, q.j] <= q.fill
+                    and (not rules.rotate_losers_only or c[d, q.j] < (q.avg or q.fill))
                     and (not np.isfinite(rotation_score[d, q.j]) or rotation_score[d, q.j] < incoming)]
                 if candidates:
                     victim = min(candidates, key=lambda q: (
@@ -766,7 +774,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 and ema['market_stage'][d] > 0):
             cap = .5 if max_pos is None or max_pos == rules.max_position else min(.5, max_pos)
         width = risk if size_risk is None else max(risk, size_risk)
-        if rules.probe_hard_mult and side > 0:
+        if rules.probe_hard_mult and side > 0 and not rules.stop_sizing_1r:
             width = max(width, risk * rules.probe_hard_mult)
         marked_gross = gross_open(d) if early else gross(d)
         if victim is not None:
@@ -885,6 +893,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         q.invested += val
         if q.side > 0:
             recent_longs[q.j] = int(session[d])
+        if rules.persistent_watch and q.j in lifecycle_recent:
+            lifecycle_recent[q.j] = d
         if audit:
             q.executions.append(dict(time=str(dates[d]), action='add', price=float(price), shares=float(val / price)))
         if stop_price is not None:
@@ -1047,6 +1057,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         return out
 
     recent_longs = {}
+    lifecycle_picks = px.get('lifecycle_nominations', {})
+    lifecycle_recent = {j: day for day in sorted(lifecycle_picks) if day < d0
+                        for j in lifecycle_picks[day]} if rules.persistent_watch else {}
     preplanned = None
     gap_moc_exits = []
 
@@ -1068,7 +1081,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if rank is not None and limited:
             def order_key(e):
                 value = rank[d, e[1]] if e[2] > 0 else np.nan
-                return (e[2] < 0, not np.isfinite(value), float(value) if np.isfinite(value) else 0., e[0])
+                key = (e[2] < 0, not np.isfinite(value), float(value) if np.isfinite(value) else 0., e[0])
+                return ((e[0][0], *key) if rules.persistent_watch or rules.historical_roster else key)
             ordered = sorted(lst, key=order_key)
         else:
             ordered = sorted(lst, key=lambda x: x[0])
@@ -1083,9 +1097,14 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     new_longs=new_longs, new_all=new_all, same_code=j in pos,
                     priority=pr, reason='pending')
                 track['entry_attempts'].append(attempt)
-            if kind in ('focus_pullback', 'nominated_pullback') and j in pos:
+            if kind in ('focus_pullback', 'nominated_pullback', 'persistent_close_pdh', 'roster_close_pdh') and j in pos:
                 if attempt is not None:
                     attempt['reason'] = 'same_code'
+                continue
+            if kind in ('persistent_close_pdh', 'roster_close_pdh') and rules.max_open > 0 \
+                    and (rules.reserve_native_slot or rules.historical_roster) and len(pos) >= rules.max_open-1:
+                if attempt is not None:
+                    attempt['reason'] = 'native_reserve'
                 continue
             blocked = entry_block(j, side, d, group)
             if group is not None and group_fills[group] >= 3:
@@ -1161,11 +1180,15 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                                     and q.fill > q.stop0 and np.isfinite(c[d, q.j])
                                     and (float(np.nanmax(c[q.d0:d+1, q.j])) - q.fill) /
                                         (q.fill - q.stop0) < rules.rotate_rmax_r]
+                        if rules.rotate_losers_only:
+                            eligible = [q for q in eligible if c[d, q.j] < (q.avg or q.fill)]
                         q = min(eligible, key=lambda q: ((float(c[d, q.j]) - q.fill) /
                                                          (q.fill - q.stop0), q.d0,
                                                          str(px['codes'][q.j]))) if eligible else None
                     else:
-                        q = allocation.rotation_victim(rules, pos, c, d)
+                        candidates = ({j: q for j, q in pos.items() if c[d, j] < (q.avg or q.fill)}
+                                      if rules.rotate_losers_only else pos)
+                        q = allocation.rotation_victim(rules, candidates, c, d)
                     if q is not None:
                         close_part(q, q.size, float(c[d, q.j]), d, 'rotate')
             mult = e[9] if len(e) > 9 else None
@@ -1190,6 +1213,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                            cash_after=float(cash), positions_after=len(pos),
                            gross_after=float(gross_open(d) / opening_equity) if opening_equity > 0 else None)
             if opened:
+                if rules.persistent_watch and j in lifecycle_recent:
+                    lifecycle_recent[j] = d
                 if side > 0:
                     recent_longs[j] = int(session[d])
                 new_all += 1
@@ -1279,6 +1304,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         q.high_since_entry = max(q.high_since_entry, float(h[d, j]))
 
     for d in range(d0, d1):
+        if rules.persistent_watch:
+            lifecycle_recent.update({j: d-1 for j in lifecycle_picks.get(d-1, ())})
         focus_recent = dict(recent_longs) if rules.focus_pullback else {}
         if daily_tolerance is not None:
             week = date.fromisoformat(str(dates[d])).isocalendar()[:2]
@@ -1664,6 +1691,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             late = rflow_focus.resolve(late, int(session[d]), focus_recent)
             if track is not None:
                 track.setdefault('focus_book', {})[d] = late
+        if rules.persistent_watch or rules.historical_roster:
+            from . import rflow_lifecycle
+            late = rflow_lifecycle.resolve(late, d, lifecycle_recent)
+            if track is not None:
+                track.setdefault('lifecycle_book', {})[d] = late
         if late:
             take(late, d, cash + value(d), False)
         if rules.reentry_days:

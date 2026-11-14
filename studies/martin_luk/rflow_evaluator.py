@@ -220,9 +220,10 @@ def market_run60(A):
 
 
 def simulate(A, book, rules, metadata, end):
-    from studies.martin_luk import rflow_focus
+    from studies.martin_luk import rflow_focus, rflow_lifecycle
     source_book = book
     book = rflow_focus.build(A, book, A.get('_focus_picks', {}), rules)
+    book = rflow_lifecycle.build(A, book, A.get('_focus_picks', {}), rules)
     ema = {key: A[key] for key in ('e9', 'e21', 'e8_scale')}
     if rules.drawdown_aggressive:
         ema['idx_run60'] = market_run60(A)
@@ -232,7 +233,7 @@ def simulate(A, book, rules, metadata, end):
     if rules.stage_accelerator:
         from studies.martin_luk import r14_stage
         cache = A.get('_acceleration_cache')
-        key = (rules.focus_pullback, rules.nominated_pullback)
+        key = (rules.focus_pullback, rules.nominated_pullback, rules.persistent_watch, rules.historical_roster)
         if cache is None or cache[0] is not source_book or cache[1] != key:
             cache = (source_book, key, r14_stage.acceleration(A, A['_stage_panel'], book))
             A['_acceleration_cache'] = cache
@@ -246,6 +247,7 @@ def simulate(A, book, rules, metadata, end):
     token = funnel._EXECUTING.set(True)
     try:
         px = P3.px(A)
+        px.update(rflow_lifecycle.inputs(A, A.get('_focus_picks', {}), rules))
         if rules.climax_exit:
             px['turnover'] = A['_stage_panel']['turnover']
         if '_entry_rank' in A:
@@ -261,6 +263,10 @@ def simulate(A, book, rules, metadata, end):
         record['focus_signals'] = [dict(day=str(A['days'][d]), code=str(A['codes'][e[1]]),
             kind=e[5], fill=e[3], stop=e[4]) for d, row in track.pop('focus_book').items()
             for e in row if e[5] in rflow_focus.KINDS]
+    if 'lifecycle_book' in track:
+        record['lifecycle_signals'] = [dict(day=str(A['days'][d]), code=str(A['codes'][e[1]]),
+            kind=e[5], fill=e[3], stop=e[4]) for d, row in track.pop('lifecycle_book').items()
+            for e in row if e[5] in rflow_lifecycle.KINDS]
     return D.clean(record), D.clean(track)
 
 
@@ -321,6 +327,7 @@ def measured_record(A, snapshot, picks, rules, book, record, legs, cfg, turnover
 
 def bench_record(A, snapshot, change, legs, cfg):
     A = dict(A)
+    A.pop('_roster', None)
     panel = Path(snapshot['bench_panel'])
     for key in ('open', 'high', 'low', 'close', 'adr', 'e9', 'e21'):
         A[key] = np.load(panel/f'{key}.npy', mmap_mode='r')
@@ -504,7 +511,9 @@ def evaluate(plan, candidate, phase, cfg):
             result['diagnostics'] = rflow_shorts.diagnostics(A, baseline, record)
             result['short_input_diagnostics'] = short_inputs
         with (Path(runtime['work'])/f'selection-account-{candidate}.json').open('x', encoding='utf-8') as stream:
-            json.dump({'baseline': baseline, 'candidate': record, 'risk_track': {key: risk_track[key] for key in ('long_risks', 'risk_defense', 'progressive_tier', 'gross') if key in risk_track}}, stream, ensure_ascii=False, allow_nan=False)
+            keys = ('long_risks', 'risk_defense', 'progressive_tier', 'gross') + (
+                ('open',) if rules.persistent_watch or rules.historical_roster else ())
+            json.dump({'baseline': baseline, 'candidate': record, 'risk_track': {key: risk_track[key] for key in keys if key in risk_track}}, stream, ensure_ascii=False, allow_nan=False)
         identity = runtime['round']+'_'+candidate
         changed = {{'trade': 'trading', 'allocate': 'conversion', 'selection': 'selection'}[section]
                    for section in change}

@@ -133,7 +133,7 @@ def round_report(directory, rid):
 
 def fingerprint_paths(cfg):
     return [D.HOME/name for name in ('notes/RULES_CN.md', 'reports/ie47_profile.json', 'ie47_e1.py', 'rflow_overview.py',
-                                     'rflow_evaluator.py', 'rflow_focus.py', 'rflow_credibility.py', 'rflow_daily.py', 'rflow_g1.py', 'rflow_g1_support.py', 'rflow_shorts.py', 'rflow_selection_seed.py',
+                                     'rflow_evaluator.py', 'rflow_focus.py', 'rflow_lifecycle.py', 'rflow_credibility.py', 'rflow_daily.py', 'rflow_g1.py', 'rflow_g1_support.py', 'rflow_shorts.py', 'rflow_selection_seed.py',
                                      'stage_profile.py', 'stage_report.py', 'stage_refresh.py', 'round_context.py',
                                      'replicate.py', 'luk.py', 'selection.py', 'e16_research.py', 'wf03_trading.py',
                                      'wf03_engine.py', 'wf01_joint.py', 'wf02_joint.py',

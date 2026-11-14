@@ -342,10 +342,13 @@ def verify(directory):
             raise ValueError('accepted candidate has not passed G1')
         if accepted and not item.get('components'):
             raise ValueError('accepted candidate lacks frozen components')
-        if accepted and line != 'regime' and not (
+        if accepted and line != 'regime' and not plan.get('selection_only') and not (
                 item.get('version_entry') or (result.get('holdout') or {}).get('version_entry')):
             raise ValueError('accepted candidate lacks a version scorecard')
-        if current['kind'] == 'strategy':
+        if plan.get('selection_only'):
+            if result.get('holdout') is not None or current['holdout_used']:
+                raise ValueError('selection-only round contains holdout evidence')
+        elif current['kind'] == 'strategy':
             if not current['holdout_used'] or result.get('holdout') != profile.read(work/f'holdout-{selected}.json'):
                 raise ValueError('holdout evidence is missing or differs from the worker output')
     elif result.get('holdout') is not None or current['holdout_used']:
@@ -383,12 +386,15 @@ def record(directory):
                 (not proof.get('passed') or digest(evidence_path) != current.get('g1_sha256', {}).get(selected) or
                  not runner.g1_passed(profile.read(evidence_path)['candidate']))):
             raise ValueError('accepted candidate has not passed G1')
-    accepted = bool(item and item['decision']['status'] in ('accepted', 'frozen'))
+    accepted = bool(item and item['decision']['status'] in ('accepted', 'frozen') and not plan.get('selection_only'))
     verdict = 'accepted' if accepted else 'branch'
     history = {'id': current['id'], 'line': current['line'], 'status': verdict, 'progress': accepted,
                'cell': str(current['line'])+':'+str(current['scope']),
                'holdout_return': (result.get('holdout') or {}).get('return'),
                'review_failures': current['reviews']}
+    if plan.get('selection_only'):
+        history['selection_only'] = True
+        history['promotion_deferred'] = bool(item and item['decision']['status'] in ('accepted', 'frozen'))
     if accepted and current['line'] != 'regime':
         history['success'] = scoring.succeeded(item['decision']['candidate'], cfg)
     payload = {'round': current['id'], 'history': {**history,

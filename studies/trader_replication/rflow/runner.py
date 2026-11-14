@@ -196,6 +196,8 @@ def baseline_ablation(directory, plan, control, comparison):
 
 
 def run_worker(directory, current, plan, cfg, candidate, phase):
+    if phase == 'holdout' and plan.get('selection_only'):
+        raise ValueError('selection-only plan forbids a holdout worker')
     work = directory/'rounds'/current['id']/'work'
     work.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(ROOT).free < 800*1024*1024:
@@ -317,7 +319,7 @@ def run(directory):
         guarded_choose(plan, candidates, cfg, directory=directory, work=work,
                        index=choice_index+1, require_g1=True, proofs=evidence)
         holdout = None
-        if selected is not None and current['kind'] == 'strategy':
+        if selected is not None and current['kind'] == 'strategy' and not plan.get('selection_only'):
             events.append(directory, [{'type': 'holdout_used', 'data': {'round': current['id']}}])
             if '_rflow' in evaluated_plan:
                 holdout_inputs = directory/'rounds'/current['id']/'holdout-inputs'

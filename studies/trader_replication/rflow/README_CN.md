@@ -44,6 +44,8 @@ Martin 的页面复用 R013、R014 D0、R004、账户和 R015 情境报告。R01
 
 轮次命令依次为 `open --line <线> [--scope <范围>] [--kind strategy|patch|bootstrap]`、`plan --file <plan.json> --why <WHY_CN.md>`、`review --pass` 或 `review --reject <原因>`、`prereg`、`run`、`verify`、`record`。需要停下时用 `abort --reason <原因>`；无进行中轮次时可用 `checkpoint` 和 `resume`。`open` 默认范围为 `common`；联动轮使用 `--line joint`。
 
+计划可显式设置 `selection_only: true`，禁止准备或执行留出阶段。候选与消融仍按原标准评测，可能被接受者仍跑独立 G1。若选择期有合格者，记账为探索分支并标记 `promotion_deferred`，保留选择结果，不晋升完整版本。未设置时保留现行留出和晋升流程。
+
 配置已经登记且不需要改代码时，可用 `flow auto martin_luk --file plan.json --why WHY_CN.md` 依次执行开轮、计划、机器审查、预登记、运行、核对、报告和记账。任务书必须设置 `needs_code: false`。机器审查只检查程序能检查的条件，不能代替对设计理由的审查。命令逐步显示耗时；失败时停在该步，不自动中止轮次。检查点状态下还须提供 `--resume-why <文件>`，文件内容作为恢复理由记入事件。结束时显示各候选的匹配度、分年收益和覆盖、硬线、G1 与判定。隔离副本可用 `--directory <flow副本路径>`。
 
 `flow clean martin_luk` 默认预览已记账轮次的可清理 G1 截断文件和已中止轮次的工作文件，并列出文件大小与预计释放的磁盘空间。文件有其他保留的硬链接时，删除路径不释放对应磁盘块。`--apply` 才删除列出的文件。命令保留 Git 已跟踪文件、被其他证据引用的文件、`checks.json`、`result.json`、报告和当前版本输入。旧轮次仍按原路径引用的输入不会列入清理；只有事件已指向共享缓存且内容一致的旧副本才可能列出。执行清理前应先检查预览。
