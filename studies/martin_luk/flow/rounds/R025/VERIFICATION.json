@@ -1,0 +1,96 @@
+{
+  "ok": true,
+  "selection_only": true,
+  "input_fingerprints_unchanged": true,
+  "candidates_unchanged_after_restart": true,
+  "accounts": {
+    "v5": {
+      "trades": 855,
+      "yield_events": 0,
+      "layers": {
+        "daily": 26,
+        "signal": 11,
+        "fill": 9,
+        "weight": 7,
+        "capture": 4
+      }
+    },
+    "L4": {
+      "trades": 1034,
+      "yield_events": 0,
+      "layers": {
+        "daily": 26,
+        "signal": 21,
+        "fill": 6,
+        "weight": 6,
+        "capture": 3
+      }
+    },
+    "K1": {
+      "trades": 1142,
+      "yield_events": 18,
+      "layers": {
+        "daily": 26,
+        "signal": 21,
+        "fill": 7,
+        "weight": 7,
+        "capture": 2
+      }
+    },
+    "K2": {
+      "trades": 1113,
+      "yield_events": 0,
+      "layers": {
+        "daily": 26,
+        "signal": 21,
+        "fill": 7,
+        "weight": 6,
+        "capture": 3
+      }
+    },
+    "K3": {
+      "trades": 1106,
+      "yield_events": 2,
+      "layers": {
+        "daily": 26,
+        "signal": 21,
+        "fill": 6,
+        "weight": 5,
+        "capture": 3
+      }
+    },
+    "K4": {
+      "trades": 1045,
+      "yield_events": 3,
+      "layers": {
+        "daily": 26,
+        "signal": 21,
+        "fill": 5,
+        "weight": 5,
+        "capture": 4
+      }
+    },
+    "K5": {
+      "trades": 887,
+      "yield_events": 13,
+      "layers": {
+        "daily": 26,
+        "signal": 11,
+        "fill": 9,
+        "weight": 8,
+        "capture": 6
+      }
+    }
+  },
+  "stage5_stop": true,
+  "sources": {
+    "report.py": "0d739933bf7423e7e450fe720426684f32dc42fca0dd8251ce7b5955c7d5bd14",
+    "render.py": "1f82a942e27257e096facf55e350edf411953270b03402e277dd72b05dfe97ba",
+    "verify.py": "110374ea35d54367dc64aa36d79b2a63a79f763ea6def941dfdeec00e4da71c9",
+    "REPORT_CN.md": "dda17e99c0ba7db3056b7b7689129960c98aafcddb532002a55f6f1895d2e8cb",
+    "report-evidence.json": "ae9fc02d7b89f5034933a09a35c713bddb3add13a34e1fda7fe673e8d20173a7",
+    "result.json": "2770de0436f048b7f312a5f7ab07a2ee28fdc5316ec1de60ee7cc9b4fe3eb5a1",
+    "plan.json": "7fdf7c3ce6c762aab6a4089e561f1e9b0d254bb0f517bbf214b75f4d97e0ef94",
+    "CONTEXT_CN.md": "b15f644fedada3aa810c301ea68a5b807a3a5038744a25bc2d15969f673ea247"
+  }
+}

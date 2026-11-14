@@ -1,0 +1,9 @@
+/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/shorts.py:78: RuntimeWarning: Mean of empty slice
+  mean = np.nanmean(r, axis=1)
+report account complete: v5
+report account complete: L4
+report account complete: K1
+report account complete: K2
+report account complete: K3
+report account complete: K4
+report account complete: K5
