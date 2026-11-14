@@ -9,7 +9,7 @@ import numpy as np
 from studies.martin_luk import rflow_bands as B, ie47_e1 as IE
 from studies.martin_luk.flow import pref_bands as P
 
-OUT = P.FLOW/'rounds/R026'
+OUT = P.FLOW/'rounds/R027'
 
 
 def main():
@@ -86,7 +86,8 @@ def main():
             else '相对v5及时信号11/28、及时成交9/28报告变化，至少增加1段为描述目标') for name in modes},
         code_paths=['studies/martin_luk/rflow_bands.py','studies/martin_luk/rflow_evaluator.py',
                     'studies/martin_luk/rflow_g1.py','studies/trader_replication/rflow/g1_martin.py'],
-        timing_tests=['studies/martin_luk/tests/test_r26_bands_timing.py'],
+        timing_tests=['studies/martin_luk/tests/test_r26_bands_timing.py',
+                      'studies/martin_luk/tests/test_r26_equal_weights.py'],
         rule_sources={name:{'selection.bands':dict(common_practice='按用户指定的本人P25–P75区间中心距离构造名单；PREF_BANDS第8、9节固定公式，非收益优化。')} for name in modes})
     plan['candidates']['P4']['selection']['stop_band']=[.02,.035]
     plan['rule_sources']['P4']['selection.stop_band']={'quote_line':15}
