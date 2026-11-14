@@ -197,7 +197,7 @@ def rank_night(row, codes, model, mode, pool, k=10, gate_model=None, profile=Non
         weights = np.zeros(len(model['names']))
         for part in ('shared', 'up' if regime == 0 else 'pullback' if regime == 1 else ''):
             for item in profile['tables'].get(part, []):
-                weights[model['names'].index(item['name'])] += item['weight']
+                weights[model['names'].index(item['name'])] = 1.
         loss = (terms*weights).sum(1)/weights.sum()
         penalty = outside_distance(row[indices][:, [FI[n] for n in GATE_FIELDS]], gate_model)
         order = sorted(range(len(indices)), key=lambda i: (penalty[i], loss[i], codes[indices[i]]))
