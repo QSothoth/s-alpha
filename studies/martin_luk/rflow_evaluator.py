@@ -97,6 +97,8 @@ def validate_plan(plan, cfg):
             if isinstance(default, (int, float)) and not isinstance(default, bool) and (
                     isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)):
                 raise ValueError('numeric rule requires a finite number')
+            if key == 'pool_breadth_min' and (type(value) is not int or value < 0):
+                raise ValueError('pool breadth minimum requires a nonnegative integer')
             if isinstance(default, str) and not isinstance(value, str):
                 raise ValueError('text rule requires a string')
             if isinstance(default, (list, tuple)) and not isinstance(value, (list, tuple)):
@@ -225,6 +227,8 @@ def simulate(A, book, rules, metadata, end):
     book = rflow_focus.build(A, book, A.get('_focus_picks', {}), rules)
     book = rflow_lifecycle.build(A, book, A.get('_focus_picks', {}), rules)
     ema = {key: A[key] for key in ('e9', 'e21', 'e8_scale')}
+    if rules.yield_mature_winner or rules.fresh_ignition_order:
+        ema['adr'] = A['adr']
     if rules.drawdown_aggressive:
         ema['idx_run60'] = market_run60(A)
     if rules.block_market_stage or rules.block_peer_stage or rules.tailwind_cap:
@@ -259,6 +263,8 @@ def simulate(A, book, rules, metadata, end):
     for trade in trades:
         trade.update(metadata.get((trade['code'], trade['entry']), {'attempt': 1, 'origin': trade['entry']}))
     record = dict(curve=dict(days=days, equity=curve), trades=trades, attempts=track['entry_attempts'])
+    if rules.yield_mature_winner:
+        record['mature_yields'] = track.get('mature_yields', [])
     if 'focus_book' in track:
         record['focus_signals'] = [dict(day=str(A['days'][d]), code=str(A['codes'][e[1]]),
             kind=e[5], fill=e[3], stop=e[4]) for d, row in track.pop('focus_book').items()

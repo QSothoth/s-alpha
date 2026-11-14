@@ -1,0 +1,82 @@
+.........................................................................................................................................................................................................................................../opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/martin_continue_a.py:72: RuntimeWarning: All-NaN slice encountered
+  median = np.nanmedian(np.where(D.rk[day] < 300, r[day], np.nan))
+/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/martin_strong_scan.py:59: RuntimeWarning: All-NaN slice encountered
+  rr = np.nan_to_num(r - np.nanmedian(np.where(D.rk < L, r, np.nan), axis=1, keepdims=True)).astype(np.float32)
+...........................................................................................................................................................................................................................................................................................................................................................s..............s...fit ['2024'] synthetic 1 (1.0, 1.0, -0.18232155679395462)
+fit ['2024'] synthetic 2 (1.0, 1.0, -0.18232155679395462)
+refine ['2024'] synthetic 1
+fit ['2024'] synthetic 1 (1.0, 1.0, -0.18232155679395462)
+fit ['2024'] synthetic 2 (1.0, 1.0, -0.18232155679395462)
+refine ['2024'] synthetic 1
+........s.....s..................s.........sssssss...............s...groups synthetic 0 / 4 representatives 1
+.....sA logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 3
+A boost 2 features 2
+A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 3
+A boost 2 features 2
+.........A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A boost 2 features 2
+...A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A boost 2 features 4
+.........A boost 1 features 0
+.......A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A boost 2 features 5
+.............A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A boost 2 features 5
+...s.s...s..xs.....PATH FINAL true empty 1 {'hits': {'5': 1}, 'n': 1} True
+s....s....s.......s...........s.............s.........................................................................................................................................................................................错误：only the user can approve; owner decisions require user authorization
+...........s................................................               total        used        free      shared  buff/cache   available
+Mem:            3927        1727         405           0        2092        2200
+Swap:           2303         900        1403
+..               total        used        free      shared  buff/cache   available
+Mem:            3927        1728         405           0        2092        2199
+Swap:           2303         900        1403
+...               total        used        free      shared  buff/cache   available
+Mem:            3927        1728         404           0        2092        2199
+Swap:           2303         900        1403
+...ss.....               total        used        free      shared  buff/cache   available
+Mem:            3927        1728         404           0        2092        2198
+Swap:           2303         900        1403
+..               total        used        free      shared  buff/cache   available
+Mem:            3927        1728         404           0        2092        2198
+Swap:           2303         900        1403
+....E..........................独立 G1 失败，临时文件保留于：/tmp/tmp15t00bfl/tmp/g1/R001/P1/run-4bxopqhl
+..               total        used        free      shared  buff/cache   available
+Mem:            3927        1708         425           0        2093        2219
+Swap:           2303         900        1403
+............................................................................................s.s...s...................................................................................sss
+======================================================================
+ERROR: test_workflow_fingerprint_includes_the_plan_scanner (studies.trader_replication.tests.test_rflow_rounds.PlanTests.test_workflow_fingerprint_includes_the_plan_scanner)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/tests/test_rflow_rounds.py", line 131, in test_workflow_fingerprint_includes_the_plan_scanner
+    before = rounds.fingerprint(folder, cfg)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/rflow/rounds.py", line 71, in fingerprint
+    h.update(digest(path).encode())
+             ^^^^^^^^^^^^
+  File "/usr/lib/python3.11/unittest/mock.py", line 1118, in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/unittest/mock.py", line 1122, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/unittest/mock.py", line 1183, in _execute_mock_call
+    result = effect(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/tests/test_rflow_rounds.py", line 129, in digest
+    return 'f'*64 if Path(path).resolve() in excluded else original(path)
+                                                           ^^^^^^^^^^^^^^
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/rflow/rounds.py", line 17, in digest
+    with Path(path).open('rb') as stream:
+         ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/pathlib.py", line 1045, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/STAGE_PROFILE_v5_10843c846fec54a7_CN.md'
+
+----------------------------------------------------------------------
+Ran 1261 tests in 148.225s
+
+FAILED (errors=1, skipped=33, expected failures=1)

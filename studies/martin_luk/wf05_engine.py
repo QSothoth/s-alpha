@@ -147,6 +147,9 @@ class Rules:
     reserve_native_slot: bool = False  # watch signals leave one max_open slot for native nominations
     stop_sizing_1r: bool = False  # initial longs size on stop0, independent of the probe hard stop
     rotate_losers_only: bool = False  # close-time rotation may evict only a currently losing position
+    yield_mature_winner: bool = False  # top pending close long may replace one 10-session, 10R winner per day
+    fresh_ignition_order: bool = False  # close return/ADR minus prior-close EMA21 extension/ADR
+    pool_breadth_min: int = 0      # minimum unique watch/roster triggers in the resolved close batch
     rotate_min_days: int = 0        # rotation only sells a long held at least this many sessions
     rotate_below: float = 0.0       # > 0: a close long entry with no slot or room sells the weakest long held since an
                                     # earlier day and up less than this fraction, at this close, then opens
@@ -674,8 +677,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if not pos or gross_open(d) - rules.max_gross * (cash + opening_value()) <= 1e-12:
             margin_pending = None
 
+    yielded_days = set()
+
     def open_pos(j, side, fill, stop, kind, d, equity, size_risk=None, max_pos=None, mult=None, add_mult=None,
-                 early=False, fixed=None, priority=()):
+                 early=False, fixed=None, priority=(), allow_yield=False):
         nonlocal cash, new_risk
         if margin_pending is not None:
             return
@@ -685,6 +690,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             return
         victim = None
         scored_rotation = False
+        mature_yield = False
         if daily_tolerance is not None and side > 0:
             victim = tolerance_victim(j, d)
         if rotation_score is not None and not early and side > 0 and (rotation_days is None or rotation_days[d]):
@@ -702,22 +708,30 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                         rotation_score[d, q.j] if np.isfinite(rotation_score[d, q.j]) else -np.inf,
                         c[d, q.j]/q.fill, q.d0, str(px['codes'][q.j])))
                     scored_rotation = True
-        if victim is None and not rules.make_room_kind.get(kind):
-            if allocation.slots_full(rules.max_open, pos, d, px.get('allocation_max_open')):
-                return
-        elif victim is None and allocation.slots_full(rules.max_open, pos, d, px.get('allocation_max_open')):
+        full = allocation.slots_full(rules.max_open, pos, d, px.get('allocation_max_open'))
+        if victim is None and full and rules.make_room_kind.get(kind):
             target = rules.make_room_kind.get(kind)
             if early or side < 0 or not target or (rotation_days is not None and not rotation_days[d]):
                 return
             candidates = [q for q in pos.values() if q.side > 0 and q.kind == target
                           and (not q.confirmed or rules.make_room_confirmed)
                           and np.isfinite(c[d, q.j]) and c[d, q.j] > 0]
-            if not candidates:
-                return
             if any(len(q.entry_priority) < 3 for q in candidates):
                 raise ValueError('slot release requires the originating pick index and nightly rank')
             victim = min(candidates, key=lambda q: (q.confirmed, q.entry_priority[1], q.entry_priority[2],
-                                                     str(px['codes'][q.j]), q.d0))
+                                                     str(px['codes'][q.j]), q.d0)) if candidates else None
+        if victim is None and full and allow_yield and not early and side > 0 and d not in yielded_days:
+            candidates = [q for q in pos.values() if q.side > 0 and session[d]-session[q.d0] >= 10
+                          and q.fill > q.stop0 and np.isfinite(c[d, q.j])
+                          and (float(c[d, q.j])-q.fill)/(q.fill-q.stop0) >= 10
+                          and np.isfinite(ema['e21'][d, q.j]) and ema['e21'][d, q.j] > 0
+                          and np.isfinite(ema['adr'][d, q.j]) and ema['adr'][d, q.j] > 0]
+            def extension(q):
+                return (float(c[d, q.j])/float(ema['e21'][d, q.j])-1)*100/float(ema['adr'][d, q.j])
+            victim = max(candidates, key=extension) if candidates else None
+            mature_yield = victim is not None
+        if victim is None and full:
+            return
         if kind in rules.max_open_by_kind and \
                 sum(q.kind == kind for q in pos.values()) >= rules.max_open_by_kind[kind]:
             return
@@ -796,8 +810,17 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if fixed is None and val <= .001 * equity:
             return
         if victim is not None:
-            close_part(victim, victim.size, float(c[d, victim.j]), d, 'make_room')
-            if track is not None and scored_rotation:
+            close_part(victim, victim.size, float(c[d, victim.j]), d,
+                       'yield_mature' if mature_yield else 'make_room')
+            if mature_yield:
+                yielded_days.add(d)
+                if track is not None:
+                    track.setdefault('mature_yields', []).append(dict(day=str(dates[d]),
+                        evicted=str(px['codes'][victim.j]), entry=str(dates[victim.d0]),
+                        price=float(c[d, victim.j]), mark_r=(float(c[d, victim.j])-victim.fill)/(victim.fill-victim.stop0),
+                        extension=extension(victim), incoming=str(px['codes'][j]), incoming_kind=kind,
+                        incoming_price=float(fill)))
+            elif track is not None and scored_rotation:
                 track.setdefault('score_rotation', []).append(dict(day=str(dates[d]),
                     evicted=str(px['codes'][victim.j]), incoming=str(px['codes'][j]),
                     old_score=float(rotation_score[d, victim.j]), new_score=float(rotation_score[d, j])))
@@ -1086,6 +1109,21 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             ordered = sorted(lst, key=order_key)
         else:
             ordered = sorted(lst, key=lambda x: x[0])
+        if rules.fresh_ignition_order and not early:
+            def ignition(e):
+                if d == 0:
+                    return -np.inf
+                j = e[1]
+                values = (c[d, j], c[d-1, j], ema['e21'][d-1, j], ema['adr'][d, j], ema['adr'][d-1, j])
+                if not np.isfinite(values).all() or min(values) <= 0:
+                    return -np.inf
+                return ((float(c[d, j])/float(c[d-1, j])-1)*100/float(ema['adr'][d, j])
+                        - (float(c[d-1, j])/float(ema['e21'][d-1, j])-1)*100/float(ema['adr'][d-1, j]))
+            longs = iter(sorted((e for e in ordered if e[2] > 0), key=ignition, reverse=True))
+            ordered = [next(longs) if e[2] > 0 else e for e in ordered]
+        top_long = next((e for e in ordered if e[2] > 0 and e[1] not in pos), None)
+        pool_kinds = ('persistent_close_pdh', 'roster_close_pdh')
+        pool_breadth = len({e[1] for e in lst if e[2] > 0 and e[5] in pool_kinds})
         for e in ordered:
             pr, j, side, fill, stop, kind = e[:6]
             group = day_groups.get(j) if side > 0 else None
@@ -1097,6 +1135,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     new_longs=new_longs, new_all=new_all, same_code=j in pos,
                     priority=pr, reason='pending')
                 track['entry_attempts'].append(attempt)
+            if side > 0 and kind in pool_kinds and rules.pool_breadth_min and pool_breadth < rules.pool_breadth_min:
+                if attempt is not None:
+                    attempt['reason'] = 'pool_breadth'
+                continue
             if kind in ('focus_pullback', 'nominated_pullback', 'persistent_close_pdh', 'roster_close_pdh') and j in pos:
                 if attempt is not None:
                     attempt['reason'] = 'same_code'
@@ -1197,7 +1239,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             admission_equity = cash+value(d) if daily_tolerance is not None and side > 0 else eq_now
             opened = open_pos(j, side, fill, stop, kind, d, admission_equity, e[7] if len(e) > 7 else None,
                               e[8] if len(e) > 8 else None, mult,
-                              e[10] if len(e) > 10 else None, early=early, fixed=fixed, priority=pr)
+                              e[10] if len(e) > 10 else None, early=early, fixed=fixed, priority=pr,
+                              allow_yield=rules.yield_mature_winner and e is top_long)
             if attempt is not None:
                 attempt['reason'] = ('filled' if opened else 'same_code' if had else
                     'no_rebuy_day' if rules.no_rebuy_day and j in sold_today else
