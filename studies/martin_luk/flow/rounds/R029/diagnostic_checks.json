@@ -1,0 +1,21 @@
+{
+  "frozen_inputs_match_R028": true,
+  "selection_end": "2025-12-31",
+  "files": 21,
+  "no_new_strategy_run": true,
+  "engine_sha256": "cec33ada41109643c978fe0b799c2adf0369133203b6a8c351d149ba18197db1",
+  "outputs": {
+    "work/diagnostic-L1-L1.json": "9e027c3ea674b1fcf1d035a1a67b0d29eac6a47b36caf1e6406b1c29706587f1",
+    "work/diagnostic-L1-L2.8.json": "e4e09b5b6731c505a17a5d763ebb692375e30cf35a453cf914d5cb3381149c62",
+    "work/diagnostic-L1-L2.json": "4403c367e8057efca9c2961f496b0ed9e1302253a1ea649b29b3c70589e04f3f",
+    "work/diagnostic-L2-L1.json": "6eddeaed35623e5070e23502573d5b6dc9848d45eae5734010d2a9a7ced1e58d",
+    "work/diagnostic-L2-L2.8.json": "6f7f2229934c52bc313705f9bb7c2a768143c76e61be2d535639b89a8b5bec6f",
+    "work/diagnostic-L2-L2.json": "7f7a69aeeba2cc9d05eee3ec1c086029fe723b194fe02d570ce45ed152d725cb",
+    "work/diagnostic-L4-L1.json": "2e0e278f4d33c3fd471f0cd4a360b27d4cf41472207ab43b9b6a597c40ca427d",
+    "work/diagnostic-L4-L2.8.json": "79b13d00e13e33c49a93918837dfae9685771e6e2d2a41c23533221bb38864ac",
+    "work/diagnostic-L4-L2.json": "6a425e8aa2e81276a41bd32c325eb6c3eb453661556e5bbea93ae10748669089",
+    "work/diagnostic-v5-L1.json": "c030c3048e814a219cbf03d7d30afd66e5d6916c1189826ea16987b5d47de821",
+    "work/diagnostic-v5-L2.8.json": "73030f58c2157b8c9bfe3da3a6b38bc5f1da145b9c16b26becd2d0eb3797ba30",
+    "work/diagnostic-v5-L2.json": "244385a65562168dfdb28ff9bfb85d9fd410542c054f6bcf14f237727d5f958a"
+  }
+}
