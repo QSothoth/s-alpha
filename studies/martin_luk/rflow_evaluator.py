@@ -48,10 +48,24 @@ def validate_plan(plan, cfg):
                 selection.get('breadth') not in (None, 'v4')):
             raise ValueError('unsupported selection control')
         if 'likelihood' in selection:
-            from studies.martin_luk import rflow_likelihood
-            if (selection['likelihood'] not in rflow_likelihood.MODES or not plan.get('selection_only')
+            from studies.martin_luk import rflow_likelihood, rflow_lookalikes
+            if (selection['likelihood'] not in {*rflow_likelihood.MODES, *rflow_lookalikes.MODES} or not plan.get('selection_only')
                     or 'preference_likelihood' not in plan or selection.get('gate') or selection.get('bands')):
                 raise ValueError('likelihood requires selection-only fitted constants and its own front end')
+            if selection['likelihood'] in rflow_lookalikes.MODES:
+                preferences = plan.get('lookalike_preferences', {})
+                if set(preferences) != {'2024', '2025'}:
+                    raise ValueError('lookalike preferences require both frozen folds')
+                for year in preferences:
+                    for key, name, offset in (('depth', 'drawdown20_adr', -1), ('close', 'close_pos', 0)):
+                        curve = preferences[year].get(key, {})
+                        edges, ratios = curve.get('edges', []), curve.get('ratio', [])
+                        if (curve.get('name') != name or curve.get('offset') != offset or
+                                not isinstance(edges, list) or not isinstance(ratios, list) or
+                                len(ratios) != len(edges) + 1 or
+                                not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in edges + ratios) or
+                                any(v <= 0 for v in ratios) or any(a >= b for a, b in zip(edges, edges[1:]))):
+                            raise ValueError('invalid frozen lookalike preference curve')
         if 'bands' in selection:
             from studies.martin_luk import rflow_bands
             if selection['bands'] not in rflow_bands.MODES or not plan.get('selection_only'):
@@ -448,10 +462,11 @@ def evaluate(plan, candidate, phase, cfg):
     band_mode = change.get('selection', {}).get('bands')
     likelihood = change.get('selection', {}).get('likelihood')
     if likelihood:
-        from studies.martin_luk import rflow_likelihood as L
+        from studies.martin_luk import rflow_likelihood as L, rflow_lookalikes as K
         cube = L.build_features(snapshot, runtime['work'])
-        selected = L.select(cube, snapshot['calendar'], list(map(str, baseline_A['codes'])),
-                            plan['preference_likelihood'], likelihood, plan.get('likelihood_fit', 'crossfit'))
+        selected = K.select(cube, snapshot['calendar'], list(map(str, baseline_A['codes'])),
+                            plan['preference_likelihood'], likelihood, plan.get('likelihood_fit', 'crossfit'),
+                            plan.get('lookalike_preferences'))
         del cube
         replacement = {'picks': selected}
         snapshot = dict(snapshot, **replacement)

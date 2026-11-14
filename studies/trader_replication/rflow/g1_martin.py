@@ -132,7 +132,7 @@ def selection(cut, directory, flow=None):
         result['picks'] = {band_snapshot['calendar'][int(t)]: names for t, names in picks.items()}
     if flow is not None and change.get('selection', {}).get('likelihood'):
         import shutil
-        from studies.martin_luk import rflow_likelihood as L
+        from studies.martin_luk import rflow_likelihood as L, rflow_lookalikes as K
         likelihood_work = directory/f'likelihood-{cut}'
         likelihood_work.mkdir()
         shutil.copyfile(directory/'support/options.npy', likelihood_work/'band-options.npy')
@@ -140,8 +140,9 @@ def selection(cut, directory, flow=None):
             calendar=list(map(str, p['days'])), qqq=prepared['qqq'][:stop],
             daily_support=str(support_folder))
         cube = L.build_features(likelihood_snapshot, likelihood_work)
-        picks = L.select(cube, likelihood_snapshot['calendar'], list(map(str, p['codes'])),
-            manifest['plan']['preference_likelihood'], change['selection']['likelihood'])
+        picks = K.select(cube, likelihood_snapshot['calendar'], list(map(str, p['codes'])),
+            manifest['plan']['preference_likelihood'], change['selection']['likelihood'],
+            manifest['plan'].get('likelihood_fit', 'crossfit'), manifest['plan'].get('lookalike_preferences'))
         for t, day in enumerate(likelihood_snapshot['calendar']):
             daily[day] = hashlib.sha256(daily.get(day, '').encode()+np.ascontiguousarray(cube[t]).tobytes()).hexdigest()
         del cube
