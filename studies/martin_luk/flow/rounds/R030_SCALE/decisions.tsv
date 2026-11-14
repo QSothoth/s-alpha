@@ -4,3 +4,5 @@ ts	phase	decision	why	evidence	result
 2026-11-14T19:22:14Z	artifact	改用R030_SCALE诊断目录并重新固定来源	未开正式轮，避免下一次自动R030覆盖历史报告；只移动本轮新文件	studies/trader_replication/rflow/rounds.py:138	重新重放相同账户，无策略变更
 2026-11-14T19:23:00Z	verification	独立按前日持仓重算融资并核对已平多头成交现金流	融资残差对账本身是恒等式，不能独立证明归因正确	studies/martin_luk/flow/r030_render.py	已补入可复算检查
 2026-11-14T19:25:26Z	review	采纳跨模型审查，拒绝两笔独立偶然与风险cap因果推断	同票抵消显著，融资和已平成交已独立复核；未发现归因错误	/root/r030_evidence_review; evidence.json	无可修机制，不登记候选
+2026-11-14T19:28:39Z	diagnosis_commit	第1段已提交9526413，随后才进入收口	没有足够机制证据登记修正规则，不试收益参数	9526413; DIAGNOSIS_CN.md	无候选，无正式开轮
+2026-11-14T19:34:00Z	closure	六账户逐层表重算一致，最终验证及跨模型审查完成，无候选停检查点	v5点名最大损失层没变；没有足够机制依据修正，既有Martin画像错误如实保留	close_checks.json; TESTS_CN.md; REVIEW_CN.md; /root/.codex/sessions/2026/11/14/rollout-2026-11-14T14-08-55-01a1db76-7138-7080-8a02-464bb4870349.jsonl	custody238/watch41/时点10通过；Martin1既有错误；通用退出0；候选0
