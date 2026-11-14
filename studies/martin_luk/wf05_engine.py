@@ -172,6 +172,7 @@ class Rules:
     proof_stop: str = ''            # opt-in structural sizing: 'low', 'fill', 'budget', or WF03 'stop0';
                                     # later adds use the day's low; risk caps shares instead of lowering this stop
     confirmed_close_stop: bool = False  # confirmed longs use the stop at close and the original hard stop intraday
+    added_risk_1r: bool = False     # after long adds, raise the stop and intraday floor to cap cumulative loss at actual initial R
     proof_target_mult: float = 0.0  # > 0: confirmation's total target in initial K2 share blocks (0 = legacy two)
     proof_trail: str = ''           # switch to this armed close EMA from the session after proof/conditions below
     proof_trail_adds: int = 0       # successful later adds or proof_trail_r reached (both zero: at confirmation)
@@ -521,7 +522,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             return q.stop
         if close_window(q, d):
             if rules.probe_hard_mult:
-                return q.fill - rules.probe_hard_mult * abs(q.fill - q.stop0)
+                hard = q.fill - rules.probe_hard_mult * abs(q.fill - q.stop0)
+                if rules.added_risk_1r and q.confirmed:
+                    hard = max(hard, risk_limited_stop(q.cash, q.size,
+                        q.size0 * abs(q.fill-q.stop0), rules.sell_cost))
+                return hard
             return min(q.stop, q.fill - rules.hard_stop_mult * abs(q.fill - q.stop0))
         return q.stop
 
@@ -928,6 +933,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             q.stop = max(q.stop, q.fill)
         elif rules.add_signal_stop == 'low' and np.isfinite(l[d, q.j]):
             q.stop = max(q.stop, l[d, q.j])
+        if rules.added_risk_1r and q.side > 0:
+            q.stop = max(q.stop, risk_limited_stop(q.cash, q.size,
+                q.size0 * abs(q.fill-q.stop0), rules.sell_cost))
         if rules.probe_hard_mult or rules.proof_risk:
             if not q.confirmed:
                 q.confirmed, q.confirmed_day = True, d
