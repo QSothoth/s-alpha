@@ -634,5 +634,74 @@
     },
     "report": "STAGE_PROFILE_v5_10843c846fec54a7_CN.md",
     "sha256": "10843c846fec54a721fe6fc8c8132d8d20a0a80750c5ccf1ac7d04139396a194"
+  },
+  "same_name_style": {
+    "date": "2026-11-13",
+    "authority": "用户 R023 第 0 段档案接线",
+    "rules": [
+      {
+        "name": "tight_stop_retry",
+        "description": "窄止损反复试；止损后无冷却可再试",
+        "quote_lines": [
+          9,
+          15
+        ],
+        "source": "studies/martin_luk/notes/RULES_CN.md",
+        "status": "证据不足",
+        "basis": "第9/15行支持持续名单与窄止损，没有明确的无冷却原话；无冷却是本轮工程翻译，结构观察见 OBSERVE_20261113_CN.md"
+      },
+      {
+        "name": "add_after_progress",
+        "description": "顺了才加",
+        "quote_lines": [
+          17
+        ],
+        "source": "studies/martin_luk/notes/RULES_CN.md"
+      },
+      {
+        "name": "partial_profit",
+        "description": "3R/5R 各卖 15%",
+        "quote_lines": [
+          16
+        ],
+        "source": "studies/martin_luk/notes/RULES_CN.md",
+        "status": "证据不足",
+        "basis": "原文为3R或5R或小时线过度伸展时卖15%，不等同于两个档各卖15%；本轮不修改既有分批实现"
+      },
+      {
+        "name": "keep_profitable",
+        "description": "盈利仓不被换出",
+        "status": "证据不足",
+        "basis": "RULES_CN.md未找到盈利仓绝不换出的精确原话；按常见的拿住赢家做法作为候选"
+      },
+      {
+        "name": "no_core_trading",
+        "description": "不留底仓做T",
+        "status": "证据不足",
+        "basis": "RULES_CN.md没有这条直接原话；不新增底仓做T机制"
+      }
+    ]
+  },
+  "substitutes": {
+    "IE47": {
+      "description": "三个扫描 + 主名单/领涨名单的统计替代品，并非对应实现",
+      "source": "studies/martin_luk/notes/RULES_CN.md",
+      "quote_lines": [
+        8,
+        9
+      ]
+    },
+    "observe_5d": {
+      "description": "5日观察窗是我们的工程假设",
+      "source": "studies/martin_luk/ie47_e1.py E6c"
+    },
+    "cooldown_10d": {
+      "description": "10日冷却是我们的工程假设",
+      "source": "冻结IE47点名器"
+    },
+    "double_stop_sizing": {
+      "description": "两倍止损距离定仓是我们的工程假设",
+      "source": "studies/martin_luk/wf05_engine.py"
+    }
   }
 }
