@@ -1,0 +1,1192 @@
+[
+  {
+    "name": "risk",
+    "value": 0.005,
+    "type": "权重/定额",
+    "quantity": "初始止损风险/账户权益",
+    "source": "wf05_engine.py:35",
+    "frozen_field": true
+  },
+  {
+    "name": "max_position",
+    "value": 0.3,
+    "type": "阈值/档位",
+    "quantity": "单票市值/账户权益",
+    "source": "wf05_engine.py:36",
+    "frozen_field": true
+  },
+  {
+    "name": "max_gross",
+    "value": 2.8,
+    "type": "阈值/档位",
+    "quantity": "多空绝对市值合计/权益",
+    "source": "wf05_engine.py:37",
+    "frozen_field": true
+  },
+  {
+    "name": "trims",
+    "value": [
+      3,
+      5
+    ],
+    "type": "阈值/档位",
+    "quantity": "分批卖出的初始风险R倍数",
+    "source": "wf05_engine.py:38",
+    "frozen_field": true
+  },
+  {
+    "name": "trim_frac",
+    "value": 0.15,
+    "type": "权重/定额",
+    "quantity": "每档卖出/原始股数",
+    "source": "wf05_engine.py:39",
+    "frozen_field": true
+  },
+  {
+    "name": "winner_ema_stop",
+    "value": "",
+    "type": "开关",
+    "quantity": "收盘跟踪均线周期、确认次数或切换所需浮盈/回撤条件",
+    "source": "wf05_engine.py:40",
+    "frozen_field": true
+  },
+  {
+    "name": "drawdown_aggressive",
+    "value": false,
+    "type": "开关",
+    "quantity": "QQQ连续强势60日与账户回撤≥10%时加速",
+    "source": "wf05_engine.py:41",
+    "frozen_field": true
+  },
+  {
+    "name": "climax_exit",
+    "value": true,
+    "type": "开关",
+    "quantity": "当日成交额超过前252日最大且10日涨幅≥50%全卖",
+    "source": "wf05_engine.py:42",
+    "frozen_field": true
+  },
+  {
+    "name": "climax_next_open",
+    "value": false,
+    "type": "开关",
+    "quantity": "相应收盘确认动作延至下个有效交易日开盘执行",
+    "source": "wf05_engine.py:43",
+    "frozen_field": true
+  },
+  {
+    "name": "climax_min_days",
+    "value": 10,
+    "type": "阈值/档位",
+    "quantity": "高潮离场前最少持仓交易日",
+    "source": "wf05_engine.py:44",
+    "frozen_field": true
+  },
+  {
+    "name": "climax_min_r",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "高潮离场前最少浮盈R",
+    "source": "wf05_engine.py:45",
+    "frozen_field": true
+  },
+  {
+    "name": "position_trim",
+    "value": false,
+    "type": "开关",
+    "quantity": "单票权重超上限时减仓比例",
+    "source": "wf05_engine.py:46",
+    "frozen_field": true
+  },
+  {
+    "name": "trail",
+    "value": "e9",
+    "type": "阈值/档位",
+    "quantity": "跟踪均线周期",
+    "source": "wf05_engine.py:47",
+    "frozen_field": true
+  },
+  {
+    "name": "trail_next_open",
+    "value": false,
+    "type": "开关",
+    "quantity": "相应收盘确认动作延至下个有效交易日开盘执行",
+    "source": "wf05_engine.py:48",
+    "frozen_field": true
+  },
+  {
+    "name": "arm_trail_on_entry",
+    "value": false,
+    "type": "开关",
+    "quantity": "跟踪均线的启用时点及价差缓冲",
+    "source": "wf05_engine.py:49",
+    "frozen_field": true
+  },
+  {
+    "name": "stop_ema_buffer",
+    "value": 0.01,
+    "type": "阈值/档位",
+    "quantity": "均线跟踪价下方的价格比例缓冲",
+    "source": "wf05_engine.py:50",
+    "frozen_field": true
+  },
+  {
+    "name": "stop_ema_only",
+    "value": true,
+    "type": "开关",
+    "quantity": "用均线止损价代替单独收盘穿均线离场",
+    "source": "wf05_engine.py:51",
+    "frozen_field": true
+  },
+  {
+    "name": "max_days",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "多头持仓交易日上限（0关闭）",
+    "source": "wf05_engine.py:52",
+    "frozen_field": true
+  },
+  {
+    "name": "max_days_next_open",
+    "value": false,
+    "type": "开关",
+    "quantity": "相应收盘确认动作延至下个有效交易日开盘执行",
+    "source": "wf05_engine.py:53",
+    "frozen_field": true
+  },
+  {
+    "name": "nft_days",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "持有指定交易日仍未盈利则退出",
+    "source": "wf05_engine.py:54",
+    "frozen_field": true
+  },
+  {
+    "name": "trial_feedback",
+    "value": "",
+    "type": "开关",
+    "quantity": "最近5笔≥4个两日内止损时减风险/限额",
+    "source": "wf05_engine.py:55",
+    "frozen_field": true
+  },
+  {
+    "name": "progressive_feedback",
+    "value": "B2",
+    "type": "阈值/档位",
+    "quantity": "最近5笔新多成熟反馈：≥2个赢家×2；≥4个早停×0.5；其余×1",
+    "source": "wf05_engine.py:56",
+    "frozen_field": true
+  },
+  {
+    "name": "stage_accelerator",
+    "value": true,
+    "type": "开关",
+    "quantity": "个股/同伴阶段符合时风险×2，反馈×阶段总乘数上限3",
+    "source": "wf05_engine.py:57",
+    "frozen_field": true
+  },
+  {
+    "name": "block_market_stage",
+    "value": false,
+    "type": "开关",
+    "quantity": "市场阶段挡新多",
+    "source": "wf05_engine.py:58",
+    "frozen_field": true
+  },
+  {
+    "name": "block_peer_stage",
+    "value": false,
+    "type": "开关",
+    "quantity": "同伴阶段挡新多",
+    "source": "wf05_engine.py:59",
+    "frozen_field": true
+  },
+  {
+    "name": "tailwind_cap",
+    "value": false,
+    "type": "开关",
+    "quantity": "顺风时单票上限提升到50%",
+    "source": "wf05_engine.py:60",
+    "frozen_field": true
+  },
+  {
+    "name": "drawdown_throttle",
+    "value": false,
+    "type": "开关",
+    "quantity": "账户回撤≥10%/20%时风险×0.5/0.25",
+    "source": "wf05_engine.py:61",
+    "frozen_field": true
+  },
+  {
+    "name": "block_double_weak",
+    "value": false,
+    "type": "开关",
+    "quantity": "QQQ与池宽同时弱时停止新多",
+    "source": "wf05_engine.py:62",
+    "frozen_field": true
+  },
+  {
+    "name": "feedback",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "最近交易R加总的反馈笔数",
+    "source": "wf05_engine.py:63",
+    "frozen_field": true
+  },
+  {
+    "name": "feedback_opened",
+    "value": false,
+    "type": "开关",
+    "quantity": "按最近开仓而非平仓计算反馈",
+    "source": "wf05_engine.py:64",
+    "frozen_field": true
+  },
+  {
+    "name": "feedback_prior_close",
+    "value": false,
+    "type": "开关",
+    "quantity": "盘前订单反馈冻结到前收盘",
+    "source": "wf05_engine.py:65",
+    "frozen_field": true
+  },
+  {
+    "name": "management_by_kind",
+    "value": {},
+    "type": "阈值/档位",
+    "quantity": "各信号来源独立的止损/持有/加减仓参数",
+    "source": "wf05_engine.py:66",
+    "frozen_field": true
+  },
+  {
+    "name": "max_open_by_kind",
+    "value": {},
+    "type": "阈值/档位",
+    "quantity": "各信号来源同时持仓数上限",
+    "source": "wf05_engine.py:67",
+    "frozen_field": true
+  },
+  {
+    "name": "risk_low",
+    "value": 0.0025,
+    "type": "权重/定额",
+    "quantity": "反馈负值时初始风险/权益",
+    "source": "wf05_engine.py:69",
+    "frozen_field": true
+  },
+  {
+    "name": "risk_high",
+    "value": 0.0,
+    "type": "权重/定额",
+    "quantity": "反馈正值时初始风险/权益",
+    "source": "wf05_engine.py:70",
+    "frozen_field": true
+  },
+  {
+    "name": "short_trims",
+    "value": null,
+    "type": "开关",
+    "quantity": "空头分批退出的R档位",
+    "source": "wf05_engine.py:71",
+    "frozen_field": true
+  },
+  {
+    "name": "short_max_days",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "空头持有交易日上限",
+    "source": "wf05_engine.py:72",
+    "frozen_field": true
+  },
+  {
+    "name": "short_targets",
+    "value": [],
+    "type": "阈值/档位",
+    "quantity": "空头触及哪些前收均线时回补",
+    "source": "wf05_engine.py:73",
+    "frozen_field": true
+  },
+  {
+    "name": "short_target_frac",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "每个空头目标回补/原始股数",
+    "source": "wf05_engine.py:74",
+    "frozen_field": true
+  },
+  {
+    "name": "short_trim_day",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "分批卖的触发交易日/布尔信号、浮盈条件、卖出股数比例或次数上限",
+    "source": "wf05_engine.py:77",
+    "frozen_field": true
+  },
+  {
+    "name": "short_trim_day_frac",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "分批卖的触发交易日/布尔信号、浮盈条件、卖出股数比例或次数上限",
+    "source": "wf05_engine.py:78",
+    "frozen_field": true
+  },
+  {
+    "name": "short_trim_next_open",
+    "value": false,
+    "type": "开关",
+    "quantity": "相应收盘确认动作延至下个有效交易日开盘执行",
+    "source": "wf05_engine.py:79",
+    "frozen_field": true
+  },
+  {
+    "name": "max_open",
+    "value": 11,
+    "type": "阈值/档位",
+    "quantity": "同时持仓只数",
+    "source": "wf05_engine.py:80",
+    "frozen_field": true
+  },
+  {
+    "name": "max_new_long",
+    "value": 4,
+    "type": "阈值/档位",
+    "quantity": "每日成功新开多头笔数",
+    "source": "wf05_engine.py:81",
+    "frozen_field": true
+  },
+  {
+    "name": "max_new_by_kind",
+    "value": {},
+    "type": "阈值/档位",
+    "quantity": "各信号来源每日新多笔数上限",
+    "source": "wf05_engine.py:82",
+    "frozen_field": true
+  },
+  {
+    "name": "exit_signal",
+    "value": "",
+    "type": "开关",
+    "quantity": "多头收盘退出条件",
+    "source": "wf05_engine.py:84",
+    "frozen_field": true
+  },
+  {
+    "name": "exit_signal_cancel_add",
+    "value": false,
+    "type": "开关",
+    "quantity": "已知收盘退出时取消当收加仓",
+    "source": "wf05_engine.py:85",
+    "frozen_field": true
+  },
+  {
+    "name": "short_exit_signal",
+    "value": "",
+    "type": "开关",
+    "quantity": "空头收盘回补条件",
+    "source": "wf05_engine.py:86",
+    "frozen_field": true
+  },
+  {
+    "name": "trail_after_trim",
+    "value": "",
+    "type": "开关",
+    "quantity": "收盘跟踪均线周期、确认次数或切换所需浮盈/回撤条件",
+    "source": "wf05_engine.py:87",
+    "frozen_field": true
+  },
+  {
+    "name": "breakeven_r",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "最高价达到指定初始R倍数后止损移至买价",
+    "source": "wf05_engine.py:88",
+    "frozen_field": true
+  },
+  {
+    "name": "trim_signal",
+    "value": "",
+    "type": "开关",
+    "quantity": "分批卖的触发交易日/布尔信号、浮盈条件、卖出股数比例或次数上限",
+    "source": "wf05_engine.py:89",
+    "frozen_field": true
+  },
+  {
+    "name": "trim_signal_frac",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "分批卖的触发交易日/布尔信号、浮盈条件、卖出股数比例或次数上限",
+    "source": "wf05_engine.py:91",
+    "frozen_field": true
+  },
+  {
+    "name": "trim_signal_max",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "分批卖的触发交易日/布尔信号、浮盈条件、卖出股数比例或次数上限",
+    "source": "wf05_engine.py:92",
+    "frozen_field": true
+  },
+  {
+    "name": "unit_adr",
+    "value": "",
+    "type": "开关",
+    "quantity": "把分批与保本的计量单位由初始R改为前夜ADR对应的价格幅度",
+    "source": "wf05_engine.py:93",
+    "frozen_field": true
+  },
+  {
+    "name": "trim_signal2",
+    "value": "",
+    "type": "开关",
+    "quantity": "分批卖的触发交易日/布尔信号、浮盈条件、卖出股数比例或次数上限",
+    "source": "wf05_engine.py:96",
+    "frozen_field": true
+  },
+  {
+    "name": "trim_signal2_frac",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "分批卖的触发交易日/布尔信号、浮盈条件、卖出股数比例或次数上限",
+    "source": "wf05_engine.py:97",
+    "frozen_field": true
+  },
+  {
+    "name": "add_r",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "加仓触发的浮盈R/信号、原始股数倍数、次数或权益比例上限",
+    "source": "wf05_engine.py:98",
+    "frozen_field": true
+  },
+  {
+    "name": "add_frac",
+    "value": 1.0,
+    "type": "权重/定额",
+    "quantity": "加仓触发的浮盈R/信号、原始股数倍数、次数或权益比例上限",
+    "source": "wf05_engine.py:99",
+    "frozen_field": true
+  },
+  {
+    "name": "add_cap_mult",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "加仓触发的浮盈R/信号、原始股数倍数、次数或权益比例上限",
+    "source": "wf05_engine.py:100",
+    "frozen_field": true
+  },
+  {
+    "name": "add_cap_limit",
+    "value": 1.0,
+    "type": "阈值/档位",
+    "quantity": "加仓触发的浮盈R/信号、原始股数倍数、次数或权益比例上限",
+    "source": "wf05_engine.py:101",
+    "frozen_field": true
+  },
+  {
+    "name": "add_stop",
+    "value": "fill",
+    "type": "阈值/档位",
+    "quantity": "加仓触发的浮盈R/信号、原始股数倍数、次数或权益比例上限",
+    "source": "wf05_engine.py:102",
+    "frozen_field": true
+  },
+  {
+    "name": "add_levels",
+    "value": [],
+    "type": "阈值/档位",
+    "quantity": "加仓触发的浮盈R/信号、原始股数倍数、次数或权益比例上限",
+    "source": "wf05_engine.py:104",
+    "frozen_field": true
+  },
+  {
+    "name": "add_next_open",
+    "value": false,
+    "type": "开关",
+    "quantity": "相应收盘确认动作延至下个有效交易日开盘执行",
+    "source": "wf05_engine.py:106",
+    "frozen_field": true
+  },
+  {
+    "name": "add_filter",
+    "value": "",
+    "type": "开关",
+    "quantity": "加仓触发的浮盈R/信号、原始股数倍数、次数或权益比例上限",
+    "source": "wf05_engine.py:107",
+    "frozen_field": true
+  },
+  {
+    "name": "add_after_entries",
+    "value": false,
+    "type": "开关",
+    "quantity": "加仓触发的浮盈R/信号、原始股数倍数、次数或权益比例上限",
+    "source": "wf05_engine.py:108",
+    "frozen_field": true
+  },
+  {
+    "name": "risk_scale",
+    "value": "e8_scale",
+    "type": "阈值/档位",
+    "quantity": "前夜QQQ相对EMA21与过滤池宽相对20日均宽，每项弱×0.5",
+    "source": "wf05_engine.py:109",
+    "frozen_field": true
+  },
+  {
+    "name": "trail_alt",
+    "value": "",
+    "type": "开关",
+    "quantity": "收盘跟踪均线周期、确认次数或切换所需浮盈/回撤条件",
+    "source": "wf05_engine.py:110",
+    "frozen_field": true
+  },
+  {
+    "name": "trail_alt_dd",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "收盘跟踪均线周期、确认次数或切换所需浮盈/回撤条件",
+    "source": "wf05_engine.py:111",
+    "frozen_field": true
+  },
+  {
+    "name": "dd_risk",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "账户前收相对峰值的回撤门槛与对应新仓风险乘数",
+    "source": "wf05_engine.py:112",
+    "frozen_field": true
+  },
+  {
+    "name": "dd_risk_mult",
+    "value": 0.5,
+    "type": "权重/定额",
+    "quantity": "账户前收相对峰值的回撤门槛与对应新仓风险乘数",
+    "source": "wf05_engine.py:113",
+    "frozen_field": true
+  },
+  {
+    "name": "trail_alt_days",
+    "value": "",
+    "type": "开关",
+    "quantity": "收盘跟踪均线周期、确认次数或切换所需浮盈/回撤条件",
+    "source": "wf05_engine.py:114",
+    "frozen_field": true
+  },
+  {
+    "name": "trim_day",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "分批卖的触发交易日/布尔信号、浮盈条件、卖出股数比例或次数上限",
+    "source": "wf05_engine.py:115",
+    "frozen_field": true
+  },
+  {
+    "name": "trim_day_frac",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "分批卖的触发交易日/布尔信号、浮盈条件、卖出股数比例或次数上限",
+    "source": "wf05_engine.py:116",
+    "frozen_field": true
+  },
+  {
+    "name": "trim_day_profit",
+    "value": true,
+    "type": "开关",
+    "quantity": "分批卖的触发交易日/布尔信号、浮盈条件、卖出股数比例或次数上限",
+    "source": "wf05_engine.py:117",
+    "frozen_field": true
+  },
+  {
+    "name": "trim_day_breakeven",
+    "value": false,
+    "type": "开关",
+    "quantity": "分批卖的触发交易日/布尔信号、浮盈条件、卖出股数比例或次数上限",
+    "source": "wf05_engine.py:118",
+    "frozen_field": true
+  },
+  {
+    "name": "add_signal",
+    "value": "always",
+    "type": "阈值/档位",
+    "quantity": "首次盈利收盘是否允许确认加仓（proof路径覆盖普通加仓）",
+    "source": "wf05_engine.py:119",
+    "frozen_field": true
+  },
+  {
+    "name": "add_signal_frac",
+    "value": 1.0,
+    "type": "阈值/档位",
+    "quantity": "加仓触发的浮盈R/信号、原始股数倍数、次数或权益比例上限",
+    "source": "wf05_engine.py:120",
+    "frozen_field": true
+  },
+  {
+    "name": "add_signal_max",
+    "value": 1,
+    "type": "阈值/档位",
+    "quantity": "加仓触发的浮盈R/信号、原始股数倍数、次数或权益比例上限",
+    "source": "wf05_engine.py:121",
+    "frozen_field": true
+  },
+  {
+    "name": "add_signal_stop",
+    "value": "low",
+    "type": "阈值/档位",
+    "quantity": "普通信号加仓后的保护价：不变/原价/当日低",
+    "source": "wf05_engine.py:122",
+    "frozen_field": true
+  },
+  {
+    "name": "add_signal_profit",
+    "value": true,
+    "type": "开关",
+    "quantity": "普通信号加仓需收盘高于原买价",
+    "source": "wf05_engine.py:123",
+    "frozen_field": true
+  },
+  {
+    "name": "month_loss_cap",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "当月权益/开仓账亏损门槛与连续亏损月份档位",
+    "source": "wf05_engine.py:124",
+    "frozen_field": true
+  },
+  {
+    "name": "month_cap_ladder",
+    "value": [],
+    "type": "阈值/档位",
+    "quantity": "当月权益/开仓账亏损门槛与连续亏损月份档位",
+    "source": "wf05_engine.py:125",
+    "frozen_field": true
+  },
+  {
+    "name": "month_cap_basis",
+    "value": "equity",
+    "type": "阈值/档位",
+    "quantity": "当月权益/开仓账亏损门槛与连续亏损月份档位",
+    "source": "wf05_engine.py:127",
+    "frozen_field": true
+  },
+  {
+    "name": "buy_cost",
+    "value": 0.0005,
+    "type": "阈值/档位",
+    "quantity": "每次买入金额成本比例",
+    "source": "wf05_engine.py:129",
+    "frozen_field": true
+  },
+  {
+    "name": "sell_cost",
+    "value": 0.0005,
+    "type": "阈值/档位",
+    "quantity": "每次卖出金额成本比例",
+    "source": "wf05_engine.py:130",
+    "frozen_field": true
+  },
+  {
+    "name": "margin_rate",
+    "value": 0.07,
+    "type": "阈值/档位",
+    "quantity": "超过权益的多头融资年利率",
+    "source": "wf05_engine.py:131",
+    "frozen_field": true
+  },
+  {
+    "name": "borrow_rate",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "隔夜空头市值年借券费率",
+    "source": "wf05_engine.py:132",
+    "frozen_field": true
+  },
+  {
+    "name": "max_new_all",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "每日多空新开总笔数",
+    "source": "wf05_engine.py:134",
+    "frozen_field": true
+  },
+  {
+    "name": "max_new_year",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "每年多空新开总笔数",
+    "source": "wf05_engine.py:136",
+    "frozen_field": true
+  },
+  {
+    "name": "no_rebuy_day",
+    "value": false,
+    "type": "开关",
+    "quantity": "卖出或止损当天禁止同票再买",
+    "source": "wf05_engine.py:137",
+    "frozen_field": true
+  },
+  {
+    "name": "gross_cost",
+    "value": false,
+    "type": "开关",
+    "quantity": "敞口余量是否包含买入成本",
+    "source": "wf05_engine.py:138",
+    "frozen_field": true
+  },
+  {
+    "name": "cap_adds_entry",
+    "value": false,
+    "type": "开关",
+    "quantity": "加仓触发的浮盈R/信号、原始股数倍数、次数或权益比例上限",
+    "source": "wf05_engine.py:139",
+    "frozen_field": true
+  },
+  {
+    "name": "intraday_kinds",
+    "value": [
+      "ie47_retest",
+      "ie47_next_open"
+    ],
+    "type": "阈值/档位",
+    "quantity": "按盘中而非收盘权益与顺序执行的信号来源",
+    "source": "wf05_engine.py:140",
+    "frozen_field": true
+  },
+  {
+    "name": "pdh_entry",
+    "value": false,
+    "type": "开关",
+    "quantity": "盘中前高买入后当收跌回买价时退出",
+    "source": "wf05_engine.py:141",
+    "frozen_field": true
+  },
+  {
+    "name": "probe_stop_1r",
+    "value": false,
+    "type": "开关",
+    "quantity": "未确认仓日内硬止损宽度改1R",
+    "source": "wf05_engine.py:142",
+    "frozen_field": true
+  },
+  {
+    "name": "focus_pullback",
+    "value": false,
+    "type": "开关",
+    "quantity": "真实成交后20日内、EMA9>21>50、三日内触EMA9后过前高",
+    "source": "wf05_engine.py:143",
+    "frozen_field": false
+  },
+  {
+    "name": "nominated_pullback",
+    "value": false,
+    "type": "开关",
+    "quantity": "点名后20日内同一回调触发",
+    "source": "wf05_engine.py:144",
+    "frozen_field": false
+  },
+  {
+    "name": "persistent_watch",
+    "value": false,
+    "type": "开关",
+    "quantity": "点名/实际执行后延续观察60个交易日",
+    "source": "wf05_engine.py:145",
+    "frozen_field": false
+  },
+  {
+    "name": "historical_roster",
+    "value": false,
+    "type": "开关",
+    "quantity": "历史60日涨≥150%，端点距今10–250日，前夜ADR≥4%、成交额≥5000万",
+    "source": "wf05_engine.py:146",
+    "frozen_field": false
+  },
+  {
+    "name": "reserve_native_slot",
+    "value": false,
+    "type": "开关",
+    "quantity": "池来源不能占max_open的最后一位；historical_roster也隐含此约束",
+    "source": "wf05_engine.py:147",
+    "frozen_field": false
+  },
+  {
+    "name": "stop_sizing_1r",
+    "value": false,
+    "type": "开关",
+    "quantity": "改用1R而非2R宽度定仓",
+    "source": "wf05_engine.py:148",
+    "frozen_field": false
+  },
+  {
+    "name": "rotate_losers_only",
+    "value": false,
+    "type": "开关",
+    "quantity": "只换出当前收盘亏损仓",
+    "source": "wf05_engine.py:149",
+    "frozen_field": false
+  },
+  {
+    "name": "yield_mature_winner",
+    "value": false,
+    "type": "开关",
+    "quantity": "当日队首新多可换持有≥10日且浮盈≥10R赢家，每日最多1次",
+    "source": "wf05_engine.py:150",
+    "frozen_field": false
+  },
+  {
+    "name": "fresh_ignition_order",
+    "value": false,
+    "type": "排序取头部/开关",
+    "quantity": "当日涨幅/当日ADR减前夜EMA21延伸/前夜ADR，越大越先",
+    "source": "wf05_engine.py:151",
+    "frozen_field": false
+  },
+  {
+    "name": "pool_breadth_min",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "同日去重的持续观察/花名册触发只数下限",
+    "source": "wf05_engine.py:152",
+    "frozen_field": false
+  },
+  {
+    "name": "rotate_min_days",
+    "value": 3,
+    "type": "阈值/档位",
+    "quantity": "可被换出仓位的最少持有交易日",
+    "source": "wf05_engine.py:153",
+    "frozen_field": true
+  },
+  {
+    "name": "rotate_below",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "可被换出仓位当前涨幅上限",
+    "source": "wf05_engine.py:154",
+    "frozen_field": true
+  },
+  {
+    "name": "rotate_rmax_r",
+    "value": 3.0,
+    "type": "阈值/档位",
+    "quantity": "可被换出仓位历史最好收盘浮盈R上限",
+    "source": "wf05_engine.py:156",
+    "frozen_field": true
+  },
+  {
+    "name": "gross_close",
+    "value": false,
+    "type": "开关",
+    "quantity": "每日收盘总敞口强制压回上限",
+    "source": "wf05_engine.py:157",
+    "frozen_field": true
+  },
+  {
+    "name": "trail_strict",
+    "value": true,
+    "type": "开关",
+    "quantity": "收盘跟踪均线周期、确认次数或切换所需浮盈/回撤条件",
+    "source": "wf05_engine.py:159",
+    "frozen_field": true
+  },
+  {
+    "name": "entry_day_exit_signal",
+    "value": false,
+    "type": "开关",
+    "quantity": "买入当天收盘也检查退出条件",
+    "source": "wf05_engine.py:160",
+    "frozen_field": true
+  },
+  {
+    "name": "close_stop_days",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "试仓按收盘止损的最长交易日与硬止损R倍数",
+    "source": "wf05_engine.py:161",
+    "frozen_field": true
+  },
+  {
+    "name": "hard_stop_mult",
+    "value": 2.0,
+    "type": "阈值/档位",
+    "quantity": "日内硬止损宽度/初始R",
+    "source": "wf05_engine.py:162",
+    "frozen_field": true
+  },
+  {
+    "name": "stop_slip_r",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "非跳空日内止损滑点/初始R",
+    "source": "wf05_engine.py:163",
+    "frozen_field": true
+  },
+  {
+    "name": "probe_hard_mult",
+    "value": 2.0,
+    "type": "阈值/档位",
+    "quantity": "试仓硬止损和定仓宽度/初始R",
+    "source": "wf05_engine.py:164",
+    "frozen_field": true
+  },
+  {
+    "name": "proof_risk",
+    "value": true,
+    "type": "开关",
+    "quantity": "确认及加仓后整笔现金风险上限/初始风险额",
+    "source": "wf05_engine.py:166",
+    "frozen_field": true
+  },
+  {
+    "name": "proof_confirm_signal",
+    "value": "",
+    "type": "开关",
+    "quantity": "确认加仓所需收盘信号/浮盈R、确认后保护价或风险预算",
+    "source": "wf05_engine.py:168",
+    "frozen_field": true
+  },
+  {
+    "name": "proof_add_signal",
+    "value": "proof_a",
+    "type": "阈值/档位",
+    "quantity": "后续加仓的收盘过前高且站上EMA9条件",
+    "source": "wf05_engine.py:169",
+    "frozen_field": true
+  },
+  {
+    "name": "proof_add_max",
+    "value": 1,
+    "type": "阈值/档位",
+    "quantity": "确认后再加仓最多次数",
+    "source": "wf05_engine.py:170",
+    "frozen_field": true
+  },
+  {
+    "name": "probe_close_days",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "试仓按收盘止损的最长交易日与硬止损R倍数",
+    "source": "wf05_engine.py:171",
+    "frozen_field": true
+  },
+  {
+    "name": "proof_stop",
+    "value": "fill",
+    "type": "阈值/档位",
+    "quantity": "确认时保护价：原价/成本/日低/风险预算",
+    "source": "wf05_engine.py:172",
+    "frozen_field": true
+  },
+  {
+    "name": "confirmed_close_stop",
+    "value": true,
+    "type": "开关",
+    "quantity": "确认加仓所需收盘信号/浮盈R、确认后保护价或风险预算",
+    "source": "wf05_engine.py:174",
+    "frozen_field": true
+  },
+  {
+    "name": "proof_target_mult",
+    "value": 4.0,
+    "type": "阈值/档位",
+    "quantity": "确认后目标股数/初始K2股数",
+    "source": "wf05_engine.py:175",
+    "frozen_field": true
+  },
+  {
+    "name": "proof_trail",
+    "value": "e21",
+    "type": "阈值/档位",
+    "quantity": "确认赢家转用的均线周期",
+    "source": "wf05_engine.py:176",
+    "frozen_field": true
+  },
+  {
+    "name": "proof_trail_adds",
+    "value": 1,
+    "type": "阈值/档位",
+    "quantity": "转赢家均线所需成功后续加仓数",
+    "source": "wf05_engine.py:177",
+    "frozen_field": true
+  },
+  {
+    "name": "proof_trail_r",
+    "value": 5.0,
+    "type": "阈值/档位",
+    "quantity": "转赢家均线的浮盈R门槛（与加仓次数择一）",
+    "source": "wf05_engine.py:178",
+    "frozen_field": true
+  },
+  {
+    "name": "dd_risk_inclusive",
+    "value": false,
+    "type": "开关",
+    "quantity": "账户前收相对峰值的回撤门槛与对应新仓风险乘数",
+    "source": "wf05_engine.py:179",
+    "frozen_field": true
+  },
+  {
+    "name": "make_room_kind",
+    "value": {},
+    "type": "排序取头部/开关",
+    "quantity": "新信号来源允许换出的旧信号来源；按确认/点名日/夜间名次排序",
+    "source": "wf05_engine.py:180",
+    "frozen_field": true
+  },
+  {
+    "name": "make_room_confirmed",
+    "value": false,
+    "type": "开关",
+    "quantity": "来源换仓是否允许卖出已确认仓",
+    "source": "wf05_engine.py:181",
+    "frozen_field": true
+  },
+  {
+    "name": "rotate_score",
+    "value": "",
+    "type": "排序取头部/开关",
+    "quantity": "新单分数须高于未确认亏损仓分数",
+    "source": "wf05_engine.py:182",
+    "frozen_field": true
+  },
+  {
+    "name": "equity_ma_days",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "账户权益均线长度，低于时新仓风险减半",
+    "source": "wf05_engine.py:183",
+    "frozen_field": true
+  },
+  {
+    "name": "confirm_trail",
+    "value": "",
+    "type": "开关",
+    "quantity": "收盘跟踪均线周期、确认次数或切换所需浮盈/回撤条件",
+    "source": "wf05_engine.py:184",
+    "frozen_field": true
+  },
+  {
+    "name": "confirm_close_r",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "确认加仓所需收盘信号/浮盈R、确认后保护价或风险预算",
+    "source": "wf05_engine.py:185",
+    "frozen_field": true
+  },
+  {
+    "name": "trail_confirm_days",
+    "value": 1,
+    "type": "阈值/档位",
+    "quantity": "收盘跟踪均线周期、确认次数或切换所需浮盈/回撤条件",
+    "source": "wf05_engine.py:186",
+    "frozen_field": true
+  },
+  {
+    "name": "reentry_days",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "真实止损后可再试的最长交易日，最多1次",
+    "source": "wf05_engine.py:187",
+    "frozen_field": true
+  },
+  {
+    "name": "reentry_adr",
+    "value": "",
+    "type": "开关",
+    "quantity": "再试止损宽度：min(5%,前夜ADR/2)，最小1%",
+    "source": "wf05_engine.py:188",
+    "frozen_field": true
+  },
+  {
+    "name": "reentry_filter",
+    "value": "",
+    "type": "开关",
+    "quantity": "再试时必须满足的收盘许可",
+    "source": "wf05_engine.py:189",
+    "frozen_field": true
+  },
+  {
+    "name": "max_new_risk",
+    "value": 0.0,
+    "type": "阈值/档位",
+    "quantity": "每日新开初始止损风险/当批权益上限",
+    "source": "wf05_engine.py:190",
+    "frozen_field": true
+  },
+  {
+    "name": "rotate_actual_adds",
+    "value": false,
+    "type": "开关",
+    "quantity": "保护成功加仓，而非已消耗的加仓档位",
+    "source": "wf05_engine.py:191",
+    "frozen_field": true
+  },
+  {
+    "name": "entry_familiar",
+    "value": "",
+    "type": "开关",
+    "quantity": "前夜是否熟悉该代码，实际成交也更新熟悉状态",
+    "source": "wf05_engine.py:192",
+    "frozen_field": true
+  },
+  {
+    "name": "entry_exception",
+    "value": "",
+    "type": "开关",
+    "quantity": "当天允许陌生代码入场的事件条件",
+    "source": "wf05_engine.py:193",
+    "frozen_field": true
+  },
+  {
+    "name": "entry_episode",
+    "value": "",
+    "type": "开关",
+    "quantity": "同票点名周期编号，用于限制周期内买入次数",
+    "source": "wf05_engine.py:194",
+    "frozen_field": true
+  },
+  {
+    "name": "entry_episode_max",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "同票同点名周期成功买入次数上限",
+    "source": "wf05_engine.py:195",
+    "frozen_field": true
+  },
+  {
+    "name": "entry_group_risk",
+    "value": false,
+    "type": "开关",
+    "quantity": "同组最多3笔新多共享一份风险预算",
+    "source": "wf05_engine.py:196",
+    "frozen_field": true
+  },
+  {
+    "name": "equity_state_days",
+    "value": 0,
+    "type": "阈值/档位",
+    "quantity": "按权益均线与回撤绝对定风险的观察日数",
+    "source": "wf05_engine.py:197",
+    "frozen_field": true
+  },
+  {
+    "name": "equity_state_drawdown",
+    "value": 0.1,
+    "type": "阈值/档位",
+    "quantity": "绝对定风险的账户回撤阈值",
+    "source": "wf05_engine.py:198",
+    "frozen_field": true
+  },
+  {
+    "name": "maintenance",
+    "value": 0.3,
+    "type": "阈值/档位",
+    "quantity": "收盘权益/总绝对市值最低比例",
+    "source": "wf05_engine.py:199",
+    "frozen_field": true
+  },
+  {
+    "name": "deleverage",
+    "value": "weakest_first",
+    "type": "排序取头部/开关",
+    "quantity": "保证金不足时减仓排序（最弱优先）",
+    "source": "wf05_engine.py:200",
+    "frozen_field": true
+  }
+]
