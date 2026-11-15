@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from copy import deepcopy
 from dataclasses import asdict
 import argparse
+import mmap
 import os
 import resource
 
@@ -40,6 +41,7 @@ def build(A,snap,cfg,plan,change,lev,cube):
     if snap.get('short_mode'):
         book,rules=R.rflow_shorts.build(A,snap['panel'],book,rules,snap['short_mode'],
             max_daily=snap.get('short_daily_limit',1))
+    cube._mmap.madvise(mmap.MADV_DONTNEED)
     return book,metadata,rules,selected
 
 
@@ -169,11 +171,14 @@ def evidence():
         peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024))
 
 
-def oracle(name,lev,mode):
-    snap,cfg,_=setup()
-    A=R.E.market(snap)
-    plan=R.P.read(OUT/'plan.json')
-    cube=np.load(D.D.D.FEATURES,mmap_mode='r')
+def oracle(name,lev,mode,prepared=None):
+    if prepared is None:
+        snap,cfg,_=setup()
+        A=R.E.market(snap)
+        plan=R.P.read(OUT/'plan.json')
+        cube=np.load(D.D.D.FEATURES,mmap_mode='r')
+    else:
+        snap,cfg,A,plan,cube=prepared
     book,meta,rules,_=build(A,snap,cfg,plan,plan['candidates'][name],lev,cube)
     original=book
     book,meta=D.D.oracle_book(A,snap,book,meta,mode)
@@ -190,9 +195,22 @@ def oracle(name,lev,mode):
     print('oracle',name,lev,mode,sum(r['passed']['capture'] for r in rows),flush=True)
 
 
+def oracle_all():
+    snap,cfg,pins=setup()
+    A=R.E.market(snap)
+    plan=R.P.read(OUT/'plan.json')
+    cube=np.load(D.D.D.FEATURES,mmap_mode='r')
+    for name in plan['candidates']:
+        for lev in ('L1','L2.8'):
+            for mode in ('a','b'):
+                oracle(name,lev,mode,(snap,cfg,A,plan,cube))
+    R.write(OUT/'oracle_checks.json',dict(frozen_inputs=pins,holdout_used=False,
+        peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024))
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=('prepare','link','evidence','oracle'))
+    parser.add_argument('action',choices=('prepare','link','evidence','oracle','oracle-all'))
     parser.add_argument('--name')
     parser.add_argument('--lev',choices=('L1','L2.8'))
     parser.add_argument('--mode',choices=('a','b'))
@@ -200,4 +218,4 @@ if __name__=='__main__':
     if args.action=='oracle':
         oracle(args.name,args.lev,args.mode)
     else:
-        {'prepare':prepare,'link':link_features,'evidence':evidence}[args.action]()
+        {'prepare':prepare,'link':link_features,'evidence':evidence,'oracle-all':oracle_all}[args.action]()

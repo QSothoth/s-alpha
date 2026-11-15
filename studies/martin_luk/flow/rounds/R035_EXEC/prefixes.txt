@@ -1,0 +1,14 @@
+/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/shorts.py:78: RuntimeWarning: Mean of empty slice
+  mean = np.nanmean(r, axis=1)
+real picks and executions prefix S 2024-09-30
+real picks and executions prefix R 2024-09-30
+real picks and executions prefix M 2024-09-30
+real picks and executions prefix SRM 2024-09-30
+real picks and executions prefix S 2025-09-30
+real picks and executions prefix R 2025-09-30
+real picks and executions prefix M 2025-09-30
+real picks and executions prefix SRM 2025-09-30
+real picks and executions prefix S 2025-12-31
+real picks and executions prefix R 2025-12-31
+real picks and executions prefix M 2025-12-31
+real picks and executions prefix SRM 2025-12-31

@@ -56,6 +56,7 @@ def measure(A, ac, rules, legs, cfg, maps=None, information=False):
     di, ci = {v:i for i,v in enumerate(days)}, {v:i for i,v in enumerate(codes)}
     equity = dict(zip(ac['curve']['days'],ac['curve']['equity']))
     coverage = captures(A,ac,legs)
+    gross = np.zeros(len(days))
     annual = {y:dict(inside=0.,outside=0.) for y in ('2024','2025')}
     groups, detail = {}, []
     for t in ac['trades']:
@@ -79,6 +80,7 @@ def measure(A, ac, rules, legs, cfg, maps=None, information=False):
             cash[1:] -= held[:-1]*prices[:-1]*rules.get('borrow_rate',0.)/252
         marked = np.cumsum(cash)+t['side']*held*prices
         changes = np.diff(np.r_[0.,marked])
+        gross[lo:hi] += held*prices
         mask = np.zeros(n,bool)
         if t['side']>0:
             for g in legs:
@@ -140,4 +142,5 @@ def measure(A, ac, rules, legs, cfg, maps=None, information=False):
             parts['short'] = (min(actual/target,target/actual) if actual and target else float(actual==target))*100
         yearly_score[y] = dict(score=sum(v*weights[k] for k,v in parts.items())/sum(weights[k] for k in parts),parts=parts)
     return dict(score=sum(s['score'] for s in yearly_score.values())/2,score_annual=yearly_score,
-                annual=annual,captures=coverage,sources=groups,trades=detail)
+                annual=annual,captures=coverage,sources=groups,trades=detail,
+                peak_gross=max(gross[di[d]]/eq for d,eq in equity.items()))

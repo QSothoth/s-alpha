@@ -1,0 +1,52 @@
+.........................................................................................................................................................................................................................................../opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/martin_continue_a.py:72: RuntimeWarning: All-NaN slice encountered
+  median = np.nanmedian(np.where(D.rk[day] < 300, r[day], np.nan))
+/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/martin_strong_scan.py:59: RuntimeWarning: All-NaN slice encountered
+  rr = np.nan_to_num(r - np.nanmedian(np.where(D.rk < L, r, np.nan), axis=1, keepdims=True)).astype(np.float32)
+...........................................................................................................................................................................................................................................................................................................................................................s..............s...fit ['2024'] synthetic 1 (1.0, 1.0, -0.18232155679395462)
+fit ['2024'] synthetic 2 (1.0, 1.0, -0.18232155679395462)
+refine ['2024'] synthetic 1
+fit ['2024'] synthetic 1 (1.0, 1.0, -0.18232155679395462)
+fit ['2024'] synthetic 2 (1.0, 1.0, -0.18232155679395462)
+refine ['2024'] synthetic 1
+........s.....s..................s.........sssssss...............s...groups synthetic 0 / 4 representatives 1
+.....sA logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 3
+A boost 2 features 2
+A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 3
+A boost 2 features 2
+.........A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A boost 2 features 2
+...A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A boost 2 features 4
+.........A boost 1 features 0
+.......A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A boost 2 features 5
+.............A logit ['2024H1', '2024H2', '2025H1', '2025H2', '2026H1'] 1
+A boost 2 features 5
+...s.s...s..xs.....PATH FINAL true empty 1 {'hits': {'5': 1}, 'n': 1} True
+s....s....s.......s...........s.............s.........................................................................................................................................................................................错误：only the user can approve; owner decisions require user authorization
+...........s................................................               total        used        free      shared  buff/cache   available
+Mem:            3927        1416         616           0        2172        2510
+Swap:           2303        1059        1244
+..               total        used        free      shared  buff/cache   available
+Mem:            3927        1416         616           0        2172        2510
+Swap:           2303        1059        1244
+...               total        used        free      shared  buff/cache   available
+Mem:            3927        1417         616           0        2172        2510
+Swap:           2303        1059        1244
+...ss.....               total        used        free      shared  buff/cache   available
+Mem:            3927        1418         615           0        2172        2509
+Swap:           2303        1059        1244
+..               total        used        free      shared  buff/cache   available
+Mem:            3927        1418         615           0        2172        2509
+Swap:           2303        1059        1244
+...............................独立 G1 失败，临时文件保留于：/tmp/tmpzipxywxy/tmp/g1/R001/P1/run-h8f6ja9x
+..               total        used        free      shared  buff/cache   available
+Mem:            3927        1439         593           0        2172        2488
+Swap:           2303        1059        1244
+............................................................................................s.s...s...................................................................................sss
+----------------------------------------------------------------------
+Ran 1261 tests in 89.055s
+
+OK (skipped=33, expected failures=1)

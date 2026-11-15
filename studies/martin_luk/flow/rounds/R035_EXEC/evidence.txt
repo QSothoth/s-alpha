@@ -1,0 +1,23 @@
+/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/shorts.py:78: RuntimeWarning: Mean of empty slice
+  mean = np.nanmean(r, axis=1)
+evidence v5 L1 35.64980934497493
+evidence v5 L2 41.79399194336754
+evidence v5 L2.8 57.56663942596104
+evidence H4 L1 46.77542907373832
+evidence H4 L2 45.281321795515
+evidence H4 L2.8 45.800981996951606
+evidence N L1 37.59504163960449
+evidence N L2 49.11601148323623
+evidence N L2.8 56.778387411774055
+evidence S L1 50.86897033958225
+evidence S L2 54.94808452017364
+evidence S L2.8 56.846081558901275
+evidence R L1 37.18953538935658
+evidence R L2 49.98248035578901
+evidence R L2.8 55.63264808165781
+evidence M L1 33.743539884753716
+evidence M L2 52.379727461123636
+evidence M L2.8 44.6180234280372
+evidence SRM L1 38.591965873016186
+evidence SRM L2 50.288262814619785
+evidence SRM L2.8 53.8247752481521

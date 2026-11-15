@@ -1,0 +1,34 @@
+{
+  "formal_inputs": "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/cache/inputs/e7ecfd4a03c84cadfc363ecf6cff6fe68d495319412bc243a91de890d1530515",
+  "frozen_inputs_exact": true,
+  "frozen_inputs_n": 21,
+  "lifecycle": "CHECKPOINT",
+  "active_round": null,
+  "current_version": "v5",
+  "selected": null,
+  "g1": {},
+  "holdout": null,
+  "free_disk_gib": 4.022205352783203,
+  "independent_scores": {
+    "S": {
+      "L1": 50.868970339582255,
+      "L2": 54.94808452017364,
+      "L2.8": 56.846081558901275
+    },
+    "R": {
+      "L1": 37.18953538935658,
+      "L2": 49.98248035578901,
+      "L2.8": 55.63264808165781
+    },
+    "M": {
+      "L1": 33.74353988475372,
+      "L2": 52.379727461123636,
+      "L2.8": 44.6180234280372
+    },
+    "SRM": {
+      "L1": 38.591965873016186,
+      "L2": 50.288262814619785,
+      "L2.8": 53.8247752481521
+    }
+  }
+}
