@@ -49,6 +49,7 @@ class Rules:
     arm_trail_on_entry: bool = False  # include the completed entry close when arming the EMA trail
     stop_ema_buffer: float = -1.0   # >= 0: after arming, the stop also trails the EMA minus/plus this fraction
     stop_ema_only: bool = False     # use the armed EMA stop without a separate close-through-EMA exit
+    probe_ema_priority: bool = False  # opt-in: armed long EMA stops also protect unconfirmed probes
     max_days: int = 0               # > 0: exit at the close after this many days
     max_days_next_open: bool = False  # confirm one session before max_days; exit at the deadline's open
     nft_days: int = 0               # > 0: exit at that day's close if the trade is still on the wrong side of its fill
@@ -527,7 +528,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             return q.stop
         if q.side > 0 and q.confirmed and rules.winner_target_weight:
             return q.stop
-        if q.side > 0 and q.armed and q.management.stop_ema_only:
+        if rules.probe_ema_priority and q.side > 0 and q.armed and q.management.stop_ema_only:
             return q.stop
         if close_window(q, d):
             if rules.probe_hard_mult:

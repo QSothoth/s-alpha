@@ -62,7 +62,7 @@ def run():
     P.write('execution_checks.json', dict(frozen_inputs=pins, source_sha256=sources_sha,
         retention=RETENTION, candidates=CANDIDATES,
         credibility_checks=['positive_all_profiles', 'positive_without_top1'],
-        fingerprint_restarts=1, g1={}, holdout=None,
+        fingerprint_restarts=2, g1={}, holdout=None,
         peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024))
 
 

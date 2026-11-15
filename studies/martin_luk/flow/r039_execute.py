@@ -18,7 +18,7 @@ def setup():
 
 def policy(rules, name):
     rules = P.execution(rules, 'D25')
-    return replace(rules, stop_ema_only=True, stop_ema_buffer=.01) if name == 'A1' else rules
+    return replace(rules, stop_ema_only=True, stop_ema_buffer=.01, probe_ema_priority=True) if name == 'A1' else rules
 
 
 def save(name, lev, level, market, snap, cfg, rules, book, metadata, gate):
@@ -59,7 +59,7 @@ def stage_a():
     assert all(R.B.sha(R.P.ROOT / n) == h for n, h in sources.items())
     P.write('stage_a.json', evidence)
     P.write('stage_a_checks.json', dict(frozen_inputs=pins, selection_ledger_sha256=digest,
-        source_sha256=sources, fingerprint_restarts=0, g1={}, holdout=None,
+        source_sha256=sources, fingerprint_restarts=2, g1={}, holdout=None,
         peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024))
 
 

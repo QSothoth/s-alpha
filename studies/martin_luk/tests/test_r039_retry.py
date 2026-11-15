@@ -17,12 +17,12 @@ class R039Tests(unittest.TestCase):
             low=np.array([[99.], [97.5], [99.]]))
         book = [[((0,), 0, 1, 100., 95., 'initial')], [], []]
         rules = engine.Rules(trail='e9', arm_trail_on_entry=True, stop_ema_only=True,
-            stop_ema_buffer=.01, probe_hard_mult=1, trims=())
+            stop_ema_buffer=.01, probe_hard_mult=1, trims=(), probe_ema_priority=True)
         _, _, trades = engine.simulate(px, {'e9': np.full((3, 1), 99.)}, rules, book, days[0], days[-1], audit=True)
         self.assertEqual((trades[0]['exit'], trades[0]['why']), ('2024-01-03', 'stop'))
         self.assertAlmostEqual(trades[0]['executions'][-1]['price'], 98.01)
         _, _, old = engine.simulate(px, {'e9': np.full((3, 1), 99.)},
-            replace(rules, stop_ema_only=False, stop_ema_buffer=-1), book, days[0], days[-1], audit=True)
+            replace(rules, probe_ema_priority=False), book, days[0], days[-1], audit=True)
         self.assertEqual(old[0]['why'], 'end')
 
     def test_retry_memory_expires_and_cannot_resurrect_after_trend_break(self):
