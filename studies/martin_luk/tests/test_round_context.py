@@ -44,7 +44,8 @@ class RoundContextTests(unittest.TestCase):
             for name in plan['candidates']:
                 (folder/f'context-{name}.json').write_text(json.dumps(summary))
             with patch.object(round_context, 'FLOW', root), \
-                 patch.object(round_context, 'baseline_summary', return_value=summary):
+                 patch.object(round_context, 'baseline_summary', return_value=summary), \
+                 patch('studies.martin_luk.rflow_adapter.process_report', return_value=[]):
                 round_context.main('R005')
             context.validate_report(folder/'REPORT_CN.md', plan)
             text = (folder/'REPORT_CN.md').read_text(encoding='utf-8')

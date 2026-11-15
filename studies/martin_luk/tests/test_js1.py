@@ -54,6 +54,21 @@ class JointTests(unittest.TestCase):
             self.assertEqual(J.run(dict(A={}),J.DEFAULT)[:4],expected)
             run.assert_called_once_with(dict(A={}),lev='L2.8',level=2,window=None)
 
+    def test_primary_signals_cannot_bypass_retry_cooldown_or_limit(self):
+        days=[f'2024-01-{d:02}' for d in range(1,6)]
+        A=dict(days=np.array(days),codes=np.array(['US.A']))
+        A.update({k:np.full((5,1),v) for k,v in dict(close=105.,high=104.,low=103.,open=104.,e9=104.,e21=100.,adr=8.).items()})
+        scores=dict(likelihood=np.ones((5,1)))
+        x=dict(days=days,di={d:i for i,d in enumerate(days)},recognition={'2024':dict(scores=scores,
+            basic=np.ones((5,1),bool),ranks={'likelihood':np.zeros((5,1),np.uint16)})})
+        t=dict(J.DEFAULT,P=True,E=False,H=False,V=False,EP=False,I=False,N=False,cooldown=1,retry_max=1)
+        gate=J.Orders(x,A,E.Rules(),t,'2024',2,None)
+        trades=[dict(code='US.A',side=1,kind='js1_close',entry=days[0],exit=days[1],why='stop')]
+        self.assertEqual(gate.close(1,[],{},trades),[])
+        self.assertTrue(gate.close(2,[],{},trades)[0][5].endswith('_retry'))
+        trades.append(dict(code='US.A',side=1,kind='js1_close_retry',entry=days[2],exit=days[2],why='stop'))
+        self.assertEqual(gate.close(3,[],{},trades),[])
+
 
 if __name__=='__main__':
     unittest.main()

@@ -81,6 +81,13 @@ def prepare(context):
     days=list(map(str,A['days'])); context['days']=days
     context['codes']=list(map(str,A['codes'])); context['ci']={c:j for j,c in enumerate(context['codes'])}
     context['di']={d:i for i,d in enumerate(days)}
+    for fold in context['recognition'].values():
+        fold['ranks']={}
+        for name,scores in fold['scores'].items():
+            ranks=np.empty(scores.shape,np.uint16)
+            for d in range(n):
+                ranks[d,np.argsort(-scores[d],kind='stable')]=np.arange(m,dtype=np.uint16)
+            fold['ranks'][name]=ranks
     context['native']=[{e[1]:e for e in row if e[2]>0} for row in context['sources']['v5'][0]]
     # All shape data are causal and small: rolling maxima are computed per column block.
     context['highs']={k:np.full((n,m),np.nan,np.float32) for k in (1,2,5,10,20)}
@@ -118,7 +125,7 @@ def prepare(context):
                 width=max(.01,min(.05,float(A['adr'][d-1,j])/200))
                 stop=fill*(1+width)
                 if fill<=0 or not math.isfinite(stop): continue
-                book[d].append(((1,rank),int(j),-1,fill,stop,'s_js1',stop if h[d,j]>=stop else None))
+                book[d].append(((1,rank),int(j),-1,fill,stop,'s_js1',stop if float(h[d,j])>=stop else None))
         context['shorts'][shape]=book
     del raw,to20
     gc.collect()
@@ -152,6 +159,7 @@ class Orders:
         self.seen=0;self.watched={};self.chains=Counter();self.resolved={};self.stats=Counter()
         self.scores=context['recognition'][fold]['scores'][t['scorer']]
         self.basic=context['recognition'][fold]['basic']
+        self.rank=context['recognition'][fold]['ranks'][t['scorer']]
         self.days=context['days'];self.codes=list(map(str,A['codes']))
         self.ci={c:j for j,c in enumerate(self.codes)}
 
@@ -175,11 +183,18 @@ class Orders:
         for j,stopped in list(self.watched.items()):
             age=d-stopped
             if age>t['retry_days']:
-                del self.watched[j];continue
+                del self.watched[j];self.chains.pop(j,None);continue
             if j in positions or age<t['cooldown'] or (t['retry_max'] and self.chains[j]>=t['retry_max']): continue
             if t['retry_trend'] and not self.A['e9'][k,j]>self.A['e21'][k,j]: continue
             ids.append(j)
         return ids
+
+    def retry_allowed(self,d,j,night=False):
+        if j not in self.watched:return True
+        age=d-self.watched[j];t=self.t;k=d-1 if night else d
+        if age>t['retry_days']:return True
+        return (age>=t['cooldown'] and (not t['retry_max'] or self.chains[j]<t['retry_max']) and
+                (not t['retry_trend'] or self.A['e9'][k,j]>self.A['e21'][k,j]))
 
     def eligible(self,d,night=False):
         k=d-1 if night else d
@@ -192,8 +207,7 @@ class Orders:
 
     def top(self,ids,d,night=False):
         k=d-1 if night else d
-        return sorted(set(ids),key=lambda j:(-float(self.scores[k,j]) if j<self.scores.shape[1] and
-                      math.isfinite(self.scores[k,j]) else math.inf,self.codes[j]))
+        return sorted(set(ids),key=lambda j:(int(self.rank[k,j]) if j<self.rank.shape[1] else 10000,self.codes[j]))
 
     def size(self,e,retry=False):
         e=list(e);e.extend([None]*max(0,10-len(e)))
@@ -209,10 +223,10 @@ class Orders:
             width=max(.01,min(cap,abs(fill-float(A['low'][d,j]))/fill))
             stop=fill*(1-width);day_exit=None
         elif t['stop_mode']=='prior_low':
-            stop=max(float(A['low'][d-1,j]),fill*(1-t['stop_pct']));day_exit=stop if A['low'][d,j]<=stop else None
+            stop=max(float(A['low'][d-1,j]),fill*(1-t['stop_pct']));day_exit=stop if float(A['low'][d,j])<=stop else None
         else:
             stop=fill-t['stop_adr']*float(A['close'][d-1,j])*float(A['adr'][d-1,j])/100
-            day_exit=stop if A['low'][d,j]<=stop else None
+            day_exit=stop if float(A['low'][d,j])<=stop else None
         if not 0<stop<fill:return None
         return self.size(((0,(rank,d,self.codes[j])),j,1,fill,stop,'js1_close',day_exit),retry)
 
@@ -247,7 +261,8 @@ class Orders:
         if not t['pending'] or t['supply']=='close':
             self.resolved.setdefault(d,[]).extend(result)
             return result
-        ids=list(self.eligible(d,True));retries=self.retries(d,positions,True)
+        retries=self.retries(d,positions,True)
+        ids=[j for j in self.eligible(d,True) if self.retry_allowed(d,j,True)]
         names=self.top(ids,d,True)[:max(1,round(t['breadth']*t['pending_fraction']))]
         names=list(dict.fromkeys(names+retries))
         pol=U.O.OrderPolicy(enabled=True,kind=t['pending_kind'],n=t['pending_n'],epsilon=t['pending_epsilon'],
@@ -260,7 +275,7 @@ class Orders:
             self.stats[reason]+=1
             if e is not None:
                 e=(*e[:5],'js1_pending',*e[6:])
-                result.append(self.size(e,j in retries))
+                result.append(self.size(e,j in self.watched))
         self.resolved.setdefault(d,[]).extend(result)
         return result
 
@@ -273,6 +288,8 @@ class Orders:
             ids=list(set(ids)|{j for j in self.x['native'][d] if self.level!=1 or self.codes[j] in self.x['names']})
         primary=ids if self.targets is not None else self.shape(d,ids)
         retry=set(self.retries(d,positions,False))
+        primary=[j for j in primary if self.retry_allowed(d,j) and
+                 (j not in self.watched or L.E.D.buy_points(self.A,d,j))]
         # Retries require a fresh P/E; original family signals remain independently eligible.
         retry={j for j in retry if L.E.D.buy_points(self.A,d,j)}
         ranked=self.top(set(primary)|retry,d)
@@ -280,7 +297,7 @@ class Orders:
             ranked.sort(key=lambda j:(-(float(self.scores[d,j]) if j<self.scores.shape[1] and math.isfinite(self.scores[d,j]) else -1e9)-t['retry_boost']*(j in retry),self.codes[j]))
         result=[]
         for rank,j in enumerate(ranked[:t['breadth']]):
-            e=self.close_order(d,j,rank,j in retry)
+            e=self.close_order(d,j,rank,j in self.watched)
             if e is not None:result.append(e)
         self.resolved.setdefault(d,[]).extend(result)
         return result

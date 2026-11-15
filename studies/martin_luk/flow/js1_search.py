@@ -57,6 +57,13 @@ def metric(context,t,fold,model_fold=None):
     captures={};components=[];logs=seconds=0.;short_count=0
     for span in spans:
         ac,rules,book,elapsed,A=J.run(context,t,fold=model_fold or fold,window=span)
+        if any(not math.isfinite(v) or v<=0 for v in ac['curve']['equity']):
+            failed=dict(valid=False,reason='nonpositive_or_nonfinite_equity',distance=1e9,
+                terms=dict(bankruptcy=1e9),behavior=dict(entries=len(ac['trades'])),captures={},
+                capture_sum=0.,capture_mean=0.,capture_count=0,log_growth=-1e9,fraction=fraction,
+                replay_seconds=seconds+elapsed)
+            failed['objectives']=objectives(failed)
+            return failed
         visible={k:[v for d,v in zip(ac['curve']['days'],values) if span[0]<=d<=span[1]]
                  for k,values in ac['curve'].items()}
         b=Q.behavior(A,dict(ac,curve=visible),year)
@@ -69,7 +76,7 @@ def metric(context,t,fold,model_fold=None):
         del ac,book
     b=S.combine(components);b['short_share']=short_count/b['entries'] if b['entries'] else 0.
     dist,terms=distance(b,year,fraction)
-    result=dict(distance=dist,terms=terms,behavior=b,captures=captures,capture_sum=sum(captures.values()),
+    result=dict(valid=True,distance=dist,terms=terms,behavior=b,captures=captures,capture_sum=sum(captures.values()),
         capture_mean=statistics.fmean(captures.values()) if captures else 0.,
         capture_count=sum(v>=.5 for v in captures.values()),log_growth=logs,
         fraction=fraction,replay_seconds=seconds)
@@ -105,24 +112,42 @@ def canonical(t):
     if t['supply']=='close':
         for k in SPACE:
             if k.startswith('pending_'):t[k]=J.DEFAULT[k]
-    elif t['pending_kind']!='breakout':
+    if t['supply']=='pending':
+        for k in (*J.FAMILIES,'n_days','ep_adr','ep_volume','retry_boost'):t[k]=J.DEFAULT[k]
+    if t['pending_kind']!='breakout':
         for k in ('pending_n','pending_epsilon','pending_gap_adr'):t[k]=J.DEFAULT[k]
     if t['pending_kind'] not in ('ema9','ema21'):t['pending_delta']=J.DEFAULT['pending_delta']
     if t['pending_kind']!='ep':
         for k in ('pending_gap','pending_volume'):t[k]=J.DEFAULT[k]
     if t['stop_mode']!='adr':t['stop_adr']=J.DEFAULT['stop_adr']
+    else:t['stop_pct']=J.DEFAULT['stop_pct']
     if t['stop_mode']=='e6c' and t['supply']=='close':t['stop_pct']=J.DEFAULT['stop_pct']
     if t['add_steps']==1:t['add_spacing_r']=J.DEFAULT['add_spacing_r']
+    if not t['trims']:t['trim_frac']=0.
     if t['trim_frac']==0:t['trims']=list(J.DEFAULT['trims'])
     if not t['EP']:
         t['ep_adr']=J.DEFAULT['ep_adr'];t['ep_volume']=J.DEFAULT['ep_volume']
     if not t['N']:t['n_days']=J.DEFAULT['n_days']
+    if t['short_trim_frac']==0:t['short_trim_day']=J.DEFAULT['short_trim_day']
     return t
 
 
 def source_pins():
-    paths=[Path(__file__),Path(J.__file__),Path(J.js1_scores.__file__),Path(R.E.__file__),Path(R.wf05_engine.__file__)]
+    paths=[Path(__file__),Path(J.__file__),Path(J.js1_scores.__file__),Path(R.E.__file__),Path(R.wf05_engine.__file__),
+           Path(Q.__file__),Path(F.__file__),Path(P.__file__),Path(J.L.__file__),Path(J.U.O.__file__)]
     return {str(p):Q.sha(p) for p in paths}
+
+
+def input_pins():
+    cap=J.CAPACITY/'studies/martin_luk'
+    files=[cap/'cap2_models.py',cap/'flow/rounds/CAP1/inputs.json',cap/'flow/rounds/CAP1/selected.json',
+        cap/'flow/rounds/CAP1/selected-models.json',cap/'flow/rounds/CAP1/cluster-models.json',
+        cap/'flow/rounds/CAP1/work/features.npy',cap/'flow/rounds/CAP1/work/membership.npy',
+        cap/'flow/rounds/CAP2/inputs.json',cap/'flow/rounds/CAP2/selected.json',
+        cap/'flow/rounds/CAP2/work/features.npy',cap/'flow/rounds/CAP2/work/L010-full-models.json',
+        cap/'flow/rounds/CAP2/work/L010-cluster-model.json',cap/'flow/rounds/CAP2/work/B000-cluster-model.json',
+        P.FLOW/'rounds/R028/parameters.json',P.FLOW/'rounds/R028/work/likelihood-features.npy',OUT/'work/recognition.npz']
+    return {str(p):Q.sha(p) for p in files}
 
 
 def preregister():
@@ -132,7 +157,7 @@ def preregister():
     n=720  # 2160 distinct vectors across three independently seeded evolutions
     plan=dict(protocol='JS1-1',space=SPACE,defaults=J.DEFAULT,weights=WEIGHTS,seed=11524,
         trials_per_fold=n,total_trials=3*n,warmup=96,random_fraction=.25,elite=24,mutation_probability=.18,
-        baseline=bench['baseline'],source_sha256=source_pins(),
+        baseline=bench['baseline'],source_sha256=source_pins(),input_sha256=input_pins(),
         timing=dict(measured_max_seconds=cost,estimated_seconds=3*n*cost,wall_limit_seconds=12*3600),
         selection='Top 3 per objective per fold; descending objective, fewer active changed fields, trial id. Seal all before validation.',
         validation='One opposite-year replay per distinct sealed vector; same training model; train and test objective > RU + 1e-9; no replacement.',
@@ -162,6 +187,7 @@ def search():
     Q.OUT=OUT;plan=Q.read(OUT/'plan.json')
     assert not (OUT/'selections.json').exists()
     assert source_pins()==plan['source_sha256'],'Source drift'
+    assert input_pins()==plan['input_sha256'],'Input drift'
     saved=[]
     path=OUT/'trials.jsonl'
     if path.exists():
@@ -196,6 +222,7 @@ def search():
 def validate():
     Q.OUT=OUT;plan=Q.read(OUT/'plan.json');selection=Q.read(OUT/'selections.json')
     assert source_pins()==plan['source_sha256']
+    assert input_pins()==plan['input_sha256']
     assert Q.sha(OUT/'trials.jsonl')==selection['trials_sha256']
     assert not (OUT/'validation-started.json').exists(),'Validation is single-use'
     Q.write('validation-started.json',dict(selections_sha256=Q.sha(OUT/'selections.json')))
