@@ -8,6 +8,8 @@ import statistics
 from studies.martin_luk.flow.r041_run import OUT
 from studies.martin_luk.flow.r040_report import table, pct, part
 
+V5_SCORE = 57.56663942596104
+
 
 def read(name):
     return json.loads((OUT/name).read_text())
@@ -24,7 +26,7 @@ def number(value, digits=6):
 def ladder(cases):
     return table(['配置/档','0级分/段','1级分/段','2级分/段','较v5/L2.8','收益24/25'],
         [[name+'/'+lev]+[number(rows[str(k)]['score']['score'])+'/'+str(capture(rows[str(k)])) for k in (0,1,2)]+
-         [number(rows['2']['score']['score']-57.566639) if lev=='L2.8' and rows['2']['score']['score'] is not None else '见三档对照',
+         [number(rows['2']['score']['score']-V5_SCORE) if lev=='L2.8' and rows['2']['score']['score'] is not None else '见三档对照',
           '/'.join(pct(rows['2']['attribution'][y]['return']) for y in ('2024','2025'))]
          for name,profiles in cases.items() for lev,rows in profiles.items()])
 
@@ -100,8 +102,10 @@ def results():
     samples = [json.loads(s) for s in (OUT/'trials.jsonl').read_text().splitlines()]
     cases = result['cases']
     qualified = [r['id'] for r in validation['checks'] if r['train']!='cluster' and r['passed']]
+    independent = read('final_independent.json') if (OUT/'final_independent.json').exists() else {}
     text = ['# R041：前夜条件单与贴价止损搜索','',
         f'实际随机配置{len(samples)}个，年度两年objective同向改善{len(qualified)}项：'+('、'.join(qualified) or '无')+'。三份交付按训练前封存顺序先列合格项，再补失败诊断；未把失败项列为保留配置。','',
+        '操作边界有偏差：启动通用入口和首次遗漏RFLOW_SELECTION_ONLY的历史测试读取了旧全期凭据，包含2026；因此不能认定“全程2026隔离”通过。R041候选计算全部走受限2024–2025入口，没有新2026回放或将2026值用于本轮选择，细节和纠正记录见自我复核。','',
         '第一段先提交机制与三级诊断，第二段搜索空间与完整预抽池见[预登记](PLAN_CN.md)、plan.json；全部训练封存后才开始一次验证。两年历史和冻结跨年画像均已反复使用，本轮是条件交叉拟合，不是新独立样本外。','',
         '## 年度两向与簇留一','',
         table(['配置','训练→验证','训练objective/基点','验证objective/基点','训练capture均值/基点','验证capture均值/基点','两段同号'],
@@ -126,7 +130,13 @@ def results():
            for name,c in cases.items() for lev,levels in c['profiles'].items() for row in [levels['2']] for y in ('2024','2025')]),'',
         f'计划每折{plan["fold_trials"]}个，实际'+ '、'.join(f'{fold}={sum(r["fold"]==fold for r in samples)}' for fold in plan['pools'])+
         f'；{len(validation["checks"])}次逐配置一次验证，没有替补验证。训练每次仅存trials.jsonl一行，v4只用于最终验收。参数边际均值和有效样本数见[MARGINAL_EFFECTS_CN.md](MARGINAL_EFFECTS_CN.md)。','',
-        '关键算术、执行前缀、截断单测、独立复核与测试状态见[自我复核](SELF_REVIEW_CN.md)。不修改v5、IE47、v4或历史账，未运行独立G1。下一轮应按三级相邻损失和全市场完整收益定位，不能用均亏改善掩盖capture或收益退步。','']
+        '## 首日最坏止损与独立现金账','',
+        table(['配置/L2.8','挂单多头成交','首日止损','比例','现金账权益最大误差','真实截断前缀数'],
+            [[name,row['fills']['checked'],row['fills']['first_day_stops'],
+              pct(row['fills']['first_day_stops']/row['fills']['checked']) if row['fills']['checked'] else '缺失',
+              f"{row['cash']['curve_max_error']:.3g}",len(row['prefixes'])] for name,row in independent.items()]),'',
+        '时点列依次为日K上限/及时信号/实际成交/最大仓位≥10%/吃到半段，沿旧口径按成交日收盘判断及时；实际盘中入场价体现在账户与capture，不改旧上限。未触发挂单不算触发信号。','',
+        '关键算术、执行前缀、截断单测、独立复核与测试状态见[自我复核](SELF_REVIEW_CN.md)。不修改v5、IE47、v4或历史账，未运行独立G1。下一轮优先把前夜认票与首日存活的入场结构配套：先量及时可成交、首日存活和名额的可达上限，再扩名单或配置；不能用均亏改善掩盖capture或收益退步。','']
     (OUT/'REPORT_CN.md').write_text('\n'.join(text))
 
 

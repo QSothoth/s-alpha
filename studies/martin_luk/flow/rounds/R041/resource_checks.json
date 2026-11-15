@@ -1,0 +1,66 @@
+{
+  "r041-diagnosis": {
+    "Result": "exit-code",
+    "ExecMainStatus": "1",
+    "CPUQuotaPerSecUSec": "200ms",
+    "MemoryMax": "734003200",
+    "MemorySwapMax": "0",
+    "ActiveState": "failed"
+  },
+  "r041-diagnosis2": {
+    "Result": "success",
+    "ExecMainStatus": "0",
+    "CPUQuotaPerSecUSec": "infinity",
+    "MemoryMax": "infinity",
+    "MemorySwapMax": "infinity",
+    "ActiveState": "inactive"
+  },
+  "r041-verify-diagnosis": {
+    "Result": "success",
+    "ExecMainStatus": "0",
+    "CPUQuotaPerSecUSec": "infinity",
+    "MemoryMax": "infinity",
+    "MemorySwapMax": "infinity",
+    "ActiveState": "inactive"
+  },
+  "r041-benchmark": {
+    "Result": "success",
+    "ExecMainStatus": "0",
+    "CPUQuotaPerSecUSec": "infinity",
+    "MemoryMax": "infinity",
+    "MemorySwapMax": "infinity",
+    "ActiveState": "inactive"
+  },
+  "r041-benchmark2": {
+    "Result": "success",
+    "ExecMainStatus": "0",
+    "CPUQuotaPerSecUSec": "infinity",
+    "MemoryMax": "infinity",
+    "MemorySwapMax": "infinity",
+    "ActiveState": "inactive"
+  },
+  "r041-search": {
+    "Result": "success",
+    "ExecMainStatus": "0",
+    "CPUQuotaPerSecUSec": "infinity",
+    "MemoryMax": "infinity",
+    "MemorySwapMax": "infinity",
+    "ActiveState": "inactive"
+  },
+  "r041-validation-final": {
+    "Result": "success",
+    "ExecMainStatus": "0",
+    "CPUQuotaPerSecUSec": "infinity",
+    "MemoryMax": "infinity",
+    "MemorySwapMax": "infinity",
+    "ActiveState": "inactive"
+  },
+  "r041-verify-final": {
+    "Result": "success",
+    "ExecMainStatus": "0",
+    "CPUQuotaPerSecUSec": "infinity",
+    "MemoryMax": "infinity",
+    "MemorySwapMax": "infinity",
+    "ActiveState": "inactive"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "failed_accounts": 1,
+  "failed_account_reason": "L1 level0 nomination measured fields used union instead of H4; score and account execution unchanged",
+  "failure_log_sha256": "58f45f6faf773bf4124726a3d3f806abd1ce8bc0b46437e964a040762e311a32",
+  "budget_replays": 18,
+  "research_engine_calls": 394,
+  "random_parameter_vectors": 216,
+  "active_parameter_vectors": 213,
+  "tests_initially_unscoped": true,
+  "selection_only_reruns_completed": true
+}

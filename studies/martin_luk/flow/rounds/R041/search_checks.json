@@ -1,0 +1,14 @@
+{
+  "configs": 216,
+  "validation_configs": 9,
+  "fold_counts": {
+    "2024": 72,
+    "2025": 72,
+    "cluster": 72
+  },
+  "all_parameters_match_registration": true,
+  "all_objectives_recalculated": true,
+  "all_selection_ranks_and_seals_match": true,
+  "source_hashes_match": true,
+  "annual_qualified": []
+}

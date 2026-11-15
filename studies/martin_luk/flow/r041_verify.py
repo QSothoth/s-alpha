@@ -1,7 +1,10 @@
 """Independent fill formulas, cash ledger and bounded execution-prefix checks."""
 from dataclasses import asdict
 import argparse
+from collections import defaultdict
 import gc
+import hashlib
+import json
 import math
 
 import numpy as np
@@ -163,7 +166,68 @@ def final():
         print('verified',name,flush=True)
 
 
+def summaries():
+    """Recalculate selection arithmetic without the search objective helpers."""
+    Q.OUT = OUT
+    plan = Q.read(OUT/'plan.json')
+    for path,value in plan['source_sha256'].items():
+        assert Q.sha(R.P.ROOT/path)==value,path
+    lines = (OUT/'trials.jsonl').read_bytes().splitlines(keepends=True)
+    samples = [json.loads(line) for line in lines]
+    selected = Q.read(OUT/'selections.json')
+    assert Q.sha(OUT/'trials.jsonl')==selected['trials_sha256']
+    expected = {row['id']:row['theta'] for pool in plan['pools'].values() for row in pool}
+    assert len({r['id'] for r in samples})==len(samples)
+
+    def metric(m,fold):
+        b = m['behavior']
+        year = '2024' if fold=='2024' else '2025'
+        targets = dict(entries=(423 if year=='2024' else 940)*m['fraction'],
+                       win_rate=.25 if year=='2024' else .22,mean_win=.15 if year=='2024' else .141,
+                       mean_loss=.03 if year=='2024' else .021,single_peak=0.,gross_peak=2.8)
+        value = abs(b['single_peak'])
+        targets['single_peak'] = .25 if value<.25 else .30 if value>.30 else value
+        terms = {k:abs(math.log(max(abs(b[k] or 0.),1e-12)/target)) for k,target in targets.items()}
+        behavior = sum(terms[k]*plan['behavior_weights'][k] for k in terms)/sum(plan['behavior_weights'].values())
+        raw = sum(m['captures'].values())/len(m['captures']) if m['captures'] else 0.
+        F.C.close(behavior,m['behavior_distance'])
+        F.C.close((behavior+1-raw)/2,m['objective'])
+        F.C.close(raw,m['capture_mean'])
+        for key in terms:
+            F.C.close(terms[key],m['terms'][key])
+
+    for row in samples:
+        assert row['theta']==expected[row['id']],row['id']
+        metric(row['metric'],row['fold'])
+    for fold,base in plan['baseline'].items():
+        metric(base,fold)
+    seen = 0
+    for fold in plan['pools']:
+        own = [r for r in samples if r['fold']==fold]
+        ranked = sorted(own,key=lambda r:(r['metric']['objective'],
+            sum(r['theta'][k]!=plan['defaults'][k] for k in plan['defaults']),r['id']))[:3]
+        assert [r['id'] for r in ranked]==[r['id'] for r in selected['selections'][fold]]
+        seen += len(own)
+        seal = Q.read(OUT/f'sealed-{fold}.json')
+        assert seal['trials_prefix_sha256']==hashlib.sha256(b''.join(lines[:seen])).hexdigest()
+    validation = Q.read(OUT/'validation.json')
+    assert validation['selections_sha256']==Q.sha(OUT/'selections.json')
+    assert [r['id'] for r in validation['checks']]==[r['id'] for r in selected['ordered']]
+    qualified = []
+    for row in validation['checks']:
+        metric(row['validation'],row['test'])
+        passes = (row['training']['objective']<plan['baseline'][row['train']]['objective']-1e-9 and
+                  row['validation']['objective']<plan['baseline'][row['test']]['objective']-1e-9)
+        assert passes==row['passed']
+        if passes and row['train']!='cluster':
+            qualified.append(row['id'])
+    Q.write('search_checks.json',dict(configs=len(samples),validation_configs=len(validation['checks']),
+        fold_counts={fold:sum(r['fold']==fold for r in samples) for fold in plan['pools']},
+        all_parameters_match_registration=True,all_objectives_recalculated=True,
+        all_selection_ranks_and_seals_match=True,source_hashes_match=True,annual_qualified=qualified))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('action',choices=('diagnosis','final'))
+    parser.add_argument('action',choices=('diagnosis','final','summaries'))
     globals()[parser.parse_args().action]()
