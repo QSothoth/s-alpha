@@ -1,0 +1,92 @@
+{
+  "custody": {
+    "command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "custody/tests"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 175.8122186260298,
+    "unittest_n": 238,
+    "log_sha256": "32f337e468c4da2b0375d4ddd8025a9316d485e47460d1ff4b2e62f08bcf0d9f",
+    "errors": [],
+    "result_lines": [
+      "Ran 238 tests in 174.935s",
+      "OK"
+    ],
+    "exception_lines": [],
+    "child_rss_highwater_cumulative_mib": 65.80859375
+  },
+  "watch": {
+    "command": [
+      "python3",
+      "-B",
+      "watch/test_watch.py"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 1.3039718959480524,
+    "unittest_n": 11,
+    "log_sha256": "0f3fa3182e9c43ec399071078cec90014ba4ed93037102ce7f85bf182d15ba15",
+    "errors": [],
+    "result_lines": [
+      "Ran 11 tests in 0.109s",
+      "OK",
+      "41 passed"
+    ],
+    "exception_lines": [],
+    "child_rss_highwater_cumulative_mib": 65.80859375
+  },
+  "martin": {
+    "command": [
+      "/opt/opend-us-options/.venv/bin/python",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "studies/martin_luk/tests"
+    ],
+    "exit_code": 1,
+    "wall_seconds": 26.574650333961472,
+    "unittest_n": 529,
+    "log_sha256": "c03310be41871a7b4d4ffa7910180c1d1583ff9bfa9bedc95c689a2350e1e230",
+    "errors": [
+      "test_report_contains_each_factor_and_candidate (test_round_context.RoundContextTests.test_report_contains_each_factor_and_candidate)"
+    ],
+    "result_lines": [
+      "Ran 529 tests in 23.582s",
+      "FAILED (errors=1, skipped=2)"
+    ],
+    "exception_lines": [
+      "KeyError: 'behaviour_card_files'"
+    ],
+    "child_rss_highwater_cumulative_mib": 82.45703125
+  },
+  "trader_replication": {
+    "command": [
+      "/opt/opend-us-options/.venv/bin/python",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "studies/trader_replication/tests"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 327.34760281979106,
+    "unittest_n": 1261,
+    "log_sha256": "1c0c10fdb55daad99573107302f039812d3a557fae306bbc6e50ab13a37991a6",
+    "errors": [],
+    "result_lines": [
+      "Ran 1261 tests in 324.123s",
+      "OK (skipped=33, expected failures=1)"
+    ],
+    "exception_lines": [],
+    "child_rss_highwater_cumulative_mib": 112.8671875,
+    "cpu_quota_note": "Started at 30%; raised this test scope only to 60% near the end; MemoryMax=700MiB and swap=0 unchanged"
+  }
+}

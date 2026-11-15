@@ -17,6 +17,11 @@ def pct(value):
     return '未量' if value is None else f'{100*value:.2f}%'
 
 
+def part(parts, name, digits=4):
+    value = parts.get(name,{}).get('score')
+    return '缺失' if value is None else f'{value:.{digits}f}'
+
+
 def diagnosis():
     saved = read(OUT / 'diagnosis.json')
     lines = ['# R040 第一段：RU 全市场行为差距', '',
@@ -121,8 +126,16 @@ def results():
     result = read(OUT/'results.json')
     samples = trials()
     cases = result['cases']
+    summary = '；'.join(f"{name} {case['profiles']['L2.8']['2']['score']['score']:.6f}分/{case['profiles']['L2.8']['2']['layers']['annual']['all']['counts']['capture']}段"
+                        for name,case in cases.items())
+    highest = max((case['profiles']['L2.8']['2']['score']['score'] for case in cases.values()),default=None)
+    verdict = ('所有行为合格项的完整v4仍低于原RU 52.930803和v5 57.566639，是有收益代价的拟合分支，不是总体改进。'
+               if highest is not None and highest<52.930802845434 else
+               '行为合格项仍未超过v5 57.566639，不作完整系统晋升。' if highest is not None and highest<57.566639 else
+               '是否接受还须读取所有分项与可信检查。')
     lines = ['# R040：全市场 B 类行为拟合搜索','',
              f'实际随机试验 {len(samples)} 个配置，最终通过两年行为改善及完整第1级capture护栏的配置 {len(cases)} 个；完整版本仍v5。', '',
+             (summary+'。'+verdict) if cases else '没有最终合格配置，不以失败候选补齐前三。', '',
              '第一段[诊断](DIAGNOSIS_CN.md)已先提交cc8d714，恢复RU三个账户并逐字段核对R039分项和独立账户；第二段[预登记](PLAN_CN.md)为8f87a9c。搜索不使用v4或账户收益，所有抽样配置与源码指纹在plan.json；两年历史已反复使用，本轮是条件交叉拟合研究，不是独立样本外。', '',
              '## 预算、试验数与选择封存', '']
     counts = defaultdict(list)
@@ -160,10 +173,17 @@ def results():
                 rows.append([name+'/'+lev,cell('0'),cell('1'),cell('2'),f"{row['score']['score']-baseline:+.6f}",
                              pct(row['attribution']['2024']['return']),pct(row['attribution']['2025']['return'])])
         lines.append(table(['配置/档','0级分/段','1级分/段','2级分/段','2级较v5','2024收益','2025收益'],rows))
+        original = read(OUT.parent/'R039/execution.json')['RU']['L2.8']
+        lines += ['', '与原RU逐级对照：', '',table(['配置','0级增减','1级增减','2级增减','1→2掉分','较原1→2差值'],
+            [[name]+[f"{case['profiles']['L2.8'][k]['score']['score']-original[k]['score']['score']:+.6f}" for k in ('0','1','2')]+
+             [f"{case['profiles']['L2.8']['2']['score']['score']-case['profiles']['L2.8']['1']['score']['score']:+.6f}",
+              f"{(case['profiles']['L2.8']['2']['score']['score']-case['profiles']['L2.8']['1']['score']['score'])-(original['2']['score']['score']-original['1']['score']['score']):+.6f}"]
+             for name,case in cases.items()]),'',
+             '第0→1差距缩小不能单独算入场改善：B参数也改变了第0级执行锚点。两个结果仍须按完整全市场收益和1→2损失判断；行为距离改善不抵消这些收益退步。','']
         lines += ['', '## 第2级分项与行为','','分项为冻结v4原始分，收益/覆盖/盈亏比/胜率/空头；年度有效权重2024为90、2025为100。胜率≤30%一律100分，盈亏比和收益也封顶；行为损失没有沿用这些封顶。全部三级分项另见[SCORES_CN.md](SCORES_CN.md)。','']
         lines.append(table(['配置/档/年','年度v4','收益分','覆盖分','盈亏比分','胜率分','空头分'],
             [[name+'/'+lev+'/'+y,f"{row['score']['annual'][y]['score']:.6f}"]+
-             [f"{row['score']['annual'][y]['parts'][p]['score']:.4f}" if p in row['score']['annual'][y]['parts'] else '缺失'
+             [part(row['score']['annual'][y]['parts'],p)
               for p in ('return','coverage','payoff','win','short')]
              for name,case in cases.items() for lev,levels in case['profiles'].items() for row in (levels['2'],) for y in ('2024','2025')]))
         lines += ['',table(['配置/档/年','新开/闭合','胜率','均赚','均亏','单票峰值','总敞口峰值','赢/亏持有日','同持均/峰'],
@@ -171,6 +191,13 @@ def results():
               pct(b['single_peak']),pct(b['gross_peak']),f"{b['holding_win']:.2f}/{b['holding_loss']:.2f}",
               f"{b['concurrent_mean']:.2f}/{b['concurrent_peak']}"]
              for name,case in cases.items() for lev,levels in case['profiles'].items() for y,b in levels['2']['behavior'].items()]),'']
+        baseline_behavior = read(OUT/'diagnosis.json')
+        lines += ['空头s_Z15供给、管理、基础风险及借券/融资输入固定；下面单列资金与名额竞争造成的实际成交变化。','',
+                  table(['配置/档/年','多头新开','空头新开','原RU空头新开','空头差量'],
+                    [[name+'/'+lev+'/'+y,b['long_entries'],b['entries']-b['long_entries'],
+                      baseline_behavior[lev]['behavior'][y]['entries']-baseline_behavior[lev]['behavior'][y]['long_entries'],
+                      (b['entries']-b['long_entries'])-(baseline_behavior[lev]['behavior'][y]['entries']-baseline_behavior[lev]['behavior'][y]['long_entries'])]
+                     for name,case in cases.items() for lev,levels in case['profiles'].items() for y,b in levels['2']['behavior'].items()]),'']
         lines += ['本人公开423/940笔来自年度胜负合计；本研究按入场年计新开，另列真实闭合数，跨年与年末未平有口径差异。本人赢亏持有期和完整同持分布无目标，不把模型的数值当本人。','',
                   '## 段内外收益与利润集中度','','金额按损益发生日、段内外互斥，融资另列；下表均除以当年起始权益。前三笔/净利在净利很小时会很大或为负，不等于前三笔胜率。','']
         lines.append(table(['配置/档/年','段内','段外','融资/余项','净收益','前三笔/净利','去最大一笔'],
@@ -182,7 +209,7 @@ def results():
                 for level,row in levels.items():
                     for y,annual in row['score']['annual'].items():
                         score_rows.append([name,lev,level,y,f"{annual['score']:.9f}"]+
-                            [f"{annual['parts'][p]['score']:.9f}" if p in annual['parts'] else '缺失'
+                            [part(annual['parts'],p,9)
                              for p in ('return','coverage','payoff','win','short')])
         (OUT/'SCORES_CN.md').write_text('# R040 全三级分项\n\n'+table(['配置','档','级','年','年度v4','收益','覆盖','盈亏比','胜率','空头'],score_rows)+'\n')
     if (OUT/'diagnostic_results.json').exists() and read(OUT/'diagnostic_results.json')['cases']:
@@ -213,7 +240,7 @@ def diagnostics():
          for name,case in cases.items() for lev,levels in case['profiles'].items() for y,b in levels['2']['behavior'].items()]))
     lines += ['',table(['配置/档/年','年度v4','收益分','覆盖分','盈亏比分','胜率分','空头分'],
         [[name+'/'+lev+'/'+y,f"{a['score']:.6f}"]+
-         [f"{a['parts'][p]['score']:.4f}" if p in a['parts'] else '缺失' for p in ('return','coverage','payoff','win','short')]
+         [part(a['parts'],p) for p in ('return','coverage','payoff','win','short')]
          for name,case in cases.items() for lev,levels in case['profiles'].items() for y,a in levels['2']['score']['annual'].items()]),'']
     lines += ['## 段内外与集中度','',table(['配置/档/年','段内','段外','融资/余项','净收益','前三笔/净利','去最大一笔'],
         [[name+'/'+lev+'/'+y]+[pct(a[k]) for k in ('inside_return','outside_return','residual_return','return','top3_share','without_top1_return')]
@@ -221,7 +248,7 @@ def diagnostics():
         '全部三级分项见[DIAGNOSTIC_SCORES_CN.md](DIAGNOSTIC_SCORES_CN.md)。这些完整账户是诊断验收重放，未重新计算或改写已封存的年折验证。','']
     (OUT/'DIAGNOSTIC_RESULTS_CN.md').write_text('\n'.join(lines))
     rows = [[name,lev,level,y,f"{a['score']:.9f}"]+
-            [f"{a['parts'][p]['score']:.9f}" if p in a['parts'] else '缺失' for p in ('return','coverage','payoff','win','short')]
+            [part(a['parts'],p,9) for p in ('return','coverage','payoff','win','short')]
             for name,case in cases.items() for lev,levels in case['profiles'].items() for level,row in levels.items()
             for y,a in row['score']['annual'].items()]
     (OUT/'DIAGNOSTIC_SCORES_CN.md').write_text('# R040 未通过配置全三级分项\n\n'+table(['配置','档','级','年','年度v4','收益','覆盖','盈亏比','胜率','空头'],rows)+'\n')

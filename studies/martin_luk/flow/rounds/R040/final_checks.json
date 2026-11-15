@@ -1,0 +1,135 @@
+{
+  "source_sha256": {
+    "studies/martin_luk/flow/r040_fit.py": "bd99910805f61dd8f431e518f90d57c0fdfcf6819c5e12f49426d070ed84c0c7",
+    "studies/martin_luk/flow/r040_search.py": "23f68e1fffd0c7bf300ff49d7d2d34a3bfbafb9d4d5406ec3c54b3d1c434adaa",
+    "studies/martin_luk/wf05_engine.py": "183cd6613d841e47081fb095039180fd81951c3bdc7b85cc2e2e2e7d56e2f265"
+  },
+  "frozen_inputs": {
+    "daily/us/actions.csv.gz": "f7e98e700dd213e968a9a72560c09d508602b6ea803f68ee48a8b52a257d9bb5",
+    "daily/us/bars_raw.csv.gz": "1cf065412b686492b62d1555111a8c50f241ad0c7f253dfe1f6deb1d12fe915a",
+    "selection-bench/adr.npy": "384e5c08ebb18807bab734daad0a92610e636d119f6533a2ddff523be433b135",
+    "selection-bench/close.npy": "0bf319dd50bd307560ceb8f019ed813730babd5b78ce1f6f72586d975a2d6652",
+    "selection-bench/e21.npy": "7b88499d19c9eef485f8c672dc2886aa5a4c657d0601dc8cbbe908426ff2612d",
+    "selection-bench/e9.npy": "664c5285e448c2f38ee203d9e984a62e6df7a96048394ef73d1af66aaf57448d",
+    "selection-bench/high.npy": "7e27ff90bc0b0140f2e20d147b32ea1fe37d4e08a0f80d0fe5da570cf19bc421",
+    "selection-bench/low.npy": "14a11e61509295a293f8884fabf1426ee88659aacf458eaf507c410bcd2ee2a1",
+    "selection-bench/open.npy": "df28aa58e3a81bedb742dec13235ceabf1a11140e74f82a729ab89e0d36e910c",
+    "selection-inputs.json": "335f2b75427d140648e45800ac3e2609bc42fde17e2e09ff4c055f8854adbcfb",
+    "selection-isolation.json": "ace773b2415a1f2703eb8ac4f8c071fc8ae14bd1701723c576391e4f3d494c86",
+    "selection-job.json": "beae04bc9951e94483c8859a604afa6e8cd9dd34d8791d677192721e68c30012",
+    "selection-panel/close.npy": "3afbe9fad65cd6cab69317b2af2b5531b72e1574e386380eaabbbebda5cb4d70",
+    "selection-panel/codes.npy": "58bbe987038c4702ef4ff7cdf5ae687b1b15adb22653c8332f3e30ab33340ee3",
+    "selection-panel/days.npy": "00bae788eb86d08af17871402cc7dc04cebd59f2471a4e574bdc35e5228f8b0a",
+    "selection-panel/high.npy": "c65e9d3d0cf0981c971639aedb41429cfb497f7c112aac5c9ed992a05c5ac486",
+    "selection-panel/low.npy": "47553f3de46368c29ffaff373ad05f06976eab16f087e368beef672a3877651f",
+    "selection-panel/open.npy": "40ce98adcf49978e9fd93cce0d09900cd6a8e1465bfb61e7263b0ac22e77082d",
+    "selection-panel/raw_close.npy": "8130c65846044b35a0a5f65f93bc41a048c819989a18af5aa827e0598be7bc24",
+    "selection-panel/turnover.npy": "8edbbb06d171d095d437b1f41e91575b064f9f5c1d4fda2feb1bdc3cb04b8f10",
+    "selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198"
+  },
+  "selection_ledger_sha256": "b219351d0938cfcbf8648de468ba00dbb262dafd993c80866c294687e286c1bd",
+  "selection_rows": 54,
+  "dated_rows": 37,
+  "trials": 279,
+  "folds": {
+    "2024": {
+      "completed": 93,
+      "eligible": 4,
+      "selected": [
+        "2024-029",
+        "2024-008",
+        "2024-092"
+      ]
+    },
+    "2025": {
+      "completed": 93,
+      "eligible": 3,
+      "selected": [
+        "2025-085",
+        "2025-011",
+        "2025-005"
+      ]
+    },
+    "cluster": {
+      "completed": 93,
+      "eligible": 10,
+      "selected": [
+        "cluster-092",
+        "cluster-072",
+        "cluster-041"
+      ]
+    }
+  },
+  "validation_count": 9,
+  "detailed_cases": [
+    "2024-029/L1/1",
+    "2024-029/L1/2",
+    "2024-029/L1/0",
+    "2024-029/L2/1",
+    "2024-029/L2/2",
+    "2024-029/L2/0",
+    "2024-029/L2.8/1",
+    "2024-029/L2.8/2",
+    "2024-029/L2.8/0",
+    "2025-011/L1/1",
+    "2025-011/L1/2",
+    "2025-011/L1/0",
+    "2025-011/L2/1",
+    "2025-011/L2/2",
+    "2025-011/L2/0",
+    "2025-011/L2.8/1",
+    "2025-011/L2.8/2",
+    "2025-011/L2.8/0",
+    "2024-008/L1/1",
+    "2024-008/L1/2",
+    "2024-008/L1/0",
+    "2024-008/L2/1",
+    "2024-008/L2/2",
+    "2024-008/L2/0",
+    "2024-008/L2.8/1",
+    "2024-008/L2.8/2",
+    "2024-008/L2.8/0"
+  ],
+  "trial_engine_replays": 744,
+  "protected_unchanged": [
+    "studies/martin_luk/ie47_e1.py",
+    "studies/trader_replication/rflow/scoring.py",
+    "studies/martin_luk/flow/events.jsonl",
+    "studies/martin_luk/workflow/frozen/selection/IE47",
+    "studies/martin_luk/notes"
+  ],
+  "no_tracked_deletions": true,
+  "all_loss_values_recalculated": true,
+  "frozen_short_inputs": true,
+  "no_proportional_selling": true,
+  "independent_cash_accounts": 9,
+  "cash_check_engine_replays": 9,
+  "cash_curve_max_error": 1.021405182655144e-14,
+  "cash_trade_pnl_max_error": 3.3306690738754696e-16,
+  "tests": {
+    "custody": {
+      "exit_code": 0,
+      "count": 238,
+      "log_sha256": "32f337e468c4da2b0375d4ddd8025a9316d485e47460d1ff4b2e62f08bcf0d9f"
+    },
+    "watch": {
+      "exit_code": 0,
+      "count": 11,
+      "log_sha256": "0f3fa3182e9c43ec399071078cec90014ba4ed93037102ce7f85bf182d15ba15"
+    },
+    "martin": {
+      "exit_code": 1,
+      "count": 529,
+      "log_sha256": "c03310be41871a7b4d4ffa7910180c1d1583ff9bfa9bedc95c689a2350e1e230"
+    },
+    "trader_replication": {
+      "exit_code": 0,
+      "count": 1261,
+      "log_sha256": "1c0c10fdb55daad99573107302f039812d3a557fae306bbc6e50ab13a37991a6"
+    }
+  },
+  "independent_delivery_arithmetic": 27,
+  "g1": {},
+  "holdout": null,
+  "disk_free_bytes": 4825006080
+}

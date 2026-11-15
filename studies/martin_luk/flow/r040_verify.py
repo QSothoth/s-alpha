@@ -71,12 +71,17 @@ def main():
         assert passed==r['passed']
     details = Q.read(OUT/'results.json')
     diagnostic = Q.read(OUT/'diagnostic_results.json')
+    policy = Q.read(OUT/'policy_checks.json')['baseline']
     checked = []
     for group in (details['cases'],diagnostic['cases']):
         for name,case in group.items():
             assert name in selected_ids
             for lev,levels in case['profiles'].items():
                 for level,row in levels.items():
+                    rules = row['rules']
+                    assert not rules['winner_margin'] and not rules['position_trim'] and not rules['gross_close']
+                    assert all(rules[k]==policy[lev][k] for k in ('risk','borrow_rate','margin_rate'))
+                    assert rules['management_by_kind']['s_Z15']==policy[lev]['s_Z15']
                     near(row['score']['score'],row['independent']['score'])
                     for y,a in row['attribution'].items():
                         near(a['inside_return']+a['outside_return']+a['residual_return'],a['return'])
@@ -85,6 +90,14 @@ def main():
                     checked.append(name+'/'+lev+'/'+level)
     for row in details.get('prefixes',[])+diagnostic.get('prefixes',[]):
         assert row['equity_max_error']<=1e-10
+    cash = Q.read(OUT/'cash_checks.json')
+    assert len(cash['cases'])==3*(len(details['cases'])+len(diagnostic['cases']))
+    for row in cash['cases'].values():
+        assert row['curve_max_error']<1e-9 and row['trade_pnl_max_error']<1e-9
+    tests = Q.read(OUT/'test_results.json')
+    assert {k:v['exit_code'] for k,v in tests.items()}==dict(custody=0,watch=0,martin=1,trader_replication=0)
+    assert len(tests['martin']['errors'])==1 and tests['martin']['errors'][0].startswith('test_report_contains_each_factor_and_candidate ')
+    assert tests['martin']['exception_lines']==["KeyError: 'behaviour_card_files'"]
     directory,_ = I.inputs()
     pins = Q.read(OUT/'diagnosis_checks.json')['frozen_inputs']
     for name,value in pins.items():
@@ -101,6 +114,11 @@ def main():
         trials=len(rows),folds=seals,validation_count=len(selected_ids),detailed_cases=checked,
         trial_engine_replays=sum(4 if r['fold']=='cluster' else 2 for r in rows),
         protected_unchanged=protected,no_tracked_deletions=True,all_loss_values_recalculated=True,
+        frozen_short_inputs=True,no_proportional_selling=True,
+        independent_cash_accounts=len(cash['cases']),cash_check_engine_replays=cash['engine_replays'],
+        cash_curve_max_error=max(r['curve_max_error'] for r in cash['cases'].values()),
+        cash_trade_pnl_max_error=max(r['trade_pnl_max_error'] for r in cash['cases'].values()),
+        tests={k:dict(exit_code=v['exit_code'],count=v['unittest_n'],log_sha256=v['log_sha256']) for k,v in tests.items()},
         independent_delivery_arithmetic=len(checked),g1={},holdout=None,disk_free_bytes=shutil.disk_usage(OUT).free))
     print('R040 saved-evidence checks passed',len(rows),'trials',len(checked),'accounts',flush=True)
 
