@@ -1,0 +1,18 @@
+{
+  "custody": {
+    "exit_code": 0,
+    "seconds": 50.28073363006115
+  },
+  "watch": {
+    "exit_code": 0,
+    "seconds": 0.3287711220327765
+  },
+  "martin": {
+    "exit_code": 1,
+    "seconds": 6.920687430771068
+  },
+  "trader_replication": {
+    "exit_code": 0,
+    "seconds": 93.41713485401124
+  }
+}
