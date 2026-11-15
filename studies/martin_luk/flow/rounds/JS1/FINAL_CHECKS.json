@@ -1,0 +1,43 @@
+{
+  "ladder_accounts": 99,
+  "account_hashes_match": 99,
+  "real_prefixes": 22,
+  "source_pins_match": true,
+  "input_pins_match": true,
+  "qualified_by_direction": {
+    "2024_to_2025": 2,
+    "2025_to_2024": 0
+  },
+  "overall_bidirectional_pass": false,
+  "max_concurrent": 15,
+  "cash_max_error": 8.526512829121202e-14,
+  "trade_pnl_max_error": 1.0658141036401503e-14,
+  "marked_equity_max_error": 4.263256414560601e-14,
+  "without_top1_max_error": 4.440892098500626e-14,
+  "invalid_ladder_scores": [
+    [
+      "2025-0581",
+      "L1",
+      "0"
+    ],
+    [
+      "2025-0581",
+      "L2",
+      "0"
+    ],
+    [
+      "2025-0581",
+      "L2.8",
+      "0"
+    ]
+  ],
+  "new_trials": 2480,
+  "excluded_prior_trials": 55,
+  "total_trials": 2535,
+  "concentration_sha256": "4deb05c47be1d6d1ff2acfb78bc028cf1070914df606323e659fd40604516534",
+  "samples_sha256": "acbc3916cc0184aeca051b27566ce896b4222def1d043b975031465ef05c7d06",
+  "custody_tests": 238,
+  "custody_passed": true,
+  "owner_cli_json_rows": 1,
+  "owner_cli_scores_and_behavior_match": true
+}

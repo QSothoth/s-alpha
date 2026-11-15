@@ -42,3 +42,13 @@ RFLOW_SELECTION_ONLY=1 /opt/opend-us-options/.venv/bin/python -m studies.martin_
 第0级中位0.308秒（0.300–0.575），进程峰值550.3MiB。一次冷进程三级调用内部耗时11.914秒，
 其中缓存装载3.705秒；这个内部耗时未包含Python启动。双worker返回两行，与单worker的全部摘要字段一致，
 各worker峰值约507.6MiB；这项仅验证并行接口，不声称CPU限额下吞吐翻倍。
+
+
+本轮前三实际配置已导出到rounds/JS1/configs/，可复制后只改一个参数运行。模型训练折必须显式对应配置来源：
+
+~~~bash
+RFLOW_SELECTION_ONLY=1 /opt/opend-us-options/.venv/bin/python -m studies.martin_luk.flow.js_harness --config studies/martin_luk/flow/rounds/JS1/configs/2024-0179.json --model-fold 2024 --levels 0,1,2 --years 2024,2025
+RFLOW_SELECTION_ONLY=1 /opt/opend-us-options/.venv/bin/python -m studies.martin_luk.flow.js_harness --batch studies/martin_luk/flow/rounds/JS1/configs/top3-2024.jsonl --model-fold 2024 --workers 2
+~~~
+
+2024来源与2025来源分别放入批文件，避免混用识别模型训练折。新参数实验不自动获得本轮年度验证资格。
