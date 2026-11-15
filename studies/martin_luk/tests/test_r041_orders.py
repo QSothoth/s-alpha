@@ -7,6 +7,7 @@ import numpy as np
 
 from studies.martin_luk import wf05_engine as E
 from studies.martin_luk.flow import r041_orders as O, r041_run as U
+from studies.martin_luk.flow import r041_search as S
 
 
 class R041Tests(unittest.TestCase):
@@ -93,6 +94,27 @@ class R041Tests(unittest.TestCase):
         with patch.object(U.F,'run_account',return_value=expected) as run:
             self.assertEqual(U.run_account(context,dict(U.DEFAULT,enabled=False))[:4],expected)
             run.assert_called_once_with(context,lev='L2.8',level=2,window=None)
+
+    def test_search_capture_keeps_values_above_one(self):
+        A = dict(days=np.array(['2024-01-02','2024-01-03','2024-01-04','2024-01-05']),
+                 codes=np.array(['US.A']),close=np.array([[100.],[80.],[150.],[200.]]))
+        ac = dict(curve=dict(days=list(A['days']),equity=[1.]*4),trades=[dict(side=1,code='US.A',
+             executions=[dict(time='2024-01-03',action='entry',shares=.01,price=50.)])])
+        legs = [dict(key='a',code='US.A',first=1,peak=3)]
+        self.assertAlmostEqual(S.raw_captures(A,ac,legs)['a'],2.)
+
+    def test_cluster_behavior_merges_both_windows(self):
+        b = dict(entries=2,closed=2,long_entries=2,single_peak=.3,gross_peak=2.,concurrent_peak=2,
+                 gross_mean=1.,concurrent_mean=1.,win_rate=.5,mean_win=.1,mean_loss=-.02,
+                 holding_win=5.,holding_loss=1.,attempts={'filled':2},stop_width_mean=.02,
+                 stop_width_median=.02,loss_groups={'other':dict(n=1,loss_sum=-.02,mean_loss=-.02)})
+        other = dict(b,entries=4,closed=4,long_entries=4,attempts={'filled':4},
+                     loss_groups={'other':dict(n=2,loss_sum=-.04,mean_loss=-.02)})
+        actual = S.combine([(b,10),(other,20)])
+        self.assertEqual(actual['attempts']['filled'],6)
+        self.assertEqual(actual['loss_groups']['other']['n'],3)
+        self.assertAlmostEqual(actual['loss_groups']['other']['loss_sum'],-.06)
+        self.assertIsNone(actual['stop_width_median'])
 
 
 if __name__ == '__main__':
