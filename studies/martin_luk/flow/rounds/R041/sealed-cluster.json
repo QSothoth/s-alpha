@@ -1,0 +1,301 @@
+{
+  "fold": "cluster",
+  "completed": 72,
+  "selected": [
+    {
+      "id": "cluster-059",
+      "theta": {
+        "enabled": true,
+        "kind": "ema9",
+        "n": 1,
+        "epsilon": 0.005,
+        "gap_adr": 0.5,
+        "delta": 0.0,
+        "gap": 0.15,
+        "volume_ratio": 1.5,
+        "stop_mode": "percent",
+        "stop_pct": 0.025,
+        "stop_adr": 0.25,
+        "reclaim": false,
+        "source": "likelihood",
+        "list_size": 3,
+        "retry_days": 5,
+        "retry_max": 3,
+        "trail": "e9",
+        "trim_frac": 0.1,
+        "proof_add_max": 2
+      },
+      "training": {
+        "objective": 0.5291782151455798,
+        "behavior_distance": 0.40964940369530944,
+        "terms": {
+          "entries": 1.209349627617016,
+          "win_rate": 0.3086763582802398,
+          "mean_win": 0.004012475494263949,
+          "mean_loss": 0.13791586336593722,
+          "single_peak": 0.5302438499043028,
+          "gross_peak": 0.4280252795656424
+        },
+        "behavior": {
+          "entries": 230,
+          "closed": 229,
+          "long_entries": 172,
+          "win_rate": 0.1615720524017467,
+          "mean_win": 0.14043537448586535,
+          "mean_loss": -0.024105458318308973,
+          "holding_win": 8.243243243243244,
+          "holding_loss": 0.4635416666666667,
+          "concurrent_mean": 1.9414634146341463,
+          "concurrent_peak": 6,
+          "single_peak": 0.5098039930845437,
+          "gross_peak": 1.8250258249931552,
+          "gross_mean": 0.457481420352435,
+          "stop_width_mean": 0.020608112275646316,
+          "stop_width_median": 0.025,
+          "loss_groups": {
+            "gap_stop": {
+              "n": 14,
+              "loss_sum": -0.5841896250439591,
+              "mean_loss": -0.04172783036028279
+            },
+            "other": {
+              "n": 178,
+              "loss_sum": -4.044058372071364,
+              "mean_loss": -0.022719429056580694
+            },
+            "added": {
+              "n": 11,
+              "loss_sum": -0.2246301110801109,
+              "mean_loss": -0.02042091918910099
+            },
+            "unadded": {
+              "n": 181,
+              "loss_sum": -4.403617886035213,
+              "mean_loss": -0.024329380585829907
+            }
+          },
+          "attempts": {
+            "filled": 230,
+            "same_code": 37,
+            "daily_long": 3
+          }
+        },
+        "capture_sum": 3.1616367606373483,
+        "capture_mean": 0.35129297340414983,
+        "capture_count": 3,
+        "captures": {
+          "US.SMR:2025-01-02:2025-01-23": 0.0,
+          "US.TEM:2025-01-02:2025-02-14": 0.0,
+          "US.BBAI:2025-02-04:2025-02-13": 1.0,
+          "US.OKLO:2025-05-01:2025-07-29": 0.0,
+          "US.UPST:2025-05-01:2025-07-29": 0.161636760637347,
+          "US.HOOD:2025-05-07:2025-07-18": 1.0000000000000009,
+          "US.IONQ:2025-05-08:2025-05-28": 1.0000000000000007,
+          "US.CRCL:2025-07-01:2025-07-18": 0.0,
+          "US.RIVN:2025-11-25:2025-12-22": 0.0
+        },
+        "fraction": 0.82,
+        "replay_seconds": 0.41042324900627136
+      },
+      "normalized_improvement": 0.12855454801434926
+    },
+    {
+      "id": "cluster-024",
+      "theta": {
+        "enabled": true,
+        "kind": "breakout",
+        "n": 1,
+        "epsilon": 0.0,
+        "gap_adr": 1.0,
+        "delta": 0.0,
+        "gap": 0.1,
+        "volume_ratio": 1.0,
+        "stop_mode": "adr",
+        "stop_pct": 0.05,
+        "stop_adr": 0.5,
+        "reclaim": false,
+        "source": "union",
+        "list_size": 5,
+        "retry_days": 0,
+        "retry_max": 2,
+        "trail": "e9",
+        "trim_frac": 0.15,
+        "proof_add_max": 1
+      },
+      "training": {
+        "objective": 0.5380629044899498,
+        "behavior_distance": 0.48112516289696916,
+        "terms": {
+          "entries": 0.5118640454584723,
+          "win_rate": 0.38373824259282735,
+          "mean_win": 0.04953800418752157,
+          "mean_loss": 0.7777791576112818,
+          "single_peak": 0.5386748387848166,
+          "gross_peak": 0.06078087339250039
+        },
+        "behavior": {
+          "entries": 462,
+          "closed": 447,
+          "long_entries": 413,
+          "win_rate": 0.14988814317673377,
+          "mean_win": 0.13418532759598417,
+          "mean_loss": -0.04570929163720974,
+          "holding_win": 11.388059701492537,
+          "holding_loss": 0.9210526315789473,
+          "concurrent_mean": 5.848780487804878,
+          "concurrent_peak": 11,
+          "single_peak": 0.5141203147438907,
+          "gross_peak": 2.975464884757337,
+          "gross_mean": 1.5673845559973858,
+          "stop_width_mean": 0.0437747119134388,
+          "stop_width_median": 0.04015813905615975,
+          "loss_groups": {
+            "gap_stop": {
+              "n": 32,
+              "loss_sum": -2.8060611625753524,
+              "mean_loss": -0.08768941133047976
+            },
+            "other": {
+              "n": 348,
+              "loss_sum": -14.563469659564351,
+              "mean_loss": -0.04184905074587457
+            },
+            "added": {
+              "n": 60,
+              "loss_sum": -3.033800214064628,
+              "mean_loss": -0.05056333690107714
+            },
+            "unadded": {
+              "n": 320,
+              "loss_sum": -14.335730608075076,
+              "mean_loss": -0.044799158150234615
+            }
+          },
+          "attempts": {
+            "filled": 462,
+            "daily_long": 10,
+            "same_code": 87,
+            "max_open": 54,
+            "risk_or_gross": 24
+          }
+        },
+        "capture_sum": 3.644994185253628,
+        "capture_mean": 0.40499935391706976,
+        "capture_count": 3,
+        "captures": {
+          "US.SMR:2025-01-02:2025-01-23": 0.24028081860943776,
+          "US.TEM:2025-01-02:2025-02-14": 0.0,
+          "US.BBAI:2025-02-04:2025-02-13": 0.6867505541044604,
+          "US.OKLO:2025-05-01:2025-07-29": -0.02617718146173242,
+          "US.UPST:2025-05-01:2025-07-29": 0.48454894407939325,
+          "US.HOOD:2025-05-07:2025-07-18": 0.7968434690484141,
+          "US.IONQ:2025-05-08:2025-05-28": 1.0000000000000007,
+          "US.CRCL:2025-07-01:2025-07-18": 0.0,
+          "US.RIVN:2025-11-25:2025-12-22": 0.46274758087365425
+        },
+        "fraction": 0.82,
+        "replay_seconds": 0.9094523740932345
+      },
+      "normalized_improvement": 0.11392332945723892
+    },
+    {
+      "id": "cluster-004",
+      "theta": {
+        "enabled": true,
+        "kind": "ep",
+        "n": 1,
+        "epsilon": 0.001,
+        "gap_adr": 1.0,
+        "delta": 0.01,
+        "gap": 0.02,
+        "volume_ratio": 0.5,
+        "stop_mode": "adr",
+        "stop_pct": 0.03,
+        "stop_adr": 0.2,
+        "reclaim": false,
+        "source": "union",
+        "list_size": 5,
+        "retry_days": 20,
+        "retry_max": 0,
+        "trail": "e9",
+        "trim_frac": 0.15,
+        "proof_add_max": 1
+      },
+      "training": {
+        "objective": 0.5448460632250899,
+        "behavior_distance": 0.34937107392747035,
+        "terms": {
+          "entries": 0.5583840610933652,
+          "win_rate": 0.7816158285475535,
+          "mean_win": 0.01754889278383004,
+          "mean_loss": 0.049822995451893504,
+          "single_peak": 0.581544140563746,
+          "gross_peak": 2.2204460492503128e-16
+        },
+        "behavior": {
+          "entries": 441,
+          "closed": 437,
+          "long_entries": 384,
+          "win_rate": 0.10068649885583524,
+          "mean_win": 0.1385471911053088,
+          "mean_loss": -0.022072785694641852,
+          "holding_win": 7.863636363636363,
+          "holding_loss": 0.44274809160305345,
+          "concurrent_mean": 2.6682926829268294,
+          "concurrent_peak": 10,
+          "single_peak": 0.5366395366572297,
+          "gross_peak": 2.8000000000000003,
+          "gross_mean": 0.6723789908972052,
+          "stop_width_mean": 0.019111692450344046,
+          "stop_width_median": 0.017637246624303347,
+          "loss_groups": {
+            "gap_stop": {
+              "n": 22,
+              "loss_sum": -1.0755637613478042,
+              "mean_loss": -0.048889261879445645
+            },
+            "other": {
+              "n": 371,
+              "loss_sum": -7.599041016646442,
+              "mean_loss": -0.020482590341365074
+            },
+            "added": {
+              "n": 35,
+              "loss_sum": -0.9269723994573102,
+              "mean_loss": -0.026484925698780293
+            },
+            "unadded": {
+              "n": 358,
+              "loss_sum": -7.7476323785369345,
+              "mean_loss": -0.021641431224963505
+            }
+          },
+          "attempts": {
+            "filled": 441,
+            "daily_long": 156,
+            "same_code": 55,
+            "risk_or_gross": 6
+          }
+        },
+        "capture_sum": 2.3371105272956165,
+        "capture_mean": 0.2596789474772907,
+        "capture_count": 2,
+        "captures": {
+          "US.SMR:2025-01-02:2025-01-23": 0.0,
+          "US.TEM:2025-01-02:2025-02-14": 0.0,
+          "US.BBAI:2025-02-04:2025-02-13": 0.9261751177786165,
+          "US.OKLO:2025-05-01:2025-07-29": 0.0,
+          "US.UPST:2025-05-01:2025-07-29": 0.0,
+          "US.HOOD:2025-05-07:2025-07-18": 0.9254960470355273,
+          "US.IONQ:2025-05-08:2025-05-28": 0.0,
+          "US.CRCL:2025-07-01:2025-07-18": 0.0,
+          "US.RIVN:2025-11-25:2025-12-22": 0.4854393624814727
+        },
+        "fraction": 0.82,
+        "replay_seconds": 0.9909505466930568
+      },
+      "normalized_improvement": 0.10275289072667172
+    }
+  ],
+  "trials_prefix_sha256": "19cd9861e1e3ed4119fe59936bee66ffabd1bd1b9b3c7d8f2cdb960e9db3ecf7"
+}
