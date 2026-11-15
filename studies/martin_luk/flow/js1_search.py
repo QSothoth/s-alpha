@@ -4,6 +4,7 @@ import argparse
 import gc
 import json
 import math
+import multiprocessing as mp
 from pathlib import Path
 import random
 import statistics
@@ -11,9 +12,15 @@ import time
 
 import numpy as np
 
-from studies.martin_luk.flow import js1_system as J, r041_search as S
+from studies.martin_luk.flow import js1_system as J, r041_search as S, js_regime, js_harness as H
 
 Q,F,P,R,OUT=J.Q,J.F,J.P,J.R,J.OUT
+PLAN='plan-regime-fast.json'
+TRIALS='trials-regime.jsonl'
+SELECTIONS='selections-regime.json'
+VALIDATION='validation-regime.json'
+VALIDATION_STARTED='validation-regime-started.json'
+BENCHMARK='benchmark-regime.json'
 WEIGHTS=dict(capture=(2.,1.,.25),balanced=(1.,1.,.5),return_=(1.,.5,1.))
 SPACE=dict(scorer=['likelihood','C063','CAP2_L010'],supply=['close','union','pending'],breadth=[5,10,20,40,80],
     V=[False,True],H=[False,True],P=[False,True],E=[False,True],EP=[False,True],I=[False,True],N=[False,True],
@@ -24,13 +31,15 @@ SPACE=dict(scorer=['likelihood','C063','CAP2_L010'],supply=['close','union','pen
     initial_risk=[.0005,.001,.0025,.005],initial_cap=[.02,.035,.05,.075,.10],target=[.20,.25,.30,.35],
     confirm_r=[0.,.5,1.,2.],confirm_days=[1,2,3],confirm_position=[0.,.5,.75],add_steps=[1,2,3],
     add_spacing_r=[.5,1.,2.],budget_mult=[1.,2.,3.],trial_pool=[.005,.01,.02,.04],
-    daily=[2,4,6,8,12],open=[11,16,20,25,30],gross=[1.5,2.,2.8],
+    daily=[2,4,6,8,12],open=[7,9,11,13,15],gross=[1.5,2.,2.8],
     stop_mode=['e6c','prior_low','adr'],stop_pct=[.015,.02,.025,.03,.05],stop_adr=[.2,.35,.5,.75],
     retry_days=[3,5,10,20,40],retry_max=[1,2,3,5,0],cooldown=[1,2,3],retry_trend=[False,True],retry_boost=[0.,1.,3.],
     trail=['e9','e21'],trail_days=[1,2,3],trims=[[],[2,4],[3,5],[4,7]],trim_frac=[0.,.10,.15,.25],
-    climax=[False,True],position_trim=[False,True],short_k=[1,2,4,8],short_shape=[0,1,2],
+    climax=[False,True],position_trim=[False],short_k=[1,2,4,8],short_shape=[0,1,2],
     short_risk=[.001,.0025,.005,.0075],short_cap=[.10,.20,.35],short_days=[2,3,5,10],
     short_trim_day=[1,2],short_trim_frac=[0.,.25,.5])
+
+SPACE.update(js_regime.SPACE)
 
 
 def distance(b,year,fraction):
@@ -50,13 +59,16 @@ def objectives(metric):
     return {k:w[0]*metric['capture_mean']-w[1]*metric['distance']+w[2]*metric['log_growth'] for k,w in WEIGHTS.items()}
 
 
-def metric(context,t,fold,model_fold=None):
-    spans=S.windows(fold);year='2024' if fold=='2024' else '2025'
+def metric(context,t,fold,model_fold=None,spans_override=None,train_mask=None):
+    spans=S.windows(fold) if spans_override is None else spans_override;year='2024' if fold=='2024' else '2025'
     all_days=[d for d in context['snap']['calendar'] if d.startswith(year)]
     fraction=sum(any(lo<=d<=hi for lo,hi in spans) for d in all_days)/len(all_days)
+    if train_mask is None:
+        training=S.windows(model_fold or fold)
+        train_mask=np.array([any(lo<=d<=hi for lo,hi in training) for d in context['days']],dtype=bool)
     captures={};components=[];logs=seconds=0.;short_count=0
     for span in spans:
-        ac,rules,book,elapsed,A=J.run(context,t,fold=model_fold or fold,window=span)
+        ac,rules,book,elapsed,A=J.run(context,t,fold=model_fold or fold,window=span,train_mask=train_mask)
         if any(not math.isfinite(v) or v<=0 for v in ac['curve']['equity']):
             failed=dict(valid=False,reason='nonpositive_or_nonfinite_equity',distance=1e9,
                 terms=dict(bankruptcy=1e9),behavior=dict(entries=len(ac['trades'])),captures={},
@@ -85,7 +97,7 @@ def metric(context,t,fold,model_fold=None):
 
 
 def benchmark():
-    x=J.setup();checks={}
+    H.ensure_cache();x=H.load_context();checks={}
     for lev in ('L1','L2','L2.8'):
         ac,_,_,seconds,_=J.run(x,J.DEFAULT,lev)
         ref=Q.read('/root/replication-jobs/r039-audit/independent/B_RU-'+lev+'-2_account.json')
@@ -100,14 +112,19 @@ def benchmark():
         tick=time.perf_counter();baseline[fold]=metric(x,None,fold)
         baseline[fold]['wall_seconds']=time.perf_counter()-tick
         print('baseline',fold,baseline[fold]['wall_seconds'],flush=True)
-    tick=time.perf_counter();trial=metric(x,dict(J.DEFAULT,enabled=True),'2024')
+    tick=time.perf_counter();trial=metric(x,dict(J.DEFAULT,enabled=True,regime_enabled=True),'2024')
     trial['wall_seconds']=time.perf_counter()-tick
-    Q.write('benchmark.json',dict(disabled=checks,baseline=baseline,new_default=trial,resources=J.resources(),
+    Q.write(BENCHMARK,dict(disabled=checks,baseline=baseline,new_default=trial,resources=J.resources(),
         timing='One warm full-market evaluation per window; budget estimate, not a speed comparison'))
 
 
 def canonical(t):
-    t=dict(t)
+    t=dict(t,regime_enabled=True)
+    for state in range(5):
+        if state>=t['regime_states'] or t['regime_shrinkage']==0:
+            for key in js_regime.BEHAVIOR_KEYS:t[f'regime_{state}_{key}']=0.
+    if t['regime_states']!=5:t['regime_extension']=J.DEFAULT['regime_extension']
+    if t['regime_states']==2:t['regime_threshold']=J.DEFAULT['regime_threshold']
     t['trims']=list(t['trims'])
     if t['supply']=='close':
         for k in SPACE:
@@ -129,16 +146,34 @@ def canonical(t):
         t['ep_adr']=J.DEFAULT['ep_adr'];t['ep_volume']=J.DEFAULT['ep_volume']
     if not t['N']:t['n_days']=J.DEFAULT['n_days']
     if t['short_trim_frac']==0:t['short_trim_day']=J.DEFAULT['short_trim_day']
+    for state in range(5):
+        prefix=f'regime_{state}_'
+        if t['supply']=='pending':
+            for family in J.FAMILIES:t[prefix+'family_'+family]=0.
+        else:
+            for family in J.FAMILIES:
+                if not t[family]:t[prefix+'family_'+family]=0.
+        if t['supply']=='close' or t['pending_kind']=='ep':t[prefix+'pending_level']=0.
+        if t['stop_mode']!='adr':t[prefix+'stop_adr']=0.
+        if t['stop_mode']=='adr' or (t['stop_mode']=='e6c' and t['supply']=='close'):t[prefix+'stop_pct']=0.
+        if (t['trail']=='e9' and t[prefix+'trail_step']<0) or (t['trail']=='e21' and t[prefix+'trail_step']>0):
+            t[prefix+'trail_step']=0.
+        if t['confirm_r']==0:t[prefix+'confirm_r']=0.
+        if t['confirm_position']==0:t[prefix+'confirm_position']=0.
+        if not t['trim_frac']:
+            t[prefix+'trim_frac']=0.;t[prefix+'trims_r']=0.
     return t
 
 
 def source_pins():
     paths=[Path(__file__),Path(J.__file__),Path(J.js1_scores.__file__),Path(R.E.__file__),Path(R.wf05_engine.__file__),
-           Path(Q.__file__),Path(F.__file__),Path(P.__file__),Path(J.L.__file__),Path(J.U.O.__file__)]
+           Path(js_regime.__file__),Path(H.__file__),
+           *(Path(__file__).with_name(k+'.py') for k in ('js1_regime_cv','js1_delivery','js1_verify','js_harness_check')),
+           *sorted((Path(__file__).parents[1]/'tests').glob('test_js*.py')),Path(Q.__file__),Path(F.__file__),Path(P.__file__),Path(J.L.__file__),Path(J.U.O.__file__)]
     return {str(p):Q.sha(p) for p in paths}
 
 
-def input_pins():
+def input_paths():
     cap=J.CAPACITY/'studies/martin_luk'
     files=[cap/'cap2_models.py',cap/'flow/rounds/CAP1/inputs.json',cap/'flow/rounds/CAP1/selected.json',
         cap/'flow/rounds/CAP1/selected-models.json',cap/'flow/rounds/CAP1/cluster-models.json',
@@ -146,26 +181,36 @@ def input_pins():
         cap/'flow/rounds/CAP2/inputs.json',cap/'flow/rounds/CAP2/selected.json',
         cap/'flow/rounds/CAP2/work/features.npy',cap/'flow/rounds/CAP2/work/L010-full-models.json',
         cap/'flow/rounds/CAP2/work/L010-cluster-model.json',cap/'flow/rounds/CAP2/work/B000-cluster-model.json',
-        P.FLOW/'rounds/R028/parameters.json',P.FLOW/'rounds/R028/work/likelihood-features.npy',OUT/'work/recognition.npz']
-    return {str(p):Q.sha(p) for p in files}
+        P.FLOW/'rounds/R028/parameters.json',P.FLOW/'rounds/R028/work/likelihood-features.npy',OUT/'work/recognition.npz',
+        OUT/'work/selection-index-info.json']
+    return files
+
+
+def input_pins():
+    return {str(p):Q.sha(p) for p in input_paths()}
 
 
 def preregister():
-    Q.OUT=OUT;assert not (OUT/'plan.json').exists()
-    bench=Q.read(OUT/'benchmark.json')
+    Q.OUT=OUT;assert not (OUT/PLAN).exists()
+    speed=Q.read(OUT/'harness-checks.json')['regime_timings']
+    if speed['0']['median']>1 or speed['2']['median']>10:
+        raise RuntimeError('Warm harness speed target not yet met; no search registration')
+    bench=Q.read(OUT/BENCHMARK)
     cost=max(bench['new_default']['wall_seconds'],max(v['wall_seconds'] for k,v in bench['baseline'].items() if k!='held_cluster'))
     n=720  # 2160 distinct vectors across three independently seeded evolutions
-    plan=dict(protocol='JS1-1',space=SPACE,defaults=J.DEFAULT,weights=WEIGHTS,seed=11524,
+    plan=dict(protocol='JS1-regime-1',space=SPACE,defaults=dict(J.DEFAULT,enabled=True,regime_enabled=True),weights=WEIGHTS,seed=11524,
         trials_per_fold=n,total_trials=3*n,warmup=96,random_fraction=.25,elite=24,mutation_probability=.18,
         baseline=bench['baseline'],source_sha256=source_pins(),input_sha256=input_pins(),
         timing=dict(measured_max_seconds=cost,estimated_seconds=3*n*cost,wall_limit_seconds=12*3600),
         selection='Top 3 per objective per fold; descending objective, fewer active changed fields, trial id. Seal all before validation.',
-        validation='One opposite-year replay per distinct sealed vector; same training model; train and test objective > RU + 1e-9; no replacement.',
+        validation='One opposite-year replay per distinct sealed vector; same training model; train and test objective > RU + 1e-9; no replacement. Annual qualification also requires valid train/test metrics, each entries >= 52 and nonmissing win_rate <= .35, enforcing existing USER_DIRECTIVES requirements, not new parameter selection. Cluster entries threshold is 52 * window fraction, diagnostic only, never annual qualification.',
         cluster='Independent Jan-Aug / Nov4-Dec training; Sep2-Nov3 held; crossing segments purged.',
         delivery='All annual shortlisted vectors, qualified first in frozen relative-training-gain order; no validation reranking.',
+        artifacts='One merged trial summary per vector; sealed temporary fold logs removed after exact merge. Save accounts only for first three annual qualifiers in frozen training order.',
         holding_proxy='max(0, log(mean losing holding sessions / 3)); invented research constraint, not a published trader mean',
         prohibited='No 2026, no new data, no score optimization, no G1 without qualification')
-    Q.write('plan.json',plan);print('registered',3*n,'trials',len(SPACE),'dimensions',flush=True)
+    plan['supersedes_sha256']=Q.sha(OUT/'plan.json')
+    Q.write(PLAN,plan);print('registered',3*n,'trials',len(SPACE),'dimensions',flush=True)
 
 
 def random_theta(rng):
@@ -183,19 +228,15 @@ def propose(rng,rows,plan):
     return canonical(t)
 
 
-def search():
-    Q.OUT=OUT;plan=Q.read(OUT/'plan.json')
-    assert not (OUT/'selections.json').exists()
-    assert source_pins()==plan['source_sha256'],'Source drift'
-    assert input_pins()==plan['input_sha256'],'Input drift'
-    saved=[]
-    path=OUT/'trials.jsonl'
+def fold_search(job):
+    fi,fold,plan,started=job
+    Q.OUT=OUT;x=H.load_context()
+    path=OUT/f'trials-regime-{fold}.jsonl'
+    prior=[]
     if path.exists():
-        with path.open() as stream:saved=[json.loads(line) for line in stream]
-    x=J.setup();selected={};started=time.perf_counter()
-    for fi,fold in enumerate(('2024','2025','cluster')):
-        rng=random.Random(plan['seed']+fi);rows=[];seen=set()
-        prior=[r for r in saved if r['fold']==fold]
+        with path.open() as stream:prior=[json.loads(line) for line in stream if line.strip()]
+    rng=random.Random(plan['seed']+fi);rows=[];seen=set()
+    with path.open('a',encoding='utf-8') as stream:
         for i in range(plan['trials_per_fold']):
             while True:
                 t=propose(rng,rows,plan);identity=Q.digest(t)
@@ -205,28 +246,68 @@ def search():
                 row=prior[i];assert row['theta']==t,(fold,i,'deterministic resume differs')
             else:
                 J.resources();tick=time.perf_counter();m=metric(x,t,fold)
-                row=dict(id=f'{fold}-{i+1:04}',fold=fold,theta=t,metric=m,wall_seconds=time.perf_counter()-tick,
-                         resources=J.resources())
-                with path.open('a',encoding='utf-8') as stream:
-                    stream.write(json.dumps(row,ensure_ascii=False,allow_nan=False,separators=(',',':'))+'\n')
-                if (i+1)%10==0:print('trial',row['id'],m['objectives'],round(row['wall_seconds'],2),flush=True)
+                row=dict(id=f'{fold}-{i+1:04}',fold=fold,theta=t,metric=m,
+                         wall_seconds=time.perf_counter()-tick,resources=J.resources())
+                stream.write(json.dumps(row,ensure_ascii=False,allow_nan=False,separators=(',',':'))+'\n')
+                stream.flush()
+                if (i+1)%10==0:print('trial',row['id'],round(row['wall_seconds'],2),flush=True)
             rows.append(row)
             if time.perf_counter()-started>plan['timing']['wall_limit_seconds']:raise RuntimeError('Wall budget reached')
-        selected[fold]={w:[dict(id=r['id'],theta=r['theta'],training=r['metric']) for r in sorted(rows,
-            key=lambda r:(-r['metric']['objectives'][w],sum(r['theta'][k]!=J.DEFAULT[k] for k in SPACE),r['id']))[:3]] for w in WEIGHTS}
-        Q.write('sealed-'+fold+'.json',dict(selected=selected[fold],prefix_sha256=Q.sha(path),n=len(rows)))
-    Q.write('selections.json',dict(selected=selected,trials_sha256=Q.sha(path),source_sha256=source_pins(),
-                                 validation_started=False))
+    selected={w:[dict(id=r['id'],theta=r['theta'],training=r['metric']) for r in sorted(rows,
+        key=lambda r:(-r['metric']['objectives'][w],sum(r['theta'][k]!=J.DEFAULT[k] for k in SPACE),r['id']))[:3]] for w in WEIGHTS}
+    Q.write('sealed-regime-'+fold+'.json',dict(selected=selected,prefix_sha256=Q.sha(path),n=len(rows)))
+    return fold,selected
+
+
+def search(workers=1):
+    Q.OUT=OUT;plan=Q.read(OUT/PLAN)
+    assert not (OUT/SELECTIONS).exists()
+    assert source_pins()==plan['source_sha256'],'Source drift'
+    assert input_pins()==plan['input_sha256'],'Input drift'
+    H.ensure_cache()  # Must precede any context guard or pool construction.
+    started=time.perf_counter()
+    jobs=[(fi,fold,plan,started) for fi,fold in enumerate(('2024','2025','cluster'))]
+    if workers==2:
+        with mp.get_context('fork').Pool(2) as pool:
+            selected=dict(pool.imap(fold_search,jobs,chunksize=1))
+    else:
+        selected=dict(map(fold_search,jobs))
+    # Only the parent writes the combined trial log, in deterministic fold order.
+    with (OUT/TRIALS).open('w',encoding='utf-8') as target:
+        for fold in ('2024','2025','cluster'):
+            with (OUT/f'trials-regime-{fold}.jsonl').open() as source:
+                for line in source:target.write(line)
+    parts={fold:Q.sha(OUT/f'trials-regime-{fold}.jsonl') for fold in ('2024','2025','cluster')}
+    Q.write(SELECTIONS,dict(selected=selected,trials_sha256=Q.sha(OUT/TRIALS),fold_sha256=parts,
+                           source_sha256=source_pins(),validation_started=False))
+    # Every byte is retained in TRIALS; validation and reconciliation use that file.
+    for fold in parts:(OUT/f'trials-regime-{fold}.jsonl').unlink()
+
+
+def hard_lines(training,validation,fold):
+    annual=fold in ('2024','2025')
+    result=dict(scope='annual' if annual else 'cluster_diagnostic',annual_eligible=annual)
+    for name,value in (('training',training),('validation',validation)):
+        behavior=value.get('behavior',{})
+        threshold=52 if annual else 52*value['fraction']
+        win=behavior.get('win_rate')
+        checks=dict(valid=bool(value.get('valid',False)),entries=behavior.get('entries',0)>=threshold,
+                    win_rate=win is not None and win<=.35,minimum_entries=threshold)
+        checks['passed']=checks['valid'] and checks['entries'] and checks['win_rate']
+        result[name]=checks
+    result['behavior_passed']=result['training']['passed'] and result['validation']['passed']
+    result['passed']=annual and result['behavior_passed']
+    return result
 
 
 def validate():
-    Q.OUT=OUT;plan=Q.read(OUT/'plan.json');selection=Q.read(OUT/'selections.json')
+    Q.OUT=OUT;plan=Q.read(OUT/PLAN);selection=Q.read(OUT/SELECTIONS)
     assert source_pins()==plan['source_sha256']
     assert input_pins()==plan['input_sha256']
-    assert Q.sha(OUT/'trials.jsonl')==selection['trials_sha256']
-    assert not (OUT/'validation-started.json').exists(),'Validation is single-use'
-    Q.write('validation-started.json',dict(selections_sha256=Q.sha(OUT/'selections.json')))
-    x=J.setup();checks=[]
+    assert Q.sha(OUT/TRIALS)==selection['trials_sha256']
+    assert not (OUT/VALIDATION_STARTED).exists(),'Validation is single-use'
+    Q.write(VALIDATION_STARTED,dict(selections_sha256=Q.sha(OUT/SELECTIONS)))
+    H.ensure_cache();x=H.load_context();checks=[]
     for fold,weights in selection['selected'].items():
         unique={}
         for w,candidates in weights.items():
@@ -237,12 +318,17 @@ def validate():
             m=metric(x,c['theta'],test,fold)
             passed={w:(c['training']['objectives'][w]>plan['baseline'][fold]['objectives'][w]+1e-9 and
                        m['objectives'][w]>plan['baseline'][test]['objectives'][w]+1e-9) for w in c['objectives']}
-            checks.append(dict(c,fold=fold,test=test,validation=m,passed=passed,qualified=any(passed.values())))
-            Q.write('validation.json',dict(checks=checks,complete=False,selections_sha256=Q.sha(OUT/'selections.json')))
+            lines=hard_lines(c['training'],m,fold)
+            checks.append(dict(c,fold=fold,test=test,validation=m,passed=passed,hard_lines=lines,
+                               qualified=any(passed.values()) and lines['passed']))
+            Q.write(VALIDATION,dict(checks=checks,complete=False,selections_sha256=Q.sha(OUT/SELECTIONS)))
             print('validation',c['id'],passed,flush=True)
-    Q.write('validation.json',dict(checks=checks,complete=True,selections_sha256=Q.sha(OUT/'selections.json')))
+    Q.write(VALIDATION,dict(checks=checks,complete=True,selections_sha256=Q.sha(OUT/SELECTIONS)))
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('action',choices=('benchmark','preregister','search','validate'))
-    globals()[parser.parse_args().action]()
+    parser.add_argument('--workers',type=int,choices=(1,2),default=1)
+    args=parser.parse_args()
+    if args.action=='search':search(args.workers)
+    else:globals()[args.action]()

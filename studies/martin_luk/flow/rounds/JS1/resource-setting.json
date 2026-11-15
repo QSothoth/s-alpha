@@ -1,0 +1,1 @@
+{"own_unit": "codex-js1d.service", "cpu_percent": 95, "observed_other_limits": {"codex-cap3b.service": 5, "codex-js1-audit.service": 15}, "total_limit_percent": 115, "selection_only": true, "correction": {"reason": "CAP3 launched a separate search unit after initial quota inspection", "own_cpu_percent": 55, "initial_95_percent_setting_not_claimed_globally_capped": true}}

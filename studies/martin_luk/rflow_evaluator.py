@@ -258,7 +258,13 @@ def market_run60(A):
 
 
 def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
-             day_book_filter=None, conservative_close_day0=False, compact_attempts=False):
+             day_book_filter=None, conservative_close_day0=False, compact_attempts=False, joint_policy=None):
+    """Return a cleaned account and diagnostics.
+
+    JS1's compact_attempts mode leaves the diagnostic track in its original
+    Python/numpy representation; its caller discards it. The account retains
+    the same cleaning contract in both modes.
+    """
     from studies.martin_luk import rflow_focus, rflow_lifecycle
     source_book = book
     book = rflow_focus.build(A, book, A.get('_focus_picks', {}), rules)
@@ -297,7 +303,7 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
     try:
         px = P3.px(A)
         px.update(rflow_lifecycle.inputs(A, A.get('_focus_picks', {}), rules))
-        if rules.climax_exit:
+        if rules.climax_exit or joint_policy is not None:
             px['turnover'] = A['_stage_panel']['turnover']
         if '_entry_rank' in A:
             px['entry_rank'] = A['_entry_rank']
@@ -305,7 +311,8 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
                                                     '2024-01-02', end, audit=True, track=track,
                                                     close_book_filter=close_book_filter,
                                                     day_book_filter=day_book_filter,
-                                                    conservative_close_day0=conservative_close_day0)
+                                                    conservative_close_day0=conservative_close_day0,
+                                                    joint_policy=joint_policy)
     finally:
         funnel._EXECUTING.reset(token)
     for trade in trades:
@@ -321,7 +328,7 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
         record['lifecycle_signals'] = [dict(day=str(A['days'][d]), code=str(A['codes'][e[1]]),
             kind=e[5], fill=e[3], stop=e[4]) for d, row in track.pop('lifecycle_book').items()
             for e in row if e[5] in rflow_lifecycle.KINDS]
-    return D.clean(record), D.clean(track)
+    return D.clean(record), track if compact_attempts else D.clean(track)
 
 
 def measured_record(A, snapshot, picks, rules, book, record, legs, cfg, turnover_selection=False):

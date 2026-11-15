@@ -69,6 +69,26 @@ class JointTests(unittest.TestCase):
         trades.append(dict(code='US.A',side=1,kind='js1_close_retry',entry=days[2],exit=days[2],why='stop'))
         self.assertEqual(gate.close(3,[],{},trades),[])
 
+    def test_losing_confirmed_position_reoccupies_probe_pool(self):
+        days=np.array(['2024-01-02','2024-01-03','2024-01-04'])
+        close=np.array([[100.,100.],[104.,100.],[103.,100.]])
+        px=dict(dates=days,codes=np.array(['US.A','US.B']),close=close,
+                open=close.copy(),high=close+.1,low=close-.1)
+        rules=E.Rules(joint_search=True,trial_pool_risk=.001,risk=.02,max_position=.3,
+            max_gross=2.8,proof_risk=True,winner_target_weight=.3,proof_add_max=2,
+            joint_add_steps=1,joint_budget_mult=2.,trail='',trims=(),buy_cost=0.,sell_cost=0.,margin_rate=0.)
+        book=[[((0,),0,1,100.,98.,'probe',None,None,.05)],[],
+              [((0,),1,1,100.,98.,'probe',None,None,.05)]]
+        _,_,trades=E.simulate(px,{},rules,book,days[0],days[-1],audit=True)
+        self.assertEqual([t['code'] for t in trades],['US.A'])
+        self.assertTrue(trades[0]['confirmed'])
+        self.assertLess(trades[0]['pnl'],0.)
+
+    def test_harness_rejects_forbidden_years_or_capital_config(self):
+        from studies.martin_luk.flow.js_harness import config
+        for raw in ({'open':16},{'position_trim':True},{'scorer':'unknown'},{'initial_risk':float('nan')}):
+            with self.assertRaises(ValueError):config(raw)
+
 
 if __name__=='__main__':
     unittest.main()

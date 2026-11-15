@@ -205,7 +205,7 @@ class Rules:
     maintenance: float | None = None  # close equity / gross threshold; None preserves legacy behavior
     deleverage: str = 'weakest_first'
     joint_search: bool = False      # JS1 opt-in; disabled preserves the frozen execution path
-    trial_pool_risk: float = 0.0    # outstanding initial-stop risk of unconfirmed longs / current equity
+    trial_pool_risk: float = 0.0    # initial-stop risk of unconfirmed or now-losing longs / equity
     joint_confirm_r: float = 1.0
     joint_confirm_days: int = 1
     joint_confirm_position: float = .5  # completed close's location inside its daily range
@@ -284,8 +284,13 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
              preopen=False, preopen_gap_moc=False, preopen_fill_stop_pct_by_kind=None,
              preopen_fill_stop_hit=True, preopen_add_stop_gap=False, preopen_entry_close_add=False,
              daily_tolerance=None, entry_close_stops=False, close_book_filter=None,
-             day_book_filter=None, conservative_close_day0=False):
+             day_book_filter=None, conservative_close_day0=False, joint_policy=None):
     """Run between ISO dates; return (equity array, dates, trades).
+
+    joint_policy(d, j, kind): optional JS1 pure callback returning complete Rules.
+    j=None selects today's global sizing/limits; stock calls select management.
+    The caller must freeze all state at d-1. Initial order stops remain fixed.
+    Other execution modes and precomputed signals must remain unchanged.
 
     px: dict of (days x codes) 'open', 'high', 'low', 'close' and 'dates', 'codes';  ema: dict name -> array;
     entries: list over days of entry tuples;  placebo: numpy Generator -> each real entry becomes a random
@@ -544,7 +549,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             return q.stop0
         if daily_tolerance is not None and q.side > 0:
             return q.disaster_stop
-        if q.side > 0 and q.confirmed and rules.winner_ema_stop:
+        if q.side > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop:
             return q.stop
         if q.side > 0 and q.confirmed and rules.winner_target_weight:
             return q.stop
@@ -717,6 +722,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     def open_pos(j, side, fill, stop, kind, d, equity, size_risk=None, max_pos=None, mult=None, add_mult=None,
                  early=False, fixed=None, priority=(), allow_yield=False):
         nonlocal cash, new_risk
+        if joint_policy is not None and len(pos) >= min(15, rules.max_open or 15):
+            return
         if margin_pending is not None:
             return
         if j in pos or not np.isfinite(fill) or fill <= 0:
@@ -815,7 +822,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             if daily_tolerance['feedback']:
                 frac *= .5 if tol_braked else 1.
                 frac *= .5 if not daily_tolerance['qqq_good'][d] else 1.
-        policy = management.get(kind, rules)
+        policy = joint_policy(d, j, kind) if joint_policy is not None else management.get(kind, rules)
         if early and policy.stop_ema_only and policy.arm_trail_on_entry:   # would read the fill day's close EMA
             raise ValueError('EMA-stop-only arming on entry requires a close entry')
         cap = policy.max_position if max_pos is None else min(policy.max_position, max_pos)
@@ -851,7 +858,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             val = min(val, max(0., rules.max_new_risk-new_risk) * equity / risk)
         if rules.joint_search and side > 0:
             trial_risk = sum(q.size * abs(q.fill-q.stop0) for q in pos.values()
-                             if q.side > 0 and not q.confirmed and q is not victim)
+                             if q.side > 0 and (not q.confirmed or q.cash + q.size *
+                                (at_open(q.j, d) if early else last(q.j, d)) * (1-rules.sell_cost) <= 0)
+                             and q is not victim)
             val = min(val, max(0., rules.trial_pool_risk * equity-trial_risk) / risk)
         if fixed is None and val <= .001 * equity:
             return
@@ -1000,6 +1009,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         return True
 
     def try_proof(q, d):
+        policy = q.management if rules.joint_search else rules
         price = float(c[d, q.j]) if rules.proof_stop else c[d, q.j]
         first = not q.confirmed
         if session[d] <= session[q.d0] or not np.isfinite(price):
@@ -1009,10 +1019,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             width = abs(q.fill-q.stop0)
             span = h[d, q.j]-l[d, q.j]
             location = (price-l[d, q.j])/span if span > 0 else 0.
-            if (completed >= rules.joint_add_steps or d == q.confirmed_day or
-                    session[d]-session[q.d0] < rules.joint_confirm_days or price <= q.fill or
-                    price < q.fill+(rules.joint_confirm_r+completed*rules.joint_add_spacing_r)*width or
-                    location < rules.joint_confirm_position):
+            if (completed >= policy.joint_add_steps or d == q.confirmed_day or
+                    session[d]-session[q.d0] < policy.joint_confirm_days or price <= q.fill or
+                    price < q.fill+(policy.joint_confirm_r+completed*policy.joint_add_spacing_r)*width or
+                    location < policy.joint_confirm_position):
                 return
         if rules.joint_search:
             shares = 0.0  # the staged equity target below supplies the requested shares
@@ -1035,13 +1045,13 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 return
             shares = q.k2_size
         eq = cash + value(d)
-        if rules.winner_target_weight:
+        if policy.winner_target_weight:
             if q.cash + q.size * price * (1-rules.sell_cost) <= 0:
                 return
-            shares = rules.winner_target_weight * eq / price - q.size
+            shares = policy.winner_target_weight * eq / price - q.size
             if rules.joint_search:
                 step = q.proof_adds + int(q.confirmed) + 1
-                target = q.admission_weight + (rules.winner_target_weight-q.admission_weight) * step/rules.joint_add_steps
+                target = q.admission_weight + (policy.winner_target_weight-q.admission_weight) * step/policy.joint_add_steps
                 shares = target * eq / price - q.size
         add_gross = rules.max_gross
         if (rules.winner_only_leverage or rules.winner_margin) and q.cash + q.size * price * (1-rules.sell_cost) <= 0:
@@ -1051,7 +1061,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                      (add_gross * eq - gross(d)) / (price * (1 + add_gross * rules.buy_cost)))
         status, stop = 'budget_rejected', None
         if shares * price > .001 * eq:
-            if rules.winner_target_weight:
+            if policy.winner_target_weight:
                 after_cash = q.cash - shares * price * (1+rules.buy_cost)
                 stop = max(q.stop0,q.stop,risk_limited_stop(after_cash,q.size+shares,
                                                           q.risk_budget,rules.sell_cost))
@@ -1082,7 +1092,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 status=status, shares=float(max(0, shares)), stop=float(stop) if stop is not None else None))
 
     def switch_proof_trail(q, d):
-        if rules.winner_ema_stop == 'e21' and q.side > 0 and q.confirmed:
+        if (q.management if joint_policy is not None else rules).winner_ema_stop == 'e21' and q.side > 0 and q.confirmed:
             q.winner_wide |= (q.proof_adds >= 1 or c[d, q.j] >= q.fill + 5 * abs(q.fill - q.stop0))
         if not rules.proof_trail or not q.confirmed or q.proof_trail_day >= 0:
             return
@@ -1304,7 +1314,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 raise ValueError('same-day stop requires a declared or identifiable intraday entry')
             if entry_close_stops and side > 0 and len(e) > 6 and e[6] is not None:
                 raise ValueError('entry close stops must not carry a precomputed day-zero exit')
-            if (rules.rotate_below or rules.rotate_rmax_r) and side > 0 and not early and j not in pos and (rotation_days is None or rotation_days[d]):
+            if joint_policy is None and (rules.rotate_below or rules.rotate_rmax_r) and side > 0 and not early and j not in pos and (rotation_days is None or rotation_days[d]):
                 short_room = rules.max_gross * eq_now - gross(d) < .05 * eq_now
                 if short_room or (allocation.slots_full(rules.max_open, pos, d, px.get('allocation_max_open'))):
                     if rules.rotate_rmax_r:
@@ -1438,6 +1448,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         q.high_since_entry = max(q.high_since_entry, float(h[d, j]))
 
     for d in range(d0, d1):
+        if joint_policy is not None:
+            rules = joint_policy(d, None, None)
+            for q in pos.values():
+                q.management = joint_policy(d, q.j, q.kind)
         if rules.persistent_watch:
             lifecycle_recent.update({j: d-1 for j in lifecycle_picks.get(d-1, ())})
         focus_recent = dict(recent_longs) if rules.focus_pullback else {}
@@ -1567,8 +1581,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     unreserved_gross=float(preplanned['unreserved_gross']),
                     unreserved_cash=preplanned['unreserved_cash']))
         for q in list(pos.values()):                # the open: a gap through the stop covers there
-            if q.side > 0 and q.confirmed and rules.winner_ema_stop and d > 0:
-                line = 'e21' if rules.winner_ema_stop == 'e21' and q.winner_wide and not aggressive else 'e9'
+            if q.side > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop and d > 0:
+                line = 'e21' if (q.management if joint_policy is not None else rules).winner_ema_stop == 'e21' and q.winner_wide and not aggressive else 'e9'
                 level = ema[line][d-1, q.j] * .99
                 if np.isfinite(level):
                     q.stop = max(q.stop, level)
@@ -1578,7 +1592,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             if q.climax_pending:
                 close_part(q, q.size, opening, d, 'climax')
             elif np.isfinite(opening) and ((opening - live_stop(q, d)) * q.side < 0 if
-                    q.side > 0 and q.confirmed and rules.winner_ema_stop else
+                    q.side > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop else
                     (opening - live_stop(q, d)) * q.side <= 0):
                 if q.add_pending is not None:
                     add_event(q, d, 'position_exit', opening)
@@ -1699,7 +1713,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 if targets and s < 0:
                     cover_targets(q, d, o[d, j])
                 if j in pos:
-                    close_part(q, q.size, stop_now if s > 0 and q.confirmed and rules.winner_ema_stop else slipped(q, stop_now, d), d, 'stop')
+                    close_part(q, q.size, stop_now if s > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop else slipped(q, stop_now, d), d, 'stop')
                 continue
             while levels and (best - levels[0]) * s >= 0 and j in pos:
                 px_ = max(o[d, j], levels[0]) if s > 0 else min(o[d, j], levels[0])
@@ -1716,7 +1730,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 continue
             close_stop = (q.stop if rules.confirmed_close_stop and q.confirmed
                           else q.stop0 if rules.probe_hard_mult else q.stop)
-            if not (s > 0 and q.confirmed and rules.winner_ema_stop) and close_window(q, d) and c[d, j] < close_stop:
+            if not (s > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop) and close_window(q, d) and c[d, j] < close_stop:
                 close_part(q, q.size, c[d, j], d, 'close_stop')
                 continue
             deadline = rules.max_days if s > 0 else (rules.short_max_days or rules.max_days)
@@ -1726,7 +1740,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 q.time_pending = True
                 continue
             tr_ = trail3 if alt else (trail2 if trail2 is not None and q.trims else ema.get(policy.trail))
-            if tr_ is not None and np.isfinite(tr_[d, j]) and not (s > 0 and q.confirmed and rules.winner_ema_stop):
+            if tr_ is not None and np.isfinite(tr_[d, j]) and not (s > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop):
                 consecutive = q.trail_last_day == session[d]-1
                 q.trail_last_day = session[d]
                 if (c[d, j] - tr_[d, j]) * s > 0:
@@ -1799,16 +1813,19 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             hold = rules.max_days if s > 0 else (rules.short_max_days or rules.max_days)
             if hold and session[d] - session[q.d0] >= hold:
                 close_part(q, q.size, c[d, j], d, 'time')
-        if rules.climax_exit and (daily_close is None or daily_close[d]) and d >= 252:
+        if (rules.climax_exit or joint_policy is not None) and (daily_close is None or daily_close[d]) and d >= 252:
             turnover = px['turnover']
             for q in list(pos.values()):
                 j = q.j
+                policy = q.management if joint_policy is not None else rules
+                if not policy.climax_exit:
+                    continue
                 history = turnover[d-252:d, j]
-                if (q.side > 0 and (rules.climax_min_days <= 0 or session[d] - session[q.d0] >= rules.climax_min_days)
-                        and (rules.climax_min_r <= 0 or c[d, j] >= q.fill + rules.climax_min_r * abs(q.fill-q.stop0))
+                if (q.side > 0 and (policy.climax_min_days <= 0 or session[d] - session[q.d0] >= policy.climax_min_days)
+                        and (policy.climax_min_r <= 0 or c[d, j] >= q.fill + policy.climax_min_r * abs(q.fill-q.stop0))
                         and np.isfinite(history).all() and np.isfinite(turnover[d, j])
                         and turnover[d, j] > np.max(history) and c[d, j] >= 1.5 * c[d-10, j]):
-                    if rules.climax_next_open:
+                    if policy.climax_next_open:
                         q.climax_pending = True
                     else:
                         close_part(q, q.size, c[d, j], d, 'climax')
