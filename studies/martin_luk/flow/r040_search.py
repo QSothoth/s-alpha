@@ -45,9 +45,9 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
-def guard(directory):
+def guard(directory, extra_arrays=()):
     arrays = (directory.resolve(), (P.FLOW / 'rounds/R028/work').resolve(),
-              (P.FLOW / 'rounds/PREF_BANDS/work').resolve())
+              (P.FLOW / 'rounds/PREF_BANDS/work').resolve(), *extra_arrays)
     def audit(event, args):
         if event in ('socket.connect', 'socket.bind', 'socket.getaddrinfo', 'subprocess.Popen',
                      'os.system', 'os.fork', 'os.posix_spawn'):

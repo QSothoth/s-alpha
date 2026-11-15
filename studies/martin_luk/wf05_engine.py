@@ -204,6 +204,14 @@ class Rules:
     equity_state_drawdown: float = .10
     maintenance: float | None = None  # close equity / gross threshold; None preserves legacy behavior
     deleverage: str = 'weakest_first'
+    joint_search: bool = False      # JS1 opt-in; disabled preserves the frozen execution path
+    trial_pool_risk: float = 0.0    # outstanding initial-stop risk of unconfirmed longs / current equity
+    joint_confirm_r: float = 1.0
+    joint_confirm_days: int = 1
+    joint_confirm_position: float = .5  # completed close's location inside its daily range
+    joint_add_steps: int = 2        # successful close adds, including confirmation
+    joint_add_spacing_r: float = 1.0
+    joint_budget_mult: float = 2.0  # whole-trade loss budget / actual admitted initial risk
 
 
 @dataclass
@@ -256,6 +264,7 @@ class Pos:
     reentry_clean: bool = True
     disaster_stop: float = 0.0
     high_since_entry: float = 0.0
+    admission_weight: float = 0.0
 
 
 def risk_limited_stop(cash, shares, budget, sell_cost=0.0):
@@ -311,6 +320,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         raise ValueError('invalid winner EMA stop')
     if not 0 <= rules.proof_risk_cap < 1:
         raise ValueError('proof risk cap must be in [0, 1)')
+    if rules.joint_search and (not 0 < rules.trial_pool_risk < 1 or
+            not 1 <= rules.joint_add_steps <= 3 or rules.joint_confirm_days < 1 or
+            rules.joint_confirm_r < 0 or rules.joint_add_spacing_r < 0 or
+            not 0 <= rules.joint_confirm_position <= 1 or rules.joint_budget_mult <= 0):
+        raise ValueError('invalid joint probe policy')
     if rules.deleverage not in ('weakest_first', 'pro_rata', 'largest_first'):
         raise ValueError('invalid deleverage method')
     if rules.maintenance is not None and not (np.isfinite(rules.maintenance) and 0 < rules.maintenance <= 1):
@@ -835,6 +849,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 if daily_tolerance['probe'] else min(cap * equity, room)
         if rules.max_new_risk:
             val = min(val, max(0., rules.max_new_risk-new_risk) * equity / risk)
+        if rules.joint_search and side > 0:
+            trial_risk = sum(q.size * abs(q.fill-q.stop0) for q in pos.values()
+                             if q.side > 0 and not q.confirmed and q is not victim)
+            val = min(val, max(0., rules.trial_pool_risk * equity-trial_risk) / risk)
         if fixed is None and val <= .001 * equity:
             return
         if victim is not None:
@@ -885,6 +903,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             if rules.proof_risk_cap:
                 pos[j].risk_budget = min(pos[j].risk_budget, rules.proof_risk_cap * equity)
             pos[j].k2_size = min(frac * equity / risk, .25 * equity, room) / fill
+            if rules.joint_search:
+                pos[j].risk_budget = rules.joint_budget_mult * size * abs(fill-stop)
+                if rules.proof_risk_cap:
+                    pos[j].risk_budget = min(pos[j].risk_budget, rules.proof_risk_cap * equity)
+                pos[j].admission_weight = val / equity
         if side > 0 and (rules.trial_feedback or rules.progressive_feedback):
             trial_positions.append(pos[j])
         if track is not None and side > 0:
@@ -981,7 +1004,19 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         first = not q.confirmed
         if session[d] <= session[q.d0] or not np.isfinite(price):
             return
-        if first:
+        if rules.joint_search:
+            completed = q.proof_adds + int(q.confirmed)
+            width = abs(q.fill-q.stop0)
+            span = h[d, q.j]-l[d, q.j]
+            location = (price-l[d, q.j])/span if span > 0 else 0.
+            if (completed >= rules.joint_add_steps or d == q.confirmed_day or
+                    session[d]-session[q.d0] < rules.joint_confirm_days or price <= q.fill or
+                    price < q.fill+(rules.joint_confirm_r+completed*rules.joint_add_spacing_r)*width or
+                    location < rules.joint_confirm_position):
+                return
+        if rules.joint_search:
+            shares = 0.0  # the staged equity target below supplies the requested shares
+        elif first:
             if price <= q.fill or (proof_confirm is not None and not proof_confirm[d, q.j]):
                 return
             shares = (rules.proof_target_mult or 2) * q.k2_size - q.size
@@ -1004,6 +1039,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             if q.cash + q.size * price * (1-rules.sell_cost) <= 0:
                 return
             shares = rules.winner_target_weight * eq / price - q.size
+            if rules.joint_search:
+                step = q.proof_adds + int(q.confirmed) + 1
+                target = q.admission_weight + (rules.winner_target_weight-q.admission_weight) * step/rules.joint_add_steps
+                shares = target * eq / price - q.size
         add_gross = rules.max_gross
         if (rules.winner_only_leverage or rules.winner_margin) and q.cash + q.size * price * (1-rules.sell_cost) <= 0:
             add_gross = min(1., add_gross)
@@ -1182,7 +1221,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             if track is not None and 'entry_attempts' in track:
                 attempt = dict(day=str(dates[d]), code=str(px['codes'][j]), kind=kind,
                     positions=len(pos), held=[dict(code=str(px['codes'][q.j]), kind=q.kind,
-                    entry=str(dates[q.d0]), confirmed=q.confirmed) for q in pos.values()],
+                    entry=str(dates[q.d0]), confirmed=q.confirmed) for q in pos.values()]
+                    if not track.get('compact_attempts') else [],
                     new_longs=new_longs, new_all=new_all, same_code=j in pos,
                     priority=pr, reason='pending')
                 track['entry_attempts'].append(attempt)

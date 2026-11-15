@@ -258,7 +258,7 @@ def market_run60(A):
 
 
 def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
-             day_book_filter=None, conservative_close_day0=False):
+             day_book_filter=None, conservative_close_day0=False, compact_attempts=False):
     from studies.martin_luk import rflow_focus, rflow_lifecycle
     source_book = book
     book = rflow_focus.build(A, book, A.get('_focus_picks', {}), rules)
@@ -291,6 +291,8 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
         ema[rules.proof_add_signal] = proof_signal(A, rules.proof_add_signal)
     ema['always'] = np.broadcast_to(True, A['close'].shape)
     track = {'entry_attempts': []}
+    if compact_attempts:
+        track['compact_attempts'] = True
     token = funnel._EXECUTING.set(True)
     try:
         px = P3.px(A)
