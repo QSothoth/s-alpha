@@ -77,12 +77,10 @@ def source_accounting(A, ac, rules, legs, maps, allow_memory=False):
     eq = dict(zip(ac['curve']['days'], ac['curve']['equity']))
     groups, details = {}, []
     for t in ac['trades']:
-        try:
-            arm = source(t, maps)
-        except ValueError:
-            if not allow_memory:
-                raise
+        if allow_memory and t['side']>0 and (t['entry'],t['code']) not in maps[0]:
             arm = 'memory'
+        else:
+            arm = source(t, maps)
         unit = t['executions'][0]['shares'] * abs(t['fill'] - t['stop'])
         byyear = defaultdict(lambda: dict(inside=0., outside=0., slot_days=0, capital_days=0., equity_days=0.))
         relevant = [g for g in legs if g['code'] == t['code'] and t['side'] > 0]

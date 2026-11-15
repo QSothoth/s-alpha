@@ -145,6 +145,11 @@ def selection(cut, directory, flow=None):
             A = E.market(likelihood_snapshot)
             native_rules = wf05_engine.Rules(**{k: v for k, v in prepared['merge_rules'].items() if k in E.RULE_FIELDS})
             native_book, _, _, _ = wf02_joint.build(A, result['picks'], native_rules)
+            if change['selection']['likelihood'] in C.INFO_MODES:
+                from studies.martin_luk import rflow_daily
+                result['native_picks'] = result['picks']
+                native_book = E.watch_book(A,native_book,result['picks'],prepared.get('merge_watch_retry'))
+                native_book, _ = rflow_daily.entry_overlays(A,native_book,prepared.get('merge_entry_overlay',{}),prepared)
             picks = C.select(cube, A, manifest['plan']['preference_likelihood'],
                 change['selection']['likelihood'], native_book, manifest['plan'].get('likelihood_fit', 'crossfit'))
             del A, native_book
@@ -169,6 +174,7 @@ def selection(cut, directory, flow=None):
                    if flow is not None and original_breadth else counts)
     output = dict(cut=cut, digest=p['digest'], days=list(map(str, p['days'])),
                   picks=result['picks'], counts=counts,
+                  **({'native_picks':result['native_picks']} if 'native_picks' in result else {}),
                   qqq=[float(x) if np.isfinite(x) else None for x in result['qqq']], daily=daily,
                   qqq_ohlcv=({key: values[:len(p['days'])] for key, values in prepared['qqq_ohlcv'].items()}
                              if flow is not None else None),
@@ -377,7 +383,8 @@ def data_check(directory, flow=None):
 
 
 def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, bench_inputs=None,
-              panel_dir=None, short_mode=None, watch_retry=None, short_daily_limit=1, entry_overlay=None, blocked=None):
+              panel_dir=None, short_mode=None, watch_retry=None, short_daily_limit=1, entry_overlay=None, blocked=None,
+              likelihood_settings=None):
     import numpy as np
     from dataclasses import asdict, fields
     from studies.martin_luk import ie47_e1 as IE, p3_research as P3, wf02_joint, wf03_trading, wf05_engine, wf05_joint
@@ -432,8 +439,19 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
             from studies.martin_luk import rflow_bands
             book, metadata = rflow_bands.entry_book(A, picks, base, candidate['selection']['bands'])
         if candidate is not None and candidate.get('selection', {}).get('likelihood'):
-            from studies.martin_luk import rflow_likelihood as L
-            book, metadata = L.entry_book(A, picks, base)
+            from studies.martin_luk import rflow_likelihood as L, rflow_coverage as C
+            if candidate['selection']['likelihood'] in C.INFO_MODES:
+                from studies.martin_luk import rflow_evaluator as E, rflow_daily
+                native_picks = chosen['native_picks']
+                native_book,_,_,native_metadata = wf02_joint.build(A,native_picks,base)
+                native_book = E.watch_book(A,native_book,native_picks,watch_retry)
+                native_book,_ = rflow_daily.entry_overlays(A,native_book,entry_overlay or {},chosen)
+                cube = np.load(directory/f'likelihood-{cut}/likelihood-features.npy',mmap_mode='r')
+                book,metadata = C.information_book(A,picks,native_book,native_metadata,cube,
+                    likelihood_settings,candidate['selection']['likelihood'])
+                del cube
+            else:
+                book, metadata = L.entry_book(A, picks, base)
         if candidate is not None and candidate.get('selection', {}).get('stop_band'):
             from studies.martin_luk import rflow_bands
             book = rflow_bands.narrow_book(book, candidate['selection']['stop_band'])
@@ -449,7 +467,9 @@ def execution(cut, directory, *, candidate=None, base_rules=None, cfg=None, benc
         if rules['candidate'].pdh_entry:
             book, metadata = rflow_evaluator.pdh_book(A, picks)
         watch = candidate.get('trade', {}).get('watch_retry', watch_retry)
-        book = rflow_evaluator.watch_book(A, book, picks, watch)
+        from studies.martin_luk import rflow_coverage
+        if candidate.get('selection',{}).get('likelihood') not in rflow_coverage.INFO_MODES:
+            book = rflow_evaluator.watch_book(A, book, picks, watch)
     stage_trace = None
     if candidate is not None and candidate.get('trade', {}).get('max_extension_adr') is not None:
         from studies.martin_luk import rflow_daily

@@ -51,7 +51,7 @@ def captures(A, ac, legs):
     return result
 
 
-def measure(A, ac, rules, legs, cfg, maps=None):
+def measure(A, ac, rules, legs, cfg, maps=None, information=False):
     days, codes = list(map(str,A['days'])), list(map(str,A['codes']))
     di, ci = {v:i for i,v in enumerate(days)}, {v:i for i,v in enumerate(codes)}
     equity = dict(zip(ac['curve']['days'],ac['curve']['equity']))
@@ -88,6 +88,8 @@ def measure(A, ac, rules, legs, cfg, maps=None):
         if t['side']>0 and maps is not None:
             key = t['entry'],t['code']
             arm = 'both' if key in maps[0] and key in maps[1] else 'native' if key in maps[0] else 'likelihood' if key in maps[1] else 'memory'
+            if information and key not in maps[0]:
+                arm = 'memory'
         unit = t['executions'][0]['shares']*abs(t['fill']-t['stop'])
         byyear = {}
         for y in ('2024','2025'):

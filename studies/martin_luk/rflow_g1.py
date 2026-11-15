@@ -53,7 +53,8 @@ def execution(directory, candidate, destination, cut):
                         base_rules=prepared['merge_rules'], cfg=cfg, panel_dir=destination/f'panel-{cut}',
                         short_mode=prepared.get('short_mode'), watch_retry=prepared.get('merge_watch_retry'),
                         short_daily_limit=prepared.get('short_daily_limit', 1),
-                        entry_overlay=prepared.get('merge_entry_overlay', {}), blocked=blocked)
+                        entry_overlay=prepared.get('merge_entry_overlay', {}), blocked=blocked,
+                        likelihood_settings=plan.get('preference_likelihood'))
 
 
 def main():

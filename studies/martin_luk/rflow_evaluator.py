@@ -52,6 +52,11 @@ def validate_plan(plan, cfg):
             if (selection['likelihood'] not in {*rflow_likelihood.MODES, *rflow_lookalikes.MODES, *rflow_coverage.MODES} or not plan.get('selection_only')
                     or 'preference_likelihood' not in plan or selection.get('gate') or selection.get('bands')):
                 raise ValueError('likelihood requires selection-only fitted constants and its own front end')
+            if selection['likelihood'] in rflow_coverage.INFO_MODES:
+                thresholds = plan['preference_likelihood'].get('entry_p50', {})
+                if (plan.get('likelihood_fit', 'crossfit') != 'crossfit' or set(thresholds) != {'2024','2025'} or
+                        any(type(v) not in (int,float) or not math.isfinite(v) for v in thresholds.values())):
+                    raise ValueError('entry information requires frozen crossfit P50 thresholds')
             if selection['likelihood'] in rflow_lookalikes.MODES:
                 preferences = plan.get('lookalike_preferences', {})
                 if set(preferences) != {'2024', '2025'}:
@@ -475,12 +480,16 @@ def evaluate(plan, candidate, phase, cfg):
             selected = K.select(cube, snapshot['calendar'], list(map(str, baseline_A['codes'])),
                             plan['preference_likelihood'], likelihood, plan.get('likelihood_fit', 'crossfit'),
                             plan.get('lookalike_preferences'))
-        del cube
         replacement = {'picks': selected}
         snapshot = dict(snapshot, **replacement)
         A = dict(baseline_A)
         picks = {snapshot['calendar'][int(key)]: value for key, value in selected.items()}
-        candidate_long_book, metadata = L.entry_book(A, picks, base)
+        if likelihood in C.INFO_MODES:
+            candidate_long_book, metadata = C.information_book(A, picks, baseline_long_book,
+                baseline_metadata, cube, plan['preference_likelihood'], likelihood)
+        else:
+            candidate_long_book, metadata = L.entry_book(A, picks, base)
+        del cube
         with (Path(runtime['work'])/f'selection-picks-{candidate}.json').open('x', encoding='utf-8') as stream:
             json.dump(replacement, stream, ensure_ascii=False, allow_nan=False)
     elif band_mode:
