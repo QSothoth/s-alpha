@@ -47,6 +47,20 @@ class R040Tests(unittest.TestCase):
                 E.simulate(dict(open=None,high=None,low=None,close=None,dates=np.array(['2024-01-02'])),
                            {},E.Rules(proof_risk_cap=cap),[], '2024-01-02','2024-01-02')
 
+    def test_retry_limit_counts_completed_fills_and_resets_after_primary_trade(self):
+        days = np.array([f'2024-01-{d:02}' for d in range(2,9)])
+        A = dict(days=days,codes=np.array(['US.TEST']),close=np.full((7,1),100.),
+                 open=np.full((7,1),100.),high=np.full((7,1),99.),low=np.full((7,1),98.),
+                 adr=np.full((7,1),5.),e9=np.full((7,1),99.),e21=np.full((7,1),98.),e8_scale=np.ones(7))
+        primary = dict(code='US.TEST',side=1,kind='initial',entry=days[0],exit=days[1],why='stop')
+        gate = RetryGate(A,E.Rules(),dict(DEFAULT,retry_max=1))
+        self.assertEqual(len(gate(2,[],{},[primary])),1)
+        self.assertEqual(len(gate(3,[],{},[primary])),1)  # An offered order consumes no retry.
+        retry = dict(primary,kind='r039_retry',entry=days[2],exit=days[3])
+        self.assertEqual(gate(4,[],{},[primary,retry]),[])
+        newer = dict(primary,entry=days[4],exit=days[5])
+        self.assertEqual(len(gate(6,[],{},[primary,retry,newer])),1)
+
 
 if __name__ == '__main__':
     unittest.main()

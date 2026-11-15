@@ -149,7 +149,7 @@ def results():
     if not cases:
         lines += ['没有合格的最终前3，不把单年好结果补为“两向通过”。本轮没有新配置可用于完整三级交付；年度/簇封存候选与失败原因仍全部保留。','']
     else:
-        lines += ['## 保留配置与完整三级阶梯','','第0级为同一B配置下PE喂票重放，仍含本人日期和段峰；第1级固定本人名字、自己的触发；第2级全市场真实名单。原R039第0级79.804320与diag-transfer因果再买76.607018是不同资格基准，不能把本表相邻差值全部解释为纯入场损失。','']
+        lines += ['## 保留配置与完整三级阶梯','','第0级为同一B配置下PE喂票重放，仍含本人日期和段峰；第1级固定本人名字、自己的触发；第2级全市场真实名单。原R039第0级79.804320与diag-transfer因果再买76.607018是不同资格基准，不能把本表相邻差值全部解释为纯入场损失。L1/L2/L2.8是档位允许上限，实际下单总敞口上限取该档与配置gross的较小者。','']
         lines.append(table(['参数']+list(cases),[[k]+[r['theta'][k] for r in cases.values()] for k in plan['defaults']]))
         rows = []
         for name,case in cases.items():
@@ -185,13 +185,51 @@ def results():
                             [f"{annual['parts'][p]['score']:.9f}" if p in annual['parts'] else '缺失'
                              for p in ('return','coverage','payoff','win','short')])
         (OUT/'SCORES_CN.md').write_text('# R040 全三级分项\n\n'+table(['配置','档','级','年','年度v4','收益','覆盖','盈亏比','胜率','空头'],score_rows)+'\n')
+    if (OUT/'diagnostic_results.json').exists() and read(OUT/'diagnostic_results.json')['cases']:
+        lines += ['', '未通过配置按验证前冻结的诊断顺序补足报表，完整三级/三档、分项、行为和损益见[失败配置诊断](DIAGNOSTIC_RESULTS_CN.md)；它们没有列入上述合格集合，也没有替补验证。','']
     lines += ['', '## 旋钮边际表与验收解释','','全部旋钮取值档、样本数、行为距离变化、capture和可行率见[MARGINAL_EFFECTS_CN.md](MARGINAL_EFFECTS_CN.md)与[marginal_effects.tsv](marginal_effects.tsv)。这是预登记随机干预组合下的边际关联，不能单凭此表声称某个旋钮的独立因果贡献。','','两年行为距离下降不自动等于账户收益进步。是否超过v5/L2.8 57.566639、是否达到80，以及L1收益、去最大单笔与段内外来源必须一起读取；没有独立G1或生产晋升。','','## 复核与边界','','全部关键分数、年度分项、28段capture、段内外和峰敞口由独立事件向量及计分公式重算；风险金额和实际首仓R逐笔核对。执行前缀、完整测试、外部独立复核和工程勘误详见[SELF_REVIEW_CN.md](SELF_REVIEW_CN.md)。','','冻结日K截至2025-12-31、只用既有数据，R036受限台账54条/37有日期；没有2026回放、数据拉取、IE47/v4/历史账修改、push或PR。自然价格漂移保留，所有单票/总敞口限制在下单时执行；空头输入固定，成交数量仍可能因资金竞争改变。两年反复研究、静态股票池、日K同收信号与同收成交、已知赢家段覆盖的偏差仍在。','']
     (OUT/'REPORT_CN.md').write_text('\n'.join(lines))
 
 
+def diagnostics():
+    cases = read(OUT/'diagnostic_results.json')['cases']
+    if not cases:
+        return
+    lines = ['# R040 未通过配置的完整诊断','','以下配置均为qualified=false，按DELIVERY_NOTE_CN.md在验证前固定的训练改善顺序取出，不补验证、不更改合格集合。阶梯第0级含事后日期/段峰，不能当作可部署策略。','']
+    lines.append(table(['配置','未通过原因','训练→验证距离','年度验证结果'],
+        [[name,case['rejection']['reason'],f"{case['validation']['training']['distance']:.6f}→{case['validation']['validation']['distance']:.6f}",
+          '通过年度折、未过完整1级' if case['validation']['passed'] else '失败'] for name,case in cases.items()]))
+    keys = list(next(iter(cases.values()))['theta'])
+    lines += ['',table(['参数']+list(cases),[[k]+[r['theta'][k] for r in cases.values()] for k in keys]),'']
+    lines.append(table(['配置/档','0级分/段','1级分/段','2级分/段','收益24/25'],
+        [[name+'/'+lev]+[f"{levels[k]['score']['score']:.6f}/{levels[k]['layers']['annual']['all']['counts']['capture']}" for k in ('0','1','2')]+
+         [pct(levels['2']['attribution']['2024']['return'])+'/'+pct(levels['2']['attribution']['2025']['return'])]
+         for name,case in cases.items() for lev,levels in case['profiles'].items()]))
+    lines += ['', '## 第2级行为与年度分项','']
+    lines.append(table(['配置/档/年','新开/闭合','胜率','均赚','均亏','单票峰值','总敞口峰值','赢/亏持有日','同持均/峰'],
+        [[name+'/'+lev+'/'+y,f"{b['entries']}/{b['closed']}",pct(b['win_rate']),pct(b['mean_win']),pct(b['mean_loss']),
+          pct(b['single_peak']),pct(b['gross_peak']),f"{b['holding_win']:.2f}/{b['holding_loss']:.2f}",
+          f"{b['concurrent_mean']:.2f}/{b['concurrent_peak']}"]
+         for name,case in cases.items() for lev,levels in case['profiles'].items() for y,b in levels['2']['behavior'].items()]))
+    lines += ['',table(['配置/档/年','年度v4','收益分','覆盖分','盈亏比分','胜率分','空头分'],
+        [[name+'/'+lev+'/'+y,f"{a['score']:.6f}"]+
+         [f"{a['parts'][p]['score']:.4f}" if p in a['parts'] else '缺失' for p in ('return','coverage','payoff','win','short')]
+         for name,case in cases.items() for lev,levels in case['profiles'].items() for y,a in levels['2']['score']['annual'].items()]),'']
+    lines += ['## 段内外与集中度','',table(['配置/档/年','段内','段外','融资/余项','净收益','前三笔/净利','去最大一笔'],
+        [[name+'/'+lev+'/'+y]+[pct(a[k]) for k in ('inside_return','outside_return','residual_return','return','top3_share','without_top1_return')]
+         for name,case in cases.items() for lev,levels in case['profiles'].items() for y,a in levels['2']['attribution'].items()]),'',
+        '全部三级分项见[DIAGNOSTIC_SCORES_CN.md](DIAGNOSTIC_SCORES_CN.md)。这些完整账户是诊断验收重放，未重新计算或改写已封存的年折验证。','']
+    (OUT/'DIAGNOSTIC_RESULTS_CN.md').write_text('\n'.join(lines))
+    rows = [[name,lev,level,y,f"{a['score']:.9f}"]+
+            [f"{a['parts'][p]['score']:.9f}" if p in a['parts'] else '缺失' for p in ('return','coverage','payoff','win','short')]
+            for name,case in cases.items() for lev,levels in case['profiles'].items() for level,row in levels.items()
+            for y,a in row['score']['annual'].items()]
+    (OUT/'DIAGNOSTIC_SCORES_CN.md').write_text('# R040 未通过配置全三级分项\n\n'+table(['配置','档','级','年','年度v4','收益','覆盖','盈亏比','胜率','空头'],rows)+'\n')
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('action',choices=('diagnosis','marginals','results'),nargs='?',default='diagnosis')
+    parser.add_argument('action',choices=('diagnosis','marginals','results','diagnostics'),nargs='?',default='diagnosis')
     globals()[parser.parse_args().action]()
 
 
