@@ -1,6 +1,6 @@
 {
-  "phase": "all_training_sealed_before_validation",
-  "unit": null,
+  "phase": "finalized",
+  "unit": "js1-validation-delivery.service",
   "execution_commit": "0f3aff8",
   "main_plan": "plan-regime-fast.json",
   "cv_plan": "regime-folds-fast.json",
@@ -18,5 +18,6 @@
     "commit without push or PR"
   ],
   "completed_main_trials": 2160,
-  "completed_cv_trials": 320
+  "completed_cv_trials": 320,
+  "training_seal_commit": "808b7eb"
 }
