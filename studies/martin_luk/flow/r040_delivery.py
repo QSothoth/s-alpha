@@ -17,7 +17,7 @@ def main():
         Q.write('diagnostic_results.json',dict(cases={},note='No failed delivery controls needed'))
         return
     context = F.prepare(Q.setup())
-    cases = {}
+    cases, prefixes = {}, []
     for candidate in selected:
         profiles = {}
         for lev in ('L1','L2','L2.8'):
@@ -25,6 +25,9 @@ def main():
             for level in (1,2):
                 ac,rules,book,_ = F.run_account(context,candidate['theta'],lev,level)
                 row = F.detailed(context['A'],context['snap'],context['cfg'],ac,rules,book)
+                if lev=='L2.8' and level==2:
+                    for cut in ('2025-09-30','2025-10-15'):
+                        prefixes.append(dict(candidate=candidate['id'],**F.prefix(context,candidate['theta'],ac,cut)))
                 del ac,book
                 levels[str(level)] = row
             levels['0'] = F.zero_account(context,candidate['theta'],lev)
@@ -32,7 +35,7 @@ def main():
             gc.collect()
         cases[candidate['id']] = dict(theta=candidate['theta'],validation=candidate,profiles=profiles,
             qualified=False,rejection=result['rejected'].get(candidate['id'],dict(reason='sealed cross-year validation failed')))
-        Q.write('diagnostic_results.json',dict(cases=cases,
+        Q.write('diagnostic_results.json',dict(cases=cases,prefixes=prefixes,
             peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024))
         print('diagnostic delivery',candidate['id'],profiles['L2.8']['2']['score']['score'],flush=True)
 
