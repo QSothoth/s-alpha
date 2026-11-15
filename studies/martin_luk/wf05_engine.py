@@ -272,7 +272,7 @@ def risk_limited_shares(cash, shares, price, stop, budget, buy_cost=0.0, sell_co
 def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit=False, track=None,
              preopen=False, preopen_gap_moc=False, preopen_fill_stop_pct_by_kind=None,
              preopen_fill_stop_hit=True, preopen_add_stop_gap=False, preopen_entry_close_add=False,
-             daily_tolerance=None, entry_close_stops=False):
+             daily_tolerance=None, entry_close_stops=False, close_book_filter=None):
     """Run between ISO dates; return (equity array, dates, trades).
 
     px: dict of (days x codes) 'open', 'high', 'low', 'close' and 'dates', 'codes';  ema: dict name -> array;
@@ -293,6 +293,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     weekly/long/theme limits and rolling stop retries. None preserves every legacy execution path.
     entry_close_stops: count an opening entry's session as the first close-stop session; ordinary
     day-zero management stays disabled except for its hard stop and close stop.
+    close_book_filter: optional research admission filter using only this session's resolved
+    orders, current positions and completed trades; the default preserves the original book.
     """
     o, h, l, c, dates = px['open'], px['high'], px['low'], px['close'], px['dates']
     rotation_days = px.get('allocation_rotate')
@@ -1777,6 +1779,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             late = rflow_lifecycle.resolve(late, d, lifecycle_recent)
             if track is not None:
                 track.setdefault('lifecycle_book', {})[d] = late
+        if close_book_filter is not None:
+            late = close_book_filter(d, late, pos, trades)
         if late:
             take(late, d, cash + value(d), False)
         if rules.reentry_days:
