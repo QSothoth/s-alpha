@@ -68,7 +68,7 @@ def with_etf(A):
     byday = {r['time_key'][:10]: r for r in rows if r['time_key'][:10] in days}
     extra = {k: np.array([float(byday[d][k]) if d in byday else np.nan for d in days])[:, None]
              for k in ('open', 'high', 'low', 'close', 'volume', 'turnover')}
-    B = dict(A, codes=np.r_[A['codes'], 'US.TQQQ'])
+    B = dict(A, codes=np.concatenate((A['codes'], ['US.TQQQ'])))
     for k in ('open', 'high', 'low', 'close'):
         B[k] = np.column_stack((A[k], extra[k]))
     for k, n in (('e9', 9), ('e21', 21), ('e50', 50)):
@@ -130,7 +130,7 @@ def unit_path(A, snap, rules, day, code, side):
     small['_stage_panel'] = {k: v[:, j:j+1] for k, v in A['_stage_panel'].items()}
     small['_focus_picks'] = {}
     base = replace(rules, stage_accelerator=False, progressive_feedback='', max_gross=2.8,
-                   margin_rate=0, maintenance=0, max_open=11)
+                   margin_rate=0, maintenance=None, max_open=11)
     book = [[] for _ in A['days']]
     book[snap['calendar'].index(day)] = [forced(small, day, code, side)]
     ac, _ = R.E.simulate(small, book, base, {}, snap['end'])
@@ -190,6 +190,7 @@ def oracle(A, snap, rows, rules, mode, lev, full=True):
         q = held[key]
         transact(q, d, q['size'], price, why)
         q['exit'], q['why'], q['pnl'] = days[d], why, q['cash']
+        q['days'] = d - di[q['entry']]
         q['ret'] = q['pnl']/q['initial_value']
         q['ret_invested'] = q['pnl']/q['invested']
         q['r'] = q['pnl']/q['unit']
@@ -280,7 +281,79 @@ def upper():
         holdout_replay=False,peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024))
 
 
+CANDIDATES = ('E9', 'W25', 'W30', 'F30', 'D25')
+
+
+def execution(rules, name):
+    if name in ('H4', 'v5', 'B'):
+        return rules
+    result = replace(rules, trail='e9', stop_ema_only=False, stop_ema_buffer=-1.,
+                     arm_trail_on_entry=True, proof_trail='', winner_ema_stop='', climax_exit=False)
+    if name != 'E9':
+        result = replace(result, winner_target_weight=.25 if name=='W25' else .30)
+    if name in ('F30', 'D25'):
+        result = replace(result, progressive_feedback='', stage_accelerator=False)
+    return result
+
+
+def execution_book(A, book, rules, name):
+    if name not in ('F30', 'D25'):
+        return book
+    result = []
+    for d, row in enumerate(book):
+        orders = []
+        for order in row:
+            if order[2] > 0:
+                fields = list(order)
+                fields.extend([None] * max(0, 10-len(fields)))
+                desired = .005 if name=='F30' else .25*abs(order[3]-order[4])/order[3]
+                fields[9] = desired/rules.risk/float(A['e8_scale'][d])
+                order = tuple(fields)
+            orders.append(order)
+        result.append(orders)
+    return result
+
+
+def candidates():
+    A, snap, cfg, pins = setup()
+    rows, digest = ledger()
+    B = with_etf(A)
+    evidence = {}
+    refs = R.P.read(FLOW/'rounds/R034/evidence.json')
+    for lev in ('L1', 'L2', 'L2.8'):
+        rules = D.D.configuration(snap, cfg, 'H4', lev)
+        native, meta, rules = D.D.native_book(A, snap, rules, 'H4')
+        B['_focus_picks'] = A['_focus_picks']
+        zero, zero_meta = full_book(B, snap, native, meta, rows)
+        base0 = close_short_rules(rules)
+        for name in ('H4', *CANDIDATES):
+            evidence.setdefault(name, {})[lev] = {}
+            for level, market, source, metadata, base in ((0, B, zero, zero_meta, base0), (2, A, native, meta, rules)):
+                policy = execution(base, name)
+                book = execution_book(market, source, policy, name)
+                ac, track = R.E.simulate(market, book, policy, metadata, snap['end'])
+                if name=='H4' and level==2:
+                    assert not list(D.D.D.Q.differences(ac, D.D.D.load('H4', lev)['account']))
+                row = summarize(market, snap, cfg, ac, policy, book)
+                row['trigger_counts'] = {y: sum(len({e[1] for e in r if e[2]>0}) for d,r in enumerate(book)
+                    if str(market['days'][d]).startswith(y)) for y in YEARS}
+                row['trigger_daily'] = {str(market['days'][d]):len({e[1] for e in r if e[2]>0})
+                    for d,r in enumerate(book) if str(market['days'][d])[:4] in YEARS}
+                if level==2:
+                    base_record = refs['v5'] if lev=='L2.8' else refs['v5']['profiles'][lev]
+                    row['decision'] = R.scoring.accept_by_score(row['measured'], base_record['measured'], cfg)
+                    row['increment_without_top1'] = R.rflow_credibility.without_top(ac, D.D.D.load('v5',lev)['account'])
+                write(f'work/{name}-{lev}-level{level}.json', dict(account=ac,rules=asdict(policy)))
+                evidence[name][lev][str(level)] = row
+                print('execution',name,lev,level,row['score']['score'],row['layers']['annual']['all']['counts']['capture'],flush=True)
+                del ac, track
+    write('execution.json', evidence)
+    write('candidate_checks.json', dict(frozen_inputs=pins,selection_ledger_sha256=digest,
+        upper_80_reachable=True,level0_qualified=[n for n in CANDIDATES if evidence[n]['L2.8']['0']['score']['score']>=80],
+        g1={},holdout=None,peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=('upper',))
+    parser.add_argument('action', choices=('upper', 'candidates'))
     globals()[parser.parse_args().action]()
