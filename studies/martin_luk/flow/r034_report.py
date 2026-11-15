@@ -58,6 +58,7 @@ def render():
         f"五个固定候选中最高验收分{max(p(n)['score']['score'] for n in plan['candidates']):.2f}；v5仍57.57、80分成功。原生选中：{result['selected'] or '无'}，独立G1：{list(result['g1']) or '未启动'}；selection_only=true，完整版本不自动晋升。",'',
         '第1段先提交41cf3fc，详见[中间层诊断](../R034_DIAG/DIAGNOSIS_CN.md)。H4直接喂本人买入日吃到13/15段（L1/L2.8），喂首个及时信号9/9；O5对账8/28。11个漏段中7个仓位不足/达标晚、EMA或放量早退3、再买晚1。恢复trim股数仍不能救回那4个晚达标段，本轮不删分批卖。','',
         '底座H4，固定原7维十档K5与交叉拟合；T=EMA退出连续2收确认，W=盈利确认后按30%权益目标与抬高的整笔预算止损联动，L=只有未确认仓占L1试仓余额，WL/TWL联动。完整定义及参数出处见[预登记](../R034_EXEC/PLAN_CN.md)。2024反向拟合仅迁移诊断，2024/25均非样本外；只用日K到2025-12-31，不读2026、不拉新数据、不改冻结IE47/v4或历史结果。3段待定不入共同28段。','',
+        '实现口径补充：T沿用引擎全局trail_confirm_days，Z15空头的EMA退出也使用两收确认，空头信号、均线、时间与止损参数保持原值；因此T不是纯多头离场的隔离消融。L的“已确认”继续指实际成功proof加仓，已到上限但未成功加仓的浮盈仓仍属未确认；W也保留原后续最多一次的次数限制，不宣称所有赢家都能持续维持30%。这是固定实现的范围，未据结果修改。','',
         '## 三档匹配度、收益与逐层时点','']
     table(lines,['系统/档','v4分','相对v5/H4/B','收益24/25','日K/信号/成交/≥10%/吃到（各/28）'],
         [[n+'/'+l,number(p(n,l)['score']['score']),'/'.join(f"{p(n,l)['score']['score']-p(ref,l)['score']['score']:+.2f}" for ref in ('v5','H4','B')),
@@ -72,6 +73,9 @@ def render():
         'a=直接喂本人买入日收盘，b=喂H4首个及时信号；其余原段内信号继续供给，不豁免真实名额/资金约束，不在峰值强平；均只交易26个可达段内股票，AMC/GME仍在固定28分母中记0。CRCL买入日不足20根ADR的诊断止损fallback沿用第1段。先知结果不计入候选分数、不用于调参；逐段最大仓位、R、止损及再买见oracles.json。','']
     table(lines,['候选/档','a吃到24/25/合计','b吃到24/25/合计'],
         [[n+'/'+l,*[f"{oracles[n][l][m]['capture24']}/9、{oracles[n][l][m]['capture25']}/19、{oracles[n][l][m]['capture']}/28" for m in ('a','b')]] for n in plan['candidates'] for l in ('L1','L2.8')])
+    lines+=['','T验收档吃到7→8段，但L1从6降5，2025收益从H4的81.28%降到18.58%；两收确认的持有增益没有转化为整体收益。W/WL把及时成交10→12、≥10%仓位9→11，吃到仍为7段；TWL喂买入日最多16段，也仅比H4多1段，常规账户仍7段。不能把成交和仓位行的改善记成已拿住赢家。','',
+        'W/WL的原H4≥10R赢家51笔中有21笔缺席或降到10R以下，TWL为25笔；W的全部亏损多头平均−2.16R、WL为−2.19R，对照H4为−1.90R。OPEN 2025-08-20同身份从H4的+89.20R变成W/WL/TWL约−2R、stop退出，表明“更大目标+抬高的保护线”仍会洗出老赢家；完整并集同时保留新增赢家，不以此一笔否定本人加仓。L保留原51笔≥10R赢家，却只把验收分提高0.30；修正试仓余额本身没有解决股数目标、风险预算和持有。','',
+        'W/WL/TWL相对各自L1的盈利加仓最终利润增量分别+0.2393/+0.2272/+0.4005，资金去向比H4的−0.8836有所改善；但其2025验收收益仅+6.67%/+0.72%/+7.56%，没有补齐v5的收益与覆盖。T/L虽增加该组平均敞口，该组最终利润增量仍为负。结论只否定本轮固定目标、预算保护、确认定义与次数的组合，不外推为赢家加仓或日K不可行。','']
     lines+=['','## v4分项与原生判定','']
     table(lines,['系统/档','年','笔数/已平','胜率','投入盈亏比','有效覆盖','收益/覆盖/盈亏比/胜率/空头分'],
         [[n+'/'+l,y,str(a['trades'])+'/'+str(a['closed']),pct(a['win']),number(a['payoff_invested']),pct(a['effective_coverage']),
@@ -118,7 +122,15 @@ def render():
         [[n,*[f"{capital[n]['L2.8'][c]['mean_gross']-capital[n]['L1'][c]['mean_gross']:+.4f}" for c in D.D.CATEGORIES[:3]],
           *[f"{capital[n]['L2.8'][c]['pnl']-capital[n]['L1'][c]['pnl']:+.4f}" for c in D.D.CATEGORIES[:3]]] for n in names])
     lines+=['','FIFO按加仓当时累计净损益是否为正分类，金额单位为初始权益=1，含已实现分批及清仓费；当时盈利不等于最终赢家。两档完整路径相减不是隔离借款的因果收益，额外容量同时改变本金、名额和后续入场。L只改变试仓余额计法，W另改变目标与有效止损；实际去向以此表为准。','',
-        '## 认票与情境因素','']
+        '下表为验收档真实收盘峰值和外层尝试结果。档位限制在下单时按当时权益与成交费核对；价格变化、跳空及原保证金规则可能使后续收盘标记略高于下单上限，未新增强制每日再平衡。risk_or_gross保持原组合标签。','']
+    admission=[]
+    for n in plan['candidates']:
+        saved=R.P.read(OUT/f'work/selection-account-{n}.json')
+        reasons=Counter(a['reason'] for a in saved['candidate']['attempts'])
+        admission.append([n,number(max(saved['risk_track']['gross']),3),
+            *[reasons[k] for k in ('filled','risk_or_gross','max_open','daily_long','same_code')]])
+    table(lines,['候选','收盘峰值敞口','filled','risk_or_gross','max_open','daily_long','same_code'],admission)
+    lines+=['','## 认票与情境因素','']
     table(lines,['系统','本人名单/同日成交（各/33）','首买名单/同日成交（各/28）','前五联合偏好/多头'],
         [[n,str(p(n)['recognition']['buys']['available'])+'/'+str(p(n)['recognition']['buys']['same_day_fill']),
           str(p(n)['recognition']['legs']['available'])+'/'+str(p(n)['recognition']['legs']['same_day_fill']),

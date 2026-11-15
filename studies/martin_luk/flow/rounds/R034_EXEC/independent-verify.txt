@@ -1,0 +1,17 @@
+/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/shorts.py:78: RuntimeWarning: Mean of empty slice
+  mean = np.nanmean(r, axis=1)
+prefix and funding T 2024-09-30
+prefix and funding W 2024-09-30
+prefix and funding L 2024-09-30
+prefix and funding WL 2024-09-30
+prefix and funding TWL 2024-09-30
+prefix and funding T 2025-09-30
+prefix and funding W 2025-09-30
+prefix and funding L 2025-09-30
+prefix and funding WL 2025-09-30
+prefix and funding TWL 2025-09-30
+prefix and funding T 2025-12-31
+prefix and funding W 2025-12-31
+prefix and funding L 2025-12-31
+prefix and funding WL 2025-12-31
+prefix and funding TWL 2025-12-31

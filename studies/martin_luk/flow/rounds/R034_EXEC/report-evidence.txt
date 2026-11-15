@@ -1,0 +1,16 @@
+R029 report evidence v5
+/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/shorts.py:78: RuntimeWarning: Mean of empty slice
+  mean = np.nanmean(r, axis=1)
+R029 report evidence T
+R029 report evidence W
+R029 report evidence L
+R029 report evidence WL
+R029 report evidence TWL
+R033 losses, capital and paired winners v5
+R033 losses, capital and paired winners H4
+R033 losses, capital and paired winners B
+R033 losses, capital and paired winners T
+R033 losses, capital and paired winners W
+R033 losses, capital and paired winners L
+R033 losses, capital and paired winners WL
+R033 losses, capital and paired winners TWL

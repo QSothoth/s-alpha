@@ -1,0 +1,174 @@
+{
+  "lots": 9942,
+  "all_pnl_groups_match": true,
+  "profits": [
+    {
+      "system": "v5",
+      "lev": "L1",
+      "category": "entry",
+      "pnl": 0.44117300330176634,
+      "n": 585
+    },
+    {
+      "system": "v5",
+      "lev": "L1",
+      "category": "profitable_add",
+      "pnl": 0.9916595036805657,
+      "n": 428
+    },
+    {
+      "system": "v5",
+      "lev": "L1",
+      "category": "unprofitable_add",
+      "pnl": -0.01794517680088825,
+      "n": 5
+    },
+    {
+      "system": "v5",
+      "lev": "L1",
+      "category": "short",
+      "pnl": -0.012128502560722385,
+      "n": 87
+    },
+    {
+      "system": "v5",
+      "lev": "L2.8",
+      "category": "entry",
+      "pnl": 3.6620348361654798,
+      "n": 765
+    },
+    {
+      "system": "v5",
+      "lev": "L2.8",
+      "category": "profitable_add",
+      "pnl": 8.464663921275166,
+      "n": 646
+    },
+    {
+      "system": "v5",
+      "lev": "L2.8",
+      "category": "unprofitable_add",
+      "pnl": 3.210370620616596,
+      "n": 6
+    },
+    {
+      "system": "v5",
+      "lev": "L2.8",
+      "category": "short",
+      "pnl": -0.10724695261789535,
+      "n": 90
+    },
+    {
+      "system": "H4",
+      "lev": "L1",
+      "category": "entry",
+      "pnl": 0.1825777782820209,
+      "n": 1047
+    },
+    {
+      "system": "H4",
+      "lev": "L1",
+      "category": "profitable_add",
+      "pnl": 1.1185767352549634,
+      "n": 522
+    },
+    {
+      "system": "H4",
+      "lev": "L1",
+      "category": "short",
+      "pnl": -0.0008456391705430766,
+      "n": 75
+    },
+    {
+      "system": "H4",
+      "lev": "L1",
+      "category": "unprofitable_add",
+      "pnl": -0.001230366176632114,
+      "n": 2
+    },
+    {
+      "system": "H4",
+      "lev": "L2.8",
+      "category": "entry",
+      "pnl": 0.9619547103602953,
+      "n": 1179
+    },
+    {
+      "system": "H4",
+      "lev": "L2.8",
+      "category": "profitable_add",
+      "pnl": 0.23500233777502472,
+      "n": 632
+    },
+    {
+      "system": "H4",
+      "lev": "L2.8",
+      "category": "short",
+      "pnl": -0.021540798476739953,
+      "n": 83
+    },
+    {
+      "system": "H4",
+      "lev": "L2.8",
+      "category": "unprofitable_add",
+      "pnl": 0.006166439656961981,
+      "n": 3
+    },
+    {
+      "system": "B",
+      "lev": "L1",
+      "category": "entry",
+      "pnl": -0.05615861703427905,
+      "n": 1113
+    },
+    {
+      "system": "B",
+      "lev": "L1",
+      "category": "profitable_add",
+      "pnl": 0.4449574254520365,
+      "n": 548
+    },
+    {
+      "system": "B",
+      "lev": "L1",
+      "category": "short",
+      "pnl": 0.016801589306642814,
+      "n": 83
+    },
+    {
+      "system": "B",
+      "lev": "L1",
+      "category": "unprofitable_add",
+      "pnl": -0.003754979512138684,
+      "n": 2
+    },
+    {
+      "system": "B",
+      "lev": "L2.8",
+      "category": "entry",
+      "pnl": 0.9400239807018073,
+      "n": 1285
+    },
+    {
+      "system": "B",
+      "lev": "L2.8",
+      "category": "profitable_add",
+      "pnl": 0.4904609729439554,
+      "n": 664
+    },
+    {
+      "system": "B",
+      "lev": "L2.8",
+      "category": "short",
+      "pnl": -0.022345288706789167,
+      "n": 89
+    },
+    {
+      "system": "B",
+      "lev": "L2.8",
+      "category": "unprofitable_add",
+      "pnl": 0.0027955504419452095,
+      "n": 3
+    }
+  ]
+}
