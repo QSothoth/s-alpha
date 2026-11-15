@@ -1,0 +1,15 @@
+{
+  "status": "Final narrative audit pending; current independent numerical evidence matches",
+  "reviewed_commit": "62f6aa6",
+  "final_accounts": 27,
+  "all_scores_capture_fields_match": true,
+  "next_day_protective_stop_violations": 0,
+  "evidence": {
+    "/root/replication-jobs/r041-audit/A_SEAL.json": "c9f7ca0fdd7360e34cec0e3749b02596738068626d1cb9ae50db0ac28f901025",
+    "/root/replication-jobs/r041-audit/B_DEFAULT_COMPARISON.json": "ae0d969f7ce7d2e86f58f8bab12ecd8bb1baf379d7b4adec3bb5d0c707c6d195",
+    "/root/replication-jobs/r041-audit/B_CONTRACT_CHECKS.json": "0d3c39994fa463f35e7d09f508626cb767a1ac7e2f439cf4a6600ae04cf162d6",
+    "/root/replication-jobs/r041-audit/B_SEARCH_REVIEW_62f6aa6.json": "612fc0273c8d3ec545697a728ba6b1191528675014fdfbb36a81899fcc6b806e",
+    "/root/replication-jobs/r041-audit/B_FINAL_REPLAYS.json": "ad013c6f206ae764914a9a9b31789598c883f440bba38e7dd45b105189e362ae",
+    "/root/replication-jobs/r041-audit/B_FIRST50_diagnostic-default.json": "c93650de00485cbc7f857ad0df337c2cac2ce344c164bd30278f914e6b11e17a"
+  }
+}

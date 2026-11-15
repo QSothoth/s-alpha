@@ -78,3 +78,12 @@ L2.8默认突破三级为59.104996→52.692415→44.977389，吃到13→10→4�
 复算入口：`run.sh r041_run diagnosis`重建默认账户，`run.sh r041_verify diagnosis`查默认票与现金；`run.sh r041_search finalize`按既有验证重建前三账户，随后`run.sh r041_verify final`核对。summary、marginals、results只重算摘要/报告；不重跑search或validate覆盖封存结果。实际资源限制应沿本报告systemd配置执行。
 
 外部独立进程的A段已封存，位置/root/replication-jobs/r041-audit/；其默认参数不同，不能把A段数直接当本轮默认一致。当前B段最终审计尚未出具，不能写成外部审计通过；主自审与该独立进程是两条证据。
+
+## 收尾附表校验
+
+216行旋钮边际表的样本数和四项均值另用独立分组代码重算，一致。收尾排除retry_days=0时不生效的retry_max行样本，并改TSV为LF换行，修复git diff --check的CRLF告警；不改试验、选择、验证或账户。marginal_checks.json记录核对结果。研究调用数394只指R041研究入口；全部测试调用及误入旧缓存重建不计入该表，随机试验向量始终216。
+
+resource_checks.json区分启动时请求的限制与退出后systemd属性；已完成transient unit会重置到infinity，不能拿退出后的默认属性当运行中内存测量。诊断607.08MiB的RSS是已记录值，finalize观察值是cgroup当前用量，二者不混称同一个峰值。
+
+收尾再次受限运行custody 238项，全部通过（256.494秒）；test_checks.json追加末次日志摘要。收尾测试主服务配额恢复35%，研究计算已全部结束，仍未动其他进程。
+截至外部B_FINAL_REPLAYS.json（复核提交62f6aa6），27个最终账户的独立分数、吃到段数及全部被检字段一致，次日保护止损违规0；主进程逐一对照了其实际score/capture值，凭据SHA在external_audit_checks.json。外部最终叙述报告及指定最终配置前50笔仍在进行，当前只列已完成证据，不称全部审计结束。

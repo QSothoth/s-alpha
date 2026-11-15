@@ -74,7 +74,8 @@ def marginals():
                 key in ('delta','reclaim') and row['theta']['kind'] not in ('ema9','ema21') or
                 key in ('gap','volume_ratio') and row['theta']['kind']!='ep' or
                 key=='stop_pct' and row['theta']['stop_mode']!='percent' or
-                key=='stop_adr' and row['theta']['stop_mode']!='adr'):
+                key=='stop_adr' and row['theta']['stop_mode']!='adr' or
+                key=='retry_max' and row['theta']['retry_days']==0):
                 continue
             groups[row['fold'],key,str(row['theta'][key])].append(row)
     data = []
@@ -86,11 +87,11 @@ def marginals():
             capture_delta=statistics.fmean(r['metric']['capture_mean']-base['capture_mean'] for r in rows),
             mean_loss=statistics.fmean((r['metric']['behavior']['mean_loss'] or 0.) for r in rows)))
     with (OUT/'marginal_effects.tsv').open('w') as stream:
-        writer = csv.DictWriter(stream,fieldnames=list(data[0]),delimiter='\t')
+        writer = csv.DictWriter(stream,fieldnames=list(data[0]),delimiter='\t',lineterminator='\n')
         writer.writeheader()
         writer.writerows(data)
     text = ['# R041 旋钮边际关联','',
-        '每行来自预抽随机组合的训练摘要；只纳入该机制实际生效的字段，标出样本数。Δobjective、Δ行为距离为负才改善，Δcapture为正才改善。不同字段同时改变，表中是边际关联，不是单变量因果效应；不使用验证或v4排序。','',
+        '每行来自预抽随机组合的训练摘要；排除父机制关闭的字段，标出样本数，不保证每次扰动实际改变成交。Δobjective、Δ行为距离为负才改善，Δcapture为正才改善。不同字段同时改变，表中是边际关联，不是单变量因果效应；不使用验证或v4排序。','',
         table(['训练折','旋钮','值','n','Δobjective','Δ行为距离','Δcapture均值','均亏'],
               [[r['fold'],r['knob'],r['value'],r['n'],f"{r['objective_delta']:+.6f}",f"{r['behavior_delta']:+.6f}",
                 f"{r['capture_delta']:+.6f}",pct(r['mean_loss'])] for r in data]),'']
