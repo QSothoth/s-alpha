@@ -1,0 +1,1167 @@
+{
+  "tickets": {
+    "breakout": [
+      {
+        "day": "2024-01-05",
+        "code": "US.SMCI",
+        "fill": 29.547990798950195,
+        "stop": 28.80929102897644,
+        "stop_day0": true
+      },
+      {
+        "day": "2024-02-07",
+        "code": "US.COIN",
+        "fill": 120.8949966430664,
+        "stop": 117.87262172698975,
+        "stop_day0": true
+      },
+      {
+        "day": "2024-05-13",
+        "code": "US.AMC",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-05-13",
+        "code": "US.GME",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-06-06",
+        "code": "US.SMTC",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-06-20",
+        "code": "US.CLSK",
+        "fill": 19.941999435424805,
+        "stop": 19.443449449539184,
+        "stop_day0": true
+      },
+      {
+        "day": "2024-11-05",
+        "code": "US.SOFI",
+        "fill": 11.130000114440918,
+        "stop": 10.851750111579895,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-06",
+        "code": "US.COIN",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-19",
+        "code": "US.LMND",
+        "fill": 34.849998474121094,
+        "stop": 33.97874851226806,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-21",
+        "code": "US.SOUN",
+        "fill": 6.739999771118164,
+        "stop": 6.57149977684021,
+        "stop_day0": true
+      },
+      {
+        "day": "2024-12-16",
+        "code": "US.QUBT",
+        "fill": 7.099999904632568,
+        "stop": 6.922499907016754,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-01-02",
+        "code": "US.SMR",
+        "fill": 18.56999969482422,
+        "stop": 18.10574970245361,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-01-02",
+        "code": "US.TEM",
+        "fill": 34.58000183105469,
+        "stop": 33.71550178527832,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-02-04",
+        "code": "US.BBAI",
+        "fill": 4.5,
+        "stop": 4.3875,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-04-07",
+        "code": "US.TQQQ",
+        "fill": 23.129787325,
+        "stop": 22.551542641875,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-05-01",
+        "code": "US.OKLO",
+        "fill": 24.75,
+        "stop": 24.131249999999998,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-01",
+        "code": "US.UPST",
+        "fill": 50.04999923706055,
+        "stop": 48.79874925613403,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-05-07",
+        "code": "US.HOOD",
+        "fill": 48.880001068115234,
+        "stop": 47.658001041412355,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-08",
+        "code": "US.IONQ",
+        "fill": 31.739999771118164,
+        "stop": 30.94649977684021,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-07-01",
+        "code": "US.CRCL",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-07-07",
+        "code": "US.FUTU",
+        "fill": 120.7035140991211,
+        "stop": 117.68592624664306,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-08",
+        "code": "US.PL",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-08",
+        "code": "US.QBTS",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-09",
+        "code": "US.IONQ",
+        "fill": 42.59000015258789,
+        "stop": 41.52525014877319,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-09-09",
+        "code": "US.RGTI",
+        "fill": 15.489999771118164,
+        "stop": 15.10274977684021,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-09-10",
+        "code": "US.TSLA",
+        "fill": 350.7699890136719,
+        "stop": 343.82000732421875,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-11",
+        "code": "US.AMPX",
+        "fill": 8.180000305175781,
+        "stop": 7.975500297546387,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.ACHR",
+        "fill": 9.670000076293945,
+        "stop": 9.428250074386597,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.AMD",
+        "fill": 162.27999877929688,
+        "stop": 159.3300018310547,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.ASTS",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-02",
+        "code": "US.RGTI",
+        "fill": 31.389999389648438,
+        "stop": 30.605249404907227,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-10-03",
+        "code": "US.RCAT",
+        "fill": 12.369999885559082,
+        "stop": 12.060749888420105,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-11-25",
+        "code": "US.RIVN",
+        "fill": 15.25,
+        "stop": 14.86875,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-11-28",
+        "code": "US.CSIQ",
+        "fill": 27.34000015258789,
+        "stop": 26.656500148773194,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.LMND",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.ONDS",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.TSLA",
+        "fill": 432.92999267578125,
+        "stop": 426.20001220703125,
+        "stop_day0": true
+      }
+    ],
+    "ema9": [
+      {
+        "day": "2024-01-05",
+        "code": "US.SMCI",
+        "fill": 28.8799991607666,
+        "stop": 28.157999181747435,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-02-07",
+        "code": "US.COIN",
+        "fill": 119.68000030517578,
+        "stop": 116.68800029754638,
+        "stop_day0": true
+      },
+      {
+        "day": "2024-05-13",
+        "code": "US.AMC",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-05-13",
+        "code": "US.GME",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-06-06",
+        "code": "US.SMTC",
+        "fill": 38.908171882033955,
+        "stop": 37.93546758498311,
+        "stop_day0": true
+      },
+      {
+        "day": "2024-06-20",
+        "code": "US.CLSK",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-05",
+        "code": "US.SOFI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-06",
+        "code": "US.COIN",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-19",
+        "code": "US.LMND",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-21",
+        "code": "US.SOUN",
+        "fill": 6.455929865619724,
+        "stop": 6.300000190734863,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-12-16",
+        "code": "US.QUBT",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-01-02",
+        "code": "US.SMR",
+        "fill": 18.56999969482422,
+        "stop": 18.10574970245361,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-01-02",
+        "code": "US.TEM",
+        "fill": 33.88999938964844,
+        "stop": 33.04274940490723,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-02-04",
+        "code": "US.BBAI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-04-07",
+        "code": "US.TQQQ",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-01",
+        "code": "US.OKLO",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-01",
+        "code": "US.UPST",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-07",
+        "code": "US.HOOD",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-08",
+        "code": "US.IONQ",
+        "fill": 28.682317888940474,
+        "stop": 28.4950008392334,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-07-01",
+        "code": "US.CRCL",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-07-07",
+        "code": "US.FUTU",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-08",
+        "code": "US.PL",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-08",
+        "code": "US.QBTS",
+        "fill": 15.505000114440918,
+        "stop": 15.117375111579895,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-09",
+        "code": "US.IONQ",
+        "fill": 41.38999938964844,
+        "stop": 40.380001068115234,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-09",
+        "code": "US.RGTI",
+        "fill": 15.25,
+        "stop": 14.979999542236328,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-10",
+        "code": "US.TSLA",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-11",
+        "code": "US.AMPX",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.ACHR",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.AMD",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.ASTS",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-02",
+        "code": "US.RGTI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-03",
+        "code": "US.RCAT",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-11-25",
+        "code": "US.RIVN",
+        "fill": 15.114999771118164,
+        "stop": 14.73712477684021,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-11-28",
+        "code": "US.CSIQ",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.LMND",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.ONDS",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.TSLA",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      }
+    ],
+    "ema21": [
+      {
+        "day": "2024-01-05",
+        "code": "US.SMCI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-02-07",
+        "code": "US.COIN",
+        "fill": 119.68000030517578,
+        "stop": 116.68800029754638,
+        "stop_day0": true
+      },
+      {
+        "day": "2024-05-13",
+        "code": "US.AMC",
+        "fill": 3.1665804517963467,
+        "stop": 3.087415940501438,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-05-13",
+        "code": "US.GME",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-06-06",
+        "code": "US.SMTC",
+        "fill": 38.6691062348679,
+        "stop": 37.702378578996196,
+        "stop_day0": true
+      },
+      {
+        "day": "2024-06-20",
+        "code": "US.CLSK",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-05",
+        "code": "US.SOFI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-06",
+        "code": "US.COIN",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-19",
+        "code": "US.LMND",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-21",
+        "code": "US.SOUN",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-12-16",
+        "code": "US.QUBT",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-01-02",
+        "code": "US.SMR",
+        "fill": 18.56999969482422,
+        "stop": 18.10574970245361,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-01-02",
+        "code": "US.TEM",
+        "fill": 33.88999938964844,
+        "stop": 33.04274940490723,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-02-04",
+        "code": "US.BBAI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-04-07",
+        "code": "US.TQQQ",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-01",
+        "code": "US.OKLO",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-01",
+        "code": "US.UPST",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-07",
+        "code": "US.HOOD",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-08",
+        "code": "US.IONQ",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-07-01",
+        "code": "US.CRCL",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-07-07",
+        "code": "US.FUTU",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-08",
+        "code": "US.PL",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-08",
+        "code": "US.QBTS",
+        "fill": 15.505000114440918,
+        "stop": 15.117375111579895,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-09",
+        "code": "US.IONQ",
+        "fill": 41.15636844088715,
+        "stop": 40.380001068115234,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-09",
+        "code": "US.RGTI",
+        "fill": 15.25,
+        "stop": 14.979999542236328,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-10",
+        "code": "US.TSLA",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-11",
+        "code": "US.AMPX",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.ACHR",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.AMD",
+        "fill": 160.75352133155076,
+        "stop": 159.3300018310547,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.ASTS",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-02",
+        "code": "US.RGTI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-03",
+        "code": "US.RCAT",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-11-25",
+        "code": "US.RIVN",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-11-28",
+        "code": "US.CSIQ",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.LMND",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.ONDS",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.TSLA",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      }
+    ],
+    "ep": [
+      {
+        "day": "2024-01-05",
+        "code": "US.SMCI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-02-07",
+        "code": "US.COIN",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-05-13",
+        "code": "US.AMC",
+        "fill": 3.5199999809265137,
+        "stop": 3.431999981403351,
+        "stop_day0": true
+      },
+      {
+        "day": "2024-05-13",
+        "code": "US.GME",
+        "fill": 26.34000015258789,
+        "stop": 25.681500148773193,
+        "stop_day0": true
+      },
+      {
+        "day": "2024-06-06",
+        "code": "US.SMTC",
+        "fill": 44.33000183105469,
+        "stop": 43.22175178527832,
+        "stop_day0": true
+      },
+      {
+        "day": "2024-06-20",
+        "code": "US.CLSK",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-05",
+        "code": "US.SOFI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-06",
+        "code": "US.COIN",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-19",
+        "code": "US.LMND",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-11-21",
+        "code": "US.SOUN",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2024-12-16",
+        "code": "US.QUBT",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-01-02",
+        "code": "US.SMR",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-01-02",
+        "code": "US.TEM",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-02-04",
+        "code": "US.BBAI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-04-07",
+        "code": "US.TQQQ",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-01",
+        "code": "US.OKLO",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-01",
+        "code": "US.UPST",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-07",
+        "code": "US.HOOD",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-05-08",
+        "code": "US.IONQ",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-07-01",
+        "code": "US.CRCL",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-07-07",
+        "code": "US.FUTU",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-08",
+        "code": "US.PL",
+        "fill": 7.704999923706055,
+        "stop": 7.512374925613403,
+        "stop_day0": true
+      },
+      {
+        "day": "2025-09-08",
+        "code": "US.QBTS",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-09",
+        "code": "US.IONQ",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-09",
+        "code": "US.RGTI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-10",
+        "code": "US.TSLA",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-09-11",
+        "code": "US.AMPX",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.ACHR",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.AMD",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-01",
+        "code": "US.ASTS",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-02",
+        "code": "US.RGTI",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-10-03",
+        "code": "US.RCAT",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-11-25",
+        "code": "US.RIVN",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-11-28",
+        "code": "US.CSIQ",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.LMND",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.ONDS",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      },
+      {
+        "day": "2025-12-01",
+        "code": "US.TSLA",
+        "fill": null,
+        "stop": null,
+        "stop_day0": false
+      }
+    ]
+  },
+  "accounts": {
+    "breakout/0": {
+      "checked": 180,
+      "first_day_stops": 136
+    },
+    "breakout/1": {
+      "checked": 1055,
+      "first_day_stops": 822
+    },
+    "breakout/2": {
+      "checked": 1543,
+      "first_day_stops": 1103,
+      "cash": {
+        "curve_max_error": 1.3322676295501878e-15,
+        "trade_pnl_max_error": 1.1102230246251565e-16,
+        "annual": {
+          "2024": {
+            "win_rate": 0.11479591836734694,
+            "mean_win": 0.13179059242044733,
+            "mean_loss": -0.02630360222968726
+          },
+          "2025": {
+            "win_rate": 0.09307875894988067,
+            "mean_win": 0.13260231499720945,
+            "mean_loss": -0.026855473938823718
+          }
+        },
+        "trades": 1626
+      }
+    },
+    "ema9/0": {
+      "checked": 57,
+      "first_day_stops": 38
+    },
+    "ema9/1": {
+      "checked": 454,
+      "first_day_stops": 305
+    },
+    "ema9/2": {
+      "checked": 1027,
+      "first_day_stops": 669,
+      "cash": {
+        "curve_max_error": 4.884981308350689e-15,
+        "trade_pnl_max_error": 2.220446049250313e-16,
+        "annual": {
+          "2024": {
+            "win_rate": 0.1423487544483986,
+            "mean_win": 0.0933805130343778,
+            "mean_loss": -0.019653048696765173
+          },
+          "2025": {
+            "win_rate": 0.148014440433213,
+            "mean_win": 0.11740549109800091,
+            "mean_loss": -0.021593425887002526
+          }
+        },
+        "trades": 1116
+      }
+    },
+    "ema21/0": {
+      "checked": 36,
+      "first_day_stops": 21
+    },
+    "ema21/1": {
+      "checked": 174,
+      "first_day_stops": 114
+    },
+    "ema21/2": {
+      "checked": 479,
+      "first_day_stops": 308,
+      "cash": {
+        "curve_max_error": 8.881784197001252e-16,
+        "trade_pnl_max_error": 1.1102230246251565e-16,
+        "annual": {
+          "2024": {
+            "win_rate": 0.17064846416382254,
+            "mean_win": 0.10412273156587756,
+            "mean_loss": -0.022851999110808693
+          },
+          "2025": {
+            "win_rate": 0.16129032258064516,
+            "mean_win": 0.0666923972305644,
+            "mean_loss": -0.023227486965120676
+          }
+        },
+        "trades": 572
+      }
+    },
+    "ep/0": {
+      "checked": 6,
+      "first_day_stops": 6
+    },
+    "ep/1": {
+      "checked": 28,
+      "first_day_stops": 24
+    },
+    "ep/2": {
+      "checked": 59,
+      "first_day_stops": 51,
+      "cash": {
+        "curve_max_error": 1.1102230246251565e-15,
+        "trade_pnl_max_error": 5.551115123125783e-17,
+        "annual": {
+          "2024": {
+            "win_rate": 0.2028985507246377,
+            "mean_win": 0.0554150670859319,
+            "mean_loss": -0.025756156864036515
+          },
+          "2025": {
+            "win_rate": 0.2608695652173913,
+            "mean_win": 0.05627645221979031,
+            "mean_loss": -0.03146843130232795
+          }
+        },
+        "trades": 161
+      }
+    }
+  },
+  "real_plan_prefix_checks": 20
+}

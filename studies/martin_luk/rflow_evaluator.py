@@ -257,7 +257,8 @@ def market_run60(A):
     return result
 
 
-def simulate(A, book, rules, metadata, end, *, close_book_filter=None):
+def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
+             day_book_filter=None, conservative_close_day0=False):
     from studies.martin_luk import rflow_focus, rflow_lifecycle
     source_book = book
     book = rflow_focus.build(A, book, A.get('_focus_picks', {}), rules)
@@ -300,7 +301,9 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None):
             px['entry_rank'] = A['_entry_rank']
         curve, days, trades = wf05_engine.simulate(px, ema, rules, book,
                                                     '2024-01-02', end, audit=True, track=track,
-                                                    close_book_filter=close_book_filter)
+                                                    close_book_filter=close_book_filter,
+                                                    day_book_filter=day_book_filter,
+                                                    conservative_close_day0=conservative_close_day0)
     finally:
         funnel._EXECUTING.reset(token)
     for trade in trades:

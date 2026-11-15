@@ -274,7 +274,8 @@ def risk_limited_shares(cash, shares, price, stop, budget, buy_cost=0.0, sell_co
 def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit=False, track=None,
              preopen=False, preopen_gap_moc=False, preopen_fill_stop_pct_by_kind=None,
              preopen_fill_stop_hit=True, preopen_add_stop_gap=False, preopen_entry_close_add=False,
-             daily_tolerance=None, entry_close_stops=False, close_book_filter=None):
+             daily_tolerance=None, entry_close_stops=False, close_book_filter=None,
+             day_book_filter=None, conservative_close_day0=False):
     """Run between ISO dates; return (equity array, dates, trades).
 
     px: dict of (days x codes) 'open', 'high', 'low', 'close' and 'dates', 'codes';  ema: dict name -> array;
@@ -297,6 +298,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     day-zero management stays disabled except for its hard stop and close stop.
     close_book_filter: optional research admission filter using only this session's resolved
     orders, current positions and completed trades; the default preserves the original book.
+    day_book_filter: optional daily research order resolver, called before intraday admission.
+    conservative_close_day0: allow explicit worst-case day-zero exits even for close entries.
     """
     o, h, l, c, dates = px['open'], px['high'], px['low'], px['close'], px['dates']
     rotation_days = px.get('allocation_rotate')
@@ -1257,7 +1260,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                                                              e[6] != c[d, j]):
                         raise ValueError('a gap market-on-close exit needs the valid same-day close')
             had = j in pos
-            if len(e) > 6 and e[6] is not None and not early:
+            if len(e) > 6 and e[6] is not None and not early and not conservative_close_day0:
                 raise ValueError('same-day stop requires a declared or identifiable intraday entry')
             if entry_close_stops and side > 0 and len(e) > 6 and e[6] is not None:
                 raise ValueError('entry close stops must not carry a precomputed day-zero exit')
@@ -1599,7 +1602,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     filled = add_pos(q, opening, d, early=True)
                     add_event(q, d, 'filled' if filled else 'budget_rejected', opening)
                 q.add_pending = None
-        tagged = [(intraday(e, d), e) for e in (entries[d] if d < len(entries) else [])]
+        day_orders = entries[d] if d < len(entries) else []
+        if day_book_filter is not None:
+            day_orders = day_book_filter(d, day_orders, pos, trades)
+        tagged = [(intraday(e, d), e) for e in day_orders]
         if placebo is not None:
             tagged = swap(tagged, d)
         early = [e for f, e in tagged if f]
