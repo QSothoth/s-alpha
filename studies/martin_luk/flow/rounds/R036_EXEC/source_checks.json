@@ -1,0 +1,12 @@
+{
+  "candidate_ast_unchanged_since": "d8596d4",
+  "functions": [
+    "execution",
+    "execution_book",
+    "candidates",
+    "full_book",
+    "forced"
+  ],
+  "ast_sha256": "b29926a698253db9da34910bf78e494dd0a62c7be825588b3d12ae99edbfef7e",
+  "oracle_only_fix": true
+}

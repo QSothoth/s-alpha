@@ -1,0 +1,4160 @@
+{
+  "H4": {
+    "US.SMCI:2024-01-05:2024-03-08": {
+      "key": "US.SMCI:2024-01-05:2024-03-08",
+      "year": "2024",
+      "signal_day": "2024-01-05",
+      "first_fill": "2024-01-05",
+      "remaining_daily": 0.9916503826976119,
+      "remaining_signal": 0.9916503826976119,
+      "remaining_fill": 0.9916503826976119,
+      "max_weight": 0.37133911381346557,
+      "capture": 0.991650382697612,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 72.63549366796872,
+      "stop_count": 3,
+      "rebuy_count": 4,
+      "trades": [
+        {
+          "entry": "2024-01-05",
+          "exit": "2024-01-18",
+          "why": "close_stop",
+          "r": 0.10636606365685974,
+          "segment_r": 0.10636606365684864,
+          "exits": [
+            {
+              "time": "2024-01-08",
+              "action": "trim",
+              "price": 30.580219268798828,
+              "shares": 0.0008228376280138445
+            },
+            {
+              "time": "2024-01-08",
+              "action": "trim",
+              "price": 31.49169921875,
+              "shares": 0.0008228376280138445
+            },
+            {
+              "time": "2024-01-18",
+              "action": "close_stop",
+              "price": 31.143999099731445,
+              "shares": 0.008984524212957696
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2024-01-18",
+          "exit": "2024-02-05",
+          "why": "climax",
+          "r": 56.4103780996795,
+          "segment_r": 56.41037809967948,
+          "exits": [
+            {
+              "time": "2024-01-19",
+              "action": "trim",
+              "price": 34.75600051879883,
+              "shares": 0.001445285367432133
+            },
+            {
+              "time": "2024-01-19",
+              "action": "trim",
+              "price": 34.75600051879883,
+              "shares": 0.001445285367432133
+            },
+            {
+              "time": "2024-02-05",
+              "action": "climax",
+              "price": 66.33499908447266,
+              "shares": 0.007695383990192101
+            }
+          ],
+          "adds": 1
+        },
+        {
+          "entry": "2024-02-05",
+          "exit": "2024-02-06",
+          "why": "stop",
+          "r": -1.0220006119292504,
+          "segment_r": -1.0220006119292537,
+          "exits": [
+            {
+              "time": "2024-02-06",
+              "action": "stop",
+              "price": 63.38685708313297,
+              "shares": 0.005745378110878768
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2024-02-06",
+          "exit": "2024-02-21",
+          "why": "close_stop",
+          "r": 2.196890324509221,
+          "segment_r": 2.196890324509221,
+          "exits": [
+            {
+              "time": "2024-02-12",
+              "action": "trim",
+              "price": 77.7589984377369,
+              "shares": 0.0008273149949083481
+            },
+            {
+              "time": "2024-02-14",
+              "action": "trim",
+              "price": 84.15899967487401,
+              "shares": 0.0008273149949083481
+            },
+            {
+              "time": "2024-02-21",
+              "action": "close_stop",
+              "price": 73.41699981689453,
+              "shares": 0.004523631239169682
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2024-02-21",
+          "exit": "2024-03-19",
+          "why": "trail",
+          "r": 5.996198327730173,
+          "segment_r": 14.94385979205242,
+          "exits": [
+            {
+              "time": "2024-02-22",
+              "action": "trim",
+              "price": 86.4990005493164,
+              "shares": 0.0008104255595474245
+            },
+            {
+              "time": "2024-02-22",
+              "action": "trim",
+              "price": 86.4990005493164,
+              "shares": 0.0008104255595474245
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.991650382697612,
+      "capture_without_trims_fixed_curve": 0.991650382697612,
+      "lost_log_gain": 0.011464508253700836,
+      "lost_gain": 0.011530477589412315,
+      "pre_peak_stop_count": 3
+    },
+    "US.COIN:2024-02-07:2024-03-25": {
+      "key": "US.COIN:2024-02-07:2024-03-25",
+      "year": "2024",
+      "signal_day": "2024-02-07",
+      "first_fill": "2024-02-07",
+      "remaining_daily": 0.9777663449989848,
+      "remaining_signal": 0.9777663449989848,
+      "remaining_fill": 0.9777663449989848,
+      "max_weight": 0.4349976048612374,
+      "capture": 0.9777663449989844,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 35.97341178047091,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-02-07",
+          "exit": "2024-04-05",
+          "why": "trail",
+          "r": 27.15026241107878,
+          "segment_r": 35.97341178047091,
+          "exits": [
+            {
+              "time": "2024-02-09",
+              "action": "trim",
+              "price": 142.15499877929688,
+              "shares": 0.00044755819148385446
+            },
+            {
+              "time": "2024-02-09",
+              "action": "trim",
+              "price": 143.08417197975206,
+              "shares": 0.00044755819148385446
+            }
+          ],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.9777663449989844,
+      "capture_without_trims_fixed_curve": 0.9777663449989844,
+      "lost_log_gain": 0.01885443079569317,
+      "lost_gain": 0.019033297953680656,
+      "pre_peak_stop_count": 0
+    },
+    "US.AMC:2024-05-13:2024-05-14": {
+      "key": "US.AMC:2024-05-13:2024-05-14",
+      "year": "2024",
+      "signal_day": "2024-05-13",
+      "first_fill": "2024-05-13",
+      "remaining_daily": 0.32416350883545264,
+      "remaining_signal": 0.32416350883545264,
+      "remaining_fill": 0.32416350883545264,
+      "max_weight": 0.2925788680762847,
+      "capture": 0.32416350883545264,
+      "passed": {
+        "daily": false,
+        "signal": false,
+        "fill": false,
+        "weight": false,
+        "capture": false
+      },
+      "segment_r": 12.34363647671578,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-05-13",
+          "exit": "2024-05-15",
+          "why": "stop",
+          "r": 1.8944118196700563,
+          "segment_r": 12.34363647671578,
+          "exits": [],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": "收盘已晚",
+      "capture_ignoring_weight": 0.32416350883545264,
+      "capture_without_trims_fixed_curve": 0.32416350883545264,
+      "lost_log_gain": 0.5785805975244512,
+      "lost_gain": 0.7835051216979336,
+      "pre_peak_stop_count": 0
+    },
+    "US.GME:2024-05-13:2024-05-14": {
+      "key": "US.GME:2024-05-13:2024-05-14",
+      "year": "2024",
+      "signal_day": "2024-05-13",
+      "first_fill": "2024-05-13",
+      "remaining_daily": 0.45833903812936816,
+      "remaining_signal": 0.45833903812936816,
+      "remaining_fill": 0.45833903812936816,
+      "max_weight": 0.3,
+      "capture": 0.45833903812936816,
+      "passed": {
+        "daily": false,
+        "signal": false,
+        "fill": false,
+        "weight": false,
+        "capture": false
+      },
+      "segment_r": 15.163870397144928,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-05-13",
+          "exit": "2024-05-16",
+          "why": "stop",
+          "r": -0.40143236802045684,
+          "segment_r": 15.163870397144928,
+          "exits": [],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": "收盘已晚",
+      "capture_ignoring_weight": 0.45833903812936816,
+      "capture_without_trims_fixed_curve": 0.45833903812936816,
+      "lost_log_gain": 0.5561735212356351,
+      "lost_gain": 0.7439863894390998,
+      "pre_peak_stop_count": 0
+    },
+    "US.SOFI:2024-11-05:2025-01-24": {
+      "key": "US.SOFI:2024-11-05:2025-01-24",
+      "year": "2024",
+      "signal_day": "2024-11-05",
+      "first_fill": "2024-11-05",
+      "remaining_daily": 0.9079343792953221,
+      "remaining_signal": 0.9079343792953221,
+      "remaining_fill": 0.9079343792953221,
+      "max_weight": 0.32487148151087414,
+      "capture": 0.581490216066763,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 17.56673262892871,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-11-05",
+          "exit": "2024-12-18",
+          "why": "trail",
+          "r": 17.566732628928722,
+          "segment_r": 17.56673262892871,
+          "exits": [
+            {
+              "time": "2024-11-08",
+              "action": "trim",
+              "price": 12.245091540272476,
+              "shares": 0.004401567974717415
+            },
+            {
+              "time": "2024-11-08",
+              "action": "trim",
+              "price": 12.795152516258163,
+              "shares": 0.004401567974717415
+            },
+            {
+              "time": "2024-12-18",
+              "action": "trail",
+              "price": 15.239999771118164,
+              "shares": 0.03844000374343745
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.581490216066763,
+      "capture_without_trims_fixed_curve": 0.581490216066763,
+      "lost_log_gain": 0.20768030161392567,
+      "lost_gain": 0.2308196155982829,
+      "pre_peak_stop_count": 0
+    },
+    "US.COIN:2024-11-06:2024-12-06": {
+      "key": "US.COIN:2024-11-06:2024-12-06",
+      "year": "2024",
+      "signal_day": "2024-11-06",
+      "first_fill": "2024-11-06",
+      "remaining_daily": 0.5262993685302882,
+      "remaining_signal": 0.5262993685302882,
+      "remaining_fill": 0.5262993685302882,
+      "max_weight": 0.31117153060469116,
+      "capture": 0.5262993685302888,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 16.269931527027154,
+      "stop_count": 3,
+      "rebuy_count": 3,
+      "trades": [
+        {
+          "entry": "2024-11-06",
+          "exit": "2024-11-07",
+          "why": "gap_stop",
+          "r": -1.11609797947547,
+          "segment_r": -1.11609797947547,
+          "exits": [
+            {
+              "time": "2024-11-07",
+              "action": "gap_stop",
+              "price": 245.6300048828125,
+              "shares": 0.0019172976459858083
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2024-11-07",
+          "exit": "2024-11-13",
+          "why": "close_stop",
+          "r": 4.924273946955009,
+          "segment_r": 4.924273946954988,
+          "exits": [
+            {
+              "time": "2024-11-11",
+              "action": "trim",
+              "price": 300.30499267578125,
+              "shares": 0.00013676800571053562
+            },
+            {
+              "time": "2024-11-11",
+              "action": "trim",
+              "price": 300.30499267578125,
+              "shares": 0.00013676800571053562
+            },
+            {
+              "time": "2024-11-13",
+              "action": "close_stop",
+              "price": 284.7200012207031,
+              "shares": 0.0016667148794546837
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2024-11-13",
+          "exit": "2024-11-14",
+          "why": "stop",
+          "r": -1.099499999999972,
+          "segment_r": -1.099499999999972,
+          "exits": [
+            {
+              "time": "2024-11-14",
+              "action": "stop",
+              "price": 281.87280120849607,
+              "shares": 0.0018036995965628445
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2024-11-14",
+          "exit": "2024-12-18",
+          "why": "close_stop",
+          "r": -0.5367949695935117,
+          "segment_r": 13.561255559547607,
+          "exits": [
+            {
+              "time": "2024-11-15",
+              "action": "trim",
+              "price": 292.45819091796875,
+              "shares": 0.0002747286316501966
+            },
+            {
+              "time": "2024-11-15",
+              "action": "trim",
+              "price": 301.5369873046875,
+              "shares": 0.0002747286316501966
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.5262993685302888,
+      "capture_without_trims_fixed_curve": 0.5262993685302888,
+      "lost_log_gain": 0.2709019988364539,
+      "lost_gain": 0.311146570198648,
+      "pre_peak_stop_count": 3
+    },
+    "US.LMND:2024-11-19:2024-11-25": {
+      "key": "US.LMND:2024-11-19:2024-11-25",
+      "year": "2024",
+      "signal_day": "2024-11-19",
+      "first_fill": "2024-11-19",
+      "remaining_daily": 0.604475767321865,
+      "remaining_signal": 0.604475767321865,
+      "remaining_fill": 0.604475767321865,
+      "max_weight": 0.195498033252699,
+      "capture": 0.2294627467648028,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": 8.53117317188245,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-11-19",
+          "exit": "2024-12-09",
+          "why": "close_stop",
+          "r": -1.5842582649194612,
+          "segment_r": 8.53117317188245,
+          "exits": [
+            {
+              "time": "2024-11-20",
+              "action": "trim",
+              "price": 44.91311519263047,
+              "shares": 0.00042848968670742676
+            },
+            {
+              "time": "2024-11-20",
+              "action": "trim",
+              "price": 48.09519239461849,
+              "shares": 0.00042848968670742676
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [
+        "仓位达标太晚"
+      ],
+      "primary": "仓位达标太晚",
+      "capture_ignoring_weight": 0.6044757673218649,
+      "capture_without_trims_fixed_curve": 0.2294627467648028,
+      "lost_log_gain": 0.3057344068697574,
+      "lost_gain": 0.357621683667882,
+      "pre_peak_stop_count": 0
+    },
+    "US.SOUN:2024-11-21:2024-12-26": {
+      "key": "US.SOUN:2024-11-21:2024-12-26",
+      "year": "2024",
+      "signal_day": "2024-11-21",
+      "first_fill": "2024-11-21",
+      "remaining_daily": 0.9392327968445734,
+      "remaining_signal": 0.9392327968445734,
+      "remaining_fill": 0.9392327968445734,
+      "max_weight": 0.38475173746389196,
+      "capture": 0.9192256998750394,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 54.21221301460976,
+      "stop_count": 5,
+      "rebuy_count": 5,
+      "trades": [
+        {
+          "entry": "2024-11-21",
+          "exit": "2024-12-06",
+          "why": "climax",
+          "r": 47.55350957462748,
+          "segment_r": 47.553509574627455,
+          "exits": [
+            {
+              "time": "2024-11-22",
+              "action": "trim",
+              "price": 7.987987427864649,
+              "shares": 0.004072026101544987
+            },
+            {
+              "time": "2024-11-25",
+              "action": "trim",
+              "price": 8.800000190734863,
+              "shares": 0.004072026101544987
+            },
+            {
+              "time": "2024-12-06",
+              "action": "climax",
+              "price": 15.010000228881836,
+              "shares": 0.06322323231475888
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2024-12-10",
+          "exit": "2024-12-11",
+          "why": "stop",
+          "r": -1.0276683112036882,
+          "segment_r": -1.0276683112036882,
+          "exits": [
+            {
+              "time": "2024-12-11",
+              "action": "stop",
+              "price": 13.720000267028809,
+              "shares": 0.04720873262257936
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2024-12-11",
+          "exit": "2024-12-19",
+          "why": "close_stop",
+          "r": 6.9626384975604925,
+          "segment_r": 6.96263849756049,
+          "exits": [
+            {
+              "time": "2024-12-13",
+              "action": "trim",
+              "price": 15.582500219345093,
+              "shares": 0.007505067866159204
+            },
+            {
+              "time": "2024-12-13",
+              "action": "trim",
+              "price": 16.93750023841858,
+              "shares": 0.007505067866159204
+            },
+            {
+              "time": "2024-12-19",
+              "action": "close_stop",
+              "price": 18.854999542236328,
+              "shares": 0.04550428052487327
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2024-12-19",
+          "exit": "2024-12-20",
+          "why": "stop",
+          "r": -1.0194999999999972,
+          "segment_r": -1.0195000000000016,
+          "exits": [
+            {
+              "time": "2024-12-20",
+              "action": "stop",
+              "price": 17.91224956512451,
+              "shares": 0.0067726242180185334
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2024-12-20",
+          "exit": "2024-12-23",
+          "why": "stop",
+          "r": -1.019499999999998,
+          "segment_r": -1.019499999999998,
+          "exits": [
+            {
+              "time": "2024-12-23",
+              "action": "stop",
+              "price": 20.66724920272827,
+              "shares": 0.006134357656532606
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2024-12-23",
+          "exit": "2024-12-24",
+          "why": "stop",
+          "r": -1.0260324521553006,
+          "segment_r": -1.0260324521553048,
+          "exits": [
+            {
+              "time": "2024-12-24",
+              "action": "stop",
+              "price": 19.65999984741211,
+              "shares": 0.017468867688908877
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2024-12-24",
+          "exit": "2024-12-31",
+          "why": "close_stop",
+          "r": -0.1950833883116707,
+          "segment_r": 3.7887657057808095,
+          "exits": [],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.9797709866552915,
+      "capture_without_trims_fixed_curve": 0.9192256998750394,
+      "lost_log_gain": 0.10703103377564395,
+      "lost_gain": 0.11296879356722196,
+      "pre_peak_stop_count": 5
+    },
+    "US.QUBT:2024-12-16:2024-12-18": {
+      "key": "US.QUBT:2024-12-16:2024-12-18",
+      "year": "2024",
+      "signal_day": "2024-12-16",
+      "first_fill": "2024-12-16",
+      "remaining_daily": 0.6259561319855973,
+      "remaining_signal": 0.6259561319855973,
+      "remaining_fill": 0.6259561319855973,
+      "max_weight": 0.3982777250191895,
+      "capture": 0.6259561319855973,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 25.80208316071513,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-12-16",
+          "exit": "2025-01-08",
+          "why": "stop",
+          "r": -3.0540282924121565,
+          "segment_r": 25.80208316071513,
+          "exits": [
+            {
+              "time": "2024-12-17",
+              "action": "trim",
+              "price": 14.1899995803833,
+              "shares": 0.00697502333303437
+            },
+            {
+              "time": "2024-12-17",
+              "action": "trim",
+              "price": 14.1899995803833,
+              "shares": 0.00697502333303437
+            }
+          ],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.6259561319855973,
+      "capture_without_trims_fixed_curve": 0.6259561319855973,
+      "lost_log_gain": 0.5022881690784253,
+      "lost_gain": 0.6524981431441698,
+      "pre_peak_stop_count": 0
+    },
+    "US.SMR:2025-01-02:2025-01-23": {
+      "key": "US.SMR:2025-01-02:2025-01-23",
+      "year": "2025",
+      "signal_day": "2025-01-02",
+      "first_fill": "2025-01-02",
+      "remaining_daily": 1.0255304672902248,
+      "remaining_signal": 1.0255304672902248,
+      "remaining_fill": 1.0255304672902248,
+      "max_weight": 0.21624791393305867,
+      "capture": 0.0,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": -2.256725625917073,
+      "stop_count": 2,
+      "rebuy_count": 2,
+      "trades": [
+        {
+          "entry": "2025-01-02",
+          "exit": "2025-01-08",
+          "why": "close_stop",
+          "r": -8.972210392098452,
+          "segment_r": -8.972210392098456,
+          "exits": [
+            {
+              "time": "2025-01-03",
+              "action": "trim",
+              "price": 19.17999839782715,
+              "shares": 0.0010318004124885225
+            },
+            {
+              "time": "2025-01-03",
+              "action": "trim",
+              "price": 20.159997940063477,
+              "shares": 0.0010318004124885225
+            },
+            {
+              "time": "2025-01-08",
+              "action": "close_stop",
+              "price": 19.68000030517578,
+              "shares": 0.02523429342093271
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-01-10",
+          "exit": "2025-01-13",
+          "why": "gap_stop",
+          "r": -1.281166024898622,
+          "segment_r": -1.2811660248986245,
+          "exits": [
+            {
+              "time": "2025-01-13",
+              "action": "gap_stop",
+              "price": 18.860000610351562,
+              "shares": 0.002822078558019111
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-01-17",
+          "exit": "2025-01-27",
+          "why": "stop",
+          "r": -10.173369953152312,
+          "segment_r": 7.996650791080007,
+          "exits": [
+            {
+              "time": "2025-01-21",
+              "action": "trim",
+              "price": 25.265499210357664,
+              "shares": 0.00038723803692331817
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [
+        "仓位达标太晚"
+      ],
+      "primary": "仓位达标太晚",
+      "capture_ignoring_weight": 0.6631405355646811,
+      "capture_without_trims_fixed_curve": 0.0,
+      "lost_log_gain": 0.4835753454042884,
+      "lost_gain": 0.6218627679170561,
+      "pre_peak_stop_count": 2
+    },
+    "US.TEM:2025-01-02:2025-02-14": {
+      "key": "US.TEM:2025-01-02:2025-02-14",
+      "year": "2025",
+      "signal_day": "2025-01-02",
+      "first_fill": "2025-01-02",
+      "remaining_daily": 0.9852098207464404,
+      "remaining_signal": 0.9852098207464404,
+      "remaining_fill": 0.9852098207464404,
+      "max_weight": 0.12967998914538906,
+      "capture": 0.0,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": 2.9446742472790213,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-01-02",
+          "exit": "2025-01-07",
+          "why": "trail",
+          "r": 2.9446742472790213,
+          "segment_r": 2.9446742472790213,
+          "exits": [
+            {
+              "time": "2025-01-03",
+              "action": "trim",
+              "price": 38.12000274658203,
+              "shares": 0.0003919237264667559
+            },
+            {
+              "time": "2025-01-06",
+              "action": "trim",
+              "price": 40.70000457763672,
+              "shares": 0.0003919237264667559
+            },
+            {
+              "time": "2025-01-07",
+              "action": "trail",
+              "price": 38.875,
+              "shares": 0.008784008907920719
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [
+        "持有中提前卖:trail"
+      ],
+      "primary": "持有中提前卖:trail",
+      "capture_ignoring_weight": 0.1300071042615433,
+      "capture_without_trims_fixed_curve": 0.0,
+      "lost_log_gain": 0.9742914166932334,
+      "lost_gain": 1.6492893035589566,
+      "pre_peak_stop_count": 0
+    },
+    "US.BBAI:2025-02-04:2025-02-13": {
+      "key": "US.BBAI:2025-02-04:2025-02-13",
+      "year": "2025",
+      "signal_day": "2025-02-04",
+      "first_fill": "2025-02-04",
+      "remaining_daily": 0.8221390637894186,
+      "remaining_signal": 0.8221390637894186,
+      "remaining_fill": 0.8221390637894186,
+      "max_weight": 0.090536251550367,
+      "capture": 0.0,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": false,
+        "capture": false
+      },
+      "segment_r": 22.857647252768285,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-02-04",
+          "exit": "2025-02-21",
+          "why": "trail",
+          "r": 0.05567714853217777,
+          "segment_r": 22.857647252768285,
+          "exits": [
+            {
+              "time": "2025-02-05",
+              "action": "trim",
+              "price": 5.646499824523927,
+              "shares": 0.0017106783537271446
+            },
+            {
+              "time": "2025-02-05",
+              "action": "trim",
+              "price": 6.1374998092651385,
+              "shares": 0.0017106783537271446
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [
+        "仓位太小"
+      ],
+      "primary": "仓位太小",
+      "capture_ignoring_weight": 0.8221390637894186,
+      "capture_without_trims_fixed_curve": 0.004889845386357758,
+      "lost_log_gain": 0.8381374591758814,
+      "lost_gain": 1.3120566640359836,
+      "pre_peak_stop_count": 0
+    },
+    "US.OKLO:2025-05-01:2025-07-29": {
+      "key": "US.OKLO:2025-05-01:2025-07-29",
+      "year": "2025",
+      "signal_day": "2025-05-01",
+      "first_fill": "2025-05-01",
+      "remaining_daily": 0.9061864492661037,
+      "remaining_signal": 0.9061864492661037,
+      "remaining_fill": 0.9061864492661037,
+      "max_weight": 0.30045716768346675,
+      "capture": 0.17220186757480002,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": 8.517621884293012,
+      "stop_count": 10,
+      "rebuy_count": 10,
+      "trades": [
+        {
+          "entry": "2025-05-01",
+          "exit": "2025-05-05",
+          "why": "stop",
+          "r": -1.0194999999999996,
+          "segment_r": -1.0194999999999996,
+          "exits": [
+            {
+              "time": "2025-05-05",
+              "action": "stop",
+              "price": 24.99449949264526,
+              "shares": 0.017009665826211343
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-05-06",
+          "exit": "2025-05-07",
+          "why": "stop",
+          "r": -1.0197017884898303,
+          "segment_r": -1.0197017884898327,
+          "exits": [
+            {
+              "time": "2025-05-07",
+              "action": "stop",
+              "price": 27.241313582983786,
+              "shares": 0.01601440982960918
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-05-07",
+          "exit": "2025-05-23",
+          "why": "climax",
+          "r": 20.644764281297444,
+          "segment_r": 20.644764281297437,
+          "exits": [
+            {
+              "time": "2025-05-13",
+              "action": "trim",
+              "price": 30.81570590226028,
+              "shares": 0.0025987386165312308
+            },
+            {
+              "time": "2025-05-14",
+              "action": "trim",
+              "price": 34.54999923706055,
+              "shares": 0.0025987386165312308
+            },
+            {
+              "time": "2025-05-23",
+              "action": "climax",
+              "price": 48.869998931884766,
+              "shares": 0.019321168955429464
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-05-23",
+          "exit": "2025-05-27",
+          "why": "stop",
+          "r": -1.0202184589202319,
+          "segment_r": -1.0202184589202357,
+          "exits": [
+            {
+              "time": "2025-05-27",
+              "action": "stop",
+              "price": 46.511232813225064,
+              "shares": 0.0064238100474459815
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-05-30",
+          "exit": "2025-06-03",
+          "why": "stop",
+          "r": -1.0194999999999987,
+          "segment_r": -1.0194999999999987,
+          "exits": [
+            {
+              "time": "2025-06-03",
+              "action": "stop",
+              "price": 50.08400115966796,
+              "shares": 0.005577835933833863
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-06-04",
+          "exit": "2025-06-05",
+          "why": "stop",
+          "r": -1.019499999999997,
+          "segment_r": -1.0194999999999994,
+          "exits": [
+            {
+              "time": "2025-06-05",
+              "action": "stop",
+              "price": 46.63550014495849,
+              "shares": 0.01823022485522585
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-06-11",
+          "exit": "2025-06-12",
+          "why": "gap_stop",
+          "r": -1.3187764954084567,
+          "segment_r": -1.3187764954084604,
+          "exits": [
+            {
+              "time": "2025-06-12",
+              "action": "gap_stop",
+              "price": 63.61000061035156,
+              "shares": 0.004441449644458147
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-06-13",
+          "exit": "2025-06-17",
+          "why": "close_stop",
+          "r": -2.642941478767977,
+          "segment_r": -2.642941478767977,
+          "exits": [
+            {
+              "time": "2025-06-16",
+              "action": "trim",
+              "price": 72.84000396728516,
+              "shares": 0.00017709729593367698
+            },
+            {
+              "time": "2025-06-17",
+              "action": "close_stop",
+              "price": 62.77000045776367,
+              "shares": 0.0047225945582313866
+            }
+          ],
+          "adds": 1
+        },
+        {
+          "entry": "2025-07-14",
+          "exit": "2025-07-15",
+          "why": "stop",
+          "r": -1.0213071213111151,
+          "segment_r": -1.021307121311122,
+          "exits": [
+            {
+              "time": "2025-07-15",
+              "action": "stop",
+              "price": 59.54809070511785,
+              "shares": 0.016528675327670286
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-07-24",
+          "exit": "2025-07-25",
+          "why": "stop",
+          "r": -1.0228637580574542,
+          "segment_r": -1.022863758057459,
+          "exits": [
+            {
+              "time": "2025-07-25",
+              "action": "stop",
+              "price": 71.39744503024312,
+              "shares": 0.014490038380450411
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-07-25",
+          "exit": "2025-07-29",
+          "why": "stop",
+          "r": -1.0228332960493376,
+          "segment_r": -1.0228332960493407,
+          "exits": [],
+          "adds": 0
+        }
+      ],
+      "attribution": [
+        "持有中提前卖:climax"
+      ],
+      "primary": "持有中提前卖:climax",
+      "capture_ignoring_weight": 0.15555619457168895,
+      "capture_without_trims_fixed_curve": 0.17220186757480002,
+      "lost_log_gain": 0.9069847742480266,
+      "lost_gain": 1.476843021980364,
+      "pre_peak_stop_count": 9
+    },
+    "US.UPST:2025-05-01:2025-07-29": {
+      "key": "US.UPST:2025-05-01:2025-07-29",
+      "year": "2025",
+      "signal_day": "2025-05-01",
+      "first_fill": "2025-05-01",
+      "remaining_daily": 1.0044275364067172,
+      "remaining_signal": 1.0044275364067172,
+      "remaining_fill": 1.0044275364067172,
+      "max_weight": 0.31084965332150594,
+      "capture": 0.3453506802964612,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": 16.831554268098014,
+      "stop_count": 4,
+      "rebuy_count": 4,
+      "trades": [
+        {
+          "entry": "2025-05-01",
+          "exit": "2025-05-07",
+          "why": "gap_stop",
+          "r": -8.548002345006013,
+          "segment_r": -8.54800234500603,
+          "exits": [
+            {
+              "time": "2025-05-02",
+              "action": "trim",
+              "price": 51.5099983215332,
+              "shares": 0.0021114063772354444
+            },
+            {
+              "time": "2025-05-02",
+              "action": "trim",
+              "price": 51.5099983215332,
+              "shares": 0.0021114063772354444
+            },
+            {
+              "time": "2025-05-07",
+              "action": "gap_stop",
+              "price": 43.02000045776367,
+              "shares": 0.01363028190239787
+            }
+          ],
+          "adds": 1
+        },
+        {
+          "entry": "2025-05-07",
+          "exit": "2025-05-15",
+          "why": "close_stop",
+          "r": 0.44165831244742404,
+          "segment_r": 0.44165831244741366,
+          "exits": [
+            {
+              "time": "2025-05-12",
+              "action": "trim",
+              "price": 52.19506075225445,
+              "shares": 0.001668821509322571
+            },
+            {
+              "time": "2025-05-15",
+              "action": "close_stop",
+              "price": 47.38999938964844,
+              "shares": 0.013356622820098195
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-06-03",
+          "exit": "2025-06-13",
+          "why": "close_stop",
+          "r": 1.841150639747646,
+          "segment_r": 1.8411506397476387,
+          "exits": [
+            {
+              "time": "2025-06-09",
+              "action": "trim",
+              "price": 55.5099983215332,
+              "shares": 0.0015029493909314946
+            },
+            {
+              "time": "2025-06-10",
+              "action": "trim",
+              "price": 58.423578063922164,
+              "shares": 0.0015029493909314946
+            },
+            {
+              "time": "2025-06-13",
+              "action": "close_stop",
+              "price": 52.02000045776367,
+              "shares": 0.014146511238326255
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-06-18",
+          "exit": "2025-06-20",
+          "why": "stop",
+          "r": -1.0379069892081947,
+          "segment_r": -1.0379069892081947,
+          "exits": [
+            {
+              "time": "2025-06-20",
+              "action": "stop",
+              "price": 57.54174009669209,
+              "shares": 0.002398441259620328
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-06-23",
+          "exit": "2025-08-06",
+          "why": "trail",
+          "r": 4.864850979921932,
+          "segment_r": 24.134654650117184,
+          "exits": [
+            {
+              "time": "2025-06-24",
+              "action": "trim",
+              "price": 64.00660995300495,
+              "shares": 0.0003330676353520751
+            },
+            {
+              "time": "2025-07-01",
+              "action": "trim",
+              "price": 67.29768345845878,
+              "shares": 0.0003330676353520751
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [
+        "仓位达标太晚"
+      ],
+      "primary": "仓位达标太晚",
+      "capture_ignoring_weight": 0.5691553055947595,
+      "capture_without_trims_fixed_curve": 0.3453506802964612,
+      "lost_log_gain": 0.34065438130135484,
+      "lost_gain": 0.4058672628716049,
+      "pre_peak_stop_count": 4
+    },
+    "US.HOOD:2025-05-07:2025-07-18": {
+      "key": "US.HOOD:2025-05-07:2025-07-18",
+      "year": "2025",
+      "signal_day": "2025-05-07",
+      "first_fill": "2025-05-07",
+      "remaining_daily": 0.967575595280257,
+      "remaining_signal": 0.967575595280257,
+      "remaining_fill": 0.967575595280257,
+      "max_weight": 0.373542146940348,
+      "capture": 0.9675755952802579,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 34.74370220660719,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-05-07",
+          "exit": "2025-08-20",
+          "why": "trail",
+          "r": 32.1725469479684,
+          "segment_r": 34.74370220660719,
+          "exits": [
+            {
+              "time": "2025-05-09",
+              "action": "trim",
+              "price": 54.99971008300781,
+              "shares": 0.001917111872996901
+            },
+            {
+              "time": "2025-05-12",
+              "action": "trim",
+              "price": 59.18000030517578,
+              "shares": 0.001917111872996901
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.9675755952802579,
+      "capture_without_trims_fixed_curve": 0.9675755952802579,
+      "lost_log_gain": 0.026349377011705574,
+      "lost_gain": 0.02669959105409926,
+      "pre_peak_stop_count": 0
+    },
+    "US.IONQ:2025-05-08:2025-05-28": {
+      "key": "US.IONQ:2025-05-08:2025-05-28",
+      "year": "2025",
+      "signal_day": "2025-05-08",
+      "first_fill": "2025-05-08",
+      "remaining_daily": 0.8191158489720406,
+      "remaining_signal": 0.8191158489720406,
+      "remaining_fill": 0.8191158489720406,
+      "max_weight": 0.3305936140706738,
+      "capture": 0.8559905281332659,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 28.22875365987778,
+      "stop_count": 1,
+      "rebuy_count": 1,
+      "trades": [
+        {
+          "entry": "2025-05-08",
+          "exit": "2025-05-09",
+          "why": "stop",
+          "r": -1.0231340598148206,
+          "segment_r": -1.0231340598148257,
+          "exits": [
+            {
+              "time": "2025-05-09",
+              "action": "stop",
+              "price": 30.4927919115129,
+              "shares": 0.004080960629684278
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-05-09",
+          "exit": "2025-06-05",
+          "why": "trail",
+          "r": 8.742508847211155,
+          "segment_r": 29.251887719692604,
+          "exits": [
+            {
+              "time": "2025-05-14",
+              "action": "trim",
+              "price": 35.11809327584465,
+              "shares": 0.0012926266025606187
+            },
+            {
+              "time": "2025-05-22",
+              "action": "trim",
+              "price": 37.683488487898636,
+              "shares": 0.0012926266025606187
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.8191158489720417,
+      "capture_without_trims_fixed_curve": 0.8559905281332659,
+      "lost_log_gain": 0.07054740628724859,
+      "lost_gain": 0.0730954396955776,
+      "pre_peak_stop_count": 1
+    },
+    "US.CRCL:2025-07-01:2025-07-18": {
+      "key": "US.CRCL:2025-07-01:2025-07-18",
+      "year": "2025",
+      "signal_day": "2025-07-01",
+      "first_fill": "2025-07-01",
+      "remaining_daily": 0.714321397842453,
+      "remaining_signal": 0.714321397842453,
+      "remaining_fill": 0.714321397842453,
+      "max_weight": 0.05000125003125073,
+      "capture": 0.0,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": false,
+        "capture": false
+      },
+      "segment_r": -1.0194999999999996,
+      "stop_count": 1,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-07-01",
+          "exit": "2025-07-02",
+          "why": "stop",
+          "r": -1.0194999999999996,
+          "segment_r": -1.0194999999999996,
+          "exits": [
+            {
+              "time": "2025-07-02",
+              "action": "stop",
+              "price": 182.90349884033202,
+              "shares": 0.0008162995968945719
+            }
+          ],
+          "adds": 0
+        }
+      ],
+      "attribution": [
+        "仓位太小",
+        "首仓后止损未再买"
+      ],
+      "primary": "仓位太小",
+      "capture_ignoring_weight": 0.0,
+      "capture_without_trims_fixed_curve": 0.0,
+      "lost_log_gain": 0.21056549891692686,
+      "lost_gain": 0.2343759008590256,
+      "pre_peak_stop_count": 1
+    },
+    "US.FUTU:2025-07-07:2025-09-05": {
+      "key": "US.FUTU:2025-07-07:2025-09-05",
+      "year": "2025",
+      "signal_day": "2025-07-07",
+      "first_fill": "2025-07-07",
+      "remaining_daily": 0.9745705794435379,
+      "remaining_signal": 0.9745705794435379,
+      "remaining_fill": 0.9745705794435379,
+      "max_weight": 0.34418309051266066,
+      "capture": 0.3259529777166424,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": 13.980051636121942,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-07-07",
+          "exit": "2025-08-01",
+          "why": "trail",
+          "r": 13.980051636121942,
+          "segment_r": 13.980051636121942,
+          "exits": [
+            {
+              "time": "2025-07-08",
+              "action": "trim",
+              "price": 125.70330047607422,
+              "shares": 0.0011854896080929734
+            },
+            {
+              "time": "2025-07-08",
+              "action": "trim",
+              "price": 127.24506454467777,
+              "shares": 0.0011854896080929734
+            },
+            {
+              "time": "2025-08-01",
+              "action": "trail",
+              "price": 139.4330291748047,
+              "shares": 0.0075103367307561494
+            }
+          ],
+          "adds": 1
+        }
+      ],
+      "attribution": [
+        "持有中提前卖:trail"
+      ],
+      "primary": "持有中提前卖:trail",
+      "capture_ignoring_weight": 0.3259529777166424,
+      "capture_without_trims_fixed_curve": 0.3259529777166424,
+      "lost_log_gain": 0.29004685299434874,
+      "lost_gain": 0.3364901051219038,
+      "pre_peak_stop_count": 0
+    },
+    "US.PL:2025-09-08:2025-10-08": {
+      "key": "US.PL:2025-09-08:2025-10-08",
+      "year": "2025",
+      "signal_day": "2025-09-08",
+      "first_fill": "2025-09-08",
+      "remaining_daily": 0.550346927284975,
+      "remaining_signal": 0.550346927284975,
+      "remaining_fill": 0.550346927284975,
+      "max_weight": 0.04591548966674183,
+      "capture": 0.0,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": false,
+        "capture": false
+      },
+      "segment_r": -3.913078469797977,
+      "stop_count": 1,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-08",
+          "exit": "2025-09-09",
+          "why": "gap_stop",
+          "r": -3.9130784697979637,
+          "segment_r": -3.913078469797977,
+          "exits": [
+            {
+              "time": "2025-09-09",
+              "action": "gap_stop",
+              "price": 8.640000343322754,
+              "shares": 0.015728270280682622
+            }
+          ],
+          "adds": 0
+        }
+      ],
+      "attribution": [
+        "仓位太小",
+        "首仓后止损未再买"
+      ],
+      "primary": "仓位太小",
+      "capture_ignoring_weight": 0.0,
+      "capture_without_trims_fixed_curve": 0.0,
+      "lost_log_gain": 0.8708639632904238,
+      "lost_gain": 1.3889739479698386,
+      "pre_peak_stop_count": 1
+    },
+    "US.QBTS:2025-09-08:2025-10-15": {
+      "key": "US.QBTS:2025-09-08:2025-10-15",
+      "year": "2025",
+      "signal_day": "2025-09-08",
+      "first_fill": "2025-09-08",
+      "remaining_daily": 0.9969627894527268,
+      "remaining_signal": 0.9969627894527268,
+      "remaining_fill": 0.9969627894527268,
+      "max_weight": 0.29295477565600775,
+      "capture": 0.9969627894527268,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 370.57678015125674,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-08",
+          "exit": "2025-10-21",
+          "why": "trail",
+          "r": 208.20636523445208,
+          "segment_r": 370.57678015125674,
+          "exits": [
+            {
+              "time": "2025-09-09",
+              "action": "trim",
+              "price": 15.990001678466797,
+              "shares": 0.003265707722113619
+            },
+            {
+              "time": "2025-09-10",
+              "action": "trim",
+              "price": 16.37000274658203,
+              "shares": 0.003265707722113619
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.9969627894527268,
+      "capture_without_trims_fixed_curve": 0.9969627894527268,
+      "lost_log_gain": 0.0032478229781387775,
+      "lost_gain": 0.0032531028696910808,
+      "pre_peak_stop_count": 0
+    },
+    "US.IONQ:2025-09-09:2025-10-13": {
+      "key": "US.IONQ:2025-09-09:2025-10-13",
+      "year": "2025",
+      "signal_day": "2025-09-09",
+      "first_fill": "2025-09-09",
+      "remaining_daily": 0.8985969614613973,
+      "remaining_signal": 0.8985969614613973,
+      "remaining_fill": 0.8985969614613973,
+      "max_weight": 0.11474589209472218,
+      "capture": 0.2744954943496028,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": 58.91601143099376,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-09",
+          "exit": "2025-10-16",
+          "why": "trail",
+          "r": 30.111403249172273,
+          "segment_r": 58.91601143099376,
+          "exits": [
+            {
+              "time": "2025-09-12",
+              "action": "trim",
+              "price": 47.93484767604945,
+              "shares": 0.0004729068825787391
+            },
+            {
+              "time": "2025-09-12",
+              "action": "trim",
+              "price": 50.55807946008242,
+              "shares": 0.0004729068825787391
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [
+        "仓位达标太晚"
+      ],
+      "primary": "仓位达标太晚",
+      "capture_ignoring_weight": 0.8985969614613982,
+      "capture_without_trims_fixed_curve": 0.3975858023904114,
+      "lost_log_gain": 0.5035003179275092,
+      "lost_gain": 0.6545024313689183,
+      "pre_peak_stop_count": 0
+    },
+    "US.RGTI:2025-09-09:2025-10-14": {
+      "key": "US.RGTI:2025-09-09:2025-10-14",
+      "year": "2025",
+      "signal_day": "2025-09-09",
+      "first_fill": "2025-09-09",
+      "remaining_daily": 0.9348144992346664,
+      "remaining_signal": 0.9348144992346664,
+      "remaining_fill": 0.9348144992346664,
+      "max_weight": 0.19440628278013425,
+      "capture": 0.9094259108927627,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 267.2567569796811,
+      "stop_count": 1,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-09",
+          "exit": "2025-10-13",
+          "why": "climax",
+          "r": 268.2762569796811,
+          "segment_r": 268.2762569796811,
+          "exits": [
+            {
+              "time": "2025-09-12",
+              "action": "trim",
+              "price": 18.41674227806611,
+              "shares": 0.0009708225092108929
+            },
+            {
+              "time": "2025-09-12",
+              "action": "trim",
+              "price": 19.69457046344351,
+              "shares": 0.0009708225092108929
+            },
+            {
+              "time": "2025-10-13",
+              "action": "climax",
+              "price": 54.90999984741211,
+              "shares": 0.029233761775179792
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-10-13",
+          "exit": "2025-10-14",
+          "why": "stop",
+          "r": -1.0194999999999979,
+          "segment_r": -1.0194999999999979,
+          "exits": [],
+          "adds": 0
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.8789989103044066,
+      "capture_without_trims_fixed_curve": 0.9094259108927627,
+      "lost_log_gain": 0.11860602058619363,
+      "lost_gain": 0.12592623913418205,
+      "pre_peak_stop_count": 0
+    },
+    "US.TSLA:2025-09-10:2025-11-03": {
+      "key": "US.TSLA:2025-09-10:2025-11-03",
+      "year": "2025",
+      "signal_day": "2025-09-10",
+      "first_fill": "2025-09-10",
+      "remaining_daily": 0.9921320325983116,
+      "remaining_signal": 0.9921320325983116,
+      "remaining_fill": 0.9921320325983116,
+      "max_weight": 0.3023198651403532,
+      "capture": 0.576742518383048,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 19.676470848932922,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-10",
+          "exit": "2025-10-10",
+          "why": "trail",
+          "r": 19.676470848932965,
+          "segment_r": 19.676470848932922,
+          "exits": [
+            {
+              "time": "2025-09-11",
+              "action": "trim",
+              "price": 358.22370880126954,
+              "shares": 0.000356117217233538
+            },
+            {
+              "time": "2025-09-11",
+              "action": "trim",
+              "price": 365.179508972168,
+              "shares": 0.000356117217233538
+            },
+            {
+              "time": "2025-10-10",
+              "action": "trail",
+              "price": 413.489990234375,
+              "shares": 0.0030361864515585624
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.576742518383048,
+      "capture_without_trims_fixed_curve": 0.576742518383048,
+      "lost_log_gain": 0.12698581419149335,
+      "lost_gain": 0.1354009110873405,
+      "pre_peak_stop_count": 0
+    },
+    "US.AMPX:2025-09-11:2025-10-15": {
+      "key": "US.AMPX:2025-09-11:2025-10-15",
+      "year": "2025",
+      "signal_day": "2025-09-11",
+      "first_fill": "2025-09-11",
+      "remaining_daily": 0.8547797751456256,
+      "remaining_signal": 0.8547797751456256,
+      "remaining_fill": 0.8547797751456256,
+      "max_weight": 0.22979973551591432,
+      "capture": 0.814060622091025,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 68.66691516486276,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-11",
+          "exit": "2025-10-17",
+          "why": "trail",
+          "r": 38.68812438461055,
+          "segment_r": 68.66691516486276,
+          "exits": [
+            {
+              "time": "2025-09-16",
+              "action": "trim",
+              "price": 9.1595079500079,
+              "shares": 0.0037240996707893527
+            },
+            {
+              "time": "2025-09-17",
+              "action": "trim",
+              "price": 9.839179687797994,
+              "shares": 0.0037240996707893527
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.8547797751456249,
+      "capture_without_trims_fixed_curve": 0.814060622091025,
+      "lost_log_gain": 0.1272361801553292,
+      "lost_gain": 0.13568521241898837,
+      "pre_peak_stop_count": 0
+    },
+    "US.ACHR:2025-10-01:2025-10-15": {
+      "key": "US.ACHR:2025-10-01:2025-10-15",
+      "year": "2025",
+      "signal_day": "2025-10-01",
+      "first_fill": "2025-10-01",
+      "remaining_daily": 0.9228656603343479,
+      "remaining_signal": 0.9228656603343479,
+      "remaining_fill": 0.9228656603343479,
+      "max_weight": 0.3002917340952498,
+      "capture": 0.9228656603343471,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 18.900459328726928,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-10-01",
+          "exit": "2025-10-17",
+          "why": "trail",
+          "r": 7.535823930441349,
+          "segment_r": 18.900459328726928,
+          "exits": [
+            {
+              "time": "2025-10-03",
+              "action": "trim",
+              "price": 10.574044870104135,
+              "shares": 0.014538910915856858
+            },
+            {
+              "time": "2025-10-03",
+              "action": "trim",
+              "price": 11.08340783709576,
+              "shares": 0.014538910915856858
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.9228656603343471,
+      "capture_without_trims_fixed_curve": 0.9228656603343471,
+      "lost_log_gain": 0.02372473233276241,
+      "lost_gain": 0.024008402687092062,
+      "pre_peak_stop_count": 0
+    },
+    "US.AMD:2025-10-01:2025-10-29": {
+      "key": "US.AMD:2025-10-01:2025-10-29",
+      "year": "2025",
+      "signal_day": "2025-10-01",
+      "first_fill": "2025-10-01",
+      "remaining_daily": 0.9722382641573802,
+      "remaining_signal": 0.9722382641573802,
+      "remaining_fill": 0.9722382641573802,
+      "max_weight": 0.40050952468736195,
+      "capture": 0.97223826415738,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 45.39261782850866,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-10-01",
+          "exit": "2025-11-06",
+          "why": "trail",
+          "r": 33.37410487653436,
+          "segment_r": 45.39261782850866,
+          "exits": [
+            {
+              "time": "2025-10-06",
+              "action": "trim",
+              "price": 226.44500732421875,
+              "shares": 0.001354597228637629
+            },
+            {
+              "time": "2025-10-06",
+              "action": "trim",
+              "price": 226.44500732421875,
+              "shares": 0.001354597228637629
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.97223826415738,
+      "capture_without_trims_fixed_curve": 0.97223826415738,
+      "lost_log_gain": 0.013628211562329736,
+      "lost_gain": 0.013721498935827168,
+      "pre_peak_stop_count": 0
+    },
+    "US.ASTS:2025-10-01:2025-10-16": {
+      "key": "US.ASTS:2025-10-01:2025-10-16",
+      "year": "2025",
+      "signal_day": "2025-10-01",
+      "first_fill": "2025-10-01",
+      "remaining_daily": 0.7527469661273711,
+      "remaining_signal": 0.7527469661273711,
+      "remaining_fill": 0.7527469661273711,
+      "max_weight": 0.3085962590648387,
+      "capture": 0.7527469661273708,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 28.28174632153241,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-10-01",
+          "exit": "2025-10-22",
+          "why": "trail",
+          "r": 8.933557734698962,
+          "segment_r": 28.28174632153241,
+          "exits": [
+            {
+              "time": "2025-10-02",
+              "action": "trim",
+              "price": 63.292116783261434,
+              "shares": 0.001748766935314786
+            },
+            {
+              "time": "2025-10-03",
+              "action": "trim",
+              "price": 67.52686222096307,
+              "shares": 0.001748766935314786
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.7527469661273708,
+      "capture_without_trims_fixed_curve": 0.7527469661273708,
+      "lost_log_gain": 0.14854640058141633,
+      "lost_gain": 0.16014662800360793,
+      "pre_peak_stop_count": 0
+    },
+    "US.RIVN:2025-11-25:2025-12-22": {
+      "key": "US.RIVN:2025-11-25:2025-12-22",
+      "year": "2025",
+      "signal_day": "2025-11-25",
+      "first_fill": "2025-11-25",
+      "remaining_daily": 0.929547119278847,
+      "remaining_signal": 0.929547119278847,
+      "remaining_fill": 0.929547119278847,
+      "max_weight": 0.31821283893637325,
+      "capture": 0.15100282290241054,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": 4.254332211120152,
+      "stop_count": 1,
+      "rebuy_count": 1,
+      "trades": [
+        {
+          "entry": "2025-11-25",
+          "exit": "2025-12-11",
+          "why": "close_stop",
+          "r": 2.623060806286921,
+          "segment_r": 2.6230608062869143,
+          "exits": [
+            {
+              "time": "2025-12-01",
+              "action": "trim",
+              "price": 17.200717398345898,
+              "shares": 0.009499042545325378
+            },
+            {
+              "time": "2025-12-05",
+              "action": "trim",
+              "price": 18.294528717498697,
+              "shares": 0.009499042545325378
+            },
+            {
+              "time": "2025-12-11",
+              "action": "close_stop",
+              "price": 16.43000030517578,
+              "shares": 0.1150105285843922
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-12-18",
+          "exit": "2025-12-30",
+          "why": "stop",
+          "r": -3.5437934231581028,
+          "segment_r": 1.631271404833238,
+          "exits": [
+            {
+              "time": "2025-12-19",
+              "action": "trim",
+              "price": 22.168737855407024,
+              "shares": 0.0010095752781823797
+            }
+          ],
+          "adds": 1
+        }
+      ],
+      "attribution": [
+        "再买太晚"
+      ],
+      "primary": "再买太晚",
+      "capture_ignoring_weight": 0.3452290739323123,
+      "capture_without_trims_fixed_curve": 0.15100282290241054,
+      "lost_log_gain": 0.30588855423940864,
+      "lost_gain": 0.3578309736097335,
+      "pre_peak_stop_count": 1
+    }
+  },
+  "D25": {
+    "US.SMCI:2024-01-05:2024-03-08": {
+      "key": "US.SMCI:2024-01-05:2024-03-08",
+      "year": "2024",
+      "signal_day": "2024-01-05",
+      "first_fill": "2024-01-05",
+      "remaining_daily": 0.9916503826976119,
+      "remaining_signal": 0.9916503826976119,
+      "remaining_fill": 0.9916503826976119,
+      "max_weight": 0.4659212476362731,
+      "capture": 1.0,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 127.85646547400768,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-01-05",
+          "exit": "2024-01-17",
+          "why": "trail",
+          "r": 4.924925106934652,
+          "segment_r": 4.924925106934638,
+          "exits": [
+            {
+              "time": "2024-01-08",
+              "action": "trim",
+              "price": 30.580219268798828,
+              "shares": 0.0012836751049962376
+            },
+            {
+              "time": "2024-01-08",
+              "action": "trim",
+              "price": 31.49169921875,
+              "shares": 0.0012836751049962376
+            },
+            {
+              "time": "2024-01-17",
+              "action": "trail",
+              "price": 31.822999954223633,
+              "shares": 0.00956651638125646
+            }
+          ],
+          "adds": 1
+        },
+        {
+          "entry": "2024-01-18",
+          "exit": "2024-02-21",
+          "why": "trail",
+          "r": 76.96781067753258,
+          "segment_r": 76.96781067753258,
+          "exits": [
+            {
+              "time": "2024-01-19",
+              "action": "trim",
+              "price": 34.75600051879883,
+              "shares": 0.0012272122579935847
+            },
+            {
+              "time": "2024-01-19",
+              "action": "trim",
+              "price": 34.75600051879883,
+              "shares": 0.0012272122579935847
+            },
+            {
+              "time": "2024-02-21",
+              "action": "trail",
+              "price": 73.41699981689453,
+              "shares": 0.007737792028543482
+            }
+          ],
+          "adds": 1
+        },
+        {
+          "entry": "2024-02-21",
+          "exit": "2024-02-28",
+          "why": "trail",
+          "r": 1.9528759172761831,
+          "segment_r": 1.952875917276179,
+          "exits": [
+            {
+              "time": "2024-02-22",
+              "action": "trim",
+              "price": 86.4990005493164,
+              "shares": 0.0007399796259826891
+            },
+            {
+              "time": "2024-02-22",
+              "action": "trim",
+              "price": 86.4990005493164,
+              "shares": 0.0007399796259826891
+            },
+            {
+              "time": "2024-02-28",
+              "action": "trail",
+              "price": 81.65399932861328,
+              "shares": 0.004847082052882479
+            }
+          ],
+          "adds": 1
+        },
+        {
+          "entry": "2024-02-28",
+          "exit": "2024-03-15",
+          "why": "trail",
+          "r": 33.89085875517307,
+          "segment_r": 44.01085377226429,
+          "exits": [
+            {
+              "time": "2024-02-29",
+              "action": "trim",
+              "price": 84.10361930847166,
+              "shares": 0.0007287893788369522
+            },
+            {
+              "time": "2024-02-29",
+              "action": "trim",
+              "price": 85.73669929504392,
+              "shares": 0.0007287893788369522
+            }
+          ],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 1.0,
+      "capture_without_trims_fixed_curve": 1.0,
+      "lost_log_gain": 0.0,
+      "lost_gain": 0.0,
+      "pre_peak_stop_count": 0
+    },
+    "US.COIN:2024-02-07:2024-03-25": {
+      "key": "US.COIN:2024-02-07:2024-03-25",
+      "year": "2024",
+      "signal_day": "2024-02-07",
+      "first_fill": "2024-02-07",
+      "remaining_daily": 0.9777663449989848,
+      "remaining_signal": 0.9777663449989848,
+      "remaining_fill": 0.9777663449989848,
+      "max_weight": 0.39699065862929667,
+      "capture": 0.9777663449989844,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 30.486337402473882,
+      "stop_count": 3,
+      "rebuy_count": 3,
+      "trades": [
+        {
+          "entry": "2024-02-07",
+          "exit": "2024-03-14",
+          "why": "trail",
+          "r": 29.287046856291358,
+          "segment_r": 29.287046856291344,
+          "exits": [
+            {
+              "time": "2024-02-09",
+              "action": "trim",
+              "price": 142.15499877929688,
+              "shares": 0.0003973106083581457
+            },
+            {
+              "time": "2024-02-09",
+              "action": "trim",
+              "price": 143.08417197975206,
+              "shares": 0.0003973106083581457
+            },
+            {
+              "time": "2024-03-14",
+              "action": "trail",
+              "price": 233.6699981689453,
+              "shares": 0.002944466014944969
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2024-03-14",
+          "exit": "2024-03-15",
+          "why": "gap_stop",
+          "r": -1.3747085034029696,
+          "segment_r": -1.3747085034029738,
+          "exits": [
+            {
+              "time": "2024-03-15",
+              "action": "gap_stop",
+              "price": 225.05999755859375,
+              "shares": 0.001981849246837439
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2024-03-15",
+          "exit": "2024-03-18",
+          "why": "stop",
+          "r": -1.0238391727142517,
+          "segment_r": -1.0238391727142577,
+          "exits": [
+            {
+              "time": "2024-03-18",
+              "action": "stop",
+              "price": 232.40239015844068,
+              "shares": 0.0018570210649394765
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2024-03-18",
+          "exit": "2024-03-19",
+          "why": "gap_stop",
+          "r": -1.7652965032844534,
+          "segment_r": -1.7652965032844534,
+          "exits": [
+            {
+              "time": "2024-03-19",
+              "action": "gap_stop",
+              "price": 223.24000549316406,
+              "shares": 0.0018585032841391081
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2024-03-19",
+          "exit": "2024-04-01",
+          "why": "trail",
+          "r": 2.6194205273371147,
+          "segment_r": 5.363134725584225,
+          "exits": [
+            {
+              "time": "2024-03-21",
+              "action": "trim",
+              "price": 260.239990234375,
+              "shares": 0.00028525321311148713
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.9777663449989844,
+      "capture_without_trims_fixed_curve": 0.9777663449989844,
+      "lost_log_gain": 0.01885443079569317,
+      "lost_gain": 0.019033297953680656,
+      "pre_peak_stop_count": 3
+    },
+    "US.AMC:2024-05-13:2024-05-14": {
+      "key": "US.AMC:2024-05-13:2024-05-14",
+      "year": "2024",
+      "signal_day": "2024-05-13",
+      "first_fill": "2024-05-13",
+      "remaining_daily": 0.32416350883545264,
+      "remaining_signal": 0.32416350883545264,
+      "remaining_fill": 0.32416350883545264,
+      "max_weight": 0.2911773858535909,
+      "capture": 0.32416350883545264,
+      "passed": {
+        "daily": false,
+        "signal": false,
+        "fill": false,
+        "weight": false,
+        "capture": false
+      },
+      "segment_r": 12.346457408265957,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-05-13",
+          "exit": "2024-05-15",
+          "why": "stop",
+          "r": 3.4774903990098944,
+          "segment_r": 12.346457408265957,
+          "exits": [],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": "收盘已晚",
+      "capture_ignoring_weight": 0.32416350883545264,
+      "capture_without_trims_fixed_curve": 0.32416350883545264,
+      "lost_log_gain": 0.5785805975244512,
+      "lost_gain": 0.7835051216979336,
+      "pre_peak_stop_count": 0
+    },
+    "US.GME:2024-05-13:2024-05-14": {
+      "key": "US.GME:2024-05-13:2024-05-14",
+      "year": "2024",
+      "signal_day": "2024-05-13",
+      "first_fill": "2024-05-13",
+      "remaining_daily": 0.45833903812936816,
+      "remaining_signal": 0.45833903812936816,
+      "remaining_fill": 0.45833903812936816,
+      "max_weight": 0.29999999999999993,
+      "capture": 0.45833903812936816,
+      "passed": {
+        "daily": false,
+        "signal": false,
+        "fill": false,
+        "weight": false,
+        "capture": false
+      },
+      "segment_r": 15.166893186046094,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-05-13",
+          "exit": "2024-05-16",
+          "why": "stop",
+          "r": 2.061608950786867,
+          "segment_r": 15.166893186046094,
+          "exits": [],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": "收盘已晚",
+      "capture_ignoring_weight": 0.45833903812936816,
+      "capture_without_trims_fixed_curve": 0.45833903812936816,
+      "lost_log_gain": 0.5561735212356351,
+      "lost_gain": 0.7439863894390998,
+      "pre_peak_stop_count": 0
+    },
+    "US.SOFI:2024-11-05:2025-01-24": {
+      "key": "US.SOFI:2024-11-05:2025-01-24",
+      "year": "2024",
+      "signal_day": "2024-11-05",
+      "first_fill": "2024-11-05",
+      "remaining_daily": 0.9079343792953221,
+      "remaining_signal": 0.9079343792953221,
+      "remaining_fill": 0.9079343792953221,
+      "max_weight": 0.3074028004686183,
+      "capture": 0.6349874842767657,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 16.453977304718165,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-11-05",
+          "exit": "2024-12-05",
+          "why": "trail",
+          "r": 16.45397730471817,
+          "segment_r": 16.453977304718165,
+          "exits": [
+            {
+              "time": "2024-11-08",
+              "action": "trim",
+              "price": 12.245091540272476,
+              "shares": 0.005920899529531324
+            },
+            {
+              "time": "2024-11-08",
+              "action": "trim",
+              "price": 12.795152516258163,
+              "shares": 0.005920899529531324
+            },
+            {
+              "time": "2024-12-05",
+              "action": "trail",
+              "price": 15.649999618530273,
+              "shares": 0.04331280611246771
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.6349874842767657,
+      "capture_without_trims_fixed_curve": 0.6349874842767657,
+      "lost_log_gain": 0.181132944242833,
+      "lost_gain": 0.1985745122827775,
+      "pre_peak_stop_count": 0
+    },
+    "US.COIN:2024-11-06:2024-12-06": {
+      "key": "US.COIN:2024-11-06:2024-12-06",
+      "year": "2024",
+      "signal_day": "2024-11-06",
+      "first_fill": "2024-11-06",
+      "remaining_daily": 0.5262993685302882,
+      "remaining_signal": 0.5262993685302882,
+      "remaining_fill": 0.5262993685302882,
+      "max_weight": 0.30568678750503353,
+      "capture": 0.5262993685302888,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 20.82056341900661,
+      "stop_count": 1,
+      "rebuy_count": 4,
+      "trades": [
+        {
+          "entry": "2024-11-06",
+          "exit": "2024-11-07",
+          "why": "gap_stop",
+          "r": -1.1160979794754686,
+          "segment_r": -1.1160979794754686,
+          "exits": [
+            {
+              "time": "2024-11-07",
+              "action": "gap_stop",
+              "price": 245.6300048828125,
+              "shares": 0.001787425399096425
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2024-11-07",
+          "exit": "2024-11-21",
+          "why": "trail",
+          "r": 4.509491978369324,
+          "segment_r": 4.50949197836932,
+          "exits": [
+            {
+              "time": "2024-11-11",
+              "action": "trim",
+              "price": 300.30499267578125,
+              "shares": 0.00026504946028530456
+            },
+            {
+              "time": "2024-11-11",
+              "action": "trim",
+              "price": 300.30499267578125,
+              "shares": 0.00026504946028530456
+            },
+            {
+              "time": "2024-11-21",
+              "action": "trail",
+              "price": 295.2300109863281,
+              "shares": 0.0018731149475594347
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2024-11-21",
+          "exit": "2024-11-26",
+          "why": "trail",
+          "r": -0.641708036165135,
+          "segment_r": -0.6417080361651443,
+          "exits": [
+            {
+              "time": "2024-11-25",
+              "action": "trim",
+              "price": 315.27008056640625,
+              "shares": 0.00027201310440168227
+            },
+            {
+              "time": "2024-11-26",
+              "action": "trail",
+              "price": 293.2900085449219,
+              "shares": 0.002209308672138228
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2024-11-26",
+          "exit": "2024-11-29",
+          "why": "trail",
+          "r": -0.07213684701618986,
+          "segment_r": -0.07213684701618986,
+          "exits": [
+            {
+              "time": "2024-11-27",
+              "action": "trim",
+              "price": 305.7850341796875,
+              "shares": 0.00028171858856549775
+            },
+            {
+              "time": "2024-11-27",
+              "action": "trim",
+              "price": 314.11505126953125,
+              "shares": 0.00028171858856549775
+            },
+            {
+              "time": "2024-11-29",
+              "action": "trail",
+              "price": 296.20001220703125,
+              "shares": 0.0021911007217993955
+            }
+          ],
+          "adds": 1
+        },
+        {
+          "entry": "2024-11-29",
+          "exit": "2024-12-09",
+          "why": "trail",
+          "r": 5.5853800987211955,
+          "segment_r": 18.141014303294092,
+          "exits": [
+            {
+              "time": "2024-12-02",
+              "action": "trim",
+              "price": 305.0860125732422,
+              "shares": 0.0003023876164972628
+            },
+            {
+              "time": "2024-12-02",
+              "action": "trim",
+              "price": 311.01001281738286,
+              "shares": 0.0003023876164972628
+            }
+          ],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.5262993685302888,
+      "capture_without_trims_fixed_curve": 0.5262993685302888,
+      "lost_log_gain": 0.2709019988364539,
+      "lost_gain": 0.311146570198648,
+      "pre_peak_stop_count": 1
+    },
+    "US.LMND:2024-11-19:2024-11-25": {
+      "key": "US.LMND:2024-11-19:2024-11-25",
+      "year": "2024",
+      "signal_day": "2024-11-19",
+      "first_fill": "2024-11-19",
+      "remaining_daily": 0.604475767321865,
+      "remaining_signal": 0.604475767321865,
+      "remaining_fill": 0.604475767321865,
+      "max_weight": 0.3214433694081358,
+      "capture": 0.6044757673218649,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 7.014561026007715,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-11-19",
+          "exit": "2024-12-02",
+          "why": "trail",
+          "r": 3.493027595142459,
+          "segment_r": 7.014561026007715,
+          "exits": [
+            {
+              "time": "2024-11-20",
+              "action": "trim",
+              "price": 44.91311519263047,
+              "shares": 0.0019044354945428746
+            },
+            {
+              "time": "2024-11-20",
+              "action": "trim",
+              "price": 48.09519239461849,
+              "shares": 0.0019044354945428746
+            }
+          ],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.6044757673218649,
+      "capture_without_trims_fixed_curve": 0.6044757673218649,
+      "lost_log_gain": 0.15693643126629536,
+      "lost_gain": 0.16992124112521453,
+      "pre_peak_stop_count": 0
+    },
+    "US.SOUN:2024-11-21:2024-12-26": {
+      "key": "US.SOUN:2024-11-21:2024-12-26",
+      "year": "2024",
+      "signal_day": "2024-11-21",
+      "first_fill": "2024-11-21",
+      "remaining_daily": 0.9392327968445734,
+      "remaining_signal": 0.9392327968445734,
+      "remaining_fill": 0.9392327968445734,
+      "max_weight": 0.48810489649530464,
+      "capture": 0.9392327968445735,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 51.36545906931231,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-11-21",
+          "exit": "2024-12-31",
+          "why": "trail",
+          "r": 38.22363704685258,
+          "segment_r": 51.36545906931231,
+          "exits": [
+            {
+              "time": "2024-11-22",
+              "action": "trim",
+              "price": 7.987987427864649,
+              "shares": 0.011505219424282124
+            },
+            {
+              "time": "2024-11-25",
+              "action": "trim",
+              "price": 8.800000190734863,
+              "shares": 0.011505219424282124
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.9392327968445735,
+      "capture_without_trims_fixed_curve": 0.9392327968445735,
+      "lost_log_gain": 0.08052037050544543,
+      "lost_gain": 0.08385092500854621,
+      "pre_peak_stop_count": 0
+    },
+    "US.QUBT:2024-12-16:2024-12-18": {
+      "key": "US.QUBT:2024-12-16:2024-12-18",
+      "year": "2024",
+      "signal_day": "2024-12-16",
+      "first_fill": "2024-12-16",
+      "remaining_daily": 0.6259561319855973,
+      "remaining_signal": 0.6259561319855973,
+      "remaining_fill": 0.6259561319855973,
+      "max_weight": 0.38509066959776034,
+      "capture": 0.6259561319855973,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 22.90643711679147,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2024-12-16",
+          "exit": "2024-12-31",
+          "why": "trail",
+          "r": 8.466329873269117,
+          "segment_r": 22.90643711679147,
+          "exits": [
+            {
+              "time": "2024-12-17",
+              "action": "trim",
+              "price": 14.1899995803833,
+              "shares": 0.010510581030307482
+            },
+            {
+              "time": "2024-12-17",
+              "action": "trim",
+              "price": 14.1899995803833,
+              "shares": 0.010510581030307482
+            }
+          ],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.6259561319855973,
+      "capture_without_trims_fixed_curve": 0.6259561319855973,
+      "lost_log_gain": 0.5022881690784253,
+      "lost_gain": 0.6524981431441698,
+      "pre_peak_stop_count": 0
+    },
+    "US.SMR:2025-01-02:2025-01-23": {
+      "key": "US.SMR:2025-01-02:2025-01-23",
+      "year": "2025",
+      "signal_day": "2025-01-02",
+      "first_fill": "2025-01-02",
+      "remaining_daily": 1.0255304672902248,
+      "remaining_signal": 1.0255304672902248,
+      "remaining_fill": 1.0255304672902248,
+      "max_weight": 0.32121645840549085,
+      "capture": 0.6631405355646811,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 8.163408436385053,
+      "stop_count": 1,
+      "rebuy_count": 1,
+      "trades": [
+        {
+          "entry": "2025-01-02",
+          "exit": "2025-01-08",
+          "why": "trail",
+          "r": 3.031769203810104,
+          "segment_r": 3.031769203810104,
+          "exits": [
+            {
+              "time": "2025-01-03",
+              "action": "trim",
+              "price": 19.17999839782715,
+              "shares": 0.007294531808569295
+            },
+            {
+              "time": "2025-01-03",
+              "action": "trim",
+              "price": 20.159997940063477,
+              "shares": 0.007294531808569295
+            },
+            {
+              "time": "2025-01-08",
+              "action": "trail",
+              "price": 19.68000030517578,
+              "shares": 0.05294717770212225
+            }
+          ],
+          "adds": 1
+        },
+        {
+          "entry": "2025-01-10",
+          "exit": "2025-01-13",
+          "why": "gap_stop",
+          "r": -1.2811660248986219,
+          "segment_r": -1.2811660248986219,
+          "exits": [
+            {
+              "time": "2025-01-13",
+              "action": "gap_stop",
+              "price": 18.860000610351562,
+              "shares": 0.04465603653677742
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-01-17",
+          "exit": "2025-01-27",
+          "why": "stop",
+          "r": -0.9140999625988964,
+          "segment_r": 6.41280525747357,
+          "exits": [
+            {
+              "time": "2025-01-21",
+              "action": "trim",
+              "price": 25.265499210357664,
+              "shares": 0.0058148993228505615
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.6631405355646811,
+      "capture_without_trims_fixed_curve": 0.6631405355646811,
+      "lost_log_gain": 0.16289693186701296,
+      "lost_gain": 0.17691538096604273,
+      "pre_peak_stop_count": 1
+    },
+    "US.TEM:2025-01-02:2025-02-14": {
+      "key": "US.TEM:2025-01-02:2025-02-14",
+      "year": "2025",
+      "signal_day": "2025-01-02",
+      "first_fill": "2025-01-02",
+      "remaining_daily": 0.9852098207464404,
+      "remaining_signal": 0.9852098207464404,
+      "remaining_fill": 0.9852098207464404,
+      "max_weight": 0.3,
+      "capture": 0.0,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": -1.6298226485003364,
+      "stop_count": 1,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-01-02",
+          "exit": "2025-01-13",
+          "why": "stop",
+          "r": -1.6298226485003329,
+          "segment_r": -1.6298226485003364,
+          "exits": [
+            {
+              "time": "2025-01-03",
+              "action": "trim",
+              "price": 38.12000274658203,
+              "shares": 0.003771858442377193
+            },
+            {
+              "time": "2025-01-06",
+              "action": "trim",
+              "price": 40.70000457763672,
+              "shares": 0.003771858442377193
+            },
+            {
+              "time": "2025-01-13",
+              "action": "stop",
+              "price": 32.959999084472656,
+              "shares": 0.028704293414342115
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [
+        "首仓后止损未再买"
+      ],
+      "primary": "首仓后止损未再买",
+      "capture_ignoring_weight": 0.0,
+      "capture_without_trims_fixed_curve": 0.0,
+      "lost_log_gain": 0.9742914166932334,
+      "lost_gain": 1.6492893035589566,
+      "pre_peak_stop_count": 1
+    },
+    "US.BBAI:2025-02-04:2025-02-13": {
+      "key": "US.BBAI:2025-02-04:2025-02-13",
+      "year": "2025",
+      "signal_day": "2025-02-04",
+      "first_fill": "2025-02-04",
+      "remaining_daily": 0.8221390637894186,
+      "remaining_signal": 0.8221390637894186,
+      "remaining_fill": 0.8221390637894186,
+      "max_weight": 0.37087598469721006,
+      "capture": 0.8221390637894186,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 17.309005092538918,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-02-04",
+          "exit": "2025-02-19",
+          "why": "trail",
+          "r": 10.246316602067902,
+          "segment_r": 17.309005092538918,
+          "exits": [
+            {
+              "time": "2025-02-05",
+              "action": "trim",
+              "price": 5.646499824523927,
+              "shares": 0.025721710097901116
+            },
+            {
+              "time": "2025-02-05",
+              "action": "trim",
+              "price": 6.1374998092651385,
+              "shares": 0.025721710097901116
+            }
+          ],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.8221390637894186,
+      "capture_without_trims_fixed_curve": 0.8221390637894186,
+      "lost_log_gain": 0.14907191316218024,
+      "lost_gain": 0.1607564598752806,
+      "pre_peak_stop_count": 0
+    },
+    "US.OKLO:2025-05-01:2025-07-29": {
+      "key": "US.OKLO:2025-05-01:2025-07-29",
+      "year": "2025",
+      "signal_day": "2025-05-01",
+      "first_fill": "2025-05-01",
+      "remaining_daily": 0.9061864492661037,
+      "remaining_signal": 0.9061864492661037,
+      "remaining_fill": 0.9061864492661037,
+      "max_weight": 0.32514035997553953,
+      "capture": 0.22971831370199375,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": 8.955181346027851,
+      "stop_count": 7,
+      "rebuy_count": 7,
+      "trades": [
+        {
+          "entry": "2025-05-01",
+          "exit": "2025-05-05",
+          "why": "stop",
+          "r": -1.0195,
+          "segment_r": -1.0194999999999976,
+          "exits": [
+            {
+              "time": "2025-05-05",
+              "action": "stop",
+              "price": 24.99449949264526,
+              "shares": 0.03597295636615088
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-05-06",
+          "exit": "2025-05-07",
+          "why": "stop",
+          "r": -1.0197017884898303,
+          "segment_r": -1.0197017884898327,
+          "exits": [
+            {
+              "time": "2025-05-07",
+              "action": "stop",
+              "price": 27.241313582983786,
+              "shares": 0.03334776093320204
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-05-07",
+          "exit": "2025-06-05",
+          "why": "trail",
+          "r": 16.36327398195981,
+          "segment_r": 16.363273981959804,
+          "exits": [
+            {
+              "time": "2025-05-13",
+              "action": "trim",
+              "price": 30.81570590226028,
+              "shares": 0.004952419111072519
+            },
+            {
+              "time": "2025-05-14",
+              "action": "trim",
+              "price": 34.54999923706055,
+              "shares": 0.004952419111072519
+            },
+            {
+              "time": "2025-06-05",
+              "action": "trail",
+              "price": 47.15999984741211,
+              "shares": 0.030968388240022737
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-06-11",
+          "exit": "2025-06-12",
+          "why": "gap_stop",
+          "r": -1.318776495408455,
+          "segment_r": -1.318776495408455,
+          "exits": [
+            {
+              "time": "2025-06-12",
+              "action": "gap_stop",
+              "price": 63.61000061035156,
+              "shares": 0.01918273432421676
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-06-13",
+          "exit": "2025-06-18",
+          "why": "stop",
+          "r": -0.9831101766157501,
+          "segment_r": -0.9831101766157501,
+          "exits": [
+            {
+              "time": "2025-06-16",
+              "action": "trim",
+              "price": 72.84000396728516,
+              "shares": 0.002915764546574166
+            },
+            {
+              "time": "2025-06-18",
+              "action": "stop",
+              "price": 60.599998474121094,
+              "shares": 0.023332888836976665
+            }
+          ],
+          "adds": 1
+        },
+        {
+          "entry": "2025-07-14",
+          "exit": "2025-07-15",
+          "why": "stop",
+          "r": -1.0213071213111202,
+          "segment_r": -1.0213071213111202,
+          "exits": [
+            {
+              "time": "2025-07-15",
+              "action": "stop",
+              "price": 59.54809070511785,
+              "shares": 0.02401606075122551
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-07-24",
+          "exit": "2025-07-25",
+          "why": "stop",
+          "r": -1.0228637580574536,
+          "segment_r": -1.0228637580574569,
+          "exits": [
+            {
+              "time": "2025-07-25",
+              "action": "stop",
+              "price": 71.39744503024312,
+              "shares": 0.02148054012048007
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-07-25",
+          "exit": "2025-07-29",
+          "why": "stop",
+          "r": -1.0228332960493405,
+          "segment_r": -1.0228332960493405,
+          "exits": [],
+          "adds": 0
+        }
+      ],
+      "attribution": [
+        "持有中提前卖:trail"
+      ],
+      "primary": "持有中提前卖:trail",
+      "capture_ignoring_weight": 0.22971831370199375,
+      "capture_without_trims_fixed_curve": 0.22971831370199375,
+      "lost_log_gain": 0.8439663415373978,
+      "lost_gain": 1.3255727238367923,
+      "pre_peak_stop_count": 6
+    },
+    "US.UPST:2025-05-01:2025-07-29": {
+      "key": "US.UPST:2025-05-01:2025-07-29",
+      "year": "2025",
+      "signal_day": "2025-05-01",
+      "first_fill": "2025-05-01",
+      "remaining_daily": 1.0044275364067172,
+      "remaining_signal": 1.0044275364067172,
+      "remaining_fill": 1.0044275364067172,
+      "max_weight": 0.3271402471805359,
+      "capture": 0.5691553055947592,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 3.7083321396234297,
+      "stop_count": 2,
+      "rebuy_count": 4,
+      "trades": [
+        {
+          "entry": "2025-05-01",
+          "exit": "2025-05-07",
+          "why": "gap_stop",
+          "r": -11.381171908321248,
+          "segment_r": -11.38117190832126,
+          "exits": [
+            {
+              "time": "2025-05-02",
+              "action": "trim",
+              "price": 51.5099983215332,
+              "shares": 0.0029768771965902386
+            },
+            {
+              "time": "2025-05-02",
+              "action": "trim",
+              "price": 51.5099983215332,
+              "shares": 0.0029768771965902386
+            },
+            {
+              "time": "2025-05-07",
+              "action": "gap_stop",
+              "price": 43.02000045776367,
+              "shares": 0.022990576015805175
+            }
+          ],
+          "adds": 1
+        },
+        {
+          "entry": "2025-05-07",
+          "exit": "2025-05-15",
+          "why": "trail",
+          "r": 0.4607061540387805,
+          "segment_r": 0.4607061540387805,
+          "exits": [
+            {
+              "time": "2025-05-12",
+              "action": "trim",
+              "price": 52.19506075225445,
+              "shares": 0.00289211056029784
+            },
+            {
+              "time": "2025-05-15",
+              "action": "trail",
+              "price": 47.38999938964844,
+              "shares": 0.022265839532455305
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-06-03",
+          "exit": "2025-06-13",
+          "why": "trail",
+          "r": 1.4899558836844091,
+          "segment_r": 1.4899558836843971,
+          "exits": [
+            {
+              "time": "2025-06-09",
+              "action": "trim",
+              "price": 55.5099983215332,
+              "shares": 0.0037106166926956247
+            },
+            {
+              "time": "2025-06-10",
+              "action": "trim",
+              "price": 58.423578063922164,
+              "shares": 0.0037106166926956247
+            },
+            {
+              "time": "2025-06-13",
+              "action": "trail",
+              "price": 52.02000045776367,
+              "shares": 0.023328320338775924
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-06-18",
+          "exit": "2025-06-20",
+          "why": "stop",
+          "r": -1.037906989208195,
+          "segment_r": -1.0379069892082018,
+          "exits": [
+            {
+              "time": "2025-06-20",
+              "action": "stop",
+              "price": 57.54174009669209,
+              "shares": 0.0211977774865531
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-06-23",
+          "exit": "2025-07-29",
+          "why": "trail",
+          "r": 14.176748999429707,
+          "segment_r": 14.176748999429714,
+          "exits": [
+            {
+              "time": "2025-06-24",
+              "action": "trim",
+              "price": 64.00660995300495,
+              "shares": 0.003132633992785893
+            },
+            {
+              "time": "2025-07-01",
+              "action": "trim",
+              "price": 67.29768345845878,
+              "shares": 0.003132633992785893
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.5691553055947592,
+      "capture_without_trims_fixed_curve": 0.5691553055947589,
+      "lost_log_gain": 0.22419504365490478,
+      "lost_gain": 0.2513150566907232,
+      "pre_peak_stop_count": 2
+    },
+    "US.HOOD:2025-05-07:2025-07-18": {
+      "key": "US.HOOD:2025-05-07:2025-07-18",
+      "year": "2025",
+      "signal_day": "2025-05-07",
+      "first_fill": "2025-05-07",
+      "remaining_daily": 0.967575595280257,
+      "remaining_signal": 0.967575595280257,
+      "remaining_fill": 0.967575595280257,
+      "max_weight": 0.35764829209809446,
+      "capture": 0.9675755952802579,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 40.5767940605377,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-05-07",
+          "exit": "2025-07-31",
+          "why": "trail",
+          "r": 35.94615269998046,
+          "segment_r": 40.5767940605377,
+          "exits": [
+            {
+              "time": "2025-05-09",
+              "action": "trim",
+              "price": 54.99971008300781,
+              "shares": 0.0026867294646716554
+            },
+            {
+              "time": "2025-05-12",
+              "action": "trim",
+              "price": 59.18000030517578,
+              "shares": 0.0026867294646716554
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.9675755952802579,
+      "capture_without_trims_fixed_curve": 0.9675755952802579,
+      "lost_log_gain": 0.026349377011705574,
+      "lost_gain": 0.02669959105409926,
+      "pre_peak_stop_count": 0
+    },
+    "US.IONQ:2025-05-08:2025-05-28": {
+      "key": "US.IONQ:2025-05-08:2025-05-28",
+      "year": "2025",
+      "signal_day": "2025-05-08",
+      "first_fill": "2025-05-08",
+      "remaining_daily": 0.8191158489720406,
+      "remaining_signal": 0.8191158489720406,
+      "remaining_fill": 0.8191158489720406,
+      "max_weight": 0.3104259735400916,
+      "capture": 0.8191158489720417,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 13.345507697282699,
+      "stop_count": 1,
+      "rebuy_count": 1,
+      "trades": [
+        {
+          "entry": "2025-05-08",
+          "exit": "2025-05-09",
+          "why": "stop",
+          "r": -1.0231340598148198,
+          "segment_r": -1.0231340598148198,
+          "exits": [
+            {
+              "time": "2025-05-09",
+              "action": "stop",
+              "price": 30.4927919115129,
+              "shares": 0.028865299096062096
+            }
+          ],
+          "adds": 0
+        },
+        {
+          "entry": "2025-05-09",
+          "exit": "2025-05-30",
+          "why": "trail",
+          "r": 8.149949336089387,
+          "segment_r": 14.36864175709752,
+          "exits": [
+            {
+              "time": "2025-05-14",
+              "action": "trim",
+              "price": 35.11809327584465,
+              "shares": 0.004400175877816179
+            },
+            {
+              "time": "2025-05-22",
+              "action": "trim",
+              "price": 37.683488487898636,
+              "shares": 0.004400175877816179
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.8191158489720417,
+      "capture_without_trims_fixed_curve": 0.8191158489720417,
+      "lost_log_gain": 0.088611585946946,
+      "lost_gain": 0.09265617088168426,
+      "pre_peak_stop_count": 1
+    },
+    "US.CRCL:2025-07-01:2025-07-18": {
+      "key": "US.CRCL:2025-07-01:2025-07-18",
+      "year": "2025",
+      "signal_day": "2025-07-01",
+      "first_fill": "2025-07-01",
+      "remaining_daily": 0.714321397842453,
+      "remaining_signal": 0.714321397842453,
+      "remaining_fill": 0.714321397842453,
+      "max_weight": 0.25003125390673825,
+      "capture": 0.0,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": -1.0195000000000003,
+      "stop_count": 1,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-07-01",
+          "exit": "2025-07-02",
+          "why": "stop",
+          "r": -1.0194999999999972,
+          "segment_r": -1.0195000000000003,
+          "exits": [
+            {
+              "time": "2025-07-02",
+              "action": "stop",
+              "price": 182.90349884033202,
+              "shares": 0.007084334327876569
+            }
+          ],
+          "adds": 0
+        }
+      ],
+      "attribution": [
+        "首仓后止损未再买"
+      ],
+      "primary": "首仓后止损未再买",
+      "capture_ignoring_weight": 0.0,
+      "capture_without_trims_fixed_curve": 0.0,
+      "lost_log_gain": 0.21056549891692686,
+      "lost_gain": 0.2343759008590256,
+      "pre_peak_stop_count": 1
+    },
+    "US.FUTU:2025-07-07:2025-09-05": {
+      "key": "US.FUTU:2025-07-07:2025-09-05",
+      "year": "2025",
+      "signal_day": "2025-07-07",
+      "first_fill": "2025-07-07",
+      "remaining_daily": 0.9745705794435379,
+      "remaining_signal": 0.9745705794435379,
+      "remaining_fill": 0.9745705794435379,
+      "max_weight": 0.3376928599256968,
+      "capture": 0.5383770490770161,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 28.16167929683928,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-07-07",
+          "exit": "2025-07-29",
+          "why": "trail",
+          "r": 28.16167929683928,
+          "segment_r": 28.16167929683928,
+          "exits": [
+            {
+              "time": "2025-07-08",
+              "action": "trim",
+              "price": 125.70330047607422,
+              "shares": 0.0017349443267701012
+            },
+            {
+              "time": "2025-07-08",
+              "action": "trim",
+              "price": 127.24506454467777,
+              "shares": 0.0017349443267701012
+            },
+            {
+              "time": "2025-07-29",
+              "action": "trail",
+              "price": 152.77891540527344,
+              "shares": 0.013149565217479398
+            }
+          ],
+          "adds": 1
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.5383770490770161,
+      "capture_without_trims_fixed_curve": 0.5383770490770157,
+      "lost_log_gain": 0.19863938235586506,
+      "lost_gain": 0.21974202608371146,
+      "pre_peak_stop_count": 0
+    },
+    "US.PL:2025-09-08:2025-10-08": {
+      "key": "US.PL:2025-09-08:2025-10-08",
+      "year": "2025",
+      "signal_day": "2025-09-08",
+      "first_fill": "2025-09-08",
+      "remaining_daily": 0.550346927284975,
+      "remaining_signal": 0.550346927284975,
+      "remaining_fill": 0.550346927284975,
+      "max_weight": 0.2500625156289072,
+      "capture": 0.0,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": -3.9130784697979757,
+      "stop_count": 1,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-08",
+          "exit": "2025-09-09",
+          "why": "gap_stop",
+          "r": -3.9130784697979704,
+          "segment_r": -3.9130784697979757,
+          "exits": [
+            {
+              "time": "2025-09-09",
+              "action": "gap_stop",
+              "price": 8.640000343322754,
+              "shares": 0.15741775453644977
+            }
+          ],
+          "adds": 0
+        }
+      ],
+      "attribution": [
+        "首仓后止损未再买"
+      ],
+      "primary": "首仓后止损未再买",
+      "capture_ignoring_weight": 0.0,
+      "capture_without_trims_fixed_curve": 0.0,
+      "lost_log_gain": 0.8708639632904238,
+      "lost_gain": 1.3889739479698386,
+      "pre_peak_stop_count": 1
+    },
+    "US.QBTS:2025-09-08:2025-10-15": {
+      "key": "US.QBTS:2025-09-08:2025-10-15",
+      "year": "2025",
+      "signal_day": "2025-09-08",
+      "first_fill": "2025-09-08",
+      "remaining_daily": 0.9969627894527268,
+      "remaining_signal": 0.9969627894527268,
+      "remaining_fill": 0.9969627894527268,
+      "max_weight": 0.300536033247347,
+      "capture": 0.9969627894527268,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 75.54884270253609,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-08",
+          "exit": "2025-09-30",
+          "why": "trail",
+          "r": 55.15007643462351,
+          "segment_r": 55.150076434623486,
+          "exits": [
+            {
+              "time": "2025-09-09",
+              "action": "trim",
+              "price": 15.990001678466797,
+              "shares": 0.014792368456014336
+            },
+            {
+              "time": "2025-09-10",
+              "action": "trim",
+              "price": 16.37000274658203,
+              "shares": 0.014792368456014336
+            },
+            {
+              "time": "2025-09-30",
+              "action": "trail",
+              "price": 24.709999084472656,
+              "shares": 0.11325291928613049
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-09-30",
+          "exit": "2025-10-20",
+          "why": "trail",
+          "r": 10.064495095117973,
+          "segment_r": 20.3987662679126,
+          "exits": [
+            {
+              "time": "2025-10-02",
+              "action": "trim",
+              "price": 27.826396942138672,
+              "shares": 0.015499732176209117
+            },
+            {
+              "time": "2025-10-03",
+              "action": "trim",
+              "price": 30.600000381469727,
+              "shares": 0.015499732176209117
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.9969627894527268,
+      "capture_without_trims_fixed_curve": 0.9969627894527268,
+      "lost_log_gain": 0.0032478229781387775,
+      "lost_gain": 0.0032531028696910808,
+      "pre_peak_stop_count": 0
+    },
+    "US.IONQ:2025-09-09:2025-10-13": {
+      "key": "US.IONQ:2025-09-09:2025-10-13",
+      "year": "2025",
+      "signal_day": "2025-09-09",
+      "first_fill": "2025-09-09",
+      "remaining_daily": 0.8985969614613973,
+      "remaining_signal": 0.8985969614613973,
+      "remaining_fill": 0.8985969614613973,
+      "max_weight": 0.3046840899371516,
+      "capture": 0.49308076400336326,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": 14.438124476389257,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-09",
+          "exit": "2025-09-29",
+          "why": "trail",
+          "r": 15.803296131264407,
+          "segment_r": 15.803296131264402,
+          "exits": [
+            {
+              "time": "2025-09-12",
+              "action": "trim",
+              "price": 47.93484767604945,
+              "shares": 0.005104379129558492
+            },
+            {
+              "time": "2025-09-12",
+              "action": "trim",
+              "price": 50.55807946008242,
+              "shares": 0.005104379129558492
+            },
+            {
+              "time": "2025-09-29",
+              "action": "trail",
+              "price": 64.26000213623047,
+              "shares": 0.03800435369692785
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-10-03",
+          "exit": "2025-10-10",
+          "why": "trail",
+          "r": -1.3534835160911154,
+          "segment_r": -1.3534835160911154,
+          "exits": [
+            {
+              "time": "2025-10-07",
+              "action": "trim",
+              "price": 82.31514424822812,
+              "shares": 0.006749252910729851
+            },
+            {
+              "time": "2025-10-10",
+              "action": "trail",
+              "price": 70.6500015258789,
+              "shares": 0.05494610643461607
+            }
+          ],
+          "adds": 1
+        },
+        {
+          "entry": "2025-10-13",
+          "exit": "2025-10-14",
+          "why": "stop",
+          "r": -1.022876277568056,
+          "segment_r": -0.011688138784029498,
+          "exits": [],
+          "adds": 0
+        }
+      ],
+      "attribution": [
+        "持有中提前卖:trail"
+      ],
+      "primary": "持有中提前卖:trail",
+      "capture_ignoring_weight": 0.49308076400336326,
+      "capture_without_trims_fixed_curve": 0.49308076400336326,
+      "lost_log_gain": 0.3518020832400835,
+      "lost_gain": 0.4216271320376488,
+      "pre_peak_stop_count": 0
+    },
+    "US.RGTI:2025-09-09:2025-10-14": {
+      "key": "US.RGTI:2025-09-09:2025-10-14",
+      "year": "2025",
+      "signal_day": "2025-09-09",
+      "first_fill": "2025-09-09",
+      "remaining_daily": 0.9348144992346664,
+      "remaining_signal": 0.9348144992346664,
+      "remaining_fill": 0.9348144992346664,
+      "max_weight": 0.33628008634299295,
+      "capture": 0.9348144992346664,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 75.59063183657379,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-09",
+          "exit": "2025-10-17",
+          "why": "trail",
+          "r": 56.951732086815376,
+          "segment_r": 75.59063183657379,
+          "exits": [
+            {
+              "time": "2025-09-12",
+              "action": "trim",
+              "price": 18.41674227806611,
+              "shares": 0.013611677678822645
+            },
+            {
+              "time": "2025-09-12",
+              "action": "trim",
+              "price": 19.69457046344351,
+              "shares": 0.013611677678822645
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.9348144992346664,
+      "capture_without_trims_fixed_curve": 0.9348144992346664,
+      "lost_log_gain": 0.08535987413067696,
+      "lost_gain": 0.08910893831432926,
+      "pre_peak_stop_count": 0
+    },
+    "US.TSLA:2025-09-10:2025-11-03": {
+      "key": "US.TSLA:2025-09-10:2025-11-03",
+      "year": "2025",
+      "signal_day": "2025-09-10",
+      "first_fill": "2025-09-10",
+      "remaining_daily": 0.9921320325983116,
+      "remaining_signal": 0.9921320325983116,
+      "remaining_fill": 0.9921320325983116,
+      "max_weight": 0.300037504688086,
+      "capture": 0.7534270492342425,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 28.877833807245175,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-10",
+          "exit": "2025-10-02",
+          "why": "trail",
+          "r": 28.877833807245175,
+          "segment_r": 28.877833807245175,
+          "exits": [
+            {
+              "time": "2025-09-11",
+              "action": "trim",
+              "price": 358.22370880126954,
+              "shares": 0.0006412564305148316
+            },
+            {
+              "time": "2025-09-11",
+              "action": "trim",
+              "price": 365.179508972168,
+              "shares": 0.0006412564305148316
+            },
+            {
+              "time": "2025-10-02",
+              "action": "trail",
+              "price": 436.0,
+              "shares": 0.005336600876401517
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.7534270492342425,
+      "capture_without_trims_fixed_curve": 0.7534270492342421,
+      "lost_log_gain": 0.07397687759935549,
+      "lost_gain": 0.07678190742569917,
+      "pre_peak_stop_count": 0
+    },
+    "US.AMPX:2025-09-11:2025-10-15": {
+      "key": "US.AMPX:2025-09-11:2025-10-15",
+      "year": "2025",
+      "signal_day": "2025-09-11",
+      "first_fill": "2025-09-11",
+      "remaining_daily": 0.8547797751456256,
+      "remaining_signal": 0.8547797751456256,
+      "remaining_fill": 0.8547797751456256,
+      "max_weight": 0.3,
+      "capture": 0.3955142395177303,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": 9.51781612614985,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-09-11",
+          "exit": "2025-09-29",
+          "why": "trail",
+          "r": 9.528189602430551,
+          "segment_r": 9.528189602430547,
+          "exits": [
+            {
+              "time": "2025-09-16",
+              "action": "trim",
+              "price": 9.1595079500079,
+              "shares": 0.02868435315947923
+            },
+            {
+              "time": "2025-09-17",
+              "action": "trim",
+              "price": 9.839179687797994,
+              "shares": 0.02868435315947923
+            },
+            {
+              "time": "2025-09-29",
+              "action": "trail",
+              "price": 10.670000076293945,
+              "shares": 0.23125682305322173
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-10-15",
+          "exit": "2025-10-16",
+          "why": "stop",
+          "r": -1.0202469525613902,
+          "segment_r": -0.010373476280697798,
+          "exits": [],
+          "adds": 0
+        }
+      ],
+      "attribution": [
+        "持有中提前卖:trail"
+      ],
+      "primary": "持有中提前卖:trail",
+      "capture_ignoring_weight": 0.3955142395177303,
+      "capture_without_trims_fixed_curve": 0.3955142395177303,
+      "lost_log_gain": 0.4136426613178468,
+      "lost_gain": 0.5123166210899532,
+      "pre_peak_stop_count": 0
+    },
+    "US.ACHR:2025-10-01:2025-10-15": {
+      "key": "US.ACHR:2025-10-01:2025-10-15",
+      "year": "2025",
+      "signal_day": "2025-10-01",
+      "first_fill": "2025-10-01",
+      "remaining_daily": 0.9228656603343479,
+      "remaining_signal": 0.9228656603343479,
+      "remaining_fill": 0.9228656603343479,
+      "max_weight": 0.3005250064238361,
+      "capture": 0.9228656603343471,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 15.170306294756234,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-10-01",
+          "exit": "2025-10-16",
+          "why": "trail",
+          "r": 9.25780391550387,
+          "segment_r": 15.170306294756234,
+          "exits": [
+            {
+              "time": "2025-10-03",
+              "action": "trim",
+              "price": 10.574044870104135,
+              "shares": 0.039725327352946045
+            },
+            {
+              "time": "2025-10-03",
+              "action": "trim",
+              "price": 11.08340783709576,
+              "shares": 0.039725327352946045
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.9228656603343471,
+      "capture_without_trims_fixed_curve": 0.9228656603343471,
+      "lost_log_gain": 0.02372473233276241,
+      "lost_gain": 0.024008402687092062,
+      "pre_peak_stop_count": 0
+    },
+    "US.AMD:2025-10-01:2025-10-29": {
+      "key": "US.AMD:2025-10-01:2025-10-29",
+      "year": "2025",
+      "signal_day": "2025-10-01",
+      "first_fill": "2025-10-01",
+      "remaining_daily": 0.9722382641573802,
+      "remaining_signal": 0.9722382641573802,
+      "remaining_fill": 0.9722382641573802,
+      "max_weight": 0.3748815068717181,
+      "capture": 0.97223826415738,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 55.25525832540045,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-10-01",
+          "exit": "2025-11-04",
+          "why": "trail",
+          "r": 47.18924017107802,
+          "segment_r": 55.25525832540045,
+          "exits": [
+            {
+              "time": "2025-10-06",
+              "action": "trim",
+              "price": 226.44500732421875,
+              "shares": 0.0023761081095918734
+            },
+            {
+              "time": "2025-10-06",
+              "action": "trim",
+              "price": 226.44500732421875,
+              "shares": 0.0023761081095918734
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.97223826415738,
+      "capture_without_trims_fixed_curve": 0.97223826415738,
+      "lost_log_gain": 0.013628211562329736,
+      "lost_gain": 0.013721498935827168,
+      "pre_peak_stop_count": 0
+    },
+    "US.ASTS:2025-10-01:2025-10-16": {
+      "key": "US.ASTS:2025-10-01:2025-10-16",
+      "year": "2025",
+      "signal_day": "2025-10-01",
+      "first_fill": "2025-10-01",
+      "remaining_daily": 0.7527469661273711,
+      "remaining_signal": 0.7527469661273711,
+      "remaining_fill": 0.7527469661273711,
+      "max_weight": 0.3055944247470565,
+      "capture": 0.7527469661273706,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": true
+      },
+      "segment_r": 18.13929488400903,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-10-01",
+          "exit": "2025-10-17",
+          "why": "trail",
+          "r": 14.4815501578033,
+          "segment_r": 18.13929488400903,
+          "exits": [
+            {
+              "time": "2025-10-02",
+              "action": "trim",
+              "price": 63.292116783261434,
+              "shares": 0.0068441427362278045
+            },
+            {
+              "time": "2025-10-03",
+              "action": "trim",
+              "price": 67.52686222096307,
+              "shares": 0.0068441427362278045
+            }
+          ],
+          "adds": 2
+        }
+      ],
+      "attribution": [],
+      "primary": null,
+      "capture_ignoring_weight": 0.7527469661273706,
+      "capture_without_trims_fixed_curve": 0.7527469661273706,
+      "lost_log_gain": 0.14854640058141647,
+      "lost_gain": 0.1601466280036081,
+      "pre_peak_stop_count": 0
+    },
+    "US.RIVN:2025-11-25:2025-12-22": {
+      "key": "US.RIVN:2025-11-25:2025-12-22",
+      "year": "2025",
+      "signal_day": "2025-11-25",
+      "first_fill": "2025-11-25",
+      "remaining_daily": 0.929547119278847,
+      "remaining_signal": 0.929547119278847,
+      "remaining_fill": 0.929547119278847,
+      "max_weight": 0.317632198719883,
+      "capture": 0.34522907393231195,
+      "passed": {
+        "daily": true,
+        "signal": true,
+        "fill": true,
+        "weight": true,
+        "capture": false
+      },
+      "segment_r": 4.327529181225408,
+      "stop_count": 0,
+      "rebuy_count": 0,
+      "trades": [
+        {
+          "entry": "2025-11-25",
+          "exit": "2025-12-11",
+          "why": "trail",
+          "r": 2.2078726897191405,
+          "segment_r": 2.2078726897191348,
+          "exits": [
+            {
+              "time": "2025-12-01",
+              "action": "trim",
+              "price": 17.200717398345898,
+              "shares": 0.03980442812061968
+            },
+            {
+              "time": "2025-12-05",
+              "action": "trim",
+              "price": 18.294528717498697,
+              "shares": 0.03980442812061968
+            },
+            {
+              "time": "2025-12-11",
+              "action": "trail",
+              "price": 16.43000030517578,
+              "shares": 0.258140877973097
+            }
+          ],
+          "adds": 2
+        },
+        {
+          "entry": "2025-12-18",
+          "exit": "2025-12-30",
+          "why": "stop",
+          "r": -1.6069213671109215,
+          "segment_r": 2.119656491506273,
+          "exits": [
+            {
+              "time": "2025-12-19",
+              "action": "trim",
+              "price": 22.168737855407024,
+              "shares": 0.03011385735396916
+            }
+          ],
+          "adds": 1
+        }
+      ],
+      "attribution": [
+        "持有中提前卖:trail"
+      ],
+      "primary": "持有中提前卖:trail",
+      "capture_ignoring_weight": 0.34522907393231195,
+      "capture_without_trims_fixed_curve": 0.34522907393231195,
+      "lost_log_gain": 0.23591000928595723,
+      "lost_gain": 0.2660603713633994,
+      "pre_peak_stop_count": 0
+    }
+  }
+}

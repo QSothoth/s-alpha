@@ -5,10 +5,8 @@ from dataclasses import asdict, replace
 import argparse
 import csv
 import hashlib
-import io
 import math
 import mmap
-from pathlib import Path
 import re
 import resource
 import shutil
@@ -166,9 +164,13 @@ def oracle(A, snap, rows, rules, mode, lev, full=True):
             definitions[key] = dict(code=code, day=day, side=side, end=di[t['exit']],
                                     segment=False, order=forced(A, day, code, side))
             starts[di[day]].append(key)
+            remaining = initial
             for e in t['executions'][1:]:
-                if e['action'] != 'end':
-                    events[di[e['time']]].append((key, dict(e, shares=e['shares']/initial)))
+                if e['action']=='add':
+                    remaining += e['shares']
+                elif e['action'] != 'end':
+                    events[di[e['time']]].append((key, dict(e, fraction=min(1.,e['shares']/remaining))))
+                    remaining -= e['shares']
     cash, held, trades, attempts, curve, curve_days = 1., {}, [], [], [], []
     costs = rules.buy_cost, rules.sell_cost
     def equity(d):
@@ -210,9 +212,7 @@ def oracle(A, snap, rows, rules, mode, lev, full=True):
             if key not in held:
                 continue
             q = held[key]
-            if e['action']=='add':
-                continue  # extra unit paths are management only, no new capital allocation
-            amount = min(q['size'], q['initial_shares']*e['shares'])
+            amount = q['size']*e['fraction']
             if amount >= q['size']-1e-12:
                 finish(key, d, e['price'], e['action'])
             else:
@@ -220,11 +220,9 @@ def oracle(A, snap, rows, rules, mode, lev, full=True):
         for key in list(held):
             q, info = held[key], definitions[key]
             price = float(A['close'][d,ci[q['code']]])
-            if not info['segment']:
-                continue
-            if d == info['end']:
+            if info['segment'] and d == info['end']:
                 finish(key, d, price, 'oracle_'+mode)
-            elif d > di[info['day']] and not q['added'] and q['cash']+q['size']*price*(1-rules.sell_cost)>0:
+            elif q['side']>0 and d > di[info['day']] and not q['added'] and q['cash']+q['size']*price*(1-rules.sell_cost)>0:
                 eq = equity(d)
                 amount = min(.30*eq/price-q['size'], (lev*eq-gross(d))/(price*(1+lev*rules.buy_cost)))
                 if amount*price > .001*eq:
@@ -236,7 +234,7 @@ def oracle(A, snap, rows, rules, mode, lev, full=True):
             code, side = info['code'], info['side']
             reason = 'same_code' if any(q['code']==code for q in held.values()) else 'max_open' if len(held)>=11 else 'daily_long' if side>0 and new_longs>=4 else None
             eq, price, stop = equity(d), info['order'][3], info['order'][4]
-            weight = .25 if info['segment'] else min(.30 if side>0 else .50, .005/(abs(price-stop)/price))
+            weight = .25 if side>0 else min(.50, .005/(abs(price-stop)/price))
             fee = rules.buy_cost if side>0 else rules.sell_cost
             val = min(weight*eq, max(0., (lev*eq-gross(d))/(1+lev*fee)))
             if val <= .001*eq:

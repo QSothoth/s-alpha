@@ -1,0 +1,41 @@
+{
+  "frozen_inputs": 21,
+  "frozen_inputs_exact": true,
+  "selection_rows": 54,
+  "dated_rows": 37,
+  "selection_ledger_sha256": "b219351d0938cfcbf8648de468ba00dbb262dafd993c80866c294687e286c1bd",
+  "numeric_cases": 44,
+  "prefix_cases": 10,
+  "trigger_cost_cases": 30,
+  "segment_r_cases": 56,
+  "candidate_functions_unchanged": true,
+  "stage1_started": false,
+  "stage2_started": false,
+  "selected": null,
+  "g1": {},
+  "holdout_replay": false,
+  "tests": {
+    "custody": {
+      "run": 238,
+      "ok": true
+    },
+    "watch": {
+      "run": 41,
+      "ok": true
+    },
+    "martin": {
+      "run": 519,
+      "errors": 1,
+      "skipped": 2,
+      "existing_error": "behaviour_card_files"
+    }
+  },
+  "free_disk_gib": 3.7187156677246094,
+  "artifacts": {
+    "flow/rounds/R036_EXEC/REPORT_CN.md": "3d0e47956fd3d5892160722aa0f28945a9124627fcf672aa0b92e6fcd7f4b061",
+    "flow/rounds/R036_EXEC/SELF_REVIEW_CN.md": "4622aebe4794b6f985744a267bf9418d7c80102e4c5694180c1de68fd0be19d0",
+    "flow/r036_benchmark.py": "a266d03f099519faaed34f0d7160c2dc163d9d3a55992a8740d83a41bf95d681",
+    "flow/r036_check.py": "8d638652967390b803b6d394b0a92030fd9a5776db4c58ed7d90999cf7881808",
+    "flow/r036_report.py": "8a26a715b8966ff2d40a1df013221594797e7a1c8dc1f5c0282356629da65470"
+  }
+}
