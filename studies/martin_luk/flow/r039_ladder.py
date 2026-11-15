@@ -63,6 +63,7 @@ def books(A, snap, cfg, lev):
         book, meta, rules = P.D.D.native_book(A, snap, base, label)
         output[label] = (book, meta, rules, dict(A['_focus_picks']))
     h4, native = output['H4'], output['v5']
+    output['v5'] = native[0], native[1], h4[2], native[3]
     union = []
     for d, row in enumerate(native[0]):
         combined = list(row)
