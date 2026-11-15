@@ -1,0 +1,22 @@
+{
+  "phase": "all_training_sealed_before_validation",
+  "unit": null,
+  "execution_commit": "0f3aff8",
+  "main_plan": "plan-regime-fast.json",
+  "cv_plan": "regime-folds-fast.json",
+  "main_trials": 2160,
+  "cv_trials": 320,
+  "old_trials_excluded": 55,
+  "selection_only": true,
+  "controller": "/tmp/js1-run-control.sh",
+  "next_steps": [
+    "finish main training",
+    "run js1_regime_cv train under same controller",
+    "commit all sealed training before any validation",
+    "run each main/CV validation once",
+    "finalize all annual ladders, reconcile, compact report and self review",
+    "commit without push or PR"
+  ],
+  "completed_main_trials": 2160,
+  "completed_cv_trials": 320
+}
