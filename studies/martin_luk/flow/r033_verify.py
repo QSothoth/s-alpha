@@ -1,5 +1,6 @@
 """Default-off replay, pinned feature reuse, and real prefix/financing checks."""
 import argparse
+import mmap
 import os
 from pathlib import Path
 import resource
@@ -101,7 +102,7 @@ def verify():
     for name, change in plan['candidates'].items():
         chosen = R.P.read(ROUND / f'work/selection-picks-{name}.json')['picks']
         account = R.P.read(ROUND / f'work/selection-account-{name}.json')['candidate']
-        for cut in ('2024-09-30', '2025-09-30'):
+        for cut in ('2024-09-30', '2025-09-30', '2025-12-31'):
             stop = snap['calendar'].index(cut)+1
             short = dict(snap, **{k: snap[k][:stop] for k in ('calendar', 'counts', 'qqq')}, end=cut)
             short['picks'] = {k: v for k, v in snap['picks'].items() if int(k) < stop}
@@ -109,6 +110,7 @@ def verify():
             A = R.E.market(short)
             picks = selected(A, short, cube[:stop], plan, change['selection']['likelihood'], base)
             assert picks == {k: v for k, v in chosen.items() if int(k) < stop}
+            cube._mmap.madvise(mmap.MADV_DONTNEED)
             actual = {short['calendar'][int(k)]: v for k, v in picks.items()}
             A['_focus_picks'] = actual
             book, metadata = D.L.entry_book(A, actual, base)

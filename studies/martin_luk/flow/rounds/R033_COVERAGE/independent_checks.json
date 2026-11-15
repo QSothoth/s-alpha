@@ -1,0 +1,147 @@
+{
+  "prefixes": [
+    [
+      "U",
+      "2024-09-30"
+    ],
+    [
+      "U",
+      "2025-09-30"
+    ],
+    [
+      "U",
+      "2025-12-31"
+    ],
+    [
+      "M",
+      "2024-09-30"
+    ],
+    [
+      "M",
+      "2025-09-30"
+    ],
+    [
+      "M",
+      "2025-12-31"
+    ],
+    [
+      "P",
+      "2024-09-30"
+    ],
+    [
+      "P",
+      "2025-09-30"
+    ],
+    [
+      "P",
+      "2025-12-31"
+    ],
+    [
+      "UP",
+      "2024-09-30"
+    ],
+    [
+      "UP",
+      "2025-09-30"
+    ],
+    [
+      "UP",
+      "2025-12-31"
+    ],
+    [
+      "UMP",
+      "2024-09-30"
+    ],
+    [
+      "UMP",
+      "2025-09-30"
+    ],
+    [
+      "UMP",
+      "2025-12-31"
+    ]
+  ],
+  "allocations": {
+    "P/2024-09-30": {
+      "entries": 374,
+      "adds": 178,
+      "new_entries_l1_capacity": true,
+      "borrowed_adds_profitable": true
+    },
+    "P/2025-09-30": {
+      "entries": 727,
+      "adds": 371,
+      "new_entries_l1_capacity": true,
+      "borrowed_adds_profitable": true
+    },
+    "P/2025-12-31": {
+      "entries": 855,
+      "adds": 434,
+      "new_entries_l1_capacity": true,
+      "borrowed_adds_profitable": true
+    },
+    "UP/2024-09-30": {
+      "entries": 326,
+      "adds": 192,
+      "new_entries_l1_capacity": true,
+      "borrowed_adds_profitable": true
+    },
+    "UP/2025-09-30": {
+      "entries": 699,
+      "adds": 394,
+      "new_entries_l1_capacity": true,
+      "borrowed_adds_profitable": true
+    },
+    "UP/2025-12-31": {
+      "entries": 815,
+      "adds": 465,
+      "new_entries_l1_capacity": true,
+      "borrowed_adds_profitable": true
+    },
+    "UMP/2024-09-30": {
+      "entries": 326,
+      "adds": 192,
+      "new_entries_l1_capacity": true,
+      "borrowed_adds_profitable": true
+    },
+    "UMP/2025-09-30": {
+      "entries": 705,
+      "adds": 393,
+      "new_entries_l1_capacity": true,
+      "borrowed_adds_profitable": true
+    },
+    "UMP/2025-12-31": {
+      "entries": 814,
+      "adds": 464,
+      "new_entries_l1_capacity": true,
+      "borrowed_adds_profitable": true
+    }
+  },
+  "P_L1_identical_H4": true,
+  "frozen_inputs": {
+    "daily/us/actions.csv.gz": "f7e98e700dd213e968a9a72560c09d508602b6ea803f68ee48a8b52a257d9bb5",
+    "daily/us/bars_raw.csv.gz": "1cf065412b686492b62d1555111a8c50f241ad0c7f253dfe1f6deb1d12fe915a",
+    "selection-bench/adr.npy": "384e5c08ebb18807bab734daad0a92610e636d119f6533a2ddff523be433b135",
+    "selection-bench/close.npy": "0bf319dd50bd307560ceb8f019ed813730babd5b78ce1f6f72586d975a2d6652",
+    "selection-bench/e21.npy": "7b88499d19c9eef485f8c672dc2886aa5a4c657d0601dc8cbbe908426ff2612d",
+    "selection-bench/e9.npy": "664c5285e448c2f38ee203d9e984a62e6df7a96048394ef73d1af66aaf57448d",
+    "selection-bench/high.npy": "7e27ff90bc0b0140f2e20d147b32ea1fe37d4e08a0f80d0fe5da570cf19bc421",
+    "selection-bench/low.npy": "14a11e61509295a293f8884fabf1426ee88659aacf458eaf507c410bcd2ee2a1",
+    "selection-bench/open.npy": "df28aa58e3a81bedb742dec13235ceabf1a11140e74f82a729ab89e0d36e910c",
+    "selection-inputs.json": "335f2b75427d140648e45800ac3e2609bc42fde17e2e09ff4c055f8854adbcfb",
+    "selection-isolation.json": "ace773b2415a1f2703eb8ac4f8c071fc8ae14bd1701723c576391e4f3d494c86",
+    "selection-job.json": "beae04bc9951e94483c8859a604afa6e8cd9dd34d8791d677192721e68c30012",
+    "selection-panel/close.npy": "3afbe9fad65cd6cab69317b2af2b5531b72e1574e386380eaabbbebda5cb4d70",
+    "selection-panel/codes.npy": "58bbe987038c4702ef4ff7cdf5ae687b1b15adb22653c8332f3e30ab33340ee3",
+    "selection-panel/days.npy": "00bae788eb86d08af17871402cc7dc04cebd59f2471a4e574bdc35e5228f8b0a",
+    "selection-panel/high.npy": "c65e9d3d0cf0981c971639aedb41429cfb497f7c112aac5c9ed992a05c5ac486",
+    "selection-panel/low.npy": "47553f3de46368c29ffaff373ad05f06976eab16f087e368beef672a3877651f",
+    "selection-panel/open.npy": "40ce98adcf49978e9fd93cce0d09900cd6a8e1465bfb61e7263b0ac22e77082d",
+    "selection-panel/raw_close.npy": "8130c65846044b35a0a5f65f93bc41a048c819989a18af5aa827e0598be7bc24",
+    "selection-panel/turnover.npy": "8edbbb06d171d095d437b1f41e91575b064f9f5c1d4fda2feb1bdc3cb04b8f10",
+    "selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198"
+  },
+  "holdout_used": false,
+  "independent_g1": [],
+  "peak_rss_mib": 556.62109375
+}
