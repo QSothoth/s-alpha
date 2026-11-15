@@ -169,6 +169,7 @@ class Rules:
                                     # stop0 until a profitable-close signal add actually confirms the position
     proof_risk: bool = False        # at confirmation target twice the initial K2 shares; each add's stop limits the
                                     # whole trade's cash loss (fees and realized trims included) to twice initial risk
+    proof_risk_cap: float = 0.0     # > 0: also cap that long trade budget at this fraction of admission equity
     proof_confirm_signal: str = ''  # optional completed-close structural evidence before the first proof add
     proof_add_signal: str = ''      # later close adds, one initial K2 share block each, never on the confirmation day
     proof_add_max: int = 2
@@ -305,6 +306,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     d0, d1 = int(np.searchsorted(dates, start)), int(np.searchsorted(dates, end, side='right'))
     if rules.winner_ema_stop not in ('', 'e9', 'e21'):
         raise ValueError('invalid winner EMA stop')
+    if not 0 <= rules.proof_risk_cap < 1:
+        raise ValueError('proof risk cap must be in [0, 1)')
     if rules.deleverage not in ('weakest_first', 'pro_rata', 'largest_first'):
         raise ValueError('invalid deleverage method')
     if rules.maintenance is not None and not (np.isfinite(rules.maintenance) and 0 < rules.maintenance <= 1):
@@ -876,6 +879,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             pos[j].entry_priority = priority
         if (rules.probe_hard_mult or rules.proof_risk) and side > 0:
             pos[j].risk_budget = 2 * frac * equity
+            if rules.proof_risk_cap:
+                pos[j].risk_budget = min(pos[j].risk_budget, rules.proof_risk_cap * equity)
             pos[j].k2_size = min(frac * equity / risk, .25 * equity, room) / fill
         if side > 0 and (rules.trial_feedback or rules.progressive_feedback):
             trial_positions.append(pos[j])
