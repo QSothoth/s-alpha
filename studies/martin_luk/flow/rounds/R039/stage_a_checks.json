@@ -24,13 +24,13 @@
   },
   "selection_ledger_sha256": "b219351d0938cfcbf8648de468ba00dbb262dafd993c80866c294687e286c1bd",
   "source_sha256": {
-    "studies/martin_luk/flow/r039_execute.py": "531db62249aec29ace306628ace40a2bda71ea13407879e018dc15525aeec9a9",
-    "studies/martin_luk/wf05_engine.py": "543e55b3a126ea657d9324ada648d50a21042d13a80718f96e32f049591d5ba2",
+    "studies/martin_luk/flow/r039_execute.py": "4e0716c9fdda894869e03eff81052289a51aa6a65448d1bd5e68e78e0ca68845",
+    "studies/martin_luk/wf05_engine.py": "2a1698a8e8876e7cd711db2f108a77a371a66476749f3e75d40edc6fb3dbfa00",
     "studies/martin_luk/rflow_evaluator.py": "36cc4e781d20d4448cf7fbdb520a2c65a23aeca667476e0c2fc040439915ae4d",
     "studies/martin_luk/flow/r038_execute.py": "fe8d55e488937d662c60c2fe262653e0a48d0b7ef861b163e1f804795827c1b8"
   },
-  "fingerprint_restarts": 0,
+  "fingerprint_restarts": 2,
   "g1": {},
   "holdout": null,
-  "peak_rss_mib": 714.265625
+  "peak_rss_mib": 702.8359375
 }

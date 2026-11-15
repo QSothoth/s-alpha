@@ -2,6 +2,9 @@
 import argparse
 import math
 import resource
+import re
+import shutil
+import subprocess
 import sys
 
 import numpy as np
@@ -41,10 +44,50 @@ def numbers():
         for leg in row['layers']['segments']:
             for field in ('capture', 'max_weight'):
                 C.close(value['captures'][leg['key']][field], leg[field])
+        if 'retry' in row:
+            independent_retry_stats(market, ac, rules, snap['legs'], row['retry'])
         result[key] = dict(score=value['score'], annual=value['score_annual'], captures=value['captures'])
         print('independent', key, flush=True)
     P.write('independent_values.json', dict(cases=result, frozen_inputs=pins,
         peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024))
+
+
+def independent_retry_stats(A, ac, rules, legs, expected):
+    days, codes = list(map(str, A['days'])), list(map(str, A['codes']))
+    di, ci = {v: i for i, v in enumerate(days)}, {v: i for i, v in enumerate(codes)}
+    eq = dict(zip(ac['curve']['days'], ac['curve']['equity']))
+    annual = {y: dict(entries=0, inside=0., outside=0., slot_days=0, capital_days=0., equity_days=0.) for y in P.YEARS}
+    chosen = [t for t in ac['trades'] if t['kind'] == 'r039_retry']
+    assert len(chosen) == expected['extra_entries']
+    for t in chosen:
+        annual[t['entry'][:4]]['entries'] += 1
+        lo, hi, j = di[t['entry']], di[t['exit']] + 1, ci[t['code']]
+        delta, flow = np.zeros(hi-lo), np.zeros(hi-lo)
+        for e in t['executions']:
+            if e['action'] == 'end':
+                continue
+            buy = e['action'] in ('entry', 'add')
+            k = di[e['time']] - lo
+            delta[k] += e['shares'] * (1 if buy else -1)
+            flow[k] += ((-1 if buy else 1)-rules['buy_cost' if buy else 'sell_cost']) * e['shares'] * e['price']
+        held = np.cumsum(delta)
+        held[np.abs(held) < 1e-10] = 0.
+        prices = np.array(A['close'][lo:hi, j], float)
+        for k in range(1, len(prices)):
+            if not math.isfinite(prices[k]):
+                prices[k] = prices[k-1]
+        exposure = held * prices
+        changes = np.diff(np.r_[0., np.cumsum(flow) + exposure])
+        for k, d in enumerate(range(lo, hi)):
+            a = annual[days[d][:4]]
+            inside = any(g['code'] == t['code'] and g['first'] <= d <= g['peak'] for g in legs)
+            a['inside' if inside else 'outside'] += float(changes[k])
+            a['slot_days'] += exposure[k] > 1e-10
+            a['capital_days'] += exposure[k]
+            a['equity_days'] += exposure[k] / eq[days[d]]
+    for y, values in annual.items():
+        for field, v in values.items():
+            C.close(v, expected['annual'][y][field])
 
 
 class IndependentList:
@@ -156,7 +199,59 @@ def baselines():
         peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024))
 
 
+def final_checks():
+    P.OUT = OUT
+    original = R.P.read(P.FLOW / 'rounds/R036_EXEC/preflight.json')
+    rows, digest = P.ledger()
+    assert digest == original['selection_ledger_sha256']
+    phases = {}
+    for name in ('stage_a_checks', 'diagnosis_checks', 'execution_checks'):
+        q = R.P.read(OUT / (name + '.json'))
+        assert q['frozen_inputs'] == original['frozen_inputs']
+        for path, expected in q['source_sha256'].items():
+            assert R.B.sha(R.P.ROOT / path) == expected, path
+        phases[name] = q['source_sha256']
+    protected = ['studies/martin_luk/ie47_e1.py', 'studies/trader_replication/rflow/scoring.py',
+        'studies/martin_luk/flow/events.jsonl', 'studies/martin_luk/workflow/frozen/selection/IE47',
+        'studies/martin_luk/notes']
+    subprocess.run(['git', 'diff', '--quiet', '4cddf9e', '--', *protected], check=True)
+    deleted = subprocess.check_output(['git', 'diff', '--diff-filter=D', '--name-only', '4cddf9e'], text=True)
+    assert not deleted
+    tests = R.P.read(OUT / 'test_results.json')
+    assert {k: v['exit_code'] for k, v in tests.items()} == dict(custody=0, watch=0, martin=1, trader_replication=0)
+    log = (OUT / tests['martin']['log']).read_text()
+    errors = re.findall(r'^ERROR: (.+)$', log, re.M)
+    assert len(errors) == 1 and errors[0].startswith('test_report_contains_each_factor_and_candidate ')
+    assert "KeyError: 'behaviour_card_files'" in log and 'FAILED (errors=1, skipped=2)' in log
+    evidence = R.P.read(OUT / 'execution.json')
+    from studies.martin_luk.flow.r038_report import contribution
+    coverage_sums = {}
+    for name, profiles in evidence.items():
+        for lev, levels in profiles.items():
+            for lo, hi in (('0', '1'), ('1', '2')):
+                point = 0.
+                for a, b in zip(levels[lo]['layers']['segments'], levels[hi]['layers']['segments']):
+                    y = a['key'].split(':')[1][:4]
+                    n = sum(g['key'].split(':')[1].startswith(y) for g in levels[lo]['layers']['segments'])
+                    weight = levels[lo]['score']['annual'][y]
+                    point += (min(1., b['capture']/.5)-min(1., a['capture']/.5))*100 * weight['parts']['coverage']['weight']/weight['included_weight']/2/n
+                C.close(point, contribution(levels[hi])['coverage']-contribution(levels[lo])['coverage'])
+                coverage_sums[name + '-' + lev + '-' + lo + hi] = point
+    checked = R.P.read(OUT / 'replay_checks.json')
+    assert len(checked['cases']) == 15
+    assert len(R.P.read(OUT / 'independent_values.json')['cases']) == 45
+    assert len(R.P.read(OUT / 'baseline_checks.json')['cases']) == 6
+    execution = R.P.read(OUT / 'execution_checks.json')
+    assert execution['fingerprint_restarts'] == 2 and execution['g1'] == {} and execution['holdout'] is None
+    P.write('final_checks.json', dict(frozen_inputs=original['frozen_inputs'], source_sha256=phases,
+        selection_ledger_sha256=digest, selection_rows=len(rows), dated_rows=sum(bool(r['entry_date']) for r in rows),
+        protected_unchanged=protected, no_tracked_deletions=True, test_errors=errors,
+        test_logs_sha256={n: R.B.sha(OUT / t['log']) for n, t in tests.items()},
+        adjacent_coverage_point_sums=coverage_sums, fingerprint_restarts=2, g1={}, holdout=None,
+        disk_free_bytes=shutil.disk_usage(OUT).free))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=('numbers', 'replay_checks', 'baselines'))
+    parser.add_argument('action', choices=('numbers', 'replay_checks', 'baselines', 'final_checks'))
     globals()[parser.parse_args().action]()
