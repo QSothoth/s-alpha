@@ -147,6 +147,8 @@ class Rules:
     reserve_native_slot: bool = False  # watch signals leave one max_open slot for native nominations
     stop_sizing_1r: bool = False  # initial longs size on stop0, independent of the probe hard stop
     winner_only_leverage: bool = False  # new positions use L1 capacity; extra gross is for profitable proof adds
+    winner_margin: bool = False  # L1 trial room counts only unconfirmed positions; total gross still binds
+    winner_target_weight: float = 0.0  # profitable proof targets this equity weight and raises its budget stop
     rotate_losers_only: bool = False  # close-time rotation may evict only a currently losing position
     yield_mature_winner: bool = False  # top pending close long may replace one 10-session, 10R winner per day
     fresh_ignition_order: bool = False  # close return/ADR minus prior-close EMA21 extension/ADR
@@ -521,6 +523,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             return q.disaster_stop
         if q.side > 0 and q.confirmed and rules.winner_ema_stop:
             return q.stop
+        if q.side > 0 and q.confirmed and rules.winner_target_weight:
+            return q.stop
         if close_window(q, d):
             if rules.probe_hard_mult:
                 hard = q.fill - rules.probe_hard_mult * abs(q.fill - q.stop0)
@@ -801,13 +805,19 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             marked_gross -= victim.size * float(c[d, victim.j])
         entry_gross = min(1., rules.max_gross) if rules.winner_only_leverage else rules.max_gross
         room = entry_gross * equity - marked_gross
-        if rules.gross_cost or rules.winner_only_leverage:
+        if rules.gross_cost or rules.winner_only_leverage or rules.winner_margin:
             current_value = sum(q.side * q.size * at_open(q.j, d) for q in pos.values()) if early else value(d)
             current_equity = cash + current_value
             if victim is not None:
                 current_equity -= victim.size * float(c[d, victim.j]) * rules.sell_cost
             cost = rules.buy_cost if side > 0 else rules.sell_cost
             room = (entry_gross * current_equity - marked_gross) / (1 + entry_gross * cost)
+            if rules.winner_margin and rules.max_gross > 1:
+                trial_gross = sum(q.size * (at_open(q.j,d) if early else last(q.j,d))
+                                  for q in pos.values() if not q.confirmed)
+                if victim is not None and not victim.confirmed:
+                    trial_gross -= victim.size * float(c[d,victim.j])
+                room = min(room, (current_equity-trial_gross)/(1+cost))
         val = fixed['shares'] * fill if fixed is not None else min(frac * equity / width, cap * equity, room)
         if daily_tolerance is not None and side > 0:
             val = min(frac * equity / width, .10 * equity, cap * equity, room) \
@@ -892,10 +902,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             price = float(price)
         eq = cash + (sum(p.side * p.size * at_open(p.j, d) for p in pos.values()) if early else value(d))
         add_gross = rules.max_gross
-        if rules.winner_only_leverage and q.cash + q.size * price * (1-rules.sell_cost) <= 0:
+        if (rules.winner_only_leverage or rules.winner_margin) and q.cash + q.size * price * (1-rules.sell_cost) <= 0:
             add_gross = min(1., add_gross)
         room = add_gross * eq - (gross_open(d) if early else gross(d))
-        if rules.gross_cost or rules.winner_only_leverage:
+        if rules.gross_cost or rules.winner_only_leverage or rules.winner_margin:
             room /= 1 + add_gross * rules.buy_cost
         cap = min(q.management.max_position, q.cap) if rules.cap_adds_entry else q.management.max_position
         mult = rules.add_cap_mult if q.add_mult is None else q.add_mult
@@ -903,7 +913,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             cap = min(cap * mult, rules.add_cap_limit)
         val = (fixed_shares * price if fixed_shares is not None else
                min((rules.add_frac if frac is None else frac) * q.size0 * price, cap * eq - q.size * price, room))
-        if rules.winner_only_leverage and rules.max_gross > 1:
+        if (rules.winner_only_leverage or rules.winner_margin) and rules.max_gross > 1:
             val = min(val, room)
             if val <= .001 * eq:
                 return
@@ -977,15 +987,23 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 return
             shares = q.k2_size
         eq = cash + value(d)
+        if rules.winner_target_weight:
+            if q.cash + q.size * price * (1-rules.sell_cost) <= 0:
+                return
+            shares = rules.winner_target_weight * eq / price - q.size
         add_gross = rules.max_gross
-        if rules.winner_only_leverage and q.cash + q.size * price * (1-rules.sell_cost) <= 0:
+        if (rules.winner_only_leverage or rules.winner_margin) and q.cash + q.size * price * (1-rules.sell_cost) <= 0:
             add_gross = min(1., add_gross)
         shares = min(shares, (q.management.max_position * eq - q.size * price) /
                      (price * (1 + q.management.max_position * rules.buy_cost)),
                      (add_gross * eq - gross(d)) / (price * (1 + add_gross * rules.buy_cost)))
         status, stop = 'budget_rejected', None
         if shares * price > .001 * eq:
-            if rules.proof_stop and not (first and rules.proof_stop == 'budget'):
+            if rules.winner_target_weight:
+                after_cash = q.cash - shares * price * (1+rules.buy_cost)
+                stop = max(q.stop0,q.stop,risk_limited_stop(after_cash,q.size+shares,
+                                                          q.risk_budget,rules.sell_cost))
+            elif rules.proof_stop and not (first and rules.proof_stop == 'budget'):
                 floor = q.fill if first and rules.proof_stop in ('fill', 'stop0') else l[d, q.j]
                 sizing_stop = float(max(q.stop0, q.stop, floor))
                 stop = float(max(q.stop0, q.stop)) if first and rules.proof_stop == 'stop0' else sizing_stop

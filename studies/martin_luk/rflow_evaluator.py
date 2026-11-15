@@ -79,6 +79,10 @@ def validate_plan(plan, cfg):
         if selection.get('breadth') == 'v4' and name not in plan.get('diagnostic_candidates', []):
             raise ValueError('frozen original breadth is diagnostic only')
         trade, allocate = change.get('trade', {}), change.get('allocate', {})
+        target=trade.get('winner_target_weight',0.)
+        if (not isinstance(target,(int,float)) or isinstance(target,bool) or
+                not math.isfinite(target) or not 0 <= target <= .30):
+            raise ValueError('winner target weight must be between zero and 30%')
         if set(trade)-((RULE_FIELDS-ALLOCATE_FIELDS) | TRADE_SWITCHES |
                        {'max_position', 'short_mode', 'short_daily_limit', 'watch_retry', 'max_extension_adr',
                         'market_decline_risk', 'entry_priority', 'proof_pyramid'}):
