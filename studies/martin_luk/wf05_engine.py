@@ -146,6 +146,7 @@ class Rules:
     historical_roster: bool = False  # historical explosive movers may trigger at the close
     reserve_native_slot: bool = False  # watch signals leave one max_open slot for native nominations
     stop_sizing_1r: bool = False  # initial longs size on stop0, independent of the probe hard stop
+    winner_only_leverage: bool = False  # new positions use L1 capacity; extra gross is for profitable proof adds
     rotate_losers_only: bool = False  # close-time rotation may evict only a currently losing position
     yield_mature_winner: bool = False  # top pending close long may replace one 10-session, 10R winner per day
     fresh_ignition_order: bool = False  # close return/ADR minus prior-close EMA21 extension/ADR
@@ -798,14 +799,15 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         marked_gross = gross_open(d) if early else gross(d)
         if victim is not None:
             marked_gross -= victim.size * float(c[d, victim.j])
-        room = rules.max_gross * equity - marked_gross
-        if rules.gross_cost:
+        entry_gross = min(1., rules.max_gross) if rules.winner_only_leverage else rules.max_gross
+        room = entry_gross * equity - marked_gross
+        if rules.gross_cost or rules.winner_only_leverage:
             current_value = sum(q.side * q.size * at_open(q.j, d) for q in pos.values()) if early else value(d)
             current_equity = cash + current_value
             if victim is not None:
                 current_equity -= victim.size * float(c[d, victim.j]) * rules.sell_cost
             cost = rules.buy_cost if side > 0 else rules.sell_cost
-            room = (rules.max_gross * current_equity - marked_gross) / (1 + rules.max_gross * cost)
+            room = (entry_gross * current_equity - marked_gross) / (1 + entry_gross * cost)
         val = fixed['shares'] * fill if fixed is not None else min(frac * equity / width, cap * equity, room)
         if daily_tolerance is not None and side > 0:
             val = min(frac * equity / width, .10 * equity, cap * equity, room) \
@@ -889,15 +891,22 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if rules.proof_stop:
             price = float(price)
         eq = cash + (sum(p.side * p.size * at_open(p.j, d) for p in pos.values()) if early else value(d))
-        room = rules.max_gross * eq - (gross_open(d) if early else gross(d))
-        if rules.gross_cost:
-            room /= 1 + rules.max_gross * rules.buy_cost
+        add_gross = rules.max_gross
+        if rules.winner_only_leverage and q.cash + q.size * price * (1-rules.sell_cost) <= 0:
+            add_gross = min(1., add_gross)
+        room = add_gross * eq - (gross_open(d) if early else gross(d))
+        if rules.gross_cost or rules.winner_only_leverage:
+            room /= 1 + add_gross * rules.buy_cost
         cap = min(q.management.max_position, q.cap) if rules.cap_adds_entry else q.management.max_position
         mult = rules.add_cap_mult if q.add_mult is None else q.add_mult
         if mult > 0 and not signal:
             cap = min(cap * mult, rules.add_cap_limit)
         val = (fixed_shares * price if fixed_shares is not None else
                min((rules.add_frac if frac is None else frac) * q.size0 * price, cap * eq - q.size * price, room))
+        if rules.winner_only_leverage and rules.max_gross > 1:
+            val = min(val, room)
+            if val <= .001 * eq:
+                return
         if track is not None and 'management_attempts' in track:
             track['management_attempts'].append(dict(day=str(dates[d]), code=str(px['codes'][q.j]),
                 entry=str(dates[q.d0]), action='signal_add' if signal else 'R_add',
@@ -968,9 +977,12 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 return
             shares = q.k2_size
         eq = cash + value(d)
+        add_gross = rules.max_gross
+        if rules.winner_only_leverage and q.cash + q.size * price * (1-rules.sell_cost) <= 0:
+            add_gross = min(1., add_gross)
         shares = min(shares, (q.management.max_position * eq - q.size * price) /
                      (price * (1 + q.management.max_position * rules.buy_cost)),
-                     (rules.max_gross * eq - gross(d)) / (price * (1 + rules.max_gross * rules.buy_cost)))
+                     (add_gross * eq - gross(d)) / (price * (1 + add_gross * rules.buy_cost)))
         status, stop = 'budget_rejected', None
         if shares * price > .001 * eq:
             if rules.proof_stop and not (first and rules.proof_stop == 'budget'):

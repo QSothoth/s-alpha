@@ -48,8 +48,8 @@ def validate_plan(plan, cfg):
                 selection.get('breadth') not in (None, 'v4')):
             raise ValueError('unsupported selection control')
         if 'likelihood' in selection:
-            from studies.martin_luk import rflow_likelihood, rflow_lookalikes
-            if (selection['likelihood'] not in {*rflow_likelihood.MODES, *rflow_lookalikes.MODES} or not plan.get('selection_only')
+            from studies.martin_luk import rflow_likelihood, rflow_lookalikes, rflow_coverage
+            if (selection['likelihood'] not in {*rflow_likelihood.MODES, *rflow_lookalikes.MODES, *rflow_coverage.MODES} or not plan.get('selection_only')
                     or 'preference_likelihood' not in plan or selection.get('gate') or selection.get('bands')):
                 raise ValueError('likelihood requires selection-only fitted constants and its own front end')
             if selection['likelihood'] in rflow_lookalikes.MODES:
@@ -462,9 +462,13 @@ def evaluate(plan, candidate, phase, cfg):
     band_mode = change.get('selection', {}).get('bands')
     likelihood = change.get('selection', {}).get('likelihood')
     if likelihood:
-        from studies.martin_luk import rflow_likelihood as L, rflow_lookalikes as K
+        from studies.martin_luk import rflow_likelihood as L, rflow_lookalikes as K, rflow_coverage as C
         cube = L.build_features(snapshot, runtime['work'])
-        selected = K.select(cube, snapshot['calendar'], list(map(str, baseline_A['codes'])),
+        if likelihood in C.MODES:
+            selected = C.select(cube, baseline_A, plan['preference_likelihood'], likelihood,
+                                baseline_long_book, plan.get('likelihood_fit', 'crossfit'))
+        else:
+            selected = K.select(cube, snapshot['calendar'], list(map(str, baseline_A['codes'])),
                             plan['preference_likelihood'], likelihood, plan.get('likelihood_fit', 'crossfit'),
                             plan.get('lookalike_preferences'))
         del cube
