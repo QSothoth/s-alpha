@@ -196,9 +196,20 @@ def summaries():
         for key in terms:
             F.C.close(terms[key],m['terms'][key])
 
+    active_vectors = set()
     for row in samples:
         assert row['theta']==expected[row['id']],row['id']
         metric(row['metric'],row['fold'])
+        t = dict(row['theta'])
+        for keys,enabled in ((('n','epsilon','gap_adr'),t['kind']=='breakout'),
+                (('delta','reclaim'),t['kind'] in ('ema9','ema21')),
+                (('gap','volume_ratio'),t['kind']=='ep'),
+                (('stop_pct',),t['stop_mode']=='percent'),(('stop_adr',),t['stop_mode']=='adr'),
+                (('retry_max',),t['retry_days']>0)):
+            if not enabled:
+                for key in keys:
+                    t.pop(key,None)
+        active_vectors.add(Q.digest(t))
     for fold,base in plan['baseline'].items():
         metric(base,fold)
     seen = 0
@@ -222,6 +233,8 @@ def summaries():
         if passes and row['train']!='cluster':
             qualified.append(row['id'])
     Q.write('search_checks.json',dict(configs=len(samples),validation_configs=len(validation['checks']),
+        active_parameter_vectors=len(active_vectors),
+        active_vector_scope='Remove kind-specific fields, inactive stop mode, and retry_max when retry_days=0; further execution equivalences are not collapsed',
         fold_counts={fold:sum(r['fold']==fold for r in samples) for fold in plan['pools']},
         all_parameters_match_registration=True,all_objectives_recalculated=True,
         all_selection_ranks_and_seals_match=True,source_hashes_match=True,annual_qualified=qualified))

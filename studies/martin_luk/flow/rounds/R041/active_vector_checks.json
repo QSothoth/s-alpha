@@ -1,0 +1,20 @@
+{
+  "raw_vectors": 216,
+  "kind_stop_only": 214,
+  "kind_stop_and_disabled_retry": 213,
+  "extra_equivalences": [
+    [
+      {
+        "id": "2025-020",
+        "retry_days": 0,
+        "retry_max": 1
+      },
+      {
+        "id": "cluster-024",
+        "retry_days": 0,
+        "retry_max": 2
+      }
+    ]
+  ],
+  "meaning": "Both counts describe normalization conventions; actual random trials and parameter vectors remain 216. With retry_days=0, retry_max is unused."
+}

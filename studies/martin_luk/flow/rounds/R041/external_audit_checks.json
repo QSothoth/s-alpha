@@ -10,6 +10,16 @@
     "/root/replication-jobs/r041-audit/B_CONTRACT_CHECKS.json": "0d3c39994fa463f35e7d09f508626cb767a1ac7e2f439cf4a6600ae04cf162d6",
     "/root/replication-jobs/r041-audit/B_SEARCH_REVIEW_62f6aa6.json": "612fc0273c8d3ec545697a728ba6b1191528675014fdfbb36a81899fcc6b806e",
     "/root/replication-jobs/r041-audit/B_FINAL_REPLAYS.json": "ad013c6f206ae764914a9a9b31789598c883f440bba38e7dd45b105189e362ae",
-    "/root/replication-jobs/r041-audit/B_FIRST50_diagnostic-default.json": "c93650de00485cbc7f857ad0df337c2cac2ce344c164bd30278f914e6b11e17a"
+    "/root/replication-jobs/r041-audit/B_FIRST50_diagnostic-default.json": "c93650de00485cbc7f857ad0df337c2cac2ce344c164bd30278f914e6b11e17a",
+    "/root/replication-jobs/r041-audit/B_FIRST50_2025-021.json": "8d362747a5eda9c9a1344141cfb5b5246a556f289e21d49ef5860c570d3f3103"
+  },
+  "final_candidate_first50": {
+    "candidate": "2025-021",
+    "entries_checked": 50,
+    "events_checked": 135,
+    "max_price_error": 7.105427357601002e-15,
+    "max_share_error": 6.158268339717665e-17,
+    "max_equity_error": 2.220446049250313e-15,
+    "all_equal": true
   }
 }

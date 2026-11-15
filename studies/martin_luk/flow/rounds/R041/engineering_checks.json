@@ -7,5 +7,6 @@
   "random_parameter_vectors": 216,
   "active_parameter_vectors": 213,
   "tests_initially_unscoped": true,
-  "selection_only_reruns_completed": true
+  "selection_only_reruns_completed": true,
+  "active_vector_scope": "Remove kind-specific fields, inactive stop mode, and retry_max when retry_days=0; further execution equivalences are not collapsed"
 }
