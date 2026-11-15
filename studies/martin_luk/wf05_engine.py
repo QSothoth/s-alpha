@@ -527,6 +527,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             return q.stop
         if q.side > 0 and q.confirmed and rules.winner_target_weight:
             return q.stop
+        if q.side > 0 and q.armed and q.management.stop_ema_only:
+            return q.stop
         if close_window(q, d):
             if rules.probe_hard_mult:
                 hard = q.fill - rules.probe_hard_mult * abs(q.fill - q.stop0)
