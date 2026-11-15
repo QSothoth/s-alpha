@@ -263,6 +263,12 @@ def simulate(A, book, rules, metadata, end):
     book = rflow_focus.build(A, book, A.get('_focus_picks', {}), rules)
     book = rflow_lifecycle.build(A, book, A.get('_focus_picks', {}), rules)
     ema = {key: A[key] for key in ('e9', 'e21', 'e8_scale')}
+    for key in (rules.exit_signal, rules.trim_signal, rules.trim_signal2):
+        if key:
+            signal = A[key]
+            if signal.shape != A['close'].shape or signal.dtype != np.bool_:
+                raise ValueError('completed-close management signal must be a boolean market panel')
+            ema[key] = signal
     if rules.yield_mature_winner or rules.fresh_ignition_order:
         ema['adr'] = A['adr']
     if rules.drawdown_aggressive:
