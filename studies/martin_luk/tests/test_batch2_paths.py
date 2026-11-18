@@ -1,12 +1,17 @@
 """The JS1 order adapter admits candidates using only prior-close ranking rows."""
 import unittest
 
-from studies.martin_luk import wf05_engine
+from studies.martin_luk import rflow_evaluator, wf05_engine
 from studies.martin_luk.flow import js1_system as js1
 from studies.martin_luk.tests import test_js_integration
 
 
 class RankingTests(unittest.TestCase):
+    def test_formal_evaluator_rejects_legacy_same_close_freshness(self):
+        rules = wf05_engine.Rules(fresh_ignition_order=True)
+        with self.assertRaisesRegex(ValueError, 'ranking read at close cannot order fills at close'):
+            rflow_evaluator.simulate({}, [], rules, {}, '2025-12-31')
+
     def test_final_close_rank_cannot_change_same_close_truncation(self):
         market, context, theta = test_js_integration.IntegrationTests().fixture(m=3)
         theta.update(breadth=1, retry_boost=1., supply='close')

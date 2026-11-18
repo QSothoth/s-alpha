@@ -307,6 +307,10 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
     the same cleaning contract in both modes.
     """
     from studies.martin_luk import rflow_focus, rflow_lifecycle
+    from studies.trader_replication.execution import rank_before_fill
+    if rules.fresh_ignition_order:
+        rank_before_fill('close', 'close')
+    audit = timing_audit if timing_audit is not None else execution_timing()
     source_book = book
     book = rflow_focus.build(A, book, A.get('_focus_picks', {}), rules)
     book = rflow_lifecycle.build(A, book, A.get('_focus_picks', {}), rules)
@@ -317,7 +321,7 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
             if signal.shape != A['close'].shape or signal.dtype != np.bool_:
                 raise ValueError('completed-close management signal must be a boolean market panel')
             ema[key] = signal
-    if rules.yield_mature_winner or rules.fresh_ignition_order:
+    if rules.yield_mature_winner:
         ema['adr'] = A['adr']
     if rules.drawdown_aggressive:
         ema['idx_run60'] = market_run60(A)
@@ -348,9 +352,6 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
             px['turnover'] = A['_stage_panel']['turnover']
         if '_entry_rank' in A:
             px['entry_rank'] = A['_entry_rank']
-        # Historical fresh-ignition studies reproduce their recorded same-close ranking.
-        audit = timing_audit if timing_audit is not None else (
-            None if rules.fresh_ignition_order else execution_timing())
         curve, days, trades = wf05_engine.simulate(px, ema, rules, book,
                                                     '2024-01-02', end, audit=True, track=track,
                                                     close_book_filter=close_book_filter,
@@ -374,8 +375,7 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
             kind=e[5], fill=e[3], stop=e[4]) for d, row in track.pop('lifecycle_book').items()
             for e in row if e[5] in rflow_lifecycle.KINDS]
     clean_track = track if compact_attempts else D.clean(track)
-    if audit is not None:
-        clean_track['timing'] = audit
+    clean_track['timing'] = audit
     return D.clean(record), clean_track
 
 
