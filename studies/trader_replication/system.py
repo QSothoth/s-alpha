@@ -271,6 +271,7 @@ class DailyProof:
     targets: tuple[float, ...] = (.15, .30)
     risk_fraction: float = .01
     freeze_stop: bool = False
+    second_stage_ema: str = 'e9'
 
 
 def daily_proof_plan(q, price, equity, gross, ema_floor, rules, policy=DailyProof(), frozen_stop=None):
@@ -374,6 +375,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         raise ValueError('Daily proof requires the ordinary DN1 EMA account')
     if daily_proof is True:
         daily_proof = DailyProof()
+    if daily_proof and daily_proof.second_stage_ema not in ema:
+        raise ValueError('Daily proof requires the selected second-stage EMA')
     if daily_trial and not daily_long:
         raise ValueError('Daily trial requires daily long protection')
     if daily_exit is not None and (daily_long != 'ema' or
@@ -1301,8 +1304,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if daily_tolerance is not None:
             return
         if daily_proof:
+            proof_ema = daily_proof.second_stage_ema if q.sig_adds == 1 else 'e9'
             if (q.sig_adds < len(daily_proof.targets) and c[d, j] >= q.fill + (q.sig_adds+1)*(q.fill-q.stop0)
-                    and c[d, j] > ema['e9'][d, j]):
+                    and c[d, j] > ema[proof_ema][d, j]):
                 atr = daily_atr(h, l, c, d, j)
                 if np.isfinite(atr):
                     ema_floor = float(ema['e9'][d, j] - .5*atr)
