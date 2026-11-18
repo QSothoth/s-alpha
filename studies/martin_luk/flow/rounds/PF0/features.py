@@ -91,7 +91,7 @@ def targets(snap, rows, codes, dk2):
             code = match(row['ticker'], codes) or full_code(row['ticker'], 'us')
             ledger[sessions[row['entry_date']]].add(code)
     assert len(segments) == len(dk2) == 28
-    union = {d: active[d] | ledger[d] for d in sorted(active.keys() | ledger.keys())}
+    union = {d: active.get(d, set()) | ledger.get(d, set()) for d in sorted(active.keys() | ledger.keys())}
     return segments, active, ledger, union
 
 

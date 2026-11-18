@@ -91,8 +91,8 @@ def accounts_text(a, review):
         f'原有三笔日期空头供单沿 C2 路径，开仓为零。L0 只开 8／29 笔，C2 的 49.89 分对应 {41}／{100} 笔和 6 段半段捕获。'
         'L0 两年的投入盈亏比分为 72.33／31.15，2025 胜率 53.85%，空头分为 0。',
         f'L1 仅从公开来源核实可知日。2024 年名单为空，2025-05-01 加入 12 只，2025-11-26 再加入 2 只。'
-        f'冻结 v4 缺 2024 胜率、盈亏比，因此两年总分缺失；2025 单年 {l1["score"]["annual"]["2025"]["score"]:.2f}。'
-        '本人交易与公开披露有时差，L1 衡量这份可见名单下的原信号。',
+        f'冻结 v4 缺 2024 胜率、盈亏比，因此两年总分缺失。2025 单年 {l1["score"]["annual"]["2025"]["score"]:.2f}。'
+        '名单只用当时已披露的票，信号仍沿用 DK2-a 固定的选择期参数。',
     ]
     for key, label, r in (('L0/L2.8', 'L0', l0), ('L1/L2.8', 'L1', l1)):
         pnl = review['accounts'][key]['income']
@@ -131,17 +131,19 @@ def separability_text(sep):
         f'有日期的多头台账 {all_counts["ledger"]["stocks"]} 只 {all_counts["ledger"]["rows"]} 股日。'
         f'并集去重后 {all_counts["union"]["stocks"]} 只、{all_counts["union"]["rows"]} 股日、'
         f'{all_counts["union"]["days"]} 个交易日。负样本来自 {sep["pool"]:,} 只冻结全池的当日合资格股票。'
-        '同日负股日是没有目标标注的股票日，其中可能有未公开的本人交易。',
+        '冻结快照缺期间退市股。负股日指同日没有目标标注的股票，其中可能有未公开的本人交易。',
     ]
     if sep['missing']:
-        text = ' · '.join(f'{v["code"]} {v["day"]}' for v in sep['missing'][:12])
+        text = ' · '.join(f'{v["code"]} {v["day"]}（'
+                          f'{"池外" if v["status"] == "outside_pool" else "不足流动性门槛"}）'
+                          for v in sep['missing'])
         lines.append(f'不可评分的正样本 {len(sep["missing"])} 股日，仍计入覆盖分母。'
-                     f'前十二条为 {text}。完整记录见 [separability.json]({OUT / "separability.json"})。')
+                     f'{text}。完整记录见 [separability.json]({OUT / "separability.json"})。')
     lines += [
         '## 跨年可分性',
         table(('拟合→评估','方法','同日 AUC','混合日期 AUC','冻结阈值覆盖','冻结阈值日均',
                '九成实际覆盖','九成日均','九成中位','九成日内范围','≤4／≤6 的日数'), rows),
-        'AND 是七维闭区间交集，LR 是按 R028 规则重新拟合的七维十档频率比。'
+        'AND 是七维闭区间交集，LR 沿 R028 规则在前夜日周 K 上重新选七维、按十档拟合等权频率比。'
         f'LOG 为全部 {len(TECHNICAL)} 个日周 K 特征，LOG+ 加入三级阶段和交互。'
         'AND 里任一维缺值则拒绝，LR 缺值贡献为零，LOG 用训练中位秩与缺值指示。四行共用同一组正负样本。'
         '同日 AUC 是随机取同日一只负样本时，目标正股日排在它前面的概率，并列计半。'
@@ -155,14 +157,15 @@ def separability_text(sep):
                 if r90(before)['mean'] is not None and r90(after)['mean'] is not None else None)
         hard = fold['metrics']['AND']['hard90']
         names = '、'.join(f'`{m["name"]}`' for m in fold['model'])
-        lines.append(f'{fold["train"]}→{year} 的阶段消融中，同日 AUC 变动 {after["auc"]-before["auc"]:+.3f}，'
+        lines.append(f'{fold["train"]}→{year} 的阶段消融中，同日 AUC 变动 {after["auc"]-before["auc"]:+.4f}，'
                      f'同覆盖日均变动 {num(diff,1)} 只。'
                      f'固定每维中央九成后取交集，覆盖 {pct(hard["recall"])}、日均 {num(hard["mean"],1)} 只。'
                      f'该折 AND 和 LR 共用 {names}。')
     lines += [
         '大盘阶段取 QQQ/SPY。板块由近 60 日已知收益匹配已有 ETF，相关未达门槛的记缺值。'
         '个股显式阶段沿 JS1 的 EMA 与结构突破三态，LOG 仍含标准库本身的 Weinstein 等技术指标。'
-        '这里量的是新增三层显式阶段与交互的贡献。两年均属早已使用的选择期。2025 拟合评 2024 是反向迁移诊断。',
+        '两向在同覆盖下都因显式阶段和交互扩大名单。ETF 阶段依赖缓存覆盖和相关性配对，'
+        '结果适用于这套阶段定义与交互。两年均属早已使用的选择期。2025 拟合评 2024 是反向迁移诊断。',
         '## 28 段的及时窗口',
         '每格写通过股日数／窗口股日数，以及通过日在全池的放行只数范围。逐日名单通过、当天市场宽度和分数见'
         f' [separability.json]({OUT / "separability.json"})。这里使用各折九成阈值。',
@@ -174,6 +177,15 @@ def separability_text(sep):
         segments.append((code, days[0], days[-1], sum(r['eligible'] for r in rec),
                          *(segment_cell(rec,m) for m in METHODS)))
     lines.append(table(('股票','起涨','窗末','可评分股日',*METHODS), segments))
+    totals = []
+    for m in METHODS:
+        hits, starts = 0, 0
+        for g in sep['segments'].values():
+            flags = [folds[d[:4]]['detail'][d][g['code']]['methods'][m]['pass90'] for d in g['days']]
+            hits += any(flags)
+            starts += bool(flags[0])
+        totals.append((m, hits, starts))
+    lines.append(table(('方法','任一及时日放行 /28','段首日放行 /28'), totals))
     return '\n\n'.join(lines)
 
 
@@ -196,14 +208,18 @@ def lost_text(review):
         table(('票','DN-b 曾可提交但 DK2-a 失去的日期与筛选项',
                'DK2-a 窗内实际可提交排名／总数','DK2-a 及时原始信号日'),rows),
         'PL、9 月 IONQ 在 DK2-a 有早期信号。原可提交日落在结构交集外，另有候选因两日止损超过 1 ADR 未提交。'
-        'QBTS、RGTI 各仍有两天通过结构和限宽，但可提交顺序都在前四之后；原前四日又被结构项挡住。'
+        'QBTS、RGTI 各仍有两天通过结构和限宽，可提交顺序都在前四之后。原前四日被结构项挡住。'
         'IONQ 5 月段两边都没通过，该段对应预置名额或限宽。时点、可提交与实际账户三层各自计数。'
+        '本轮 LOG 在九成阈值下放行了四段的早期股日，通过日的同日池宽为 202–301 只。'
         f' [DK4 复核]({DIAGNOSTIC})',
     ])
 
 
 def feature_text(descriptions):
     lines = ['## 逐特征的本人区间与全池分布',
+             '两折似然比都选了相同七项。本人前夜 ADR 中位 6.95%，全池为 2.85%。'
+             '历史 60 日爆发中位分别为 157.12% 和 36.16%，20 日均额中位分别为 6.81 亿和 0.61 亿美元。'
+             '这些指标能区分波动、历史爆发和流动性，解释了高 AUC 与名单容量仍过宽可以同时出现。',
              'P05／P50／P95 以原指标单位显示。本人区间为中央九成，剔除率只在有值的负样本中算。'
              '十分位 TV 小于 0.10 归为和市场一样，其余按富集档中点落在市场中间 50% 或两端分类。'
              '并列离散值用闭区间，因此本人实际覆盖可能超过 90%。']
@@ -231,7 +247,8 @@ def review_text(sep, review):
         '五段下表逐行给出截止日。横截面库只接收截至 d−1 的 253 日前缀，'
         'ETF 匹配只用截至 d−1 的 60 日收益。个股及 ETF 结构突破只读既往 K 线。',
         '- 两折先切连续训练日期，再计算十分位、本人区间、相关去重、经验秩、系数及固定阈值。'
-        '评估股日标签仅在固定参数出分后进入 AUC、实到覆盖与九成容量的统计。',
+        '评估股日标签仅在固定参数出分后进入 AUC、实到覆盖与九成容量的统计。'
+        '共用的 v1.1 指标库是既有冻结版本，其历史去重曾使用两年未标注的市场数据。',
         '- 正样本的 28 段逐一按 DK2/DK4 的起日、中点和代码校验。'
         '中点取 (段首索引＋峰日索引) 整除 2，两端均含。另将有日期多头并入后按完整代码及日期去重。',
         '- 独立进程复算四份账户的现金、日权益、仓位日、分项与 v4。最大权益差 '
@@ -239,11 +256,16 @@ def review_text(sep, review):
         '多头初始保护和限宽按两根实际日 K 核验。两臂引擎时点审计违规均为零。',
         f'- 可分性进程峰值 RSS {sep["rss_mib"]:.1f} MiB，账户独立复核 {review["max_rss_mib"]:.1f} MiB。'
         '重计算跑在单进程和 CPU 80%／850 MiB 的 systemd scope 内。',
-        '下表给出每段每交易日的前夜值。各模型格写目标是否通过／当日合资格池放行只数。'
+        '下表给出每段每交易日的前夜值。三个阶段的 0／1／2 对应偏空／中性／偏多。'
+        '各模型格写目标是否通过／当日合资格池放行只数。'
         f'全列特征、固定阈值及九成阈值通过状态在 [self-review-features.csv]({OUT / "self-review-features.csv"})。',
     ]
     feature_names = ('perf5_pct','dollar_vol20_M','adr20_pct','perf21_pct','best_prior60_gain_pct','weekly_rsi14')
     audit = []
+    optimizer = [(fold['train'], year, method, r['steps'], f'{r["max_gradient"]:.2g}')
+                 for year, fold in sep['folds'].items() for method, r in fold['fit_checks'].items()]
+    premises.append('两折带阶段模型均到达预设的 45 步上限。\n\n'+table(
+        ('训练年','评估年','方法','拟合步数','最大梯度绝对值'), optimizer))
     premises.append('## 前缀重算\n\n' + table(
         ('股票','评估日','实际截断日','周线结束','匹配的单股列'),
         ((r['code'],r['decision'],r['cutoff'],r['week'],r['columns']) for r in sep['prefixes'])))
@@ -272,12 +294,12 @@ def review_text(sep, review):
 def main():
     a, sep, review = (json.loads((OUT/f'{k}.json').read_text()) for k in ('accounts','separability','review'))
     l0 = a['arms']['L0']['L2.8']['score']['score']
-    mean = workload(sep['folds'], 'LOG+')
-    proposal = ('下一轮建议两边一起改，选股按阶段拟合允许多个偏好区间共存的名单，'
-                '执行先用给票和日期的账户逐笔修最影响收益与段内持有的路径。')
-    workload_line = (f'前夜日周 K 有区分度，带阶段模型放进九成正股日平均每天需放行 **{mean:.1f}** 只，'
-                     '对应 DK2 的前四观察名额和每日六笔开仓上限。' if mean is not None else
-                     '带阶段模型在至少一折达不到全体正样本九成覆盖，原因见各折资格与放行表。')
+    mean = workload(sep['folds'], 'LOG')
+    stage_mean = workload(sep['folds'], 'LOG+')
+    proposal = ('下一轮建议两边一起定位、执行优先，先逐笔拆 L0 的限宽拒单和持有损失，'
+                '选股用历史爆发、波幅和流动性拟合多个可解释偏好区间，按阶段检验区间能否迁移。')
+    workload_line = (f'前夜日周 K 有区分度，达到九成正股日覆盖的最窄方法日均仍需放行 **{mean:.1f}** 只，'
+                     '高于 DK2 的前四队列观察口径和每日六笔开仓上限。')
     intro = f'选股侧诊断差 **{l0-a["score_mean"]:+.2f} 分**，执行侧离 80 尚缺 **{80-l0:.2f} 分**。\n{workload_line}\n{proposal}'
     tail = ('## 复跑与来源\n\n'
             f'标准库版本 v1.1，实用日周 K {len(TECHNICAL)-len(EXTRAS)} 项，加 R028 日 K 三项。'
@@ -287,8 +309,10 @@ def main():
             '[预登记](PREREG_CN.md) · [自审](SELF_REVIEW_CN.md) · '
             f'[账户 Manifest 与分项]({OUT / "accounts.json"}) · [逐日模型输出]({OUT / "separability.json"}) · '
             f'[独立账户与 DK2 复核]({OUT / "review.json"})')
+    widths = (f'按标注交易日合并两折，LOG 日均放行 {mean:.1f} 只，LOG+ 为 {stage_mean:.1f} 只。'
+              '两者在九成覆盖阈值下均没有一天降到六只。')
     report = '\n\n'.join(('# PF0 选股与执行差距、前夜特征可分性',intro,accounts_text(a,review),
-                           separability_text(sep),lost_text(review),feature_text(sep['descript']),tail))+'\n'
+                           separability_text(sep),widths,lost_text(review),feature_text(sep['descript']),tail))+'\n'
     self_review, audit = review_text(sep,review)
     extra = ('score','fixed','pass90','count_fixed','count90')
     with (OUT/'self-review-features.csv').open('w',newline='') as csv_out:

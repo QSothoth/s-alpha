@@ -216,7 +216,7 @@ def describe(x, y):
 
 
 def sample_counts(groups):
-    return dict(days=len(groups), stocks=len(set().union(*groups.values())), rows=sum(map(len, groups.values())))
+    return dict(days=sum(bool(codes) for codes in groups.values()), stocks=len(set().union(*groups.values())), rows=sum(map(len, groups.values())))
 
 
 def evaluate(data, days, codes, union, segments, active, ledger):
