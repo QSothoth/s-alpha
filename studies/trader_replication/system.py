@@ -34,6 +34,7 @@ from .execution import notional_room, rank_before_fill
 DAILY_EP_OPEN_KINDS = frozenset(('daily_ep_open', 'daily_ep_open_retry'))
 DAILY_SIGNAL_OPEN_KINDS = frozenset(('daily_signal_open', 'daily_signal_open_retry'))
 DAILY_LONG_OPEN_KINDS = DAILY_EP_OPEN_KINDS | DAILY_SIGNAL_OPEN_KINDS
+DAILY_TIMED_SHORT = 'daily_timed_short'
 
 
 @dataclass(frozen=True)
@@ -668,7 +669,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     def intraday(e, d):
         """Filled before the close: a kind declared intraday, or a fill that is not that day's close."""
         return (e[5] in rules.intraday_kinds or (daily_long == 'ema' and e[5] in DAILY_LONG_OPEN_KINDS)
-                or not e[3] == c[d, e[1]])
+                or e[5] == DAILY_TIMED_SHORT or not e[3] == c[d, e[1]])
 
     def trim_levels(q):
         if q.side > 0:
@@ -984,7 +985,22 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                                 (at_open(q.j, d) if early else last(q.j, d)) * (1-rules.sell_cost) <= 0)
                              and q is not victim)
             val = min(val, max(0., rules.trial_pool_risk * equity-trial_risk) / risk)
-        if trial_weight:
+        if kind == DAILY_TIMED_SHORT:
+            if side != -1 or not early or not fill < stop:
+                raise ValueError('Timed short requires a valid open below the protective stop')
+            equity, marked_gross = trial_marks(d, True)
+            short_gross = sum(q.size * at_open(q.j, d) for q in pos.values() if q.side < 0)
+            cost = rules.sell_cost
+            stop_loss = stop * (1 + rules.buy_cost) - fill * (1 - cost)
+            rooms = dict(entry_cap=notional_room(.20, equity, 0., cost),
+                         short_cap=notional_room(.50, equity, short_gross, cost),
+                         gross=notional_room(entry_gross, equity, marked_gross, cost),
+                         entry_risk=.005 * equity * fill / stop_loss)
+            val = min(rooms.values())
+            if capital is not None:
+                capital.update(equity=equity, gross=marked_gross, short_gross=short_gross, rooms=rooms,
+                               amount=val if val > .001 * equity else 0.)
+        elif trial_weight:
             cost = rules.buy_cost if side > 0 else rules.sell_cost
             if early:
                 equity, marked_gross = trial_marks(d, early)
@@ -1659,7 +1675,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 new_by_kind[kind] = new_by_kind.get(kind, 0) + 1
             elif opened and side > 0:
                 new_longs += 1
-            if daily_open and kind in DAILY_EP_OPEN_KINDS and opened and l[d, j] <= stop:
+            if kind == DAILY_TIMED_SHORT and opened and h[d, j] >= stop:
+                day_stops.append((j, stop))
+            elif daily_open and kind in DAILY_EP_OPEN_KINDS and opened and l[d, j] <= stop:
                 day_stops.append((j, stop))
             elif len(e) > 6 and e[6] is not None and j in pos and not had:
                 if preopen_gap_moc and fixed is not None and fill < stop:
@@ -1668,7 +1686,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     day_stops.append((j, e[6]))
         for j, price in day_stops:
             q = pos[j]
-            price = slipped(q, price, d)
+            if q.kind != DAILY_TIMED_SHORT:
+                price = slipped(q, price, d)
             close_part(q, q.size, price, d, 'stop_day0', 'close' if q.entry_phase == 'close' else 'intraday', q.entry_phase)
 
     month_open, month_losses, month_cap, month_blocked = 1.0, 0, rules.month_loss_cap, False
@@ -1888,6 +1907,12 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                            'close', q.trail_signal_day if q.trail_signal_day >= 0 else d - 1)
         for q in list(pos.values()):
             opening = o[d, q.j]
+            if q.kind == DAILY_TIMED_SHORT and np.isfinite(opening) and opening > 0:
+                age = session[d] - session[q.d0]
+                if age >= 2:
+                    close_part(q, q.size, opening, d, 'short_time_open', 'open', 'prior_close')
+                elif age == 1:
+                    close_part(q, q.size0 / 2, opening, d, 'short_half_open', 'open', 'prior_close')
             if q.short_trim_pending and np.isfinite(opening) and opening > 0:
                 q.short_trim_pending = False
                 close_part(q, rules.short_trim_day_frac * q.size0, opening, d, 'day_trim_open', 'open', 'prior_close')
@@ -1973,11 +1998,19 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 take(signal_openings, d, cash + sum(q.side*q.size*at_open(q.j, d) for q in pos.values()),
                      True, previous_close=True)
                 early = [e for e in early if e[5] not in DAILY_SIGNAL_OPEN_KINDS]
+        timed_shorts = [e for e in early if e[5] == DAILY_TIMED_SHORT]
+        if timed_shorts:
+            take(timed_shorts, d, trial_marks(d, True)[0], True, previous_close=True)
+            early = [e for e in early if e[5] != DAILY_TIMED_SHORT]
         if early:                                   # filled during the day: the account as of the open
             take(early, d, cash + sum(q.side * q.size * at_open(q.j, d) for q in pos.values()), True)
         deferred_adds = []
         for q in list(pos.values()):
             j, s = q.j, q.side
+            if q.kind == DAILY_TIMED_SHORT:
+                if h[d, j] >= q.stop:
+                    close_part(q, q.size, q.stop, d, 'stop', 'intraday', 'prior_close')
+                continue
             if preopen_entry_close_add and q.d0 == d:
                 try_adds(q, d)
             if q.d0 == d and rules.pdh_entry and q.kind == 'ie47_pdh':
