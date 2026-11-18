@@ -32,7 +32,7 @@ def write_row(stream, data):
     print(json.dumps(data, ensure_ascii=False, allow_nan=False), file=stream, flush=True)
 
 
-def long_order(A, d, order, mode, group):
+def long_order(A, d, order, mode, group, *, structure_adr_mult=1.):
     """Use the completed signal bar and prior bar. A risk cap may reject the order."""
     priority, j, side, _, _, kind = order[:6]
     fill = float(A['close'][d, j])
@@ -43,7 +43,7 @@ def long_order(A, d, order, mode, group):
     if not all(math.isfinite(v) and v > 0 for v in required) or low > fill:
         return None
     stop = min(low, previous_low) if mode else min(low, .99 * fill)
-    cap = adr if mode else min(.03, adr / 2)
+    cap = adr * structure_adr_mult if mode else min(.03, adr / 2)
     if not 0 < (fill-stop)/fill <= cap + 1e-12:
         return None
     priority = (priority[0], (group, *priority[1]))
