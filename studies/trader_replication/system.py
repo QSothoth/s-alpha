@@ -269,7 +269,7 @@ def daily_atr(high, low, close, d, j):
 @dataclass(frozen=True)
 class DailyProof:
     targets: tuple[float, ...] = (.15, .30)
-    risk_fraction: float = .01
+    risk_fraction: float | None = .01  # None leaves sizing to the position and gross limits.
     freeze_stop: bool = False
     second_stage_ema: str = 'e9'
     r_multiples: tuple[float, ...] = ()
@@ -302,16 +302,18 @@ def daily_proof_plan(q, price, equity, gross, ema_floor, rules, policy=DailyProo
     if amount <= .001*equity and trace is None:
         return ('target_full' if target_room <= gross_room else 'gross_full'), None
 
-    budget = policy.risk_fraction * equity
-    budget_fee = policy.risk_fraction * cost
-    risk_room = ((budget + q.cash + q.size*floor*(1-sell)) /
-                 (1 + cost - floor/price*(1-sell) + budget_fee))
-    if frozen_stop is None:
-        # Legacy proof also permits liquidation at the planned post-add average cost.
-        cost_buffer = budget + q.cash + q.size*basis*(1-sell)
-        fee = cost + sell + budget_fee
-        cost_room = cost_buffer/fee if fee else np.inf if cost_buffer >= 0 else 0.
-        risk_room = max(cost_room, risk_room)
+    risk_room = None
+    if policy.risk_fraction is not None:
+        budget = policy.risk_fraction * equity
+        budget_fee = policy.risk_fraction * cost
+        risk_room = ((budget + q.cash + q.size*floor*(1-sell)) /
+                     (1 + cost - floor/price*(1-sell) + budget_fee))
+        if frozen_stop is None:
+            # Legacy proof also permits liquidation at the planned post-add average cost.
+            cost_buffer = budget + q.cash + q.size*basis*(1-sell)
+            fee = cost + sell + budget_fee
+            cost_room = cost_buffer/fee if fee else np.inf if cost_buffer >= 0 else 0.
+            risk_room = max(cost_room, risk_room)
     if trace is not None:
         trace['rooms'] = {
             'single_cap': notional_room(min(q.management.max_position, q.cap), equity, q.size*price, cost),
@@ -321,9 +323,10 @@ def daily_proof_plan(q, price, equity, gross, ema_floor, rules, policy=DailyProo
         }
     if amount <= .001*equity:
         return ('target_full' if target_room <= gross_room else 'gross_full'), None
-    if risk_room <= .001*equity:
-        return 'risk_full', None
-    amount = min(amount, risk_room)
+    if risk_room is not None:
+        if risk_room <= .001*equity:
+            return 'risk_full', None
+        amount = min(amount, risk_room)
     shares = amount/price
     stop = floor
     if frozen_stop is None:
@@ -1333,7 +1336,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 event.update(proof_day=str(dates[signal_day]), stage=stage, ema_floor=ema_floor,
                              equity_after=float(equity_after), weight_after=float(q.size*price/equity_after),
                              gross_after=float(gross_open(d)/equity_after),
-                             risk_budget=float(daily_proof.risk_fraction * equity_after),
+                             risk_budget=None if daily_proof.risk_fraction is None else
+                             float(daily_proof.risk_fraction * equity_after),
                              risk_at_stop=float(-(q.cash + q.size*q.stop*(1-rules.sell_cost))))
         daily_proofs.clear()
 

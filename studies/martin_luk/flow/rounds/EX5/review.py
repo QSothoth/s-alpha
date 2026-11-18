@@ -74,8 +74,12 @@ def verify_proofs(ledger, row, x, proof):
                 if action == 'add':
                     risk = -(cash + shares * stop * (1 - sell))
                     near(risk, e['risk_at_stop'])
-                    near(e['risk_budget'], proof['risk_fraction'] * e['equity_after'])
-                    assert risk <= e['risk_budget'] + 1e-10 and e['weight_after'] <= e['target'] + 1e-10
+                    if proof['risk_fraction'] is None:
+                        assert e['risk_budget'] is None
+                    else:
+                        near(e['risk_budget'], proof['risk_fraction'] * e['equity_after'])
+                        assert risk <= e['risk_budget'] + 1e-10
+                    assert e['weight_after'] <= e['target'] + 1e-10
             trace = daily.get(day)
             if not trace:
                 continue
