@@ -1,6 +1,6 @@
 {
  "trader": "martin_luk",
- "version": "P1",
+ "version": "P2",
  "updated": "2026-11-18",
  "note": "复刻档案：每个生效机制都要有出处；没有出处的只能留在探索分支。2024–25 是拟合期，2026 已看过三次（HOLDOUT_LEDGER.jsonl），只能作历史复核。",
  "instrument": {
@@ -255,6 +255,20 @@
     {
      "kind": "quote",
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ VKNE@2:29:01"
+    }
+   ]
+  },
+  {
+   "id": "early_exit_ex14",
+   "layer": "exit",
+   "rule": "EX14：只测试 Q1 在 2R 前的日 K 收盘保护",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/flow/rounds/EX14/PREREG_CN.md",
+     "proxy": "E1 保留初始结构止损，实际加仓后取初始止损与前一日低点较高者。E2 保留 1R 启动，把 EMA9 缓冲放到 1 ATR14。E3 从 1R 起改用 EMA21。",
+     "impact": "检验收盘保护的松紧对有仓位的主升段、全池收益和回撤的影响。E3 的 1R 和 EMA21 是日 K 翻译。"
     }
    ]
   },
