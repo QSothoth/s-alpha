@@ -39,12 +39,14 @@ def completed_week_location(c, h, low, ends):
     return result
 
 
-def features(A, raw, qqq, days):
+def features(A, raw, qqq, days, *, union=False):
     """Decision-indexed arrays; only signal codes use row d OHLCV."""
     n, m = raw.shape
     result = dict(eligible=np.empty((n, m), bool), atr=np.empty((n, m), np.float32),
                   setups=np.empty((n, m), np.uint8),
                   factors=np.empty((len(FACTORS), n, m), np.float32))
+    if union:
+        result.update(ep=np.empty((n, m), bool), pullback=np.empty((n, m), bool))
     ends = week_ends(days)
     panel = A['_stage_panel']
     for start in range(0, m, 64):
@@ -95,11 +97,12 @@ def features(A, raw, qqq, days):
                 lag(rolling(h, 20, 'max'))-pc <= prior_atr) & (
                     rolling(vol, 3, 'mean') >= lag(rolling(vol, 20, 'mean'), 3))
             result['setups'][:, part] = np.select((ep, breakout, pullback), (3, 2, 1)).astype(np.uint8)
+            if union:
+                result['ep'][:, part], result['pullback'][:, part] = ep, pullback
     return result
 
 
-def calibrate(f, context):
-    """Use only aggregate interval endpoints from matched public selection trades."""
+def training_pairs(context):
     pairs = set()
     for row in context['rows']:
         day = row['entry_date']
@@ -110,7 +113,12 @@ def calibrate(f, context):
             pairs.add((context['di'][day], context['ci'][code]))
     if not pairs:
         raise ValueError('Missing public selection-period training trades')
-    days, tickers = zip(*sorted(pairs))
+    return tuple(zip(*sorted(pairs)))
+
+
+def calibrate(f, context):
+    """Use only aggregate interval endpoints from matched public selection trades."""
+    days, tickers = training_pairs(context)
     scores = np.zeros(f['eligible'].shape, dtype=np.int8)
     stats = {}
     for name, factor in zip(FACTORS, f['factors'], strict=True):
