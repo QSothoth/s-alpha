@@ -36,6 +36,16 @@ description: 按公开交易员的流程复刻，用情境画像评估选股、�
 11. 留出年亏损触发检查点后，停止开新候选轮，先完成 A–G 方向审查并取得用户的方向决定才恢复。
 12. 向用户汇报任何版本成绩前自查四项：利润集中度与段内/段外收益来源、分项里有没有口径造成的满分、不加杠杆（L1）的收益、逐层时点表。流程打出的分和页面是输入，不是结论。
 
+## 结果口径、留出与档案（2026-11-18 起，先于上面各条）
+
+依据[复刻架构评审](../../docs/TRADER_REPLICATION_REVIEW_20261118_CN.md)，实现在 `studies/trader_replication/contract/`，规定见 [TRADER_PROTOCOL_CN 第 7–10 节](../../docs/TRADER_PROTOCOL_CN.md)：
+
+- **比较只走一个入口**：汇报和晋升用的分差只能由 `contract.compare` 给出。股票池、喂票或喂日期、数据、区间、时点、费用、种子不一致，或任一边用了事后名单，只列诊断、不写分差，也不说"提高了 x 分"。
+- **留出按人记**：打开留出前先查 `studies/<交易员>/notes/HOLDOUT_LEDGER.jsonl`。Martin 的 2026 已看过三次，只能作历史复核；普通策略轮一律设 `selection_only`。
+- **档案先于任务书**：每份任务书开头贴 `contract.profile.provenance_table` 的机制出处表（原话 / 台账统计 / 公开汇总 / 用户指令 / 执行假设）。没有出处的机制只能放探索分支；新机制要先在档案里登记。
+- **时点**：收盘确认的信号按收盘成交，只能作为声明过的收盘前近似；当日最终的量价不能用于给当天的单子排序。
+- **标的匹配**：台账标的只用 `studies/trader_data/symbols.match` 按完整代码匹配。
+
 读[衡量标准与数据契约](references/STANDARD_CN.md)了解记分卡、G1 和数据依赖。按需读 [METHOD_CN](references/METHOD_CN.md) 的原话、三层对照和方向复盘；旧 G0–G6 表见[历史覆盖口径](references/METHOD_LEGACY_COVERAGE_CN.md)。状态报告列出已实现功能和待决事项。
 
 冻结后的系统和看板由 [trader-screens](../trader-screens/SKILL.md) 管理。研究运行前检查内存和磁盘，使用项目虚拟环境，单进程处理，并保留预登记和来源。
