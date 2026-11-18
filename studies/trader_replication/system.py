@@ -274,10 +274,12 @@ class DailyProof:
     second_stage_ema: str = 'e9'
 
 
-def daily_proof_plan(q, price, equity, gross, ema_floor, rules, policy=DailyProof(), frozen_stop=None):
+def daily_proof_plan(q, price, equity, gross, ema_floor, rules, policy=DailyProof(), frozen_stop=None, *, trace=None):
     """Size a next-open add and fix its post-add protection before booking it."""
     basis = q.avg or q.fill
     floor = max(q.stop, ema_floor) if frozen_stop is None else frozen_stop
+    if trace is not None:
+        trace.update(equity=equity, gross=gross, floor=floor, basis=basis, held=q.size * price)
     if price <= max(basis, floor):
         return 'open_below_protection', None
     cost, sell = rules.buy_cost, rules.sell_cost
@@ -288,7 +290,7 @@ def daily_proof_plan(q, price, equity, gross, ema_floor, rules, policy=DailyProo
     target_room = notional_room(min(target, q.management.max_position, q.cap), equity, q.size*price, cost)
     gross_room = notional_room(gross_cap, equity, gross, cost)
     amount = min(target_room, gross_room)
-    if amount <= .001*equity:
+    if amount <= .001*equity and trace is None:
         return ('target_full' if target_room <= gross_room else 'gross_full'), None
 
     budget = policy.risk_fraction * equity
@@ -301,6 +303,15 @@ def daily_proof_plan(q, price, equity, gross, ema_floor, rules, policy=DailyProo
         fee = cost + sell + budget_fee
         cost_room = cost_buffer/fee if fee else np.inf if cost_buffer >= 0 else 0.
         risk_room = max(cost_room, risk_room)
+    if trace is not None:
+        trace['rooms'] = {
+            'single_cap': notional_room(min(q.management.max_position, q.cap), equity, q.size*price, cost),
+            'stage_target': notional_room(target, equity, q.size*price, cost),
+            'gross': gross_room,
+            'add_risk': risk_room,
+        }
+    if amount <= .001*equity:
+        return ('target_full' if target_room <= gross_room else 'gross_full'), None
     if risk_room <= .001*equity:
         return 'risk_full', None
     amount = min(amount, risk_room)
@@ -336,6 +347,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     forward-filled, already observed closes for valuation only; never use it as tradable OHLC.
     track: a dict that receives per-session lists 'gross' (long + short value / equity at the close), 'open'
     (positions held at the close), 'new' (positions opened) and the total 'margin' interest paid.
+    A 'capital_trace' list opts into proof decisions, next-open sizing and entry sizing details.
     preopen: opt into the research-only fixed-share opening-limit reservation model.
     preopen_gap_moc: defer gap-through entries to an assumed same-day market-on-close exit.
     preopen_fill_stop_pct_by_kind: set a protective stop after the opening fill for specified kinds.
@@ -458,6 +470,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     cash, pos, trades, curve = 1.0, {}, [], []
     margin_pending = None
     daily_proofs = []
+    capital_trace = track.get('capital_trace') if track is not None else None
     month_trades = []
     sold_today = set()
     new_all, year_new, year_ = 0, 0, ''
@@ -809,8 +822,14 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
 
     yielded_days = set()
 
+    def trial_marks(d, early):
+        if early:
+            marks = [(q, q.fill if q.d0 == d else at_open(q.j, d)) for q in pos.values()]
+            return cash + sum(q.side * q.size * price for q, price in marks), sum(q.size * price for q, price in marks)
+        return cash + value(d), gross(d)
+
     def open_pos(j, side, fill, stop, kind, d, equity, size_risk=None, max_pos=None, mult=None, add_mult=None,
-                 early=False, fixed=None, priority=(), allow_yield=False):
+                 early=False, fixed=None, priority=(), allow_yield=False, capital=None):
         nonlocal cash, new_risk
         daily_open = daily_long == 'ema' and kind in DAILY_LONG_OPEN_KINDS
         if joint_policy is not None and len(pos) >= min(15, rules.max_open or 15):
@@ -956,9 +975,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if trial_weight:
             cost = rules.buy_cost if side > 0 else rules.sell_cost
             if early:
-                marks = [(q, q.fill if q.d0 == d else at_open(q.j, d)) for q in pos.values()]
-                equity = cash + sum(q.side * q.size * price for q, price in marks)
-                marked_gross = sum(q.size * price for q, price in marks)
+                equity, marked_gross = trial_marks(d, early)
             else:
                 equity = cash + value(d)
                 if victim is not None:
@@ -968,13 +985,24 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             if native_long and early and not daily_open:
                 raise ValueError('Daily long protection requires close entries')
             entry_cap = min(.30 if native_long and not daily_trial else trial_weight, cap)
-            val = min(notional_room(entry_cap, equity, 0, cost),
-                      notional_room(entry_gross, equity, marked_gross, cost),
-                      (.005 if native_long else min(frac, .005)) * equity / (width + round_trip / fill))
+            cap_room = notional_room(entry_cap, equity, 0, cost)
+            gross_room = notional_room(entry_gross, equity, marked_gross, cost)
+            risk_room = (.005 if native_long else min(frac, .005)) * equity / (width + round_trip / fill)
+            val = min(cap_room, gross_room, risk_room)
             if rules.max_new_risk:
                 val = min(val, max(0., rules.max_new_risk-new_risk) * equity / risk)
             if rules.joint_search and side > 0:
-                val = min(val, max(0., rules.trial_pool_risk * equity-trial_risk) / risk)
+                trial_room = max(0., rules.trial_pool_risk * equity-trial_risk) / risk
+                val = min(val, trial_room)
+            if capital is not None:
+                capital.update(equity=equity, gross=marked_gross,
+                               rooms=dict(entry_cap=cap_room, gross=gross_room, entry_risk=risk_room),
+                               amount=val if val > .001 * equity else 0.)
+                if rules.max_new_risk:
+                    capital['rooms']['daily_risk'] = max(0., rules.max_new_risk-new_risk) * equity / risk
+                if rules.joint_search and side > 0:
+                    capital['rooms']['trial_pool'] = trial_room
+                    capital['trial_risk'] = trial_risk
         if fixed is None and val <= .001 * equity:
             return
         if victim is not None:
@@ -1261,6 +1289,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             price = float(o[d, q.j])
             stage = q.sig_adds+1
             plan = None
+            detail = {} if capital_trace is not None else None
             if pos.get(q.j) is not q or q.trail_pending:
                 status = 'position_exit'
             elif margin_pending is not None:
@@ -1270,12 +1299,15 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             else:
                 equity = cash + sum(p.side*p.size*at_open(p.j, d) for p in pos.values())
                 status, plan = daily_proof_plan(q, price, equity, gross_open(d), ema_floor, rules,
-                                               daily_proof, frozen_stop)
+                                               daily_proof, frozen_stop, trace=detail)
             if track is not None:
                 attempt = dict(code=str(px['codes'][q.j]), entry=str(dates[q.d0]),
                                proof_day=str(dates[signal_day]), day=str(dates[d]), stage=stage, status=status)
                 if frozen_stop is not None:
                     attempt['stop'] = frozen_stop
+                if detail is not None:
+                    attempt.update(detail, price=price if np.isfinite(price) else None,
+                                   amount=plan['shares'] * price if plan is not None else 0.)
                 track.setdefault('daily_proofs', []).append(attempt)
             if plan is None:
                 continue
@@ -1305,13 +1337,26 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             return
         if daily_proof:
             proof_ema = daily_proof.second_stage_ema if q.sig_adds == 1 else 'e9'
-            if (q.sig_adds < len(daily_proof.targets) and c[d, j] >= q.fill + (q.sig_adds+1)*(q.fill-q.stop0)
-                    and c[d, j] > ema[proof_ema][d, j]):
+            stage = q.sig_adds + 1
+            threshold = q.fill + stage*(q.fill-q.stop0)
+            if stage > len(daily_proof.targets):
+                status = 'stages_complete'
+            elif not c[d, j] >= threshold:
+                status = 'confirmation_r'
+            elif not c[d, j] > ema[proof_ema][d, j]:
+                status = 'confirmation_ema'
+            else:
                 atr = daily_atr(h, l, c, d, j)
+                status = 'missing_atr'
                 if np.isfinite(atr):
                     ema_floor = float(ema['e9'][d, j] - .5*atr)
                     frozen_stop = float(max(q.stop, q.avg or q.fill, ema_floor)) if daily_proof.freeze_stop else None
                     daily_proofs.append((q, d, ema_floor, frozen_stop))
+                    status = 'queued'
+            if capital_trace is not None:
+                capital_trace.append(dict(code=str(px['codes'][j]), entry=str(dates[q.d0]),
+                    day=str(dates[d]), stage=stage, status=status, threshold=float(threshold),
+                    close=float(c[d, j]), ema=float(ema[proof_ema][d, j])))
             return
         if rules.probe_hard_mult or rules.proof_risk:
             if (sig_exit is not None and sig_exit[d, j]) or \
@@ -1435,6 +1480,12 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     new_longs=new_longs, new_all=new_all, same_code=j in pos,
                     priority=pr, reason='pending')
                 track['entry_attempts'].append(attempt)
+                if capital_trace is not None:
+                    eq, exposure = trial_marks(d, early)
+                    attempt.update(phase='open' if early and fill == o[d, j] else 'intraday' if early else 'close',
+                                   price=float(fill), stop=float(stop), side=side, equity=float(eq),
+                                   gross=float(exposure), width=e[7] if len(e) > 7 else None,
+                                   weight_cap=e[8] if len(e) > 8 else None)
             if side > 0 and kind in pool_kinds and rules.pool_breadth_min and pool_breadth < rules.pool_breadth_min:
                 if attempt is not None:
                     attempt['reason'] = 'pool_breadth'
@@ -1540,7 +1591,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             opened = open_pos(j, side, fill, stop, kind, d, admission_equity, e[7] if len(e) > 7 else None,
                               e[8] if len(e) > 8 else None, mult,
                               e[10] if len(e) > 10 else None, early=early, fixed=fixed, priority=pr,
-                              allow_yield=rules.yield_mature_winner and e is top_long)
+                              allow_yield=rules.yield_mature_winner and e is top_long,
+                              capital=attempt if capital_trace is not None else None)
             if attempt is not None:
                 attempt['reason'] = ('filled' if opened else 'same_code' if had else
                     'no_rebuy_day' if rules.no_rebuy_day and j in sold_today else
