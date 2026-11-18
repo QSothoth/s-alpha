@@ -633,3 +633,5 @@ L3及时信号/成交/吃到=10/5/5（各/28），匹配度39.95；L4及时信�
 L5及时信号/成交/吃到=12/8/6（各/28），匹配度42.66。
 认票：L1 3/33、3/28、L2 5/33、5/28、L3 3/33、3/28、L4 5/33、5/28、L5 3/33、3/28；A K10=6/33，B1 K10=11/33，v5可用名单5/33。
 2024账户用option_volume(当收)=头部,best_prior60_gain_pct(前收)=头部,low252_distance_pct(前收)=头部,adr20_pct(当收)=头部,dollar_vol20_M(当收)=头部,h4_history(前收)=头部,low20_lift(当收)=头部；2025账户用option_volume(当收)=头部,low252_distance_pct(当收)=头部,adr20_pct(当收)=头部,h4_history(前收)=头部,drawdown5_adr(当收)=尾部,lod_stop_pct(当收)=头部,low20_lift(当收)=头部。
+
+注：2026-11-18 为释放磁盘删除了不完整的中间数组 `work/partial-unoptimized-features.npy`（464691008 字节，SHA256 `494a65486fc816b8d4040195cb7aab9ad90ec8e0e51f5fa19321aeb48a97e4db`），没有代码读取它；需要时可按本轮记录重算。

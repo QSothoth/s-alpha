@@ -1,8 +1,9 @@
 """Per-decision timing: when its inputs were known, when the order was placed, when it could fill.
 
 Each decision of a run is (session index, phase) for three moments; a decision is causal when
-known <= order <= fill, and a close-confirmed signal filled at that same close is accepted only as the recorded
-pre-close proxy (manifest.PROXIES).  On daily bars an entry and a stop touched on the same bar have no known order;
+known <= order <= fill, and a close-confirmed decision (entry or exit) filled at that same close is accepted only
+as the recorded pre-close proxy (manifest.PROXIES): the board runs on a provisional bar 10-15 minutes before the
+close and acts at the close.  On daily bars an entry and a stop touched on the same bar have no known order;
 `same_bar_paths` marks them so the conservative result is kept and labelled.  docs/TRADER_PROTOCOL_CN.md section 9.
 """
 from __future__ import annotations
@@ -47,7 +48,7 @@ def problems(decision):
     if o > f:
         out.append('fills before the order')
     close = (decision.known.session, PHASES.index('close'))
-    if k == f == close and not (decision.proxy == 'preclose' and decision.action in ('open', 'add')):
+    if k == f == close and decision.proxy != 'preclose':
         out.append('fills at the close that confirmed it')
     return out
 

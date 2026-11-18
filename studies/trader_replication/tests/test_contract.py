@@ -137,9 +137,10 @@ class TimingTests(unittest.TestCase):
         M = timing.Moment
         ok = [timing.Decision('US.A', 'open', M(5, 'close'), M(5, 'close'), M(5, 'next_open')),
               timing.Decision('US.A', 'open', M(5, 'close'), M(5, 'close'), M(5, 'close'), proxy='preclose'),
-              timing.Decision('US.A', 'open', M(4, 'close'), M(4, 'close'), M(5, 'intraday'))]
+              timing.Decision('US.A', 'open', M(4, 'close'), M(4, 'close'), M(5, 'intraday')),
+              timing.Decision('US.A', 'exit', M(5, 'close'), M(5, 'close'), M(5, 'close'), proxy='preclose')]
         bad = [timing.Decision('US.A', 'open', M(5, 'close'), M(5, 'close'), M(5, 'close')),
-               timing.Decision('US.A', 'exit', M(5, 'close'), M(5, 'close'), M(5, 'close'), proxy='preclose'),
+               timing.Decision('US.A', 'exit', M(5, 'close'), M(5, 'close'), M(5, 'close')),
                timing.Decision('US.A', 'open', M(6, 'open'), M(5, 'close'), M(6, 'open'))]
         self.assertEqual(timing.check(ok), [])
         self.assertEqual([i for i, _, _ in timing.check(bad)], [0, 1, 2])
