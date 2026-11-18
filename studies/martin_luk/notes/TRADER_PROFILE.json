@@ -349,6 +349,20 @@
    ]
   },
   {
+   "id": "proof_gate_ex15",
+   "layer": "add",
+   "rule": "EX15 探索首次证实的日 K 阈值及 JS1 个股阶段门槛",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/flow/rounds/EX15/PREREG_CN.md",
+     "proxy": "在首仓盈利收盘或达到固定 R 阈值时评估首次证实，可要求当日站上 EMA9 及 JS1 个股三态为中性或多头",
+     "impact": "尝试提早取得公开上涨段的仓位，同时限制全池试仓证实后五日内的清出比例"
+    }
+   ]
+  },
+  {
    "id": "single_cap",
    "layer": "sizing",
    "rule": "单票 ≤ 30%（小盘 ≤ 20%）",
