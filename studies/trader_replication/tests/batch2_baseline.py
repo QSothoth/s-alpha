@@ -131,7 +131,7 @@ def compare_row(system, market):
                                              if isinstance(row, dict)}, config_sha256=run['config_digest'])
 
 
-def board_row(system, market, previous_rank=False):
+def board_row(system, market, previous_rank=False, next_open=False, check_timing=False):
     from studies.alfredo_holguin.replicate import Holguin
     from studies.trader_replication import system as engine
 
@@ -144,7 +144,22 @@ def board_row(system, market, previous_rank=False):
             study, cfg, *span = args
             assert cfg['priority'] == 'yield'
             args = (study, {**cfg, 'priority': 'iv30'}, *span)
+        if next_open and target is engine:
+            kwargs['next_open'] = True
+        if check_timing:
+            from studies.trader_replication.contract import Timing
+            from studies.trader_replication.execution import ExecutionAudit
+            timing = ExecutionAudit(Timing(**systems.CLOSE))
+            kwargs['execution_audit'] = timing
         curve, dates, trades = original(*args, **kwargs)
+        if check_timing:
+            from studies.trader_replication.contract.timing import check
+            assert not check(timing.decisions)
+            captured['timing'] = dict(decisions=len(timing.decisions), path_unknown=len(timing.path_unknown),
+                                      proxy=sum(d.proxy == 'preclose' for d in timing.decisions))
+        if target is engine and check_timing:
+            rules = args[2]
+            captured['costs'] = systems.stock_costs(rules.buy_cost, rules.sell_cost, rules.margin_rate, rules.borrow_rate)
         captured['by_year'] = runner.years_until(curve, dates, END)
         captured['account_sha256'] = digest((curve.tolist(), dates.tolist(), trades))
         return curve, dates, trades
@@ -180,11 +195,15 @@ def main():
     parser.add_argument('--markets', nargs='+', choices=('us', 'hk'), default=('us', 'hk'))
     parser.add_argument('--system', nargs='+')
     parser.add_argument('--prior-rank', action='store_true', help='probe Dan Zanger or Holguin without editing their registration')
+    parser.add_argument('--next-open', action='store_true')
+    parser.add_argument('--check-timing', action='store_true')
     args = parser.parse_args()
     if os.environ.get('RFLOW_SELECTION_ONLY') != '1':
         parser.error('RFLOW_SELECTION_ONLY=1 is mandatory')
     if args.prior_rank and (not args.system or set(args.system) - {'dan_zanger', 'alfredo_holguin'}):
         parser.error('--prior-rank requires --system dan_zanger and/or alfredo_holguin')
+    if args.check_timing and args.system != ['martin_luk']:
+        parser.error('--check-timing currently supports R74 + S7')
     registered = systems.all_(versions=True)
     styles = systems.new_styles()
     with args.output.open('x', encoding='utf-8') as out:
@@ -203,8 +222,10 @@ def main():
                             scopes.enter_context(holguin_inputs())
                         elif args.prior_rank:
                             scopes.enter_context(previous_rvol(system))
-                        row = (compare_row(system, market) if system in registered else
-                               board_row(system, market, previous_rank=args.prior_rank))
+                        row = (compare_row(system, market)
+                               if system in registered and not args.next_open and not args.check_timing else
+                               board_row(system, market, previous_rank=args.prior_rank,
+                                         next_open=args.next_open, check_timing=args.check_timing))
                     out.write(json.dumps(dict(system=system.id, market=market, panel_sha256=panel_digest,
                                                **row), sort_keys=True, default=float) + '\n')
                     out.flush()

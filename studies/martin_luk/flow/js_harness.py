@@ -194,7 +194,7 @@ POOLS={0:(dict(id='his-ledger-tickets-and-dates',kind='hindsight'),dict(tickets=
 
 def manifest(level,lev,years,x,theta,rules):
     """Declare each executable order path and the actual capital policy of the run."""
-    pin=json.loads((Path(funnel.__file__).with_name('DATA_PIN.json')).read_text(encoding='utf-8'))
+    data_digest=J.Q.digest(x['pins'])
     pool,hints=POOLS[level]
     paths=[]
     if not theta['enabled']:
@@ -209,7 +209,7 @@ def manifest(level,lev,years,x,theta,rules):
     costs=systems.stock_costs(rules.buy_cost,rules.sell_cost,rules.margin_rate,rules.borrow_rate,rules.max_gross)
     sources=Path(J.__file__).read_bytes()+Path(J.R.wf05_engine.simulate.__code__.co_filename).read_bytes()
     return Manifest(trader='martin_luk',tool='js_harness',instrument='stock',pool=pool,hints=hints,
-        data=dict(tag='trader-data-v1',digest=pin['trader-data-v1']['us']),
+        data=dict(tag='trader-data-v1',digest=data_digest),
         period=(min(years)+'-01-01',max(years)+'-12-31'),timing=timing,
         ledger='selection-trades.csv@'+x['ledger_sha'][:16],costs=costs,
         code=hashlib.sha256(sources).hexdigest()[:16]).to_dict()
