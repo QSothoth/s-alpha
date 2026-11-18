@@ -279,7 +279,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     next_open defers close-confirmed orders for the bounded sensitivity replay.
     """
     # Keep registered Rules' serialized configuration stable while using one execution loop.
-    if isinstance(rules, Rules):
+    registered_rules = isinstance(rules, Rules)
+    if registered_rules:
         from studies.martin_luk.wf05_engine import Rules as WorkflowRules
         rules = WorkflowRules(**vars(rules))
     if next_open and (preopen or daily_tolerance is not None or joint_policy is not None or rules.proof_risk):
@@ -925,7 +926,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 pos[j].risk_budget = min(pos[j].risk_budget, .005 * equity)
         if side > 0 and (rules.trial_feedback or rules.progressive_feedback):
             trial_positions.append(pos[j])
-        if track is not None and side > 0:
+        if track is not None and side > 0 and not registered_rules:
             item = dict(day=str(dates[d]), risk=float(val * risk / equity))
             if rules.progressive_feedback or rules.stage_accelerator:
                 item.update(code=str(px['codes'][j]), feedback=float(progressive_factor),
@@ -1522,7 +1523,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             elif rules.progressive_feedback in ('A2', 'B2'):
                 progressive_factor = (3. if wins >= 3 and rules.progressive_feedback == 'A2' else
                                       2. if wins >= 2 else .5 if sum(mature[-5:]) >= 4 else 1.)
-        if track is not None:
+        if track is not None and not registered_rules:
             defense = (trial_braked or (rules.drawdown_throttle and equity_prior <= peak * .9) or
                        (rules.block_double_weak and scale is not None and scale[d] <= .25))
             track.setdefault('risk_defense', []).append(dict(day=str(dates[d]), active=bool(defense)))

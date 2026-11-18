@@ -376,7 +376,8 @@ class Orders:
     def close(self,d,orders,positions,trades):
         if not self.active(d):return []
         self.current_day=d
-        self.update(trades,d,True);t=self.t
+        # An exit that has already happened can block re-entry. Ranking still reads only the prior close.
+        self.update(trades,d,False);t=self.t
         if t['supply']=='pending' or d==0:return []
         ids=list(self.eligible(d,True))
         if self.targets is None and t['V']:
