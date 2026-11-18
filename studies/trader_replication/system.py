@@ -257,14 +257,21 @@ def daily_atr(high, low, close, d, j):
     return np.mean(np.maximum(highs, previous) - np.minimum(lows, previous))
 
 
-def daily_proof_plan(q, price, equity, gross, ema_floor, rules):
+@dataclass(frozen=True)
+class DailyProof:
+    targets: tuple[float, ...] = (.15, .30)
+    risk_fraction: float = .01
+    freeze_stop: bool = False
+
+
+def daily_proof_plan(q, price, equity, gross, ema_floor, rules, policy=DailyProof(), frozen_stop=None):
     """Size a next-open add and fix its post-add protection before booking it."""
     basis = q.avg or q.fill
-    floor = max(q.stop, ema_floor)
+    floor = max(q.stop, ema_floor) if frozen_stop is None else frozen_stop
     if price <= max(basis, floor):
         return 'open_below_protection', None
     cost, sell = rules.buy_cost, rules.sell_cost
-    target = (.15, .30)[q.sig_adds]
+    target = policy.targets[q.sig_adds]
     gross_cap = rules.max_gross
     if (rules.winner_only_leverage or rules.winner_margin) and q.cash + q.size*price*(1-sell) <= 0:
         gross_cap = min(1., gross_cap)
@@ -274,21 +281,23 @@ def daily_proof_plan(q, price, equity, gross, ema_floor, rules):
     if amount <= .001*equity:
         return ('target_full' if target_room <= gross_room else 'gross_full'), None
 
-    # Liquidation at the higher line needs either component to fit the budget.
-    # At the new average cost only round-trip fees vary with added notional.
-    budget = .01*equity
-    cost_buffer = budget + q.cash + q.size*basis*(1-sell)
-    fee = cost + sell + .01*cost
-    cost_room = cost_buffer/fee if fee else np.inf if cost_buffer >= 0 else 0.
-    floor_room = ((budget + q.cash + q.size*floor*(1-sell)) /
-                  (1 + cost - floor/price*(1-sell) + .01*cost))
-    risk_room = max(cost_room, floor_room)
+    budget = policy.risk_fraction * equity
+    budget_fee = policy.risk_fraction * cost
+    risk_room = ((budget + q.cash + q.size*floor*(1-sell)) /
+                 (1 + cost - floor/price*(1-sell) + budget_fee))
+    if frozen_stop is None:
+        # Legacy proof also permits liquidation at the planned post-add average cost.
+        cost_buffer = budget + q.cash + q.size*basis*(1-sell)
+        fee = cost + sell + budget_fee
+        cost_room = cost_buffer/fee if fee else np.inf if cost_buffer >= 0 else 0.
+        risk_room = max(cost_room, risk_room)
     if risk_room <= .001*equity:
         return 'risk_full', None
     amount = min(amount, risk_room)
     shares = amount/price
-    average = (basis*q.size + amount)/(q.size + shares)
-    stop = max(floor, average)
+    stop = floor
+    if frozen_stop is None:
+        stop = max(stop, (basis*q.size + amount)/(q.size + shares))
     return 'filled', dict(shares=shares, stop=stop, target=target, basis_before=basis,
                           held_before=q.size, trade_cash_before=q.cash, stop_before=q.stop,
                           equity_before=equity, gross_before=gross)
@@ -334,7 +343,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     trial_weight opts into post-fee market-value sizing, with risk and gross as separate ceilings.
     next_open defers close-confirmed orders for the bounded sensitivity replay.
     daily_long opts close-entered longs into DN1 structure protection or completed-close EMA protection.
-    daily_proof replaces legacy long adds with staged, next-open adds in the DN1 EMA account.
+    daily_proof enables staged, next-open adds in the DN1 EMA account, with optional DailyProof settings.
     daily_trial applies the trial-weight cap to daily long entries as well as ordinary entries.
     """
     # Keep registered Rules' serialized configuration stable while using one execution loop.
@@ -353,6 +362,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         raise ValueError('Daily long protection requires an ordinary daily account with EMA9 and capped sizing')
     if daily_proof and (daily_long != 'ema' or rules.add_next_open):
         raise ValueError('Daily proof requires the ordinary DN1 EMA account')
+    if daily_proof is True:
+        daily_proof = DailyProof()
     if daily_trial and not daily_long:
         raise ValueError('Daily trial requires daily long protection')
     if execution_audit is not None:
@@ -1223,7 +1234,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 level=float(q.add_pending), opening=float(opening) if opening is not None and np.isfinite(opening) else None))
 
     def fill_daily_proofs(d):
-        for q, signal_day, ema_floor in sorted(daily_proofs, key=lambda e: (e[0].d0, str(px['codes'][e[0].j]))):
+        for q, signal_day, ema_floor, frozen_stop in sorted(
+                daily_proofs, key=lambda e: (e[0].d0, str(px['codes'][e[0].j]))):
             price = float(o[d, q.j])
             stage = q.sig_adds+1
             plan = None
@@ -1235,10 +1247,14 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 status = 'missing_open'
             else:
                 equity = cash + sum(p.side*p.size*at_open(p.j, d) for p in pos.values())
-                status, plan = daily_proof_plan(q, price, equity, gross_open(d), ema_floor, rules)
+                status, plan = daily_proof_plan(q, price, equity, gross_open(d), ema_floor, rules,
+                                               daily_proof, frozen_stop)
             if track is not None:
-                track.setdefault('daily_proofs', []).append(dict(code=str(px['codes'][q.j]), entry=str(dates[q.d0]),
-                    proof_day=str(dates[signal_day]), day=str(dates[d]), stage=stage, status=status))
+                attempt = dict(code=str(px['codes'][q.j]), entry=str(dates[q.d0]),
+                               proof_day=str(dates[signal_day]), day=str(dates[d]), stage=stage, status=status)
+                if frozen_stop is not None:
+                    attempt['stop'] = frozen_stop
+                track.setdefault('daily_proofs', []).append(attempt)
             if plan is None:
                 continue
             q.add_signal_day = signal_day
@@ -1253,7 +1269,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 equity_after = plan['equity_before'] - event['shares']*price*rules.buy_cost
                 event.update(proof_day=str(dates[signal_day]), stage=stage, ema_floor=ema_floor,
                              equity_after=float(equity_after), weight_after=float(q.size*price/equity_after),
-                             gross_after=float(gross_open(d)/equity_after), risk_budget=float(.01*equity_after),
+                             gross_after=float(gross_open(d)/equity_after),
+                             risk_budget=float(daily_proof.risk_fraction * equity_after),
                              risk_at_stop=float(-(q.cash + q.size*q.stop*(1-rules.sell_cost))))
         daily_proofs.clear()
 
@@ -1265,11 +1282,13 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if daily_tolerance is not None:
             return
         if daily_proof:
-            if (q.sig_adds < 2 and c[d, j] >= q.fill + (q.sig_adds+1)*(q.fill-q.stop0)
+            if (q.sig_adds < len(daily_proof.targets) and c[d, j] >= q.fill + (q.sig_adds+1)*(q.fill-q.stop0)
                     and c[d, j] > ema['e9'][d, j]):
                 atr = daily_atr(h, l, c, d, j)
                 if np.isfinite(atr):
-                    daily_proofs.append((q, d, float(ema['e9'][d, j] - .5*atr)))
+                    ema_floor = float(ema['e9'][d, j] - .5*atr)
+                    frozen_stop = float(max(q.stop, q.avg or q.fill, ema_floor)) if daily_proof.freeze_stop else None
+                    daily_proofs.append((q, d, ema_floor, frozen_stop))
             return
         if rules.probe_hard_mult or rules.proof_risk:
             if (sig_exit is not None and sig_exit[d, j]) or \
