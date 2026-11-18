@@ -50,6 +50,8 @@ def trace_orders(d, book, rules, expected_digest):
             condition = conditions.get((name, frame.f_lineno), f'unknown return line {frame.f_lineno}')
             pos = loc.get('pos', {})
             held = pos.get(loc['j'])
+            if condition == 'victim is None and full':
+                condition = 'rules.max_open reached without an eligible rotation'
             rec = {'reason': 'open_pos: ' + condition, 'open_positions': len(pos)}
             if held is not None:
                 rec.update(held_kind=held.kind, held_entry=d.days[held.d0], held_side=int(held.side))

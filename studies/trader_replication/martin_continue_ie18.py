@@ -257,13 +257,13 @@ def rotation_choice(s, d, cfg, signals, ranks, positions, openings, equity, gros
 def rotation_simulator(callback):
     """Add one isolated opening hook; the fixed engine's other statements are unchanged."""
     source = inspect.getsource(old.system.simulate)
-    anchor = "        tagged = [(intraday(e, d), e) for e in (entries[d] if d < len(entries) else [])]"
+    anchor = "        day_orders = entries[d] if d < len(entries) else []"
     inserted = """        if rotation_callback is not None and (daily_close is None or not daily_close[d]):
             chosen = rotation_callback(d, pos, o[d],
                 cash + sum(q.side * q.size * at_open(q.j, d) for q in pos.values()), gross_open(d))
             if chosen is not None:
                 q = pos[chosen['sold']]
-                close_part(q, q.size, float(o[d, q.j]), d, 'rotate_open')
+                close_part(q, q.size, float(o[d, q.j]), d, 'rotate_open', 'open')
                 if track is not None:
                     track.setdefault('rotations', []).append(dict(chosen, day=str(dates[d])))
 """
