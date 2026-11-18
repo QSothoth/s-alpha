@@ -5,8 +5,10 @@ import math
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
+
 from studies.martin_luk.flow.rounds.L0_ENTRY_1 import run as l0
-from studies.martin_luk.flow.rounds.PF0 import accounts as pf0
+from studies.martin_luk.flow.rounds.PF0 import accounts as pf0, features
 from studies.martin_luk.flow.rounds.DN1 import run as dn
 from studies.trader_data.symbols import match
 
@@ -47,14 +49,20 @@ class Trace:
     def __init__(self):
         self.paths = defaultdict(dict)
         self.orders = defaultdict(list)
+        self.shorts = {}
         self.inputs = H.J.execution_inputs
         self.long_order = dn.long_order
 
     def setup(self, *args, **kwargs):
         result = self.inputs(*args, **kwargs)
-        A, _, _, _, gate, _, _ = result
+        A, book, _, _, gate, _, _ = result
         self.A = A
         self.targets = {(gate.days[d], gate.codes[j]) for d, ids in gate.targets.items() for j in ids}
+        for d, batch in enumerate(book):
+            for _, j, side, fill, stop, kind, *_ in batch:
+                assert side < 0
+                self.shorts[gate.days[d], gate.codes[j]] = dict(fill=fill, stop=stop, kind=kind,
+                    morning=False, at_close=False, from_gate_close=False)
         top, pending, close_order = gate.top, gate.pending, gate.close_order
         retry_allowed = gate.retry_allowed
         resolve = H.J.U.O.resolve
@@ -93,14 +101,22 @@ class Trace:
             return valid
 
         def wrap(method, phase):
-            def traced(d, *args):
+            def traced(d, orders, *args):
                 self.phase = phase
                 if phase == 'close':
+                    for order in orders:
+                        if order[2] < 0:
+                            self.shorts[gate.days[d], gate.codes[order[1]]]['at_close'] = True
                     for j in gate.targets.get(d, ()):
                         if j in gate.watched and not H.J.L.E.D.buy_points(A, d, j):
                             self.paths[gate.days[d], gate.codes[j]]['close_retry'] = 'missing_fresh_reclaim'
                 with patch.object(H.J.U.O, 'resolve', traced_resolve):
-                    return method(d, *args)
+                    result = method(d, orders, *args)
+                for order in result:
+                    if order[2] < 0:
+                        field = 'morning' if phase == 'pending' else 'from_gate_close'
+                        self.shorts[gate.days[d], gate.codes[order[1]]][field] = True
+                return result
             return traced
 
         gate.top, gate.pending, gate.close_order = traced_top, traced_pending, traced_close
@@ -155,7 +171,15 @@ def classify(key, targets, paths, translated, attempts, base):
     return 'no_order'
 
 
-def join(context, trace, base_report, base, other, ledger, digest):
+def market_states(days):
+    scores = [features.stage(**features.etf_bars(features.INDEX_FILES[k], days))[0]
+              for k in ('QQQ', 'SPY')]
+    levels = features.states(np.mean(scores, axis=0))
+    return {day: ('bearish', 'neutral', 'bullish')[int(level)]
+            for day, level in zip(days[1:], levels[:-1], strict=True) if np.isfinite(level)}
+
+
+def join(context, trace, base_report, base, other, ledger, digest, market):
     A, targets = trace.A, trace.targets
     di = context['di']
     ci = {str(c): j for j, c in enumerate(A['codes'])}
@@ -204,13 +228,23 @@ def join(context, trace, base_report, base, other, ledger, digest):
         leg = legs.get(key)
         cohort = ('日 K 固有代价' if leg and leg['daily_cost'] else
                   '持有或加仓不足' if tr or classification in ('retry_path_absent', 'same_code') else '规则错杀')
-        cases.append(dict(day=d, code=code, target=key in targets, ledger=ledger_by_key[key], leg=leg,
+        cases.append(dict(day=d, code=code, market=market[d], target=key in targets,
+                          ledger=ledger_by_key[key], leg=leg,
                           category=cohort, reason=classification, paths=paths, translations=translated,
                           attempts=attempts[key], base=tr, c2=c2, bars=[bar(A, i, ci[code]) for i in
                                                                     (di[d]-1, di[d], di[d]+1)]))
     assert len(targets) == 37
     assert sum(r['status'] != 'submitted' for batch in trace.orders.values() for r in batch) == 65
+    shorts = [dict(day=day, code=code, market=market[day], **stages)
+              for (day, code), stages in sorted(trace.shorts.items())]
+    assert len(shorts) == 3
+    assert all(s['morning'] and s['at_close'] and not s['from_gate_close']
+               and not attempts[s['day'], s['code']] for s in shorts)
+    rejections = [dict(day=day, code=code, market=market[day], **intent)
+                  for (day, code), batch in trace.orders.items() for intent in batch
+                  if intent['status'] != 'submitted']
     return dict(cases=cases, base=base_report, c2=other['summary'], ledger_digest=digest,
+                market=market, shorts=shorts, translation_rejections=rejections,
                 long_attempt_rejections=dict(Counter(r['status'] for batch in trace.orders.values()
                     for r in batch if r['status'] != 'submitted')),
                 c2_behavior=dn.behavior(A, other['account']['trades'], di, ci),
@@ -223,6 +257,8 @@ def main():
     frozen = read(pf0.OUT/'accounts.json')
     expected = read(l0.OUTPUT/'results.json')
     ledger, digest = H.J.P.ledger()
+    _, snap = H.J.Q.INPUT.inputs()
+    market = market_states(snap['calendar'])
     theta = H.config(expected['config'])
     assert H.J.Q.digest(theta) == H.J.Q.digest(frozen['theta'])
     with (OUT/'diagnosis.json').open('w') as output:
@@ -246,7 +282,7 @@ def main():
         c2 = l0.replay(context, theta, 'C2', 'L2.8', 0, None, expected['nominal']['C2']['manifest']['code'])
         assert c2['summary']['account_sha256'] == expected['nominal']['C2']['account_sha256']
         assert all(c2['summary'][k] == expected['nominal']['C2'][k] for k in ('score', 'annual', 'captures'))
-        data = join(context, trace, report, captured['base'], c2, ledger, digest)
+        data = join(context, trace, report, captured['base'], c2, ledger, digest, market)
         dn.write_row(output, data)
     target = [r for r in data['cases'] if r['target']]
     print('Target:', Counter((r['category'], r['reason']) for r in target))

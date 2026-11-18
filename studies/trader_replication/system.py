@@ -32,6 +32,8 @@ from .execution import notional_room, rank_before_fill
 
 
 DAILY_EP_OPEN_KINDS = frozenset(('daily_ep_open', 'daily_ep_open_retry'))
+DAILY_SIGNAL_OPEN_KINDS = frozenset(('daily_signal_open', 'daily_signal_open_retry'))
+DAILY_LONG_OPEN_KINDS = DAILY_EP_OPEN_KINDS | DAILY_SIGNAL_OPEN_KINDS
 
 
 @dataclass(frozen=True)
@@ -297,7 +299,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
              preopen_fill_stop_hit=True, preopen_add_stop_gap=False, preopen_entry_close_add=False,
              daily_tolerance=None, entry_close_stops=False, close_book_filter=None,
              day_book_filter=None, conservative_close_day0=False, joint_policy=None,
-             execution_audit=None, trial_weight=0.0, next_open=False, daily_long='', daily_proof=False):
+             execution_audit=None, trial_weight=0.0, next_open=False, daily_long='', daily_proof=False,
+             daily_trial=False):
     """Run between ISO dates; return (equity array, dates, trades).
 
     joint_policy(d, j, kind): optional JS1 pure callback returning complete Rules.
@@ -332,6 +335,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     next_open defers close-confirmed orders for the bounded sensitivity replay.
     daily_long opts close-entered longs into DN1 structure protection or completed-close EMA protection.
     daily_proof replaces legacy long adds with staged, next-open adds in the DN1 EMA account.
+    daily_trial applies the trial-weight cap to daily long entries as well as ordinary entries.
     """
     # Keep registered Rules' serialized configuration stable while using one execution loop.
     registered_rules = isinstance(rules, Rules)
@@ -349,6 +353,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         raise ValueError('Daily long protection requires an ordinary daily account with EMA9 and capped sizing')
     if daily_proof and (daily_long != 'ema' or rules.add_next_open):
         raise ValueError('Daily proof requires the ordinary DN1 EMA account')
+    if daily_trial and not daily_long:
+        raise ValueError('Daily trial requires daily long protection')
     if execution_audit is not None:
         execution_audit.start()
         if rules.fresh_ignition_order:
@@ -608,7 +614,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
 
     def intraday(e, d):
         """Filled before the close: a kind declared intraday, or a fill that is not that day's close."""
-        return (e[5] in rules.intraday_kinds or (daily_long == 'ema' and e[5] in DAILY_EP_OPEN_KINDS)
+        return (e[5] in rules.intraday_kinds or (daily_long == 'ema' and e[5] in DAILY_LONG_OPEN_KINDS)
                 or not e[3] == c[d, e[1]])
 
     def close_part(q, size, price, d, why, phase='close', known=None, known_day=None):
@@ -773,7 +779,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     def open_pos(j, side, fill, stop, kind, d, equity, size_risk=None, max_pos=None, mult=None, add_mult=None,
                  early=False, fixed=None, priority=(), allow_yield=False):
         nonlocal cash, new_risk
-        ep_open = daily_long == 'ema' and kind in DAILY_EP_OPEN_KINDS
+        daily_open = daily_long == 'ema' and kind in DAILY_LONG_OPEN_KINDS
         if joint_policy is not None and len(pos) >= min(15, rules.max_open or 15):
             return
         if margin_pending is not None:
@@ -926,9 +932,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     equity -= victim.size * float(c[d, victim.j]) * rules.sell_cost
             round_trip = fill * cost + stop * (rules.sell_cost if side > 0 else rules.buy_cost)
             native_long = bool(daily_long) and side > 0
-            if native_long and early and not ep_open:
+            if native_long and early and not daily_open:
                 raise ValueError('Daily long protection requires close entries')
-            val = min(notional_room(min(trial_weight, cap) if not native_long else min(.30, cap), equity, 0, cost),
+            entry_cap = min(.30 if native_long and not daily_trial else trial_weight, cap)
+            val = min(notional_room(entry_cap, equity, 0, cost),
                       notional_room(entry_gross, equity, marked_gross, cost),
                       (.005 if native_long else min(frac, .005)) * equity / (width + round_trip / fill))
             if rules.max_new_risk:
@@ -981,7 +988,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if rules.make_room_kind:
             pos[j].entry_priority = priority
         pos[j].entry_phase = ('open' if fill == o[d, j] else 'intraday') if early else 'close'
-        if ep_open and track is not None:
+        if daily_open and kind in DAILY_EP_OPEN_KINDS and track is not None:
             track.setdefault('daily_ep_entries', []).append(dict(
                 day=str(dates[d]), code=str(px['codes'][j]), equity=float(equity),
                 shares=float(size), fill=float(fill), stop=float(stop)))
@@ -1012,7 +1019,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if rules.feedback_opened:
             recent_positions.append(pos[j])
         initial_trail = trail3 if alt else ema.get(policy.trail)
-        trail_day = d-1 if ep_open else d
+        trail_day = d-1 if daily_open else d
         if policy.arm_trail_on_entry and initial_trail is not None and np.isfinite(initial_trail[trail_day,j]):
             pos[j].armed = (fill-initial_trail[trail_day,j])*side > 0
             if pos[j].armed and policy.stop_ema_only:
@@ -1372,10 +1379,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         pool_breadth = len({e[1] for e in lst if e[2] > 0 and e[5] in pool_kinds})
         for e in ordered:
             pr, j, side, fill, stop, kind = e[:6]
-            ep_open = daily_long == 'ema' and kind in DAILY_EP_OPEN_KINDS
+            daily_open = daily_long == 'ema' and kind in DAILY_LONG_OPEN_KINDS
             if execution_audit is not None:
                 phase = ('open' if fill == o[d, j] else 'intraday') if early else 'close'
-                execution_audit.entry(str(px['codes'][j]), d, phase, previous_close=previous_close or ep_open)
+                execution_audit.entry(str(px['codes'][j]), d, phase, previous_close=previous_close or daily_open)
             group = day_groups.get(j) if side > 0 else None
             attempt = None
             if track is not None and 'entry_attempts' in track:
@@ -1543,7 +1550,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 new_by_kind[kind] = new_by_kind.get(kind, 0) + 1
             elif opened and side > 0:
                 new_longs += 1
-            if ep_open and opened and l[d, j] <= stop:
+            if daily_open and kind in DAILY_EP_OPEN_KINDS and opened and l[d, j] <= stop:
                 day_stops.append((j, stop))
             elif len(e) > 6 and e[6] is not None and j in pos and not had:
                 if preopen_gap_moc and fixed is not None and fill < stop:
@@ -1851,6 +1858,12 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             tagged = swap(tagged, d)
         early = [e for f, e in tagged if f]
         late = [e for f, e in tagged if not f]
+        if daily_long == 'ema':
+            signal_openings = [e for e in early if e[5] in DAILY_SIGNAL_OPEN_KINDS]
+            if signal_openings:
+                take(signal_openings, d, cash + sum(q.side*q.size*at_open(q.j, d) for q in pos.values()),
+                     True, previous_close=True)
+                early = [e for e in early if e[5] not in DAILY_SIGNAL_OPEN_KINDS]
         if early:                                   # filled during the day: the account as of the open
             take(early, d, cash + sum(q.side * q.size * at_open(q.j, d) for q in pos.values()), True)
         deferred_adds = []
@@ -1875,7 +1888,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                         and (daily_close is None or daily_close[d]):
                     close_part(q, q.size, c[d, j], d, 'signal')
                 continue
-            if q.d0 == d or q.trail_pending or q.add_pending is not None or np.isnan(o[d, j]):
+            if ((q.d0 == d and q.kind not in DAILY_SIGNAL_OPEN_KINDS)
+                    or q.trail_pending or q.add_pending is not None or np.isnan(o[d, j])):
                 continue
             if daily_tolerance is not None and s > 0:
                 if l[d, j] <= q.disaster_stop:

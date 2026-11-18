@@ -39,11 +39,13 @@ def long_order(A, d, order, mode, group, *, structure_adr_mult=1.):
     low = float(A['low'][d, j])
     previous_low = float(A['low'][d-1, j])
     adr = float(A['adr'][d-1, j]) / 100
-    required = (fill, low, adr, previous_low) if mode else (fill, low, adr)
+    required = (fill, low, previous_low) if mode else (fill, low)
+    if not mode or structure_adr_mult is not None:
+        required += (adr,)
     if not all(math.isfinite(v) and v > 0 for v in required) or low > fill:
         return None
     stop = min(low, previous_low) if mode else min(low, .99 * fill)
-    cap = adr * structure_adr_mult if mode else min(.03, adr / 2)
+    cap = (1. if structure_adr_mult is None else adr * structure_adr_mult) if mode else min(.03, adr / 2)
     if not 0 < (fill-stop)/fill <= cap + 1e-12:
         return None
     priority = (priority[0], (group, *priority[1]))
