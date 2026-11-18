@@ -1,0 +1,94 @@
+{
+  "candidate": {
+    "lookback_sessions": 5,
+    "widths": {
+      "ARKF": {
+        "buy": 1,
+        "sell": 1
+      },
+      "ARKG": {
+        "buy": 3,
+        "sell": 2
+      },
+      "ARKK": {
+        "buy": 2,
+        "sell": 1
+      },
+      "ARKQ": {
+        "buy": 1,
+        "sell": 1
+      },
+      "ARKW": {
+        "buy": 1,
+        "sell": 1
+      },
+      "ARKX": {
+        "buy": 1,
+        "sell": 1
+      }
+    },
+    "price_tilt": {
+      "buy": -1,
+      "sell": 1
+    },
+    "disclosure_delay_sessions": 2,
+    "price_lookback_sessions": 20,
+    "variant": "recent"
+  },
+  "code": {
+    "sha256": "b4ec9c5602e396ead368ba76f99287a46bc106affe0f9b0ba91d3fe91a2d6f63",
+    "files": {
+      "studies/ark_invest/ledger.py": "f99744a2fdba9d85db93920b005b0737333117dd35d1e90dd1cb73d387bb26ab",
+      "studies/ark_invest/behaviour.py": "73d65f125b9e4c965ec77be9600f8d52856f48800768d84f3f9225924ceaf020",
+      "studies/ark_invest/account.py": "d2d0a6bfc49f1d98ca4e518653aba21712c1223f015c9dd73bbb066f0023e0cc",
+      "studies/ark_invest/recognition.py": "c357953fb35da5198bff3a081fadf17079947039b292a64146dcdfd0fa226fa3",
+      "studies/ark_invest/run.py": "e5e452611480e877890cdcb1b315fa8ceadaed21bbe5062f220bdb93b8667d94",
+      "studies/trader_data/__init__.py": "2a835dc4b7517d2b565ed606d294e7d08ab0feea46ace27d70fa08a72f5336fe",
+      "studies/trader_data/dataset.py": "16323cc527a99c531672018774e869bf2dfcc554baa224c1fb76cf6a98469cb4",
+      "studies/trader_data/panel.py": "5bc893f388ce0e177db7572b5a7e9bc6ab3771ed6fac894052aff24f97ebbc03",
+      "studies/trader_data/symbols.py": "2d06bea1978a519b2200b9eabebab7795a94eea75d956022647cd1f6438508a3",
+      "studies/trend_breakout/panel.py": "00c59638ca3eeace790b832ee24ae25963c588991f205fd8a4812454565845a4",
+      "studies/trader_replication/fidelity.py": "c5749c7ca34cb0a42023e2b22a266cb19d4cbe73f88c4db6eae41c975e4b5dd9",
+      "studies/trader_replication/contract/manifest.py": "ef75e9030b673990f67da47b950f872227fd13b424ea72eaff3143f3eb73d28b"
+    }
+  },
+  "prereg_sha256": "1683b5e7733d2d610dd80f86c0f3cdb813f7bfb9588c75b1b5e96a21bea28e45",
+  "selection_manifest": {
+    "trader": "ark_invest",
+    "tool": "ark1.recognition",
+    "instrument": "stock",
+    "pool": {
+      "id": "us-v1-prior-20d-return-and-turnover-disclosure-t-plus-2",
+      "kind": "rolling_known"
+    },
+    "data": {
+      "tag": "trader-data-v1",
+      "digest": "2458d0ad3c84763af36b8780a4cfbd480b4ed257fec5159d897be950987569ce"
+    },
+    "period": [
+      "2023-01-03",
+      "2023-12-29"
+    ],
+    "timing": {
+      "signal_inputs": "prior_close",
+      "rank_inputs": "prior_close",
+      "fill": "open",
+      "proxy": "",
+      "paths": []
+    },
+    "hints": {
+      "tickets": false,
+      "dates": false
+    },
+    "ledger": "ecc9e4701c21bb6b6fddf6ee80cea84009bd073b3d65457c6f5d1d38b9d9d9ce",
+    "costs": "no_account_or_costs",
+    "seeds": null,
+    "code": "b4ec9c5602e396ead368ba76f99287a46bc106affe0f9b0ba91d3fe91a2d6f63"
+  },
+  "passed_selection_gate": true,
+  "final_period_reserved": [
+    "2025-01-02",
+    "2026-10-16"
+  ],
+  "final_run": false
+}

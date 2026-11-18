@@ -1,0 +1,11 @@
+--- a/studies/trader_replication/contract/manifest.py
++++ b/studies/trader_replication/contract/manifest.py
+@@ -29,0 +30,5 @@
++    paths: tuple[Timing, ...] = ()  # alternative order paths (e.g. prior-night limit plus close confirmation)
++
++    def __post_init__(self):
++        object.__setattr__(self, 'paths', tuple(Timing(**path) if isinstance(path, dict) else path
++                                                for path in self.paths))
+@@ -31,0 +37,2 @@
++        if self.paths:
++            return [problem for path in self.paths for problem in path.problems()]
