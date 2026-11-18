@@ -177,6 +177,13 @@ class Rules:
     deleverage: str = 'weakest_first'
 
 
+@dataclass(frozen=True)
+class DailyLongExit:
+    trim: bool = True
+    atr_buffer: float = .5
+    ema21_after_r: float | None = None
+
+
 @dataclass
 class Pos:
     j: int
@@ -230,6 +237,8 @@ class Pos:
     admission_weight: float = 0.0
     entry_phase: str = 'close'
     ema_stop_confirmed: bool = False
+    daily_exit_stop: float | None = None
+    daily_exit_ema21: bool = False
 
 
 def risk_limited_stop(cash, shares, budget, sell_cost=0.0):
@@ -309,7 +318,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
              daily_tolerance=None, entry_close_stops=False, close_book_filter=None,
              day_book_filter=None, conservative_close_day0=False, joint_policy=None,
              execution_audit=None, trial_weight=0.0, next_open=False, daily_long='', daily_proof=False,
-             daily_trial=False):
+             daily_trial=False, daily_exit=None):
     """Run between ISO dates; return (equity array, dates, trades).
 
     joint_policy(d, j, kind): optional JS1 pure callback returning complete Rules.
@@ -345,6 +354,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     daily_long opts close-entered longs into DN1 structure protection or completed-close EMA protection.
     daily_proof enables staged, next-open adds in the DN1 EMA account, with optional DailyProof settings.
     daily_trial applies the trial-weight cap to daily long entries as well as ordinary entries.
+    daily_exit varies completed-close EMA protection and resting profit orders for daily longs.
     """
     # Keep registered Rules' serialized configuration stable while using one execution loop.
     registered_rules = isinstance(rules, Rules)
@@ -366,6 +376,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         daily_proof = DailyProof()
     if daily_trial and not daily_long:
         raise ValueError('Daily trial requires daily long protection')
+    if daily_exit is not None and (daily_long != 'ema' or
+            (daily_exit.ema21_after_r is not None and 'e21' not in ema)):
+        raise ValueError('Daily exit variants require EMA protection and the selected EMA inputs')
+    daily_exit = daily_exit or DailyLongExit()
     if execution_audit is not None:
         execution_audit.start()
         if rules.fresh_ignition_order:
@@ -628,6 +642,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         return (e[5] in rules.intraday_kinds or (daily_long == 'ema' and e[5] in DAILY_LONG_OPEN_KINDS)
                 or not e[3] == c[d, e[1]])
 
+    def trim_levels(q):
+        if q.side > 0:
+            return q.management.trims if daily_exit.trim else ()
+        return q.management.trims if rules.short_trims is None else rules.short_trims
+
     def close_part(q, size, price, d, why, phase='close', known=None, known_day=None):
         if next_open and phase == 'close' and why != 'end' and known not in ('open', 'prior_close'):
             closing_sales.append((q, size, why, d))
@@ -647,7 +666,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if audit and why == 'end':                  # a position still open: its state for the next session
             R, U = abs(q.fill - q.stop0), unit(q)
             pol = q.management
-            levels = pol.trims if q.side > 0 or rules.short_trims is None else rules.short_trims
+            levels = trim_levels(q)
             adds = pol.add_levels or ((pol.add_r,) if pol.add_r else ())
             q.state = dict(stop=float(q.stop), shares=float(q.size), shares0=float(q.size0), trims=q.trims,
                            armed=bool(q.armed), trail=pol.trail, stop_ema_only=pol.stop_ema_only,
@@ -1921,7 +1940,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             U = unit(q)
             if rules.breakeven_r and (o[d, j] - (q.fill + s * rules.breakeven_r * U)) * s >= 0:
                 q.stop = max(q.stop, q.fill) if s > 0 else min(q.stop, q.fill)    # already beyond at the open
-            trims = policy.trims if s > 0 or rules.short_trims is None else rules.short_trims
+            trims = trim_levels(q)
             levels = [q.fill + s * k * U for k in trims[q.trims:]]
             worst, best = (l[d, j], h[d, j]) if s > 0 else (h[d, j], l[d, j])
             stop_now = live_stop(q, d)
@@ -1951,7 +1970,12 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             native_long = bool(daily_long) and s > 0
             if native_long:
                 line = float(ema['e9'][d, j])
-                active = line if daily_long == 'structure' else q.stop
+                ema21_after = daily_exit.ema21_after_r
+                if ema21_after is not None and c[d, j] >= q.fill + ema21_after * R:
+                    q.daily_exit_ema21 = True
+                active = (line if daily_long == 'structure' else
+                          float(ema['e21'][d, j]) if q.daily_exit_ema21 else
+                          q.daily_exit_stop if q.daily_exit_stop is not None else q.stop)
                 confirmed = c[d, j] < active
                 if confirmed:
                     q.trail_pending, q.trail_signal_day = True, d
@@ -1960,11 +1984,16 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     if q.ema_stop_confirmed:
                         atr = daily_atr(h, l, c, d, j)
                         if np.isfinite(line) and np.isfinite(atr):
+                            # The alternate exit floor must not change the add-risk calculation.
+                            if daily_exit.atr_buffer != .5:
+                                q.daily_exit_stop = max(active, line - daily_exit.atr_buffer * atr)
                             q.stop = max(q.stop, line - .5 * atr)
                 if track is not None and 'daily_long_stops' in track:
+                    next_stop = None if q.daily_exit_ema21 else (
+                        q.daily_exit_stop if q.daily_exit_stop is not None else q.stop)
                     track['daily_long_stops'].append(dict(code=str(px['codes'][j]), entry=str(dates[q.d0]),
                         day=str(dates[d]), active=float(active) if np.isfinite(active) else None,
-                        next=float(q.stop), signal=bool(confirmed)))
+                        next=float(next_stop) if next_stop is not None else None, signal=bool(confirmed)))
                 if confirmed:
                     continue
             else:
