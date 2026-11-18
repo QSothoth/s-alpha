@@ -1,0 +1,55 @@
+{
+ "trader": "ark_invest",
+ "version": "P0",
+ "updated": "2026-11-18",
+ "note": "参考对象，不是复刻目标：用一位成交记录完整、且有未看过数据的交易员，检验复刻系统本身是否正常。2023–24 为选择期，2025-01-02 → 2026-10-16 未看过，配置冻结后只开一次终验。投入有上限，不挤占 Martin。",
+ "instrument": {
+  "own": "stock",
+  "replicated_as": "stock"
+ },
+ "sources": {
+  "ledger": {
+   "path": "/root/replication-jobs/ark/raw/trades_<FUND>_<YEAR>.json",
+   "files": 24,
+   "rows": 14549,
+   "sha256_of_file_sha256s": "c889d17ee557ccb8dc30171db3f31c4480081abc36298f26e48aced3ca9d23de",
+   "span": "2023-01-03 → 2026-11-16",
+   "funds": [
+    "ARKF",
+    "ARKG",
+    "ARKK",
+    "ARKQ",
+    "ARKW",
+    "ARKX"
+   ],
+   "fields": "date, ticker, direction, shares, etf_percent（只有成交，没有每日持仓快照）",
+   "note": "仓库外原始文件；要用于登记的研究前按 docs/DATA.md 打包为 Release（发布前先问用户）"
+  },
+  "data": {
+   "tag": "trader-data-v1",
+   "reach": "228 个代码里 163 个在冻结美股池内，按 etf_percent 计 79%；缺的是海外上市、ETF、期间退市（冻结池的幸存者偏差）"
+  }
+ },
+ "versions": {
+  "board": null,
+  "research_baseline": null,
+  "fast_control": null
+ },
+ "scoring": {
+  "standard": "ark-system-check（待定义）",
+  "note": "不套 Martin 的 v4 与低胜率准入。核对项：①给他的票和日期时，我们的执行与记账能否重现他的买卖方向和换手（引擎自检）；②只用当时已知信息（他此前已公开的成交），选股与买卖方向在同日同池里比随机强多少；③用选择期定的行为画像（换手、持有期、加减仓节奏），在未看过的 2025–26 上是否保持"
+ },
+ "targets": {
+  "behaviour": {
+   "value": null,
+   "unknown": true,
+   "note": "只从 2023–24 选择期的成交统计，统计后登记出处和样本数"
+  }
+ },
+ "mechanisms": [],
+ "unknowns": [
+  "期初持仓（只有成交，没有持仓快照）",
+  "成交价（只有日期，按日 K 近似）",
+  "多只基金是否合并为一个账户"
+ ]
+}
