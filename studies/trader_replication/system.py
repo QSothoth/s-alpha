@@ -224,6 +224,7 @@ class Pos:
     high_since_entry: float = 0.0
     admission_weight: float = 0.0
     entry_phase: str = 'close'
+    ema_stop_confirmed: bool = False
 
 
 def risk_limited_stop(cash, shares, budget, sell_cost=0.0):
@@ -239,12 +240,24 @@ def risk_limited_shares(cash, shares, price, stop, budget, buy_cost=0.0, sell_co
                (price * (1 + buy_cost) - stop * (1 - sell_cost)))
 
 
+def daily_atr(high, low, close, d, j):
+    """Mean of 14 completed true ranges, through session d inclusive."""
+    if d < 14:
+        return np.nan
+    highs = high[d-13:d+1, j].astype(float)
+    lows = low[d-13:d+1, j].astype(float)
+    previous = close[d-14:d, j].astype(float)
+    if not (np.all(highs >= lows) and np.all(lows > 0) and np.all(previous > 0)):
+        return np.nan
+    return np.mean(np.maximum(highs, previous) - np.minimum(lows, previous))
+
+
 def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit=False, track=None,
              preopen=False, preopen_gap_moc=False, preopen_fill_stop_pct_by_kind=None,
              preopen_fill_stop_hit=True, preopen_add_stop_gap=False, preopen_entry_close_add=False,
              daily_tolerance=None, entry_close_stops=False, close_book_filter=None,
              day_book_filter=None, conservative_close_day0=False, joint_policy=None,
-             execution_audit=None, trial_weight=0.0, next_open=False):
+             execution_audit=None, trial_weight=0.0, next_open=False, daily_long=''):
     """Run between ISO dates; return (equity array, dates, trades).
 
     joint_policy(d, j, kind): optional JS1 pure callback returning complete Rules.
@@ -277,6 +290,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     execution_audit validates declared timing and receives each decision and same-bar stop.
     trial_weight opts into post-fee market-value sizing, with risk and gross as separate ceilings.
     next_open defers close-confirmed orders for the bounded sensitivity replay.
+    daily_long opts close-entered longs into DN1 structure protection or completed-close EMA protection.
     """
     # Keep registered Rules' serialized configuration stable while using one execution loop.
     registered_rules = isinstance(rules, Rules)
@@ -288,6 +302,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     closing_sales, closing_adds, closing_entries = [], [], []
     if not 0 <= trial_weight <= 1 or (trial_weight and preopen):
         raise ValueError('Invalid trial weight or incompatible pre-reserved account')
+    if daily_long and (daily_long not in ('structure', 'ema') or not trial_weight or
+                       'e9' not in ema or px.get('daily_close') is not None or
+                       preopen or next_open or daily_tolerance is not None or joint_policy is not None):
+        raise ValueError('Daily long protection requires an ordinary daily account with EMA9 and capped sizing')
     if execution_audit is not None:
         execution_audit.start()
         if rules.fresh_ignition_order:
@@ -522,6 +540,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
 
     def live_stop(q, d):
         """The stop that runs at the open and intraday (close_stop_days: the hard stop inside the window)."""
+        if daily_long and q.side > 0:
+            return q.stop0 if daily_long == 'structure' else -np.inf
         if rules.probe_stop_1r and q.side > 0 and not q.confirmed:
             return q.stop0
         if daily_tolerance is not None and q.side > 0:
@@ -859,9 +879,12 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 if victim is not None:
                     equity -= victim.size * float(c[d, victim.j]) * rules.sell_cost
             round_trip = fill * cost + stop * (rules.sell_cost if side > 0 else rules.buy_cost)
-            val = min(notional_room(min(trial_weight, cap), equity, 0, cost),
+            native_long = bool(daily_long) and side > 0
+            if native_long and early:
+                raise ValueError('Daily long protection requires close entries')
+            val = min(notional_room(min(trial_weight, cap) if not native_long else min(.30, cap), equity, 0, cost),
                       notional_room(entry_gross, equity, marked_gross, cost),
-                      min(frac, .005) * equity / (width + round_trip / fill))
+                      (.005 if native_long else min(frac, .005)) * equity / (width + round_trip / fill))
             if rules.max_new_risk:
                 val = min(val, max(0., rules.max_new_risk-new_risk) * equity / risk)
             if rules.joint_search and side > 0:
@@ -924,6 +947,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 pos[j].admission_weight = val / (equity - val * rules.buy_cost) if trial_weight else val / equity
             if trial_weight:
                 pos[j].risk_budget = min(pos[j].risk_budget, .005 * equity)
+            if daily_long:
+                pos[j].risk_budget = .005 * equity
         if side > 0 and (rules.trial_feedback or rules.progressive_feedback):
             trial_positions.append(pos[j])
         if track is not None and side > 0 and not registered_rules:
@@ -1082,7 +1107,12 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                      (add_gross * eq - gross(d)) / (price * (1 + add_gross * rules.buy_cost)))
         status, stop = 'budget_rejected', None
         if shares * price > .001 * eq:
-            if policy.winner_target_weight:
+            if daily_long:
+                stop = q.stop
+                if stop < price:
+                    shares = min(shares, risk_limited_shares(q.cash, q.size, price, stop,
+                                                           q.risk_budget, rules.buy_cost, rules.sell_cost))
+            elif policy.winner_target_weight:
                 after_cash = q.cash - shares * price * (1+rules.buy_cost)
                 stop = max(q.stop0,q.stop,risk_limited_stop(after_cash,q.size+shares,
                                                           q.risk_budget,rules.sell_cost))
@@ -1627,7 +1657,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 continue
             if q.climax_pending:
                 close_part(q, q.size, opening, d, 'climax', 'open', 'prior_close')
-            elif np.isfinite(opening) and ((opening - live_stop(q, d)) * q.side < 0 if
+            elif not (daily_long and q.side > 0 and q.trail_pending) and np.isfinite(opening) and ((opening - live_stop(q, d)) * q.side < 0 if
                     q.side > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop else
                     (opening - live_stop(q, d)) * q.side <= 0):
                 if q.add_pending is not None:
@@ -1640,7 +1670,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     add_event(q, d, 'position_exit', opening)
                     if preopen and q.j in preplanned['add_trace']:
                         preplanned['add_trace'][q.j]['execution'] = 'position_exit'
-                close_part(q, q.size, opening, d, 'time_open' if q.time_pending else 'trail_open', 'open',
+                reason = ('time_open' if q.time_pending else
+                          'close_stop' if daily_long == 'ema' and q.side > 0 else 'trail_open')
+                close_part(q, q.size, opening, d, reason, 'open',
                            'close', q.trail_signal_day if q.trail_signal_day >= 0 else d - 1)
         for q in list(pos.values()):
             opening = o[d, q.j]
@@ -1785,11 +1817,31 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 q.stop = max(q.stop, q.fill) if s > 0 else min(q.stop, q.fill)
             if daily_close is not None and not daily_close[d]:
                 continue
-            close_stop = (q.stop if rules.confirmed_close_stop and q.confirmed
-                          else q.stop0 if rules.probe_hard_mult else q.stop)
-            if not (s > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop) and close_window(q, d) and c[d, j] < close_stop:
-                close_part(q, q.size, c[d, j], d, 'close_stop')
-                continue
+            native_long = bool(daily_long) and s > 0
+            if native_long:
+                line = float(ema['e9'][d, j])
+                active = line if daily_long == 'structure' else q.stop
+                confirmed = c[d, j] < active
+                if confirmed:
+                    q.trail_pending, q.trail_signal_day = True, d
+                elif daily_long == 'ema':
+                    q.ema_stop_confirmed |= bool(c[d, j] >= q.fill + R)
+                    if q.ema_stop_confirmed:
+                        atr = daily_atr(h, l, c, d, j)
+                        if np.isfinite(line) and np.isfinite(atr):
+                            q.stop = max(q.stop, line - .5 * atr)
+                if track is not None and 'daily_long_stops' in track:
+                    track['daily_long_stops'].append(dict(code=str(px['codes'][j]), entry=str(dates[q.d0]),
+                        day=str(dates[d]), active=float(active) if np.isfinite(active) else None,
+                        next=float(q.stop), signal=bool(confirmed)))
+                if confirmed:
+                    continue
+            else:
+                close_stop = (q.stop if rules.confirmed_close_stop and q.confirmed
+                              else q.stop0 if rules.probe_hard_mult else q.stop)
+                if not (s > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop) and close_window(q, d) and c[d, j] < close_stop:
+                    close_part(q, q.size, c[d, j], d, 'close_stop')
+                    continue
             deadline = rules.max_days if s > 0 else (rules.short_max_days or rules.max_days)
             if rules.max_days_next_open and deadline and session[d] - session[q.d0] >= deadline - 1:
                 q.trail_pending = True
@@ -1797,7 +1849,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 q.time_pending = True
                 continue
             tr_ = trail3 if alt else (trail2 if trail2 is not None and q.trims else ema.get(policy.trail))
-            if tr_ is not None and np.isfinite(tr_[d, j]) and not (s > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop):
+            if not native_long and tr_ is not None and np.isfinite(tr_[d, j]) and not (s > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop):
                 consecutive = q.trail_last_day == session[d]-1
                 q.trail_last_day = session[d]
                 if (c[d, j] - tr_[d, j]) * s > 0:
