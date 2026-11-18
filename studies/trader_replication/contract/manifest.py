@@ -27,8 +27,19 @@ class Timing:
     rank_inputs: str = UNKNOWN    # latest phase of the data that ranks or truncates candidates
     fill: str = UNKNOWN           # phase at which the order fills
     proxy: str = ''
+    paths: tuple[Timing, ...] = ()  # alternative order paths (e.g. prior-night limit plus close confirmation)
+
+    def __post_init__(self):
+        object.__setattr__(self, 'paths', tuple(Timing(**path) if isinstance(path, dict) else path
+                                                for path in self.paths))
+
+    @property
+    def uses_preclose(self):
+        return self.proxy == 'preclose' or any(path.uses_preclose for path in self.paths)
 
     def problems(self):
+        if self.paths:
+            return [problem for path in self.paths for problem in path.problems()]
         out = []
         for name in ('signal_inputs', 'rank_inputs', 'fill'):
             value = getattr(self, name)
@@ -136,4 +147,4 @@ def compare(candidate, reference, score_of):
     return {'kind': kind, 'reasons': reasons, 'candidate': a, 'reference': b,
             'delta': a - b if kind == 'promotable' else None,
             'caveats': sorted({f'{m.trader}/{m.tool}: close fills stand for the pre-close run'
-                               for m in (ma, mb) if m.timing.proxy == 'preclose'})}
+                               for m in (ma, mb) if m.timing.uses_preclose})}
