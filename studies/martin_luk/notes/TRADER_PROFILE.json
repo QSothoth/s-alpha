@@ -321,6 +321,20 @@
    "note": "“证实”的具体条件（收盘 ≥ 1R / 2R）尚无原话或台账依据，取值要标为工程值"
   },
   {
+   "id": "proof_stage2_ema21",
+   "layer": "add",
+   "rule": "EX5 C3：第二级需完整日 K 收盘达到首仓 +2R 且高于当日 21 EMA，下一交易日开盘加仓",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/flow/rounds/EX5/PREREG_CN.md",
+     "proxy": "用 X3 的日 K 持有线作为第二级的收盘证实线",
+     "impact": "允许仍守住 21 EMA 但暂低于 9 EMA 的仓位参与第二级加仓，目标仓位和保护价沿用 A1"
+    }
+   ]
+  },
+  {
    "id": "single_cap",
    "layer": "sizing",
    "rule": "单票 ≤ 30%（小盘 ≤ 20%）",
