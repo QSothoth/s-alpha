@@ -20,7 +20,7 @@ class Observer:
         self.max_trial=0.
 
     def __call__(self,frame,event,arg):
-        if frame.f_code.co_filename!=R.wf05_engine.__file__:
+        if frame.f_code.co_filename!=R.wf05_engine.simulate.__code__.co_filename:
             return
         name,v=frame.f_code.co_name,frame.f_locals
         if name=='open_pos' and event=='return' and arg:

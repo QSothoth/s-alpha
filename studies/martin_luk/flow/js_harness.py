@@ -15,7 +15,7 @@ import time
 import numpy as np
 
 from studies.martin_luk.flow import js1_system as J, js_regime
-from studies.trader_replication import funnel
+from studies.trader_replication import funnel, systems
 from studies.trader_replication.contract import Manifest, Timing
 from studies.trader_replication.rflow.scoring import match_score
 
@@ -25,7 +25,7 @@ CONTEXT=None
 
 def signatures():
     from . import js1_search as S
-    paths={str(p) for p in S.input_paths()} | {J.Q.__file__,J.F.__file__,J.P.__file__,J.L.__file__,
+    paths={str(p) for p in S.input_paths()} | {J.Q.__file__,J.P.__file__,J.L.__file__,
         J.L.X.__file__,J.js1_scores.__file__,J.js1_scores.L.__file__,J.R.E.screens.__file__}
     directory,_=J.Q.INPUT.inputs()
     paths.update(str(p) for p in directory.rglob('*') if p.is_file())
@@ -81,10 +81,23 @@ def cache_manifest():
     return manifest
 
 
+def signatures_match(manifest, directory):
+    # r040_fit is called at replay time and cannot change the cached features.
+    recorded = {key: value for key, value in manifest['signatures'].items() if key != J.F.__file__}
+    actual = json.loads(json.dumps(signatures()))
+    if actual.keys() != recorded.keys():
+        return False
+    pins = {str(directory / name): digest for name, digest in manifest['frozen_inputs'].items()}
+    return all(value == recorded[key] or (key in pins and J.Q.sha(key) == pins[key])
+               for key, value in actual.items())
+
+
+
 def cache_valid():
     try:
         manifest=cache_manifest()
-        return manifest['signatures']==json.loads(json.dumps(signatures()))
+        directory,_=J.Q.INPUT.inputs()
+        return signatures_match(manifest,directory)
     except (OSError,ValueError,KeyError,TypeError):
         return False
 
@@ -106,7 +119,7 @@ def load_context():
     J.Q.OUT=J.OUT
     J.Q.guard(directory,tuple(p.resolve() for p in (cap/'CAP1/work',cap/'CAP2/work',J.OUT/'work')))
     manifest=cache_manifest()
-    if manifest.get('signatures')!=json.loads(json.dumps(signatures())):
+    if not signatures_match(manifest,directory):
         raise ValueError('Stale cache; rebuild required')
     if manifest['selection_end']!=snap['end'] or snap['end']!='2025-12-31':
         raise ValueError('Cache must contain selection data only')
@@ -173,23 +186,33 @@ def config(raw):
     return t
 
 
-LEDGER=Path(__file__).resolve().parents[1]/'notes/trades.csv'
 # level 0: his tickets on his dates; 1: only his tickets (names from his whole ledger); 2: the frozen US universe
 POOLS={0:(dict(id='his-ledger-tickets-and-dates',kind='hindsight'),dict(tickets=True,dates=True)),
        1:(dict(id='his-ledger-tickets',kind='hindsight'),dict(tickets=True,dates=False)),
        2:(dict(id='trader-data-v1/us',kind='frozen_universe'),dict(tickets=False,dates=False))}
 
 
-def manifest(level,lev,years):
-    """contract.Manifest of one summary row.  Timing stays unknown until the JS1 entry paths are checked against
-    docs/TRADER_PROTOCOL_CN.md section 9, so no harness pair is promotable before that."""
+def manifest(level,lev,years,x,theta,rules):
+    """Declare each executable order path and the actual capital policy of the run."""
     pin=json.loads((Path(funnel.__file__).with_name('DATA_PIN.json')).read_text(encoding='utf-8'))
     pool,hints=POOLS[level]
+    paths=[]
+    if not theta['enabled']:
+        # The frozen RU adapter predates the JS1 ranking contract.
+        timing=Timing(signal_inputs='close',fill='close',proxy='preclose')
+    else:
+        if theta['supply']!='pending' or level==0:
+            paths.append(Timing(**systems.CLOSE))
+        if level>0 or (theta['pending'] and theta['supply']!='close'):
+            paths.extend((Timing(**systems.OPEN),Timing(**systems.RESTING)))
+        timing=paths[0] if len(paths)==1 else Timing(paths=tuple(paths))
+    costs=systems.stock_costs(rules.buy_cost,rules.sell_cost,rules.margin_rate,rules.borrow_rate,rules.max_gross)
+    sources=Path(J.__file__).read_bytes()+Path(J.R.wf05_engine.simulate.__code__.co_filename).read_bytes()
     return Manifest(trader='martin_luk',tool='js_harness',instrument='stock',pool=pool,hints=hints,
         data=dict(tag='trader-data-v1',digest=pin['trader-data-v1']['us']),
-        period=(min(years)+'-01-01',max(years)+'-12-31'),timing=Timing(),
-        ledger='trades.csv@'+hashlib.sha256(LEDGER.read_bytes()).hexdigest()[:16],costs=f'js1:{lev}',
-        code=hashlib.sha256(Path(J.__file__).read_bytes()).hexdigest()[:16]).to_dict()
+        period=(min(years)+'-01-01',max(years)+'-12-31'),timing=timing,
+        ledger='selection-trades.csv@'+x['ledger_sha'][:16],costs=costs,
+        code=hashlib.sha256(sources).hexdigest()[:16]).to_dict()
 
 
 def summary(x,t,level=2,lev='L2.8',years=('2024','2025'),fold='2024'):
@@ -223,7 +246,7 @@ def summary(x,t,level=2,lev='L2.8',years=('2024','2025'),fold='2024'):
             row['capture_count']=sum((bykey[g['key']]['capture'] or 0.)>=.5 for g in selected)
     return dict(score=score,capture_count=sum(r['capture'] is not None and r['capture']>=.5 for r in coverage),
         segment_count=len(legs),behavior=behavior,captures=bykey,account_sha256=J.Q.digest(ac),
-        annual=annual,regime_report=report,manifest=manifest(level,lev,years),
+        annual=annual,regime_report=report,manifest=manifest(level,lev,years,x,t,rules),
         replay_seconds=seconds,seconds=time.perf_counter()-start)
 
 

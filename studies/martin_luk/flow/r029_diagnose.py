@@ -62,7 +62,7 @@ class SizingObserver:
         self.pending = {}
 
     def __call__(self, frame, event, arg):
-        if frame.f_code.co_filename != R.wf05_engine.__file__:
+        if frame.f_code.co_filename != R.wf05_engine.simulate.__code__.co_filename:
             return None
         name = frame.f_code.co_name
         if name not in ('open_pos', 'try_proof'):
@@ -132,7 +132,7 @@ def replay(label, leverage):
         assert not list(differences(original,account))
     write(OUT/f'work/diagnostic-{label}-{leverage}.json',dict(account=account,track=track,
         opens=observer.opens,adds=observer.adds,rules=asdict(base),measured=measured,
-        score=R.scoring.match_score(measured,cfg),source_sha256=R.B.sha(__file__),engine_sha256=R.B.sha(R.wf05_engine.__file__),
+        score=R.scoring.match_score(measured,cfg),source_sha256=R.B.sha(__file__),engine_sha256=R.B.sha(R.wf05_engine.simulate.__code__.co_filename),
         matching_previous=True,peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024))
     print(label,leverage,'replay matches; opens/adds',len(observer.opens),len(observer.adds),flush=True)
 

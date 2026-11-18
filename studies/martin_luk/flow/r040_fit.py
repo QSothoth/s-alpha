@@ -308,7 +308,7 @@ def preregister():
                 final_order='normalized training improvement descending; retain first three whose other-year distance and capture pass; no validation reranking',
                 budget_basis=dict(max_warm_fold_seconds=pair,target_seconds_per_fold=600),
                 baseline=bench['folds'],source_sha256={str(p.relative_to(R.P.ROOT)):Q.sha(p) for p in
-                    (Path(__file__),Path(Q.__file__),Path(R.wf05_engine.__file__))})
+                    (Path(__file__),Path(Q.__file__),Path(R.wf05_engine.simulate.__code__.co_filename))})
     assert not (OUT/'plan.json').exists(), 'Registration is immutable'
     Q.write('plan.json',plan)
     print('registered',3*n,'candidate configurations',flush=True)

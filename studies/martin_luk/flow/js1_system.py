@@ -15,6 +15,7 @@ import time
 import numpy as np
 
 from studies.martin_luk.flow import r041_run as U, js1_scores, js_regime
+from studies.trader_replication.execution import prior_close_row
 
 Q,F,P,R,L = U.Q,U.F,U.P,U.R,U.L
 OUT = P.FLOW/'rounds/JS1'
@@ -188,6 +189,20 @@ def policy(base,cfg,lev,t):
         management_by_kind=short_management,intraday_kinds=('js1_pending','js1_pending_retry','s_js1'))
 
 
+def ranked_names(previous, ids, bias, limit):
+    ranks = np.full(len(ids), 10000, int)
+    valid = ids < len(previous)
+    ranks[valid] = previous[ids[valid]]
+    ranks = ranks - np.nan_to_num(bias, nan=0., posinf=0., neginf=0.)
+    if limit is not None and len(ids) > limit:
+        if limit <= 0:
+            return []
+        cutoff = np.partition(ranks, limit-1)[limit-1]
+        keep = ranks <= cutoff
+        ids, ranks = ids[keep], ranks[keep]
+    return ids[np.lexsort((ids, ranks))][:limit].tolist()
+
+
 class Orders:
     def __init__(self,context,A,rules,t,fold,level,window,targets=None,regime=None):
         self.x,self.A,self.rules,self.t=context,A,rules,t
@@ -246,21 +261,10 @@ class Orders:
             ids=np.array([j for j in ids if self.codes[j] in self.x['names']],int)
         return ids
 
-    def top(self,ids,d,night=False,limit=None):
-        k=d-1 if night else d
-        # eligible() and the caller's set unions already provide unique columns.
+    def top(self,ids,d,limit=None):
         ids=np.asarray(list(ids) if isinstance(ids,set) else ids,dtype=int)
-        ranks=np.full(len(ids),10000,int);valid=ids<self.rank.shape[1]
-        ranks[valid]=self.rank[k,ids[valid]]
-        if self.regime:
-            bias=np.nan_to_num(self.regime.rank_bias(d,ids,night=True),nan=0.,posinf=0.,neginf=0.)
-            ranks=ranks-bias
-        if limit is not None and len(ids)>limit:
-            if limit<=0:return []
-            cutoff=np.partition(ranks,limit-1)[limit-1]
-            keep=ranks<=cutoff
-            ids,ranks=ids[keep],ranks[keep]
-        return ids[np.lexsort((ids,ranks))][:limit].tolist()
+        bias=self.regime.rank_bias(d,ids,night=True) if self.regime else 0.
+        return ranked_names(prior_close_row(self.rank,d),ids,bias,limit)
 
     def size(self,e,retry=False):
         e=list(e);e.extend([None]*max(0,10-len(e)))
@@ -348,7 +352,7 @@ class Orders:
             return result
         retries=self.retries(d,positions,True)
         ids=[j for j in self.eligible(d,True) if self.retry_allowed(d,j,True)]
-        names=self.top(ids,d,True,limit=max(1,round(t['breadth']*t['pending_fraction'])))
+        names=self.top(ids,d,limit=max(1,round(t['breadth']*t['pending_fraction'])))
         names=list(dict.fromkeys(names+retries))
         pol=U.O.OrderPolicy(enabled=True,kind=t['pending_kind'],n=t['pending_n'],epsilon=t['pending_epsilon'],
             gap_adr=t['pending_gap_adr'],delta=t['pending_delta'],gap=t['pending_gap'],volume_ratio=t['pending_volume'],
@@ -372,14 +376,14 @@ class Orders:
     def close(self,d,orders,positions,trades):
         if not self.active(d):return []
         self.current_day=d
-        self.update(trades,d,False);t=self.t
-        if t['supply']=='pending':return []
-        ids=list(self.eligible(d))
+        self.update(trades,d,True);t=self.t
+        if t['supply']=='pending' or d==0:return []
+        ids=list(self.eligible(d,True))
         if self.targets is None and t['V']:
             ids=list(set(ids)|{j for j in self.x['native'][d] if self.level!=1 or self.codes[j] in self.x['names']})
         primary=ids if self.targets is not None else self.shape(d,ids)
-        retry=set(self.retries(d,positions,False))
-        primary=[j for j in primary if self.retry_allowed(d,j) and
+        retry=set(self.retries(d,positions,True))
+        primary=[j for j in primary if self.retry_allowed(d,j,True) and
                  (j not in self.watched or L.E.D.buy_points(self.A,d,j))]
         # Retries require a fresh P/E; original family signals remain independently eligible.
         retry={j for j in retry if L.E.D.buy_points(self.A,d,j)}
@@ -387,21 +391,28 @@ class Orders:
         if self.regime:
             # Bounded family and retry bonuses cannot move a name more than 13 ranks.
             ranked=ranked[:t['breadth']+13]
+            yesterday=d-1
+            A=self.A
+            ranks=prior_close_row(self.rank,d)
             def family_priority(j):
                 st=self.theta(d,j);bias=st.get('family_bias',{})
-                A=self.A;c=float(A['close'][d,j])
-                active={'P':c>A['high'][d-1,j],
-                        'E':(A['low'][d,j]<=A['e9'][d,j]<c or A['low'][d,j]<=A['e21'][d,j]<c),
-                        'EP':A['open'][d,j]>A['close'][d-1,j]*(1+self.t['ep_adr']*A['adr'][d-1,j]/100),
-                        'V':j in self.x['native'][d],
-                        'H':j<self.rank.shape[1] and self.rank[d,j]<5,
-                        'I':d>=2 and A['high'][d-1,j]<=A['high'][d-2,j] and A['low'][d-1,j]>=A['low'][d-2,j] and c>A['high'][d-1,j],
-                        'N':c>self.x['highs'][self.t['n_days']][d,j]}
-                return max((bias.get(k,0.) for k,v in active.items() if v and self.t[k]),default=0.)
+                if yesterday<1:return 0.
+                k=yesterday
+                c=float(A['close'][k,j])
+                active={'P':c>A['high'][k-1,j],
+                        'E':(A['low'][k,j]<=A['e9'][k,j]<c or A['low'][k,j]<=A['e21'][k,j]<c),
+                        'EP':A['open'][k,j]>A['close'][k-1,j]*(1+self.t['ep_adr']*A['adr'][k-1,j]/100),
+                        'V':j in self.x['native'][k],
+                        'H':j<len(ranks) and ranks[j]<5,
+                        'I':k>=2 and A['high'][k-1,j]<=A['high'][k-2,j] and A['low'][k-1,j]>=A['low'][k-2,j] and c>A['high'][k-1,j],
+                        'N':c>self.x['highs'][self.t['n_days']][k,j]}
+                return max((bias.get(family,0.) for family,v in active.items() if v and self.t[family]),default=0.)
             indexes={j:i for i,j in enumerate(ranked)}
             ranked.sort(key=lambda j:indexes[j]-5*family_priority(j)-t['retry_boost']*(j in retry))
         elif t['retry_boost']:
-            ranked.sort(key=lambda j:(-(float(self.scores[d,j]) if j<self.scores.shape[1] and math.isfinite(self.scores[d,j]) else -1e9)-t['retry_boost']*(j in retry),self.codes[j]))
+            scores=prior_close_row(self.scores,d)
+            ranked.sort(key=lambda j:(-(float(scores[j]) if j<len(scores) and math.isfinite(scores[j]) else -1e9)
+                                      -t['retry_boost']*(j in retry),self.codes[j]))
         result=[]
         for rank,j in enumerate(ranked[:t['breadth']]):
             e=self.close_order(d,j,rank,j in self.watched)
@@ -417,6 +428,15 @@ def run(context,t=None,lev='L2.8',level=2,fold='2024',window=None,compact=True,t
             return U.run_account(context,None,lev,level,window)[:5]
         ac,rules,book,elapsed=F.run_account(context,lev=lev,level=level,window=window)
         return ac,rules,book,elapsed,context['A']
+    tick=time.perf_counter()
+    ac,rules,gate,A,regime=R.E.evaluate_js1(context,t,lev,level,fold,window,compact,train_mask)
+    if regime:
+        ac['regime_report']=regime_report(context,A,ac,regime)
+    return ac,rules,[gate.resolved.get(d,[]) for d in range(len(A['days']))],time.perf_counter()-tick,A
+
+
+
+def execution_inputs(context,t,lev,level,fold,window,train_mask=None):
     if type(t['open']) is not int or not 1 <= t['open'] <= 15 or t['position_trim']:
         raise ValueError('JS1 requires at most 15 positions and no mechanical rebalancing')
     A=context['A'];source,meta,base,picks=context['sources']['U']
@@ -454,14 +474,7 @@ def run(context,t=None,lev='L2.8',level=2,fold='2024',window=None,compact=True,t
                 return replace(current,**current.management_by_kind.get(kind,current.management_by_kind['s_js1']))
             return current
     gate=Orders(context,A,rules,t,fold,level,window,targets,regime)
-    tick=time.perf_counter()
-    ac,_=R.E.simulate(A,book,rules,meta,window[1] if window else context['snap']['end'],
-        day_book_filter=gate.morning,close_book_filter=gate.close,conservative_close_day0=True,compact_attempts=compact,
-        joint_policy=dynamic)
-    if regime:
-        ac['regime_report']=regime_report(context,A,ac,regime)
-    return ac,rules,[gate.resolved.get(d,[]) for d in range(len(book))],time.perf_counter()-tick,A
-
+    return A,book,rules,meta,gate,regime,dynamic
 
 def regime_report(context,A,ac,regime):
     bystate={str(s):[] for s in range(regime.count)}

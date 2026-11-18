@@ -51,10 +51,14 @@ class System:
         tag = TD.tag()
         pin = json.loads((Path(__file__).with_name('DATA_PIN.json')).read_text(encoding='utf-8'))
         digest = pin.get(tag, {}).get(market, 'unknown') if TD.resolve_mode(mode) == 'frozen' else 'live'
+        costs = registered_costs(self, market)
+        timing = self.timing or REGISTERED_TIMING.get(self.id, {})
+        if callable(timing):
+            timing = timing(market)
         return Manifest(trader=self.trader or self.id, tool=f'{tool}:{self.version}', instrument=self.instrument,
                         pool={'id': f'{tag}/{market}', 'kind': 'frozen_universe'},
                         data={'tag': tag, 'digest': digest}, period=tuple(period),
-                        timing=Timing(**(self.timing or {})), code=self.version)
+                        timing=Timing(**timing), costs=costs, code=self.version)
 
     @property
     def label(self):
@@ -85,6 +89,55 @@ class System:
     @property
     def strategy(self):
         return dict(zip(('选股与形态', '入场与止损', '离场', '仓位与市况'), STRATEGY[self.id][1:]))
+
+
+CLOSE = dict(signal_inputs='close', rank_inputs='prior_close', fill='close', proxy='preclose')
+RESTING = dict(signal_inputs='prior_close', rank_inputs='prior_close', fill='intraday')
+OPEN = dict(RESTING, fill='open')
+
+
+def with_short(*short_paths):
+    return lambda market: dict(paths=(CLOSE, *short_paths)) if market == 'us' else CLOSE
+
+
+REGISTERED_TIMING = {
+    'martin_luk': with_short(RESTING),
+    'martin_luk_ie47': CLOSE,
+    # C1C puts the same-day EP (including its completed volume) ahead of other close signals.
+    'christian_flanders': lambda market: dict(paths=(dict(CLOSE, rank_inputs='close'), RESTING))
+    if market == 'us' else dict(CLOSE, rank_inputs='close'),
+    'clement_ang': with_short(RESTING),
+    'qullamaggie': with_short(OPEN, RESTING),
+    'oliver_kell': with_short(RESTING),
+    'mark_minervini': CLOSE,
+    'marios_stamatoudis': CLOSE,
+    'dan_zanger': dict(CLOSE, rank_inputs='close'),
+    'evan_medeiros': dict(paths=(OPEN, RESTING)),
+    'alfredo_holguin': dict(signal_inputs='open', rank_inputs='open', fill='open'),
+}
+
+
+def stock_costs(buy, sell, margin, borrow, gross=None):
+    rates = f'buy={buy:g};sell={sell:g};margin_ann={margin:g};borrow_ann={borrow:g}'
+    return rates if gross is None else f'{rates};gross={gross:g}'
+
+
+def registered_costs(system, market):
+    if system.id == 'alfredo_holguin':
+        return 'regt;v2_model_half_spread;usd_0.65_open_per_contract;expiry_settlement'
+    from .study import COSTS
+    if market not in COSTS:
+        return 'unknown'
+    buy, sell = COSTS[market]
+    config = system.config
+    short = config.get('short')
+    borrow = (short or {}).get('borrow', .03) if market == 'us' and short else 0.
+    if system.id == 'evan_medeiros':
+        borrow = .03
+    options = config.get('rule_opts', {})
+    return stock_costs(options.get('buy_cost', buy), options.get('sell_cost', sell),
+                       options.get('margin_rate', .07), options.get('borrow_rate', borrow))
+
 
 
 def _short(st, short):

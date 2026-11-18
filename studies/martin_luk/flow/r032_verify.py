@@ -45,7 +45,7 @@ def preflight():
         Q.replay(A, snap, cfg, label)
         print('Default-off exact replay', label, flush=True)
     Q.write('preflight.json', dict(v5_H4_exact=True, frozen_inputs=pins, holdout_used=False,
-        engine_sha256=R.B.sha(R.wf05_engine.__file__),
+        engine_sha256=R.B.sha(R.wf05_engine.simulate.__code__.co_filename),
         peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024))
 
 

@@ -257,8 +257,49 @@ def market_run60(A):
     return result
 
 
+def replay_native(snapshot, cfg, leverage='L2.8', *, timing_audit=None):
+    if max(snapshot['calendar']) != snapshot['end'] or snapshot['end'] > '2025-12-31':
+        raise ValueError('Native replay requires a physically bounded selection snapshot')
+    A = market(snapshot)
+    picks = {snapshot['calendar'][int(key)]: value for key, value in snapshot['picks'].items()}
+    base = wf05_engine.Rules(**{key: value for key, value in snapshot['merge_rules'].items() if key in RULE_FIELDS})
+    base = capital.candidate_rules(base, cfg['capital'], leverage)
+    book, _, rules, metadata = wf02_joint.build(A, picks, base)
+    book = watch_book(A, book, picks, snapshot.get('merge_watch_retry'))
+    book, traces = rflow_daily.entry_overlays(A, book, snapshot.get('merge_entry_overlay', {}), snapshot)
+    if 'entry-extension' in traces:
+        A['_entry_rank'] = traces['entry-extension']
+    A['_focus_picks'] = picks
+    if snapshot.get('short_mode'):
+        book, rules = rflow_shorts.build(A, snapshot['panel'], book, rules, snapshot['short_mode'],
+                                         max_daily=snapshot.get('short_daily_limit', 1))
+    record, track = simulate(A, book, rules, metadata, snapshot['end'], timing_audit=timing_audit)
+    return record, track, rules, A, book
+
+
+def evaluate_js1(context, theta, leverage='L2.8', level=2, fold='2024', window=None,
+                 compact=False, train_mask=None, *, timing_audit=None):
+    """Evaluate an enabled JS1 plan with the same account used for rflow candidates."""
+    from studies.martin_luk.flow import js1_system
+    js1_system.resources()
+    A, book, rules, metadata, gate, regime, dynamic = js1_system.execution_inputs(
+        context, theta, leverage, level, fold, window, train_mask)
+    record, _ = simulate(A, book, rules, metadata, window[1] if window else context['snap']['end'],
+                         day_book_filter=gate.morning, close_book_filter=gate.close,
+                         conservative_close_day0=True, compact_attempts=compact, joint_policy=dynamic,
+                         trial_weight=.015, timing_audit=timing_audit)
+    return record, rules, gate, A, regime
+
+
+def execution_timing():
+    from studies.trader_replication.contract import Timing
+    from studies.trader_replication.execution import ExecutionAudit
+    return ExecutionAudit(Timing('close', 'prior_close', 'close', 'preclose'))
+
+
 def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
-             day_book_filter=None, conservative_close_day0=False, compact_attempts=False, joint_policy=None):
+             day_book_filter=None, conservative_close_day0=False, compact_attempts=False, joint_policy=None,
+             trial_weight=0., timing_audit=None):
     """Return a cleaned account and diagnostics.
 
     JS1's compact_attempts mode leaves the diagnostic track in its original
@@ -307,12 +348,16 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
             px['turnover'] = A['_stage_panel']['turnover']
         if '_entry_rank' in A:
             px['entry_rank'] = A['_entry_rank']
+        # Historical fresh-ignition studies reproduce their recorded same-close ranking.
+        audit = timing_audit if timing_audit is not None else (
+            None if rules.fresh_ignition_order else execution_timing())
         curve, days, trades = wf05_engine.simulate(px, ema, rules, book,
                                                     '2024-01-02', end, audit=True, track=track,
                                                     close_book_filter=close_book_filter,
                                                     day_book_filter=day_book_filter,
                                                     conservative_close_day0=conservative_close_day0,
-                                                    joint_policy=joint_policy)
+                                                    joint_policy=joint_policy, execution_audit=audit,
+                                                    trial_weight=trial_weight)
     finally:
         funnel._EXECUTING.reset(token)
     for trade in trades:
@@ -328,7 +373,10 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
         record['lifecycle_signals'] = [dict(day=str(A['days'][d]), code=str(A['codes'][e[1]]),
             kind=e[5], fill=e[3], stop=e[4]) for d, row in track.pop('lifecycle_book').items()
             for e in row if e[5] in rflow_lifecycle.KINDS]
-    return D.clean(record), track if compact_attempts else D.clean(track)
+    clean_track = track if compact_attempts else D.clean(track)
+    if audit is not None:
+        clean_track['timing'] = audit
+    return D.clean(record), clean_track
 
 
 def measured_record(A, snapshot, picks, rules, book, record, legs, cfg, turnover_selection=False):
@@ -618,7 +666,11 @@ def evaluate(plan, candidate, phase, cfg):
         with (Path(runtime['work'])/f'selection-account-{candidate}.json').open('x', encoding='utf-8') as stream:
             keys = ('long_risks', 'risk_defense', 'progressive_tier', 'gross') + (
                 ('open',) if rules.persistent_watch or rules.historical_roster else ())
-            json.dump({'baseline': baseline, 'candidate': record, 'risk_track': {key: risk_track[key] for key in keys if key in risk_track}}, stream, ensure_ascii=False, allow_nan=False)
+            detail = {key: risk_track[key] for key in keys if key in risk_track}
+            if 'timing' in risk_track:
+                detail['timing'] = asdict(risk_track['timing'])
+            json.dump({'baseline': baseline, 'candidate': record, 'risk_track': detail},
+                      stream, ensure_ascii=False, allow_nan=False)
         identity = runtime['round']+'_'+candidate
         changed = {{'trade': 'trading', 'allocate': 'conversion', 'selection': 'selection'}[section]
                    for section in change}

@@ -10,6 +10,8 @@ RFLOW_SELECTION_ONLY=1 /opt/opend-us-options/.venv/bin/python -m studies.martin_
 
 单个配置可以是参数对象，或 `{"id":"trial-1","theta":{"initial_risk":0.0025}}`。省略参数继承 JS1 与行情模块默认值；默认启用 JS1，显式 `enabled:false` 运行冻结底座。未知字段、类型错误、非有限数值和超过 15 只持仓会被拒绝。行情适配需显式设 `regime_enabled:true`；例如 `{"initial_cap":0.05,"target":0.30,"regime_enabled":true}`。数值 tuple 接受 JSON 数组。批文件每个非空行一个配置，不一次装入全部试验。
 
+启用 JS1 时，排序和截断使用前一收盘的排名、分数和行情状态。收盘形态仍按当日 K 线确认，收盘成交记为 `preclose` 近似。多头和空头试仓均以成交后 1.5% 权重为目标，并受剩余资金、单票上限及风险预算限制。报告按实际运行的杠杆和费用生成 manifest，台账指纹取自选择期缓存。
+
 每个配置 stdout 输出一行 JSON，包含各杠杆、各级的 v4 总分及年分项、有效段覆盖、捕获数、段数、年度行为、账户摘要哈希和行情报告。`--leverages L1,L2,L2.8` 可比较杠杆；`--model-fold 2024` 默认固定识别模型训练年，不随 `--years` 自动切换。参数搜索目标仍由 search 维护，v4 这里只作验收。
 
 三状态编号0/1/2依次是弱、中性、强；五状态0/1/2/3/4进一步拆出负向过渡和向上伸展。

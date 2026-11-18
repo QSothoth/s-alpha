@@ -64,7 +64,7 @@ def replay(leverage):
     write(OUT / f'work/H4-{leverage}.json', dict(account=account, track=track, rules=asdict(rules),
         opens=observer.opens, adds=observer.adds, measured=measured,
         score=R.scoring.match_score(measured, cfg), matches_R029=True,
-        source_sha256=R.B.sha(__file__), engine_sha256=R.B.sha(R.wf05_engine.__file__),
+        source_sha256=R.B.sha(__file__), engine_sha256=R.B.sha(R.wf05_engine.simulate.__code__.co_filename),
         peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024))
     print('H4', leverage, 'exact replay', len(account['trades']), flush=True)
 

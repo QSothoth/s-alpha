@@ -76,7 +76,7 @@ def build():
     for lev in ('L1', 'L2', 'L2.8'):
         replay = S.load('H4', lev)
         assert replay['source_sha256'] == R.B.sha(S.__file__)
-        assert replay['engine_sha256'] == R.B.sha(R.wf05_engine.__file__)
+        assert replay['engine_sha256'] == R.B.sha(R.wf05_engine.simulate.__code__.co_filename)
     evidence['checks'] = dict(data['checks'], input_hashes=checks, account_hashes=sources,
         replays_match_R029=True, replay_source_matches=True,
         independent_capital_and_cash_flow=independent,

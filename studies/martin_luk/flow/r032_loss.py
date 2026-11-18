@@ -38,7 +38,7 @@ class StopObserver:
         self.A, self.events = A, defaultdict(list)
 
     def __call__(self, frame, event, arg):
-        if event != 'call' or frame.f_code.co_filename != R.wf05_engine.__file__ \
+        if event != 'call' or frame.f_code.co_filename != R.wf05_engine.simulate.__code__.co_filename \
                 or frame.f_code.co_name != 'close_part':
             return
         v = frame.f_locals
@@ -185,7 +185,7 @@ def main():
         assert R.B.sha(directory/name) == digest, name
     write('diagnosis.json', dict(systems=systems, checks=dict(selection_end=snap['end'],
         exact_baseline_replays=True, every_long_reconciled=True, owner_c_matches=True,
-        frozen_inputs=pins, engine_sha256=R.B.sha(R.wf05_engine.__file__),
+        frozen_inputs=pins, engine_sha256=R.B.sha(R.wf05_engine.simulate.__code__.co_filename),
         source_sha256=R.B.sha(__file__), holdout_used=False, new_data=False,
         peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024)))
 

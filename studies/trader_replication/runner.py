@@ -86,7 +86,7 @@ def stage(t, e):
     return 'intraday' if a in ('stop', 'trim', 'target', 'stop_day0') else 'close'
 
 
-def run(system, market, mode=None, days=1, A=None):
+def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
     if getattr(system, 'board_run', None):                 # a non-stock engine (systems.new_styles)
         return system.board_run(system, market, mode, days, A)
     st, cfg = system.study, system.config
@@ -98,7 +98,8 @@ def run(system, market, mode=None, days=1, A=None):
     ema = st.ema_inputs(A, pool, rules)
     dates, codes = A['days'], [str(c) for c in A['codes']]
     T = len(dates) - 1
-    curve, cdates, tr = Y.simulate(st.px(A), ema, rules, entries, SY.START, str(dates[T]), audit=True)
+    options = {'execution_audit': execution_audit} if execution_audit is not None else {}
+    curve, cdates, tr = Y.simulate(st.px(A), ema, rules, entries, SY.START, str(dates[T]), audit=True, **options)
     equity = float(curve[-1])
     di = {str(d): i for i, d in enumerate(cdates)}
     window = [str(d) for d in dates[max(T - days + 1, 0):T + 1]]

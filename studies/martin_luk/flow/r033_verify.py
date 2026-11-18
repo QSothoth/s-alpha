@@ -34,7 +34,7 @@ def preflight():
         D.Q.replay(A, snap, cfg, name)
         print('Default-off exact replay', name, flush=True)
     R.write(OUT / 'preflight.json', dict(default_off_v5_H4_exact=True, frozen_inputs=pins,
-        engine_sha256=R.B.sha(R.wf05_engine.__file__), holdout_used=False,
+        engine_sha256=R.B.sha(R.wf05_engine.simulate.__code__.co_filename), holdout_used=False,
         peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024))
 
 
@@ -64,7 +64,7 @@ class CapitalObserver:
         self.pending, self.entries, self.adds = {}, 0, 0
 
     def __call__(self, frame, event, arg):
-        if frame.f_code.co_filename != R.wf05_engine.__file__:
+        if frame.f_code.co_filename != R.wf05_engine.simulate.__code__.co_filename:
             return
         name, v = frame.f_code.co_name, frame.f_locals
         if name == 'open_pos' and event == 'return' and arg:

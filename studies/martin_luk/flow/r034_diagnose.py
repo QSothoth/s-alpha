@@ -108,7 +108,7 @@ class Observer:
         self.A, self.pending, self.rows = A, {}, []
 
     def __call__(self, frame, event, arg):
-        if frame.f_code.co_filename != R.wf05_engine.__file__ or frame.f_code.co_name != 'try_proof':
+        if frame.f_code.co_filename != R.wf05_engine.simulate.__code__.co_filename or frame.f_code.co_name != 'try_proof':
             return
         v = frame.f_locals
         q, d, rules = v['q'], v['d'], v['rules']
@@ -436,7 +436,7 @@ def report():
     R.write(OUT/'diagnosis.json',dict(summary=summary,segments=data,winners=winners,
         ablations=ablations,supply=supply_data,classes={k:dict(n=len(v),lost_log=sum(r['lost_log_gain'] for r in v)) for k,v in classes.items()},
         checks=dict(o5_8_and_annual_match=True,native_four_accounts_match=True,frozen_inputs=pins,
-                    source_sha256=R.B.sha(__file__),engine_sha256=R.B.sha(R.wf05_engine.__file__),holdout_used=False)))
+                    source_sha256=R.B.sha(__file__),engine_sha256=R.B.sha(R.wf05_engine.simulate.__code__.co_filename),holdout_used=False)))
     (OUT/'DIAGNOSIS_CN.md').write_text('\n'.join(lines))
     print('R034 diagnostic rendered', {k:len(v) for k,v in classes.items()}, flush=True)
 

@@ -166,7 +166,7 @@ def canonical(t):
 
 
 def source_pins():
-    paths=[Path(__file__),Path(J.__file__),Path(J.js1_scores.__file__),Path(R.E.__file__),Path(R.wf05_engine.__file__),
+    paths=[Path(__file__),Path(J.__file__),Path(J.js1_scores.__file__),Path(R.E.__file__),Path(R.wf05_engine.simulate.__code__.co_filename),
            Path(js_regime.__file__),Path(H.__file__),
            *(Path(__file__).with_name(k+'.py') for k in ('js1_regime_cv','js1_delivery','js1_verify','js_harness_check')),
            *sorted((Path(__file__).parents[1]/'tests').glob('test_js*.py')),Path(Q.__file__),Path(F.__file__),Path(P.__file__),Path(J.L.__file__),Path(J.U.O.__file__)]

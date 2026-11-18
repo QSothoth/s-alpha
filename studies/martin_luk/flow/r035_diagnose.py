@@ -137,7 +137,7 @@ def metrics(A, snap, cfg, ac, rules, book=None):
 class WObserver(D.Observer):
     def __call__(self, frame, event, arg):
         super().__call__(frame, event, arg)
-        if event != 'return' or frame.f_code.co_filename != R.wf05_engine.__file__ or frame.f_code.co_name != 'try_proof':
+        if event != 'return' or frame.f_code.co_filename != R.wf05_engine.simulate.__code__.co_filename or frame.f_code.co_name != 'try_proof':
             return
         row, v = self.rows[-1], frame.f_locals
         if 'eq' in v:

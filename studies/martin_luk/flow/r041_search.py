@@ -174,7 +174,7 @@ def preregister():
             seen.add(identity)
             pool.append(dict(id=f'{fold}-{len(pool)+1:03}',theta=theta))
         pools[fold] = pool
-    sources = [Path(U.__file__),Path(__file__),Path(U.O.__file__),Path(R.E.__file__),Path(R.wf05_engine.__file__),
+    sources = [Path(U.__file__),Path(__file__),Path(U.O.__file__),Path(R.E.__file__),Path(R.wf05_engine.simulate.__code__.co_filename),
                Path(F.__file__),Path(Q.__file__)]
     plan = dict(protocol='R041-1',defaults=U.DEFAULT,space=SPACE,pools=pools,fold_trials=n,total_configs=3*n,
                 objective='0.5 * (behavior log-distance + 1 - full-market mean raw capture); no v4 or account return',

@@ -145,7 +145,7 @@ def replay_checks():
             gate = IndependentList(A, base)
             victims = []
             def observe(frame, event, arg):
-                if event == 'call' and frame.f_code.co_filename == R.wf05_engine.__file__ and frame.f_code.co_name == 'close_part':
+                if event == 'call' and frame.f_code.co_filename == R.wf05_engine.simulate.__code__.co_filename and frame.f_code.co_name == 'close_part':
                     v, parent = frame.f_locals, frame.f_back
                     if v.get('why') == 'rotate' and parent.f_code.co_name == 'take' and parent.f_locals.get('kind') == 'r039_retry':
                         q = v['q']
