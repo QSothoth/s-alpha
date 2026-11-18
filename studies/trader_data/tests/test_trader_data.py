@@ -1,6 +1,7 @@
 """The data interface on synthetic folders and a fake provider: panels, the frozen / live switch, and every path of
 the live update (snapshot, corporate action from the previous close, history re-read, the checks that stop it)."""
 import gzip
+from itertools import groupby
 import json
 import os
 import tempfile
@@ -124,6 +125,26 @@ class PanelTests(Base):
         p = write_folder(self.root / 'a').panel(upto=DAYS[1])
         self.assertEqual(list(p['days']), list(DAYS[:2]))
         self.assertEqual(p['close'].shape, (2, 3))
+
+    def test_bounded_source_reads_later_symbols_without_parsing_future_rows(self):
+        ds = write_folder(self.root / 'a', days=DAYS[:2])
+        bounded = TD.FolderDataset(ds.root, ds.market, end=DAYS[1])
+        original = bounded.panel()
+        raw = ds.sub / 'bars_raw.csv.gz'
+        header, *rows = gzip.decompress(raw.read_bytes()).splitlines(keepends=True)
+        with gzip.open(raw, 'wb') as stream:
+            stream.write(header)
+            for code, records in groupby(rows, key=lambda row: row.split(b',', 1)[0]):
+                stream.writelines(records)
+                stream.write(code + f',{DAYS[2]},'.encode() + b'\xff\n')
+        with gzip.open(ds.sub / 'actions.csv.gz', 'ab') as stream:
+            stream.write(f'US.A,{DAYS[2]},'.encode() + b'\xff\n')
+        actual = bounded.panel()
+        self.assertEqual(actual['days'].tolist(), list(DAYS[:2]))
+        np.testing.assert_array_equal(actual['close'], original['close'])
+        self.assertEqual(actual['digest'], original['digest'])
+        self.assertEqual(bounded.actions(), {})
+        self.assertFalse(TP.CACHE.exists())
 
 
 class ProviderTests(unittest.TestCase):

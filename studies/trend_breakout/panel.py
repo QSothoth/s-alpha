@@ -30,7 +30,27 @@ SPLITS = {  # inclusive ISO dates; warmup only feeds 52-week and 250-day indicat
 FIELDS = ('open', 'high', 'low', 'close', 'volume', 'turnover')
 
 
-def read_bars(path):
+def csv_rows_through(path, header, end):
+    """Read the dated prefix of each symbol in a code-major gzip export."""
+    cutoff = end.encode('ascii')
+
+    def accepted(stream):
+        for line in stream:
+            fields = line.split(b',', 2)
+            if len(fields) == 3 and fields[0] != b'code' and fields[1] <= cutoff:
+                yield line.decode()
+
+    with gzip.open(path, 'rb') as stream:
+        if tuple(next(csv.reader([stream.readline().decode()]))) != header:
+            raise ValueError(f'unexpected header in {path}')
+        yield from csv.reader(accepted(stream))
+
+
+def read_bars(path, end=None):
+    if end is not None:
+        for code, day, *values in csv_rows_through(path, ('code', 'date') + FIELDS, end):
+            yield code, day, [float(value) for value in values]
+        return
     with gzip.open(path, 'rt', encoding='utf-8', newline='') as f:
         rows = csv.reader(f)
         header = next(rows)
@@ -57,11 +77,16 @@ def factors(raw_close, days, actions):
     return np.append(np.cumprod(step[::-1])[::-1][1:], 1.0) if len(raw) else step
 
 
-def read_actions(path):
+def read_actions(path, end=None):
     out = defaultdict(list)
+    header = ('code', 'ex_date', 'factor_a', 'factor_b')
+    if end is not None:
+        for code, ex_date, a, b in csv_rows_through(path, header, end):
+            out[code].append((ex_date, float(a), float(b)))
+        return {code: sorted(set(acts)) for code, acts in out.items()}
     with gzip.open(path, 'rt', encoding='utf-8', newline='') as f:
         rows = csv.reader(f)
-        if tuple(next(rows)) != ('code', 'ex_date', 'factor_a', 'factor_b'):
+        if tuple(next(rows)) != header:
             raise ValueError(f'unexpected header in {path}')
         for code, ex_date, a, b in rows:
             out[code].append((ex_date, float(a), float(b)))
