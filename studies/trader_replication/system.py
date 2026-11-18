@@ -255,12 +255,49 @@ def daily_atr(high, low, close, d, j):
     return np.mean(np.maximum(highs, previous) - np.minimum(lows, previous))
 
 
+def daily_proof_plan(q, price, equity, gross, ema_floor, rules):
+    """Size a next-open add and fix its post-add protection before booking it."""
+    basis = q.avg or q.fill
+    floor = max(q.stop, ema_floor)
+    if price <= max(basis, floor):
+        return 'open_below_protection', None
+    cost, sell = rules.buy_cost, rules.sell_cost
+    target = (.15, .30)[q.sig_adds]
+    gross_cap = rules.max_gross
+    if (rules.winner_only_leverage or rules.winner_margin) and q.cash + q.size*price*(1-sell) <= 0:
+        gross_cap = min(1., gross_cap)
+    target_room = notional_room(min(target, q.management.max_position, q.cap), equity, q.size*price, cost)
+    gross_room = notional_room(gross_cap, equity, gross, cost)
+    amount = min(target_room, gross_room)
+    if amount <= .001*equity:
+        return ('target_full' if target_room <= gross_room else 'gross_full'), None
+
+    # Liquidation at the higher line needs either component to fit the budget.
+    # At the new average cost only round-trip fees vary with added notional.
+    budget = .01*equity
+    cost_buffer = budget + q.cash + q.size*basis*(1-sell)
+    fee = cost + sell + .01*cost
+    cost_room = cost_buffer/fee if fee else np.inf if cost_buffer >= 0 else 0.
+    floor_room = ((budget + q.cash + q.size*floor*(1-sell)) /
+                  (1 + cost - floor/price*(1-sell) + .01*cost))
+    risk_room = max(cost_room, floor_room)
+    if risk_room <= .001*equity:
+        return 'risk_full', None
+    amount = min(amount, risk_room)
+    shares = amount/price
+    average = (basis*q.size + amount)/(q.size + shares)
+    stop = max(floor, average)
+    return 'filled', dict(shares=shares, stop=stop, target=target, basis_before=basis,
+                          held_before=q.size, trade_cash_before=q.cash, stop_before=q.stop,
+                          equity_before=equity, gross_before=gross)
+
+
 def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit=False, track=None,
              preopen=False, preopen_gap_moc=False, preopen_fill_stop_pct_by_kind=None,
              preopen_fill_stop_hit=True, preopen_add_stop_gap=False, preopen_entry_close_add=False,
              daily_tolerance=None, entry_close_stops=False, close_book_filter=None,
              day_book_filter=None, conservative_close_day0=False, joint_policy=None,
-             execution_audit=None, trial_weight=0.0, next_open=False, daily_long=''):
+             execution_audit=None, trial_weight=0.0, next_open=False, daily_long='', daily_proof=False):
     """Run between ISO dates; return (equity array, dates, trades).
 
     joint_policy(d, j, kind): optional JS1 pure callback returning complete Rules.
@@ -294,6 +331,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     trial_weight opts into post-fee market-value sizing, with risk and gross as separate ceilings.
     next_open defers close-confirmed orders for the bounded sensitivity replay.
     daily_long opts close-entered longs into DN1 structure protection or completed-close EMA protection.
+    daily_proof replaces legacy long adds with staged, next-open adds in the DN1 EMA account.
     """
     # Keep registered Rules' serialized configuration stable while using one execution loop.
     registered_rules = isinstance(rules, Rules)
@@ -309,6 +347,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                        'e9' not in ema or px.get('daily_close') is not None or
                        preopen or next_open or daily_tolerance is not None or joint_policy is not None):
         raise ValueError('Daily long protection requires an ordinary daily account with EMA9 and capped sizing')
+    if daily_proof and (daily_long != 'ema' or rules.add_next_open):
+        raise ValueError('Daily proof requires the ordinary DN1 EMA account')
     if execution_audit is not None:
         execution_audit.start()
         if rules.fresh_ignition_order:
@@ -383,6 +423,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     braked = False
     cash, pos, trades, curve = 1.0, {}, [], []
     margin_pending = None
+    daily_proofs = []
     month_trades = []
     sold_today = set()
     new_all, year_new, year_ = 0, 0, ''
@@ -1174,12 +1215,54 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 signal_day=str(dates[q.add_signal_day]), day=str(dates[d]), status=status,
                 level=float(q.add_pending), opening=float(opening) if opening is not None and np.isfinite(opening) else None))
 
+    def fill_daily_proofs(d):
+        for q, signal_day, ema_floor in sorted(daily_proofs, key=lambda e: (e[0].d0, str(px['codes'][e[0].j]))):
+            price = float(o[d, q.j])
+            stage = q.sig_adds+1
+            plan = None
+            if pos.get(q.j) is not q or q.trail_pending:
+                status = 'position_exit'
+            elif margin_pending is not None:
+                status = 'margin_call_pending'
+            elif not np.isfinite(price) or price <= 0:
+                status = 'missing_open'
+            else:
+                equity = cash + sum(p.side*p.size*at_open(p.j, d) for p in pos.values())
+                status, plan = daily_proof_plan(q, price, equity, gross_open(d), ema_floor, rules)
+            if track is not None:
+                track.setdefault('daily_proofs', []).append(dict(code=str(px['codes'][q.j]), entry=str(dates[q.d0]),
+                    proof_day=str(dates[signal_day]), day=str(dates[d]), stage=stage, status=status))
+            if plan is None:
+                continue
+            q.add_signal_day = signal_day
+            if not add_pos(q, price, d, signal=True, early=True, fixed_shares=plan['shares'], stop_price=plan['stop']):
+                raise AssertionError('Sizing and booking disagree on daily proof add')
+            if not q.confirmed:
+                q.confirmed, q.confirmed_day = True, d
+            q.proof_adds = stage-1
+            if audit:
+                event = q.executions[-1]
+                event.update({k: float(v) for k, v in plan.items() if k != 'shares'})
+                equity_after = plan['equity_before'] - event['shares']*price*rules.buy_cost
+                event.update(proof_day=str(dates[signal_day]), stage=stage, ema_floor=ema_floor,
+                             equity_after=float(equity_after), weight_after=float(q.size*price/equity_after),
+                             gross_after=float(gross_open(d)/equity_after), risk_budget=float(.01*equity_after),
+                             risk_at_stop=float(-(q.cash + q.size*q.stop*(1-rules.sell_cost))))
+        daily_proofs.clear()
+
     def try_adds(q, d):
         j = q.j
         cancel = rules.exit_signal_cancel_add and sig_exit is not None and sig_exit[d, j]
         if q.side < 0 or cancel:
             return
         if daily_tolerance is not None:
+            return
+        if daily_proof:
+            if (q.sig_adds < 2 and c[d, j] >= q.fill + (q.sig_adds+1)*(q.fill-q.stop0)
+                    and c[d, j] > ema['e9'][d, j]):
+                atr = daily_atr(h, l, c, d, j)
+                if np.isfinite(atr):
+                    daily_proofs.append((q, d, float(ema['e9'][d, j] - .5*atr)))
             return
         if rules.probe_hard_mult or rules.proof_risk:
             if (sig_exit is not None and sig_exit[d, j]) or \
@@ -1692,6 +1775,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             if q.short_trim_pending and np.isfinite(opening) and opening > 0:
                 q.short_trim_pending = False
                 close_part(q, rules.short_trim_day_frac * q.size0, opening, d, 'day_trim_open', 'open', 'prior_close')
+        if daily_proofs:
+            fill_daily_proofs(d)
         if rules.add_next_open:
             for q in sorted(pos.values(), key=lambda p: (p.d0, str(px['codes'][p.j]))):
                 if q.add_pending is None:

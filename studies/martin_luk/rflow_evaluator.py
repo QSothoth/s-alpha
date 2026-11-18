@@ -299,7 +299,7 @@ def execution_timing():
 
 def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
              day_book_filter=None, conservative_close_day0=False, compact_attempts=False, joint_policy=None,
-             trial_weight=0., timing_audit=None, daily_long=''):
+             trial_weight=0., timing_audit=None, daily_long='', daily_proof=False):
     """Return a cleaned account and diagnostics.
 
     JS1's compact_attempts mode leaves the diagnostic track in its original
@@ -360,7 +360,8 @@ def simulate(A, book, rules, metadata, end, *, close_book_filter=None,
                                                     day_book_filter=day_book_filter,
                                                     conservative_close_day0=conservative_close_day0,
                                                     joint_policy=joint_policy, execution_audit=audit,
-                                                    trial_weight=trial_weight, daily_long=daily_long)
+                                                    trial_weight=trial_weight, daily_long=daily_long,
+                                                    daily_proof=daily_proof)
     finally:
         funnel._EXECUTING.reset(token)
     for trade in trades:
