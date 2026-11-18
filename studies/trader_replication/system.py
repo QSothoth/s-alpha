@@ -272,6 +272,15 @@ class DailyProof:
     risk_fraction: float = .01
     freeze_stop: bool = False
     second_stage_ema: str = 'e9'
+    r_multiples: tuple[float, ...] = ()
+
+    def __post_init__(self):
+        if self.r_multiples and (
+            len(self.r_multiples) != len(self.targets)
+            or any(not np.isfinite(r) or r <= 0 for r in self.r_multiples)
+            or any(a >= b for a, b in zip(self.r_multiples, self.r_multiples[1:]))
+        ):
+            raise ValueError('Daily proof requires one increasing positive R multiple per target')
 
 
 def daily_proof_plan(q, price, equity, gross, ema_floor, rules, policy=DailyProof(), frozen_stop=None, *, trace=None):
@@ -1338,7 +1347,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if daily_proof:
             proof_ema = daily_proof.second_stage_ema if q.sig_adds == 1 else 'e9'
             stage = q.sig_adds + 1
-            threshold = q.fill + stage*(q.fill-q.stop0)
+            levels = daily_proof.r_multiples
+            multiple = levels[q.sig_adds] if q.sig_adds < len(levels) else stage
+            threshold = q.fill + multiple*(q.fill-q.stop0)
             if stage > len(daily_proof.targets):
                 status = 'stages_complete'
             elif not c[d, j] >= threshold:

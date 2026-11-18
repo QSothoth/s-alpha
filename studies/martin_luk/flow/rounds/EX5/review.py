@@ -28,6 +28,7 @@ def verify_proofs(ledger, row, x, proof):
     buy, sell = (row['settings'][name] for name in ('buy_cost', 'sell_cost'))
     buffer, trigger = (row['exit_rule'][name] for name in ('atr_buffer', 'ema21_after_r'))
     counts = Counter()
+    proof_multiples = proof.get('r_multiples', ()) if proof else ()
     for t in ledger['trades']:
         if t['side'] < 0:
             assert not any(e['action'] == 'add' for e in t['executions'])
@@ -106,7 +107,8 @@ def verify_proofs(ledger, row, x, proof):
                 assert not breach and di[attempt['day']] == d + 1
                 assert attempt['stage'] == stage + 1 <= len(proof['targets'])
                 selected = ema21 if stage == 1 and proof['second_stage_ema'] == 'e21' else ema9
-                assert close >= fill + (stage + 1) * width and close > selected
+                multiple = proof_multiples[stage] if proof_multiples else stage + 1
+                assert close >= fill + multiple * width and close > selected
                 floor = max(stop, basis, ema9 - .5 * accounting.prior_atr(A, d, j))
                 near(attempt['stop'], floor)
                 if attempt['status'] == 'open_below_protection':
