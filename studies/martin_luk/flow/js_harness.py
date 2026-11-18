@@ -16,6 +16,7 @@ import numpy as np
 
 from studies.martin_luk.flow import js1_system as J, js_regime
 from studies.trader_replication import funnel
+from studies.trader_replication.contract import Manifest, Timing
 from studies.trader_replication.rflow.scoring import match_score
 
 CACHE=J.OUT/'work/harness'
@@ -172,6 +173,25 @@ def config(raw):
     return t
 
 
+LEDGER=Path(__file__).resolve().parents[1]/'notes/trades.csv'
+# level 0: his tickets on his dates; 1: only his tickets (names from his whole ledger); 2: the frozen US universe
+POOLS={0:(dict(id='his-ledger-tickets-and-dates',kind='hindsight'),dict(tickets=True,dates=True)),
+       1:(dict(id='his-ledger-tickets',kind='hindsight'),dict(tickets=True,dates=False)),
+       2:(dict(id='trader-data-v1/us',kind='frozen_universe'),dict(tickets=False,dates=False))}
+
+
+def manifest(level,lev,years):
+    """contract.Manifest of one summary row.  Timing stays unknown until the JS1 entry paths are checked against
+    docs/TRADER_PROTOCOL_CN.md section 9, so no harness pair is promotable before that."""
+    pin=json.loads((Path(funnel.__file__).with_name('DATA_PIN.json')).read_text(encoding='utf-8'))
+    pool,hints=POOLS[level]
+    return Manifest(trader='martin_luk',tool='js_harness',instrument='stock',pool=pool,hints=hints,
+        data=dict(tag='trader-data-v1',digest=pin['trader-data-v1']['us']),
+        period=(min(years)+'-01-01',max(years)+'-12-31'),timing=Timing(),
+        ledger='trades.csv@'+hashlib.sha256(LEDGER.read_bytes()).hexdigest()[:16],costs=f'js1:{lev}',
+        code=hashlib.sha256(Path(J.__file__).read_bytes()).hexdigest()[:16]).to_dict()
+
+
 def summary(x,t,level=2,lev='L2.8',years=('2024','2025'),fold='2024'):
     start=time.perf_counter()
     window=None if tuple(years)==('2024','2025') else (min(years)+'-01-01',max(years)+'-12-31')
@@ -203,7 +223,7 @@ def summary(x,t,level=2,lev='L2.8',years=('2024','2025'),fold='2024'):
             row['capture_count']=sum((bykey[g['key']]['capture'] or 0.)>=.5 for g in selected)
     return dict(score=score,capture_count=sum(r['capture'] is not None and r['capture']>=.5 for r in coverage),
         segment_count=len(legs),behavior=behavior,captures=bykey,account_sha256=J.Q.digest(ac),
-        annual=annual,regime_report=report,
+        annual=annual,regime_report=report,manifest=manifest(level,lev,years),
         replay_seconds=seconds,seconds=time.perf_counter()-start)
 
 

@@ -29,10 +29,32 @@ class System:
     board_run: object = field(default=None, repr=False)  # a non-stock engine's runner (runner.run's result shape)
     trader: str = ''                  # another registered version of this trader; comparison name selects both
     comparison: Path | None = None   # independent research record, preserving earlier versions' saved results
+    instrument: str = 'stock'         # what the account trades: 'stock', 'option' (his own tool), 'stock_proxy'
+    timing: dict | None = None        # contract.Timing fields once checked for this version; None = unknown
 
     @property
     def style(self):
         return STYLE.get(self.id, '')
+
+    @property
+    def profile(self):
+        """The trader's versioned profile (contract/profile.py), or None while he has none."""
+        from .contract import profile
+        trader = self.trader or self.id
+        return profile.load(trader) if profile.path_for(trader).exists() else None
+
+    def manifest(self, market, period, mode=None, tool='board'):
+        """What a run of this registered version is computed on (contract/manifest.py): board and live rows carry
+        it so a reader can tell the tool, instrument and data, and comparisons refuse mismatched pairs."""
+        from studies import trader_data as TD
+        from .contract import Manifest, Timing
+        tag = TD.tag()
+        pin = json.loads((Path(__file__).with_name('DATA_PIN.json')).read_text(encoding='utf-8'))
+        digest = pin.get(tag, {}).get(market, 'unknown') if TD.resolve_mode(mode) == 'frozen' else 'live'
+        return Manifest(trader=self.trader or self.id, tool=f'{tool}:{self.version}', instrument=self.instrument,
+                        pool={'id': f'{tag}/{market}', 'kind': 'frozen_universe'},
+                        data={'tag': tag, 'digest': digest}, period=tuple(period),
+                        timing=Timing(**(self.timing or {})), code=self.version)
 
     @property
     def label(self):
@@ -182,7 +204,7 @@ def new_styles():
     return [System('evan_medeiros', 'ERR6 XS5TO50L1', 'research', _carried('evan_medeiros', 'err6.json', 'XS5TO50L1'),
                    registered='2026-10-27', markets=('us',), wrap=False),
             System('alfredo_holguin', 'ERR7 OWN180Y', 'research', _holguin(), registered='2026-10-27',
-                   markets=('us',), wrap=False, board_run=_holguin_run)]
+                   markets=('us',), wrap=False, board_run=_holguin_run, instrument='option')]
 
 
 def board(market=None, versions=False):

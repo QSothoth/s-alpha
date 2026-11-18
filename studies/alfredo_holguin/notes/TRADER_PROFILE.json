@@ -1,0 +1,230 @@
+{
+ "trader": "alfredo_holguin",
+ "version": "P1",
+ "updated": "2026-11-18",
+ "note": "Holguin 正股代理：本人期权账户与正股代理账户分别计绩；照抄他的方向、票和日期只作固定对照（诊断栏）。",
+ "instrument": {
+  "own": "option",
+  "replicated_as": "stock_proxy",
+  "mapping": "卖 Put → 做多正股；看空 → 直接卖空正股；不用期权定价"
+ },
+ "sources": {
+  "ledger": {
+   "path": "studies/alfredo_holguin/notes/trades_holguin.csv",
+   "sha256": "d3b5d1741b770eec2e5b90042ba8eedf206578871623ba115d941e1d7ef0bb53",
+   "rows": 1417,
+   "note": "2024-12-23 → 2026-05-28；名单公开时点需单列"
+  },
+  "weeks": {
+   "path": "studies/alfredo_holguin/notes/weeks_holguin.csv",
+   "sha256": "5a2c49f9a591e0da3a43070e05da48f21070fac0a797ba5372c0bb5ea78ca301",
+   "rows": 74
+  },
+  "quotes": "studies/alfredo_holguin/notes/RULES_CN.md",
+  "data": {
+   "tag": "trader-data-v1"
+  }
+ },
+ "versions": {
+  "board": "ERR7 OWN180Y（期权工具，研究版）",
+  "research_baseline": "STK0 照抄方向（诊断，2025 −9.33%，850 笔）",
+  "fast_control": null
+ },
+ "scoring": {
+  "standard": "holguin-stock-proxy（待定义）",
+  "note": "不套 Martin 的 v4 与胜率 ≤ 35% 准入；按周度分布、回撤、节奏、票与周重合比较",
+  "compare_on": [
+   "周度收益分布（盈利周 / 亏损周 / 最差周）",
+   "最大回撤",
+   "持有期与交易频率",
+   "同周同票重合",
+   "成本后单笔盈亏"
+  ]
+ },
+ "targets": {
+  "weekly_2025": {
+   "value": {
+    "compound": 0.5605,
+    "up_weeks": 42,
+    "down_weeks": 10,
+    "worst_week": -0.104
+   },
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/alfredo_holguin/notes/weeks_holguin.csv（2025 年 52 周）",
+     "n": 52
+    }
+   ]
+  },
+  "option_success_2025": {
+   "value": 0.902,
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/trades_holguin.csv（2025 年与正股匹配的 850 笔，期权标成功 767）",
+     "n": 850
+    }
+   ],
+   "note": "期权胜负，不是正股代理的胜率目标"
+  },
+  "holding_days": {
+   "value": 3.65,
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/trades_holguin.csv 持有天数中位",
+     "n": 1417
+    }
+   ]
+  },
+  "trades_per_week": {
+   "value": 18,
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/trades_holguin.csv 每周笔数中位",
+     "n": 1417
+    }
+   ]
+  },
+  "stock_proxy_win": {
+   "value": null,
+   "unknown": true,
+   "note": "正股代理的胜率目标没有出处，不代填"
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "own_rolling_names",
+   "layer": "pool",
+   "rule": "只在他近 180 天卖过 Put 的票里选（按当时已公开的交易）",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/trades_holguin.csv",
+     "n": 1417,
+     "note": "公开时点按入场日近似，需单列"
+    }
+   ]
+  },
+  {
+   "id": "trend_200",
+   "layer": "selection",
+   "rule": "价格在 200 日线上方（距离 / ATR 中位 +5.1）",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 字段分布",
+     "n": 1417
+    }
+   ]
+  },
+  {
+   "id": "liquidity_floor",
+   "layer": "pool",
+   "rule": "20 日成交额 ≥ 5 亿美元、价格 ≥ 20（市值中位 1930 亿的替代）",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 市值字段",
+     "n": 1417
+    }
+   ]
+  },
+  {
+   "id": "no_earnings",
+   "layer": "selection",
+   "rule": "不跨财报",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 财报字段：1309 笔 N/A、108 笔跨财报",
+     "n": 1417
+    }
+   ]
+  },
+  {
+   "id": "weekly_cycle",
+   "layer": "exit",
+   "rule": "当周到期，持有约 3–4 天",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 距到期天数 / 持有天数",
+     "n": 1417
+    }
+   ]
+  },
+  {
+   "id": "position_5pct",
+   "layer": "sizing",
+   "rule": "每笔占用约 5% 净值",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md risk_per_trade 中位 4.9%",
+     "n": 1417
+    }
+   ]
+  },
+  {
+   "id": "daily_cap_4",
+   "layer": "sizing",
+   "rule": "每天最多新开 4 笔",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 每周笔数中位 18",
+     "n": 1417
+    }
+   ]
+  },
+  {
+   "id": "put_as_long",
+   "layer": "execution",
+   "rule": "卖 Put 映射为做多正股，看空映射为卖空正股",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "/root/replication-jobs/USER_DIRECTIVES_CN.md (2026-11-17)"
+    }
+   ]
+  },
+  {
+   "id": "open_close_fill",
+   "layer": "execution",
+   "rule": "入场日开盘买入、退出日收盘卖出",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "/root/replication-jobs/hol/stk0/stk0.py",
+     "proxy": "日 K 开盘 / 收盘代替他的成交时刻",
+     "impact": "含他盘中才开的仓；每日重新等权"
+    }
+   ]
+  },
+  {
+   "id": "pullback_small_target",
+   "layer": "exit",
+   "rule": "强势大盘股回调时买、小止盈、宽止损（复现高胜率小盈利的形态）",
+   "status": "exploration",
+   "evidence": [],
+   "note": "评审定为研究主线；具体规则尚无证据，按证据账逐项定值"
+  }
+ ],
+ "unknowns": [
+  "逐笔真实权利金收益（不填估计值）",
+  "名单公开时点",
+  "正股代理的行为目标"
+ ]
+}

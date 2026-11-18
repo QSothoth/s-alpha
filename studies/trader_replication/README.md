@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| `contract/` | 所有结果在比较、汇报、晋升、上看板前共用的规矩（[TRADER_PROTOCOL_CN 第 7–10 节](../../docs/TRADER_PROTOCOL_CN.md)）：`manifest` 结果口径与唯一的比较入口 `compare`（口径不同或用了事后信息只出诊断、不出分差）；`holdout` 每人一份留出账本；`timing` 决策的可知 / 下单 / 成交时刻；`profile` 交易员档案与机制出处校验 |
 | `rflow/` | Martin 复刻流程的事件日志、档案拆分、选择年摘要和轮次命令；运行方式及限制见[说明](rflow/README_CN.md)，重构进度见[状态报告](rflow/REFACTOR_STATUS_CN.md) |
 | `ledger.py` | 交易台账 CSV 的读取、校验（日期精度 exact / chart / window）、按日期切选择段 / 验证段 |
 | `fidelity.py` | 某环节的输出（天 × 股票的布尔掩码）命中台账交易的比例、同宽随机命中率、提升倍数、名单宽度、累积漏斗 |

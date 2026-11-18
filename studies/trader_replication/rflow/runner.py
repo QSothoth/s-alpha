@@ -11,6 +11,29 @@ import tempfile
 
 from . import events, machine, planlint, profile, rounds, scoring
 from .adopt import ROOT
+from ..contract import holdout as holdout_ledger
+
+
+def holdout_ledger_for(directory, cfg):
+    """The trader's ledger, studies/<trader>/notes/HOLDOUT_LEDGER.jsonl, for a flow inside the repository; a flow
+    elsewhere (a test's temporary directory) keeps its own ledger next to its events."""
+    directory = Path(directory).resolve()
+    study = cfg.get('study') or directory.parent.name
+    inside = (ROOT/'studies'/study).resolve() in directory.parents
+    path = holdout_ledger.path_for(study) if inside else directory/'HOLDOUT_LEDGER.jsonl'
+    return holdout_ledger.Ledger(study, path)
+
+
+def open_holdout(directory, cfg, round_id):
+    """Register the holdout year in the trader's ledger before any holdout worker runs; refuses dates already
+    looked at by any earlier round or tool (docs/TRADER_PROTOCOL_CN.md section 8)."""
+    if not cfg.get('holdout', {}).get('year'):
+        raise ValueError('profile must declare holdout.year before a holdout can be opened')
+    year = str(cfg['holdout']['year'])
+    tags = ','.join(item.get('release_tag') or item.get('name', '?')
+                    for item in cfg.get('datasets', {}).get('items', [])) or 'unknown'
+    ledger = holdout_ledger_for(directory, cfg)
+    ledger.open_final(f'{year}-01-01', f'{year}-12-31', f'rflow:{round_id}', tags)
 
 
 def run_timing_tests(directory, current, plan, cfg):
@@ -320,6 +343,7 @@ def run(directory):
                        index=choice_index+1, require_g1=True, proofs=evidence)
         holdout = None
         if selected is not None and current['kind'] == 'strategy' and not plan.get('selection_only'):
+            open_holdout(directory, cfg, current['id'])
             events.append(directory, [{'type': 'holdout_used', 'data': {'round': current['id']}}])
             if '_rflow' in evaluated_plan:
                 holdout_inputs = directory/'rounds'/current['id']/'holdout-inputs'

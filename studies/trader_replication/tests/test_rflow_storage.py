@@ -195,7 +195,7 @@ class StorageTests(unittest.TestCase):
                        'plan_sha256': 'registered'}
             state = {'versions': [{'version': 'v2'}], 'components': {}}
             comparison = {'annual': {}}
-            cfg = {'datasets': {'items': [{'name': 'trader-data-v1'}]}}
+            cfg = {'datasets': {'items': [{'name': 'trader-data-v1'}]}, 'holdout': {'year': '2026'}}
             def prepare(state, cfg, folder, phase):
                 self.assertEqual(phase, 'holdout')
                 (folder/'holdout-inputs.json').write_text('{"holdout": true}')
