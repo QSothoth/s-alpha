@@ -1,5 +1,6 @@
 """Fit on one selection year and measure same-date admission in the other."""
 import math
+import mmap
 import statistics
 
 import numpy as np
@@ -60,7 +61,7 @@ def basic_scores(x, models):
 
 def design(x, reference):
     """Training-market ranks supply a bounded basis, including for unseen values."""
-    p, n = len(TECHNICAL), x.shape[1]
+    p, n = len(reference), x.shape[1]
     base = np.empty((n, 3*p+1), np.float32)
     base[:, 0] = 1.
     for i, train in enumerate(reference):
@@ -80,10 +81,14 @@ def design(x, reference):
 def logistic_objective(base, states, weights, labels, params, stage, *, scores=None):
     grad = np.zeros_like(params)
     value = 0.
-    dim, width = base.shape[1], 1+2*len(TECHNICAL)
+    dim = base.shape[1]
+    width = 1 + 2 * ((dim - 1) // 3)
     cast = params.astype(np.float32)
     interactions = cast[dim:].reshape(-1, width)
+    backing = base._mmap if isinstance(base, np.memmap) else None
     for start in range(0, len(base), BLOCK):
+        if backing is not None and start % (16 * BLOCK) == 0:
+            backing.madvise(mmap.MADV_DONTNEED)
         sl = slice(start, start+BLOCK)
         x = base[sl]
         z = x @ cast[:dim]
@@ -113,7 +118,7 @@ def logistic_objective(base, states, weights, labels, params, stage, *, scores=N
 def fit_logistic(base, states, labels, stage):
     """Limited-memory BFGS with a deterministic Armijo line search."""
     weights = np.where(labels, .5/labels.sum(), .5/(~labels).sum())
-    width = 1+2*len(TECHNICAL)
+    width = 1 + 2 * ((base.shape[1] - 1) // 3)
     params = np.zeros(base.shape[1] + (4*len(STAGES)*width if stage else 0))
     history = []
     value, grad = logistic_objective(base, states, weights, labels, params, stage)

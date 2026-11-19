@@ -140,7 +140,7 @@ def eligible(panel, t, turnover):
     return valid & (panel['raw_c'][t] >= 2.) & (turnover[t] >= 10e6)
 
 
-def build(snap, panel, union, benchmark):
+def build(snap, panel, union, benchmark, *, matrix_limit_mib=350):
     days = snap['calendar']
     ixs = np.array(list(union))
     p = ixs-1
@@ -157,8 +157,7 @@ def build(snap, panel, union, benchmark):
         lookup[i, cols] = np.arange(offsets[i], offsets[i+1])
     del turnover
     width = int(offsets[-1])
-    # Only labelled sessions are materialized. This is features × eligible stock-days.
-    assert width*len(NAMES)*4 < 350 * 1024**2
+    assert width*len(NAMES)*4 < matrix_limit_mib * 1024**2
     values = np.full((len(NAMES), width), np.nan, np.float32)
     fi = {name: i for i, name in enumerate(NAMES)}
     qqq = benchmark['QQQ']['close']
