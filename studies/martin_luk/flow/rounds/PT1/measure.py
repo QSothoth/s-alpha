@@ -96,6 +96,8 @@ def summarize_pass(probes, passed, segment_windows, windows, horizon, days, deta
                 early_add.add(key)
     by_account = Counter((level, seed) for level, seed, _ in firsts)
     segments = sorted({key for _, _, key in firsts})
+    by_level = Counter(probe.leverage for probe in probes)
+    false_by_level = Counter(probes[i].leverage for i in np.flatnonzero(negatives))
     stats = dict(segments=len(segments), segment_keys=segments, timely_segments=len(timely),
                  timely_segment_keys=sorted(timely), early_add_segments=len(early_add),
                  early_add_segment_keys=sorted(early_add),
@@ -103,7 +105,9 @@ def summarize_pass(probes, passed, segment_windows, windows, horizon, days, deta
                  false_rate=float(negatives.mean()), total=len(probes),
                  per_leverage={level: dict(union=len({k for lev, _, k in firsts if lev == level}),
                      mean=fmean(by_account[level, seed] for seed in range(11)),
-                     seed_counts=[by_account[level, seed] for seed in range(11)]) for level in ('L2.8', 'L1')})
+                     seed_counts=[by_account[level, seed] for seed in range(11)],
+                     false_positive=false_by_level[level],
+                     false_rate=false_by_level[level] / by_level[level]) for level in ('L2.8', 'L1')})
     if detail:
         stats['firsts'] = [dict(level=level, seed=seed, segment=key, day=days[d], fill_day=days[entry],
                                 trade_id=trade_id)
@@ -179,7 +183,8 @@ def run():
     years = {yr: (next(i for i, day in enumerate(days) if day.startswith(yr)),
                   max(i for i, day in enumerate(days) if day.startswith(yr))) for yr in FOLDS[1:]}
     pooled = (years['2024'][0], years['2025'][1])
-    for lev in ('L2.8', 'L1'):
+    by_level = {lev: np.array([p.leverage == lev for p in probes]) for lev in ('L2.8', 'L1')}
+    for lev in by_level:
         assert {p.seed for p in probes if p.leverage == lev} == set(range(11))
     results, published_scores = {}, {}
     for fold in FOLDS:
@@ -217,6 +222,8 @@ def run():
                     half_model = fit.fit(features, *half_training, fit.CANDIDATES[name])
             arm = report_arms(cohort, score[name], model, train_rows, evaluation, days, details=fold == 'pooled')
             arm['auc'] = trade_auc(score[name], fills[test], y[test], common)
+            arm['auc_by_leverage'] = {level: trade_auc(score[name], fills[test & lev], y[test & lev], common)
+                                      for level, lev in by_level.items()}
             half_labels = half_y[test_half]
             arm['half'] = dict(model=half_model, auc=None, hits=None, false_positive=None, flagged=None,
                                original_target_auc=trade_auc(score[name], fills[test_half], half_labels, common))
@@ -277,15 +284,13 @@ def run():
         writer.writerow(['code', 'day', 'cutoff', 'open', *(f'{f}/{m}' for f in FOLDS for m in (BASELINE, *fit.CANDIDATES))])
         for i, (d, col) in enumerate(zip(indices, cols, strict=True)):
             vals = [values[i] for scores in published_scores.values() for values in scores.values()]
-            writer.writerow([codes[col], days[d], days[d - 1], opens[i] if np.isfinite(opens[i]) else '',
+            writer.writerow([codes[col], days[d], days[d - 1], float(opens[i]) if np.isfinite(opens[i]) else '',
                              *(v if np.isfinite(v) else '' for v in vals)])
-    scopes = {}
-    for level in ('L2.8', 'L1'):
-        lev = np.array([p.leverage == level for p in probes])
-        scopes[level] = sample_stats(probes, lev)
+    scopes = {level: sample_stats(probes, mask) for level, mask in by_level.items()}
     code_dir = Path(__file__).parent
     inputs = [code_dir / name for name in ('PREREG_CN.md', 'samples.py', 'fit.py', 'measure.py')]
-    output = dict(results=results, scopes=scopes, evidence=source['evidence'],
+    segment_dates = {k: [leg['code'], days[leg['first']], days[leg['peak']]] for k, leg in segments.items()}
+    output = dict(results=results, scopes=scopes, segments=segment_dates, evidence=source['evidence'],
                   feature_names=list(samples.NAMES),
                   prereg_and_code_sha256={p.name: samples.Q.sha(p) for p in inputs},
                   rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)

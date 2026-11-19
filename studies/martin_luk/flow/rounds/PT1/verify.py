@@ -3,7 +3,7 @@ from collections import Counter
 import csv
 import gzip
 import json
-from math import isclose, isfinite
+from math import exp, isclose, isfinite
 from statistics import fmean
 
 import numpy as np
@@ -32,6 +32,30 @@ def verify_features():
     assert result['new_high60_age'][67] == 0 and result['new_high60_age'][69] == 2
     assert np.isnan(result['watch_age'][127])
     assert not samples.reference_half(124, 10., bars, [])[1]
+
+
+def verify_half_labels(dates, legs, rows):
+    snap, panel, codes = samples.load_panel()
+    assert snap['calendar'] == dates
+    calendar = {day: i for i, day in enumerate(dates)}
+    columns = {code: j for j, code in enumerate(codes)}
+    by_code = {}
+    for leg in legs.values():
+        by_code.setdefault(leg['code'], []).append(leg)
+    for r in rows:
+        code = r['code']
+        begin = calendar[r['day']] + 1
+        end = begin + samples.HORIZON
+        future = panel['c'][begin:end, columns[code]]
+        observed = len(future) == samples.HORIZON and all(isfinite(c) and c > 0 for c in future)
+        assert observed == bool(int(r['half_observed']))
+        dates_hit = []
+        if observed:
+            for j, close in enumerate(future, begin):
+                if any(leg['first'] <= j <= leg['peak'] and
+                       close >= float(r['fill']) * exp(leg['half_log']) for leg in by_code.get(code, ())):
+                    dates_hit.append(dates[j])
+        assert r['half_day'] == min(dates_hit, default='')
 
 
 def verify():
@@ -113,6 +137,7 @@ def verify():
                         assert len({k for l, _, k in hits if l == lev}) == actual['union']
                         assert fmean(counts[lev, s] for s in range(11)) == actual['mean']
                     checks += 1
+    verify_half_labels(dates, legs, rows)
     print(f'{len(rows)} frozen fills, {len(scores)} scored stock-days, {checks} cutoff/window cells independently verified')
 
 
