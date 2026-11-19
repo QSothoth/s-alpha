@@ -286,6 +286,72 @@
    "note": "v5 的“持有满 10 日才生效”是我们加的条件，单列为 climax_maturity"
   },
   {
+   "id": "e2e5_volume_exit",
+   "layer": "exit",
+   "rule": "高位成交额新高全卖",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ lS9z@1:17:10"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "/root/replication-jobs/task-e2e5-topexit.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/flow/rounds/E2E5/PREREG_CN.md",
+     "proxy": "50 日成交额新高，且收盘高于 EMA21 至少 3 ATR14。已达 2R 的在手仓位次开清仓。",
+     "impact": "量早卖与减少公开段后回吐的取舍。"
+    }
+   ]
+  },
+  {
+   "id": "e2e5_extension_exit",
+   "layer": "exit",
+   "rule": "过度伸展时分批，余仓按 EMA9 管理",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ VKNE@2:27:27、2:29:01"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "/root/replication-jobs/task-e2e5-topexit.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/flow/rounds/E2E5/PREREG_CN.md",
+     "proxy": "收盘高于 EMA9 至少 3 ATR14，且在手仓位浮盈至少 2R，次开卖三分之一，一笔一次。",
+     "impact": "量分批及其后收紧离场线对主升浪捕获和回吐的影响。"
+    }
+   ]
+  },
+  {
+   "id": "e2e5_drawdown_exit",
+   "layer": "exit",
+   "rule": "市场连涨数月且自己回撤时卖得更积极",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ VKNE@2:53:46"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "/root/replication-jobs/task-e2e5-topexit.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/flow/rounds/E2E5/PREREG_CN.md",
+     "proxy": "以过去三个日历月账户收益至少 50% 和当日账户回撤至少 15% 为日 K 代理，收紧证实仓 EMA 并暂停加仓。",
+     "impact": "量组合回撤防守对公开段后回吐、账户收益和持有的影响。"
+    }
+   ]
+  },
+  {
    "id": "climax_maturity",
    "layer": "exit",
    "rule": "v5：持有满 10 个交易日后才执行高位放量全卖",
