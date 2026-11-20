@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+out=/root/replication-jobs/ws1
+root=$(dirname "$0")
+python=/opt/opend-us-options/.venv/bin/python
+module=studies.martin_luk.flow.rounds.WS1
+
+mkdir -p -m 700 "$out"
+if [[ ! -e "$out/PREREG_CN.md" ]]; then
+  cp -- "$root/PREREG_CN.md" "$out/"
+  sha256sum "$out/PREREG_CN.md" > "$out/prereg.sha256"
+fi
+
+stage() {
+  local name=$1 entry=$2
+  shift 2
+  systemd-run --wait --collect --unit="ws1-$name" --working-directory="$PWD" \
+    -p AllowedCPUs=1 -p CPUQuota=80% -p MemoryMax=850M -p MemorySwapMax=0 -p TasksMax=1 \
+    -p "StandardOutput=append:$out/$name.log" -p StandardError=inherit \
+    -E RFLOW_SELECTION_ONLY=1 -E PYTHONUTF8=1 -E OPENBLAS_NUM_THREADS=1 -E OMP_NUM_THREADS=1 \
+    -E MKL_NUM_THREADS=1 -E MALLOC_MMAP_THRESHOLD_=262144 -E MALLOC_TRIM_THRESHOLD_=131072 \
+    "$python" -B -m "$module.$entry" "$@" >> "$out/stage-status.log" 2>&1
+  printf '%s passed\n' "$name" >> "$out/stage-status.log"
+}
+
+if [[ ${1:-all} != all ]]; then
+  stage "$@"
+  exit
+fi
+
+if [[ ! -s "$out/replay.json" ]]; then
+  if [[ ! -s "$out/inputs.json" ]]; then
+    stage inputs inputs
+  fi
+  stage replay run
+fi
+for suite in round custody watch-script watch martin replication; do
+  if ! rg -Fxq "test-$suite passed" "$out/stage-status.log"; then
+    stage "test-$suite" verify "$suite"
+  fi
+done
+stage report report
+if [[ -d "$out/work" ]]; then
+  rm -- "$out/work/"{PF1,S-a}.npy
+  rmdir -- "$out/work"
+fi
