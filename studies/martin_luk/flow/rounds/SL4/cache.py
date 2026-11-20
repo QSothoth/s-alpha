@@ -97,10 +97,16 @@ def build(commit):
         sl1.disk()
         resources(out)
 
-    with TemporaryDirectory(dir=CACHE.parent, prefix='.sl4-features-') as temporary:
+    with TemporaryDirectory(dir=OUT, prefix='.shared-features-') as temporary:
         staging = Path(temporary)
+
+        def guard(directory):
+            source.q.OUT = OUT
+            source.q.guard(directory, (staging,))
+
         with (round_paths(source, require_limits=require_limits, panel_inputs=checked_panel),
               patch.object(source, 'WORK', staging),
+              patch.object(source.pf0.r029_diagnose, 'guard', guard),
               patch.object(source.pf0.dn, 'resources', checked_resources)):
             source.build(cold=False)
         folder = staging / 'full'
