@@ -72,6 +72,8 @@ def _candidate(raw):
         raise ValueError('Invalid gate limits')
     if not 0 < item.queue.trial_weight <= .30 or not 0 <= item.queue.min_order_equity_frac < item.queue.trial_weight:
         raise ValueError('Invalid trial sizing')
+    if not 0 < item.queue.risk <= .03:
+        raise ValueError('Invalid per-trade risk fraction')
     if item.manager.weak_close not in ('C-50', 'C-uw', 'K-pre', 'off'):
         raise ValueError('Unknown weak-close rule')
     if any(not 0 < v <= .30 for v in item.manager.proof_targets) or any(

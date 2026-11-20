@@ -156,6 +156,7 @@ class Order:
 class EntryQueueHook:
     mode: str = 'funded_prefix'
     trial_weight: float = .15
+    risk: float = .005
     min_order_equity_frac: float = .001
     open_then_intraday: bool = True
     gap_adr: float | None = None

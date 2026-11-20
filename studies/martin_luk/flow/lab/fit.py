@@ -54,8 +54,9 @@ def fit_candidates(out, experiment):
         if not recipe.columns:
             raise ValueError(f'Missing training columns for {recipe.model}')
         key = recipe.fold, recipe.model
-        if key in pending and (pending[key].columns, pending[key].universe.liquidity_floor) != (
-                recipe.columns, recipe.universe.liquidity_floor):
+        if key in pending and (pending[key].columns, pending[key].universe.liquidity_floor,
+                               pending[key].interactions, pending[key].liquidity_square) != (
+                recipe.columns, recipe.universe.liquidity_floor, recipe.interactions, recipe.liquidity_square):
             raise ValueError(f'Conflicting model definitions: {key}')
         pending[key] = recipe
         print(f'{recipe.fold}/{recipe.model} fitting columns {[*recipe.columns, *cache.STAGES]}', flush=True)
@@ -85,7 +86,9 @@ def fit_one(out, full, context, panel, turnover, recipe):
     if not 0 < labels.sum() < len(labels):
         raise ValueError(f'Both outcomes are required to fit {recipe.model}')
     refs, digest = cache.references(full.matrix, columns[:-len(cache.STAGES)], ids[~labels])
-    width = 1 + 3*len(refs) + 4*len(cache.STAGES)
+    interactions = bool(recipe.interactions)
+    liq_sq = bool(recipe.liquidity_square)
+    width = 1 + 3*len(refs) + (0 if interactions else 4*len(cache.STAGES))
     required = len(ids)*width*np.dtype(np.float32).itemsize / 1024**3
     preflight_check(out, (out,), min_free_gib=3. + required)
     with TemporaryFile(dir=out) as stream:
@@ -93,14 +96,14 @@ def fit_one(out, full, context, panel, turnover, recipe):
         states = np.empty((len(ids), len(cache.STAGES)), dtype=np.intp)
         for start in range(0, len(ids), cache.logistic.BLOCK):
             sl = slice(start, start + cache.logistic.BLOCK)
-            design[sl], states[sl] = cache.design(full.matrix[np.ix_(columns, ids[sl])], refs, False, True)
+            design[sl], states[sl] = cache.design(full.matrix[np.ix_(columns, ids[sl])], refs, interactions, liq_sq)
             if start % (16 * cache.logistic.BLOCK) == 0:
                 full.matrix._mmap.madvise(mmap.MADV_DONTNEED)
                 design._mmap.madvise(mmap.MADV_DONTNEED)
         design.flush()
-        params, fit = cache.logistic.fit_logistic(design, states, labels, False)
+        params, fit = cache.logistic.fit_logistic(design, states, labels, interactions)
         del design
-    effective = coefficient_check(names, params, False, strict=True)
+    effective = coefficient_check(names, params, interactions, strict=True)
     print(f'{recipe.model} nonzero coefficient by column {effective}', flush=True)
     print(f'{recipe.model} fitted coefficients '
           f'{[(i, float(weight)) for i, weight in enumerate(params) if abs(weight) > 1e-8]}', flush=True)
@@ -111,17 +114,18 @@ def fit_one(out, full, context, panel, turnover, recipe):
     try:
         grid = np.lib.format.open_memmap(temporary, mode='w+', dtype=np.float32, shape=(len(full.dates), len(full.codes)))
         grid[:] = np.nan
-        scored = cache.score_days(full, train, columns, refs, params, False, keep,
-                                  grid if recipe.fold == 'pooled' else None, liquidity_square=True)
+        scored = cache.score_days(full, train, columns, refs, params, interactions, keep,
+                                  grid if recipe.fold == 'pooled' else None, liquidity_square=liq_sq)
         cut, count = cache.capacity_cut(np.concatenate(scored, dtype=np.float64), 10*len(train))
         if recipe.fold != 'pooled':
-            cache.score_days(full, evaluation, columns, refs, params, False, keep, grid, liquidity_square=True)
+            cache.score_days(full, evaluation, columns, refs, params, interactions, keep, grid, liquidity_square=liq_sq)
         grid.flush()
         del grid
         temporary.replace(file)
     finally:
         temporary.unlink(missing_ok=True)
     return dict(columns=names, params=params.tolist(), cut=cut, fit=fit, reference_sha256=digest,
+                interactions=interactions, liquidity_square=liq_sq,
                 positive=int(labels.sum()), negative=int((~labels).sum()), effective=effective, censored=censored,
                 fit_sessions=[full.dates[d] for d in fit_sessions], training_width=count/len(train),
                 file=file.name, sha256=sha256(file))

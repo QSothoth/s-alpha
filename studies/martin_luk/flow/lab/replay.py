@@ -46,10 +46,12 @@ class Candidate:
     queue: EntryQueueHook = field(default_factory=EntryQueueHook)
     manager: ManagerHook = field(default_factory=ManagerHook)
     columns: tuple = ()
+    interactions: bool = False
+    liquidity_square: bool = True
 
 
-def account_rules(leverage):
-    return engine.Rules(risk=.005, max_position=.30, max_gross=float(leverage[1:]), trims=(), trail='',
+def account_rules(leverage, risk=.005):
+    return engine.Rules(risk=risk, max_position=.30, max_gross=float(leverage[1:]), trims=(), trail='',
                         max_open=15, max_new_long=5, max_new_all=5, borrow_rate=.03, gross_cost=True,
                         maintenance=.3, buy_cost=.0005, sell_cost=.0005)
 
@@ -274,7 +276,7 @@ class Replay:
         years = ('2024', '2025') if recipe.fold == 'pooled' else (EVAL_YEAR[recipe.fold],)
         selected = [day for day in self.context['days'] if day[:4] in years]
         period = selected[0], selected[-1]
-        rules = account_rules(leverage)
+        rules = account_rules(leverage, risk=recipe.queue.risk)
         pending, completed, ep = self.book(recipe.universe)
         delayed = recipe.queue.mode == 'next_open'
         audit = evaluator.execution_timing()
