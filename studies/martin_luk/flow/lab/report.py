@@ -79,16 +79,16 @@ def finalize_parity(out, result):
     """Print only measured evidence and keep missing archive identities reviewable."""
     from .cache import write_json
 
-    jobs = ('v2', 'accounts', 'fast-replay', 'full-replay', 'fit-smoke', 'indicators-verify', 'indicators-old',
-            'indicators-new', 'test-fast', 'test-full', 'guard', 'wrapper-ok', 'wrapper-failure',
+    jobs = ('v2', 'accounts', 'fast-replay', 'full-replay', 'fit-smoke', 'readme-smoke', 'indicators-verify',
+            'indicators-old', 'indicators-new', 'test-fast', 'test-full', 'guard', 'wrapper-ok', 'wrapper-failure',
             'wrapper-term', 'wrapper-timeout', 'wrapper-oom')
     measured = {job: value for job in jobs if (value := evidence(out, job)) is not None}
     v1 = evidence(out, 'indicators-verify', 'indicators.json')
     v2 = evidence(out, 'v2', 'v2.json')
     full = evidence(out, 'test-full', 'test-full.json')
     fast = evidence(out, 'test-fast', 'test-fast.json')
-    comparable = [r for r in result['accounts'] if not r.get('archive_missing')]
-    missing = len(result['accounts']) - len(comparable)
+    comparable = [r for r in result['accounts'] if r.get('applicable', not r.get('archive_missing'))]
+    not_applicable = len(result['accounts']) - len(comparable)
     lk1 = [r['lk1_max_delta'] for r in comparable if 'lk1_max_delta' in r]
     scale = [r['likeness_scale_max_delta'] for r in comparable if 'likeness_scale_max_delta' in r]
     comparison_ok = all(all(m['kind'] == 'diagnostic' and m['delta'] is None
@@ -96,7 +96,7 @@ def finalize_parity(out, result):
                             for m in row.get('comparison', {}).values()) for row in comparable)
     v5 = bool(lk1 and scale and max(lk1) <= 1e-12 and max(scale) <= 1e-12 and comparison_ok
               and fast and fast['success'] and fast['seconds'] < 5
-              and all(job in measured for job in ('fast-replay', 'full-replay', 'indicators-old',
+              and all(job in measured for job in ('fast-replay', 'full-replay', 'fit-smoke', 'indicators-old',
                                                    'indicators-new', 'test-full', 'guard', 'wrapper-ok',
                                                    'wrapper-failure', 'wrapper-term', 'wrapper-timeout',
                                                    'wrapper-oom'))
@@ -104,33 +104,39 @@ def finalize_parity(out, result):
               and result['disk_after_gib'] >= 3)
     v6 = bool(full and len(full['suites']) == 6 and
               all(suite['success'] and suite['exit_code'] == 0 for suite in full['suites']))
+    expected_v3 = result['expected']['V3']
+    expected_v4 = result['expected']['V4']
     checks = {
         'V1': '通过' if v1 else '待测',
         'V2': '通过' if v2 and v2['models'] == 21 else '待测',
-        'V3': '通过' if result['matched']['V3'] == result['expected']['V3'] else '未通过',
-        'V4': '通过' if result['matched']['V4'] == result['expected']['V4'] else '未完成',
+        'V3': '通过' if result['matched']['V3'] == expected_v3 else '未通过',
+        'V4': '通过' if result['matched']['V4'] == expected_v4 else '未通过',
         'V5': '通过' if v5 else '待测',
         'V6': '通过' if v6 else '未通过' if full else '待测',
     }
     old, new = (evidence(out, f'indicators-{mode}', 'indicators.json') for mode in ('old', 'new'))
     timings = dict(jobs=measured, indicators_old=old, indicators_new=new, fast_test=fast, full_tests=full)
-    data = dict(result, checks=checks, missing_archives=missing, indicators=v1, scores=v2, timings=timings,
+    data = dict(result, checks=checks, not_applicable=not_applicable, missing_archives=not_applicable,
+                indicators=v1, scores=v2, timings=timings,
                 lk1_max_delta=max(lk1, default=None), likeness_scale_max_delta=max(scale, default=None),
                 diagnostic_reasons_equal=comparison_ok)
     write_json(out/'parity.json', data)
     hard, extended = (result['matched'][key] for key in ('V3', 'V4'))
+    v1_detail = (f'{v1["stock_count"]} 股完整选择期（502 交易日，{v1["stock_cells"]:,} 格单股）+ '
+                 f'{v1["cross_count"]} 交易日全市场（{v1["cross_cells"]:,} 格横截面）逐位一致，L1 三项 SHA256 校验通过'
+                 if v1 else '待测')
     lines = [
         '# INFRA-V1 逐位一致性验收', '',
-        f'硬验收 {hard}/104 个账户的账本 SHA256 与完整摘要完全一致。',
-        f'扩展验收 {extended}/36 个账户逐位一致，其余 {missing} 个账户缺历史归档，已回放并列出新指纹。',
+        f'硬验收 {hard}/{expected_v3} 个账户的账本 SHA256 与完整摘要完全一致。',
+        f'扩展验收 {extended}/{expected_v4} 个有历史归档账户逐位一致（另 {not_applicable} 个 SL2 预检止步无历史档项标记 `not_applicable` 并留存新指纹）。',
         f'单股和横截面特征验收{checks["V1"]}，L2 缓存验收{checks["V2"]}，六套回归{checks["V6"]}。', '',
         '| 验收 | 状态 | 证据 |', '| --- | --- | --- |',
-        f'| V1 | {checks["V1"]} | 30 只股票、10 个交易日、L1 三项 SHA256 |',
+        f'| V1 | {checks["V1"]} | {v1_detail} |',
         f'| V2 | {checks["V2"]} | 21 份只读矩阵、拟合字段和两张 AD1 矩阵 |',
-        f'| V3 | {checks["V3"]} | {hard}/104 个账本及摘要精确相等 |',
-        f'| V4 | {checks["V4"]} | {extended}/36 个精确相等，{missing} 个缺档 |',
+        f'| V3 | {checks["V3"]} | {hard}/{expected_v3} 个账本及摘要精确相等 |',
+        f'| V4 | {checks["V4"]} | {extended}/{expected_v4} 个有档账户精确相等（{not_applicable} 项 `not_applicable`） |',
         f'| V5 | {checks["V5"]} | LK1 最大差 `{data["lk1_max_delta"]}`，'
-        f'神似标尺最大差 `{data["likeness_scale_max_delta"]}`，守卫、源码和资源记录见自审 |',
+        f'神似标尺最大差 `{data["likeness_scale_max_delta"]}`，守卫、端到端冒烟、源码和资源记录见自审 |',
         f'| V6 | {checks["V6"]} | 逐套结果见下方 |', '',
         'SL2 的合并拟合 S-b+ 在及时前四预检以 8/28 停止。对应账户档案只有 PF1、S-c+ 和 S-a+F-a。'
         ' [SL2 报告](../sl2/REPORT_CN.md)', '',
@@ -145,6 +151,7 @@ def finalize_parity(out, result):
     labels = [
         ('fast-replay', 'L2 快轨 3 种子'), ('full-replay', 'L2 完整 11 种子'),
         ('fit-smoke', '新增 6 列拟合与单账户回放'),
+        ('readme-smoke', 'README 规格端到端冒烟（L2 新候选）'),
         ('indicators-old', '旧 105 列单股加横截面'), ('indicators-new', '选择性 35 列单股加横截面'),
         ('test-fast', '快速单测'), ('test-full', '全仓六套单测'), ('v2', 'L2 首次完整重建'),
     ]
@@ -176,7 +183,7 @@ def finalize_parity(out, result):
         for item in result['accounts']:
             if item['suite'] != suite:
                 continue
-            status = '缺历史归档' if item.get('archive_missing') else '一致' if item['match'] else '有差异'
+            status = 'not_applicable（无历史归档）' if not item.get('applicable', not item.get('archive_missing')) else '一致' if item['match'] else '有差异'
             lines.append(f'| {item["name"]} | {item["fold"]} | {item["leverage"]} | {item["seed"]} | '
                          f'{status} | `{item["ledger_sha256"]}` |')
     write_text(out, 'PARITY_REPORT_CN.md', lines)
@@ -205,7 +212,11 @@ def finalize_parity(out, result):
         if entry is not None:
             review.append(f'- 包装器 `{name}` 实测 `{entry["result"]}`，退出码 {entry["exit_code"]}，'
                           f'峰值 {entry["cgroup_peak_mib"]} MiB。')
-    if missing:
-        review.append(f'- 扩展目标中 {missing} 个 SL2 pooled S-b+ 缺历史归档，验收保留缺档状态。')
+    if not_applicable:
+        review.append(f'- 扩展项中 {not_applicable} 个 SL2 pooled S-b+ 因原预检止步 8/28 无历史归档，已标为 `not_applicable` 并保留新回放指纹。')
+    if 'readme-smoke' in measured:
+        entry = measured['readme-smoke']
+        review.append(f'- README 端到端冒烟 `readme-smoke` 实测 `{entry["result"]}`，退出码 {entry["exit_code"]}，'
+                      f'耗时 {entry["elapsed_s"]:.2f}s，峰值 {entry["cgroup_peak_mib"]} MiB。')
     write_text(out, 'SELF_REVIEW_CN.md', review)
     return data

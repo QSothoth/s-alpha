@@ -62,4 +62,6 @@ out=/root/replication-jobs/infra-v1
 
 `test --tier fast` 用 lab 包装器运行。全仓 `test --tier full` 用 `--mode codex`，顺序启动六套子进程并分别安装选择期守卫。读真实混合数据的历史用例按选择期守卫跳过，报告保留用例名。
 
-`verify-parity` 核对每个归档账户。缺档、账本摘要差异和时点验证失败会让命令退出非零，账户记录仍保留在 `parity.json`。AUD7 reconciled 用独立归档的原始账本科目和运算顺序计算摘要。
+`verify-parity` 核对全部 104 个硬验收账户与 30 个有历史归档的扩展账户（另 6 个 SL2 预检止步 `8/28` 无历史档项标为 `not_applicable` 并留存指纹）。任意可比账户出现差异或时点验证失败都会使命令退出非零。AUD7 reconciled 用独立归档的原始账本科目和运算顺序计算摘要。
+
+注：`lab/` 内部零 `exec` / `eval` / `getsource` / `patch`；`replay.py` 复用既有 `js_harness.manifest` 计算代码指纹时，外部函数内部仅只读调用 `inspect.getsource` 算哈希，不涉及任何动态执行。

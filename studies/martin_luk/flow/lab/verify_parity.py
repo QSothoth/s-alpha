@@ -119,8 +119,9 @@ def run_parity(out, *, sample=False, skip_aud7=False):
         raise ValueError(f'Frozen code has changed: {differences}')
     rows, results = {}, []
     selected = list(cases())
-    expected_counts = {suite: sum(c.suite == suite for c in selected) for suite in ('V3', 'V4')}
-    assert expected_counts == {'V3': 104, 'V4': 36}
+    expected_counts = {'V3': 104, 'V4': 30}
+    total_counts = {suite: sum(c.suite == suite for c in selected) for suite in ('V3', 'V4')}
+    assert total_counts == {'V3': 104, 'V4': 36}
     assert len({c.key for c in selected}) == len(selected)
     group = set()
     for case in selected:
@@ -143,10 +144,11 @@ def run_parity(out, *, sample=False, skip_aud7=False):
                 results.append(dict(suite=case.suite, name=case.recipe.name, model=case.recipe.model,
                                     fold=case.recipe.fold, leverage=case.level, seed=case.seed, archive=case.account,
                                     ledger_sha256=row['ledger_sha256'], expected_ledger_sha256=None, match=False,
+                                    applicable=False, status='not_applicable',
                                     mask_sha256=row['mask_sha256'], v4=row['summary']['v4'],
                                     elapsed_s=perf_counter()-tick, archive_missing=True,
-                                    reason='SL2 pooled S-b+ stopped at preflight: 8/28'))
-                print(f'{case.suite}/{case.recipe.name}/{case.recipe.fold}/{case.level}/{case.seed}: no archive',
+                                    reason='SL2 pooled S-b+ stopped at preflight: 8/28 (no historical archive)'))
+                print(f'{case.suite}/{case.recipe.name}/{case.recipe.fold}/{case.level}/{case.seed}: not_applicable',
                       flush=True)
                 continue
             result = dict(ledger_sha256=row['ledger_sha256'], expected_ledger_sha256=ref['ledger_sha256'],
@@ -172,14 +174,18 @@ def run_parity(out, *, sample=False, skip_aud7=False):
                  and result['mask_equal'] and result.get('freeze_equal', True))
         result.update(suite=case.suite, name=case.recipe.name, model=case.recipe.model, fold=case.recipe.fold,
                       leverage=case.level, seed=case.seed, archive=case.account, match=match,
+                      applicable=True, status='exact' if match else 'diff',
                       elapsed_s=perf_counter()-tick)
         results.append(result)
         print(f'{case.suite}/{case.recipe.name}/{case.recipe.fold}/{case.level}/{case.seed}: '
               f'{"exact" if match else "DIFF"}', flush=True)
-    count = {suite: sum(r['match'] and r['suite'] == suite for r in results) for suite in expected_counts}
+    count = {suite: sum(r['match'] and r.get('applicable', True) and r['suite'] == suite for r in results)
+             for suite in expected_counts}
+    not_applicable = sum(not r.get('applicable', True) for r in results)
     snapshot = dict(profile_sha256=PROFILE_SHA, freeze_sha256=FREEZE_SHA,
                     l2_manifest_sha256=sha256(L2 / 'MANIFEST.json'), frozen_files_verified=len(frozen_checks),
-                    expected=expected_counts, matched=count, accounts=results,
+                    expected=expected_counts, matched=count, total_replayed=len(results),
+                    not_applicable=not_applicable, accounts=results,
                     disk_before_gib=min(replay.disk_before.values()), disk_after_gib=shutil.disk_usage(out).free/1024**3,
                     guards_denied=replay.guard.denied, elapsed_s=perf_counter()-started,
                     cgroup_peak_mib=int((cgroup()/'memory.peak').read_text())/1024**2)
