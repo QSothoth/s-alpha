@@ -8,9 +8,10 @@ import runpy
 import sys
 from unittest import SkipTest
 
-from .guard import WRITE_FLAGS, mixed_review
+from .guard import JOBS, ROOT, SOURCE_SUFFIXES, WRITE_FLAGS, mixed_review
 
 LOG_DIR = 'RFLOW_LAB_OPEN_LOG'
+EXCLUDED_REPORTS = (ROOT / 'reports', Path('/opt/opend-us-options/reports'))
 
 
 def install():
@@ -36,9 +37,11 @@ def install():
         name = path.name.casefold()
         forbidden = (
             mixed_review(path)
+            or path == JOBS / 'fz1/PACKAGE_CN.md'
+            or any(path.is_relative_to(folder) for folder in EXCLUDED_REPORTS)
             or name in {'legs_frozen.json', 'trades.csv'}
             or 'overnight' in name
-            or any(part in {'2026', 'eval-2026', 'eval-2026-fz2'} for part in path.parts)
+            or (path.suffix not in SOURCE_SUFFIXES and any('2026' in part for part in path.parts))
             or name.startswith('2026.') or name.startswith('2026-'))
         if forbidden and not any(path.is_relative_to(folder) for folder in fixtures):
             denied.add(str(path))

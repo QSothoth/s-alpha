@@ -73,8 +73,12 @@ def monthly(tape):
     return results
 
 
+def sized_recipe(base, mode):
+    return replace(base, name=mode, gate=replace(base.gate, mode='none'))
+
+
 def assess(runner, level, base, mode, seed, signals):
-    recipe = replace(base, name=mode, gate=replace(base.gate, mode='none'))
+    recipe = sized_recipe(base, mode)
     row, tape = runner.evaluate(recipe, level, seed, regime=RegimeSizing(mode, level, signals))
     weights = [e['weight'] for e in tape['entries']]
     weights.extend(e['weight_after'] for trade in tape['trades'] for e in trade['executions'] if e['action'] == 'add')
