@@ -285,11 +285,11 @@ def main():
 
         test_runner.LAB = Path(test_runner.__file__).parent / 'sl5_site'
         return test_runner.test(args.out, 'full')
+    frozen = load_freeze()
     if args.phase == 'verify-parity':
         from .ar3 import verify_parity
 
         return verify_parity(args.out)
-    frozen = load_freeze()
     if args.phase == 'precheck':
         precheck(args.out, frozen)
     elif args.phase in ('fast', 'full'):

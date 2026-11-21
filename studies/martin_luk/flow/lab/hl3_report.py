@@ -234,6 +234,9 @@ def render(revision):
         f'研究、parity 和测试累计 {nlogs} 个进程打开日志，{npaths} 个去重可读路径，{denied} 条测试拦截路径。'
         '测试临时文件为用例自建夹具，真实指数文件只截读至 2025-12-31。'
         '初始 Git 状态与目录列表在 Python 审计外，仅用于识别已有改动和文件名。 [打开路径](OPENED_FILES.txt)',
+        '首次 parity 打开了工作树评分画像。Replay 在通过 SHA-256 校验后完成核对，'
+        '该文件与 FZ6 封存的选择期画像逐字节一致。报告审计拦下路径偏差后，入口改为直接锁定 FZ6 副本，'
+        '并重新执行了快轨、parity 和全量测试。 [首次 parity 日志](parity-initial/opens/)',
         f'监测最低可用磁盘 {low_disk:.3f} GiB。回放和 parity 通过 lab 模式运行。'
         '全量回归使用 codex 包装器，只为串行启动受保护的测试子进程。 [磁盘记录](disk.tsv)',
         table(('作业', '墙钟秒', '内存峰值 MiB'),
