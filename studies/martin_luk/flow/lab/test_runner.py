@@ -12,7 +12,7 @@ import unittest
 from .guard import MARTIN, ROOT, install_guard, preflight_check
 
 LAB = Path(__file__).resolve().parent
-LAB_TESTS = 'studies.martin_luk.tests.test_lab'
+LAB_TESTS = ('studies.martin_luk.tests.test_lab', f'{__package__}.test_feedback_gate')
 SUITES = {
     'lab/round': None,
     'custody': 'custody/tests',
@@ -26,7 +26,7 @@ SUITES = {
 def _round_tests():
     rounds = MARTIN / 'flow' / 'rounds'
     sys.path.insert(0, str(rounds / 'LK1'))
-    return [LAB_TESTS, *('.'.join(path.relative_to(ROOT).with_suffix('').parts)
+    return [*LAB_TESTS, *('.'.join(path.relative_to(ROOT).with_suffix('').parts)
                          for path in sorted(rounds.rglob('test_*.py')))]
 
 
@@ -71,7 +71,7 @@ def fast(out):
     tempfile.tempdir = str(out)
     install_guard(out, (out,), ())
     loader = unittest.defaultTestLoader
-    suite = loader.loadTestsFromName(LAB_TESTS)
+    suite = loader.loadTestsFromNames(LAB_TESTS)
     result = unittest.TextTestRunner(verbosity=1).run(suite)
     _save(out / 'test-fast.json', dict(_record(result), seconds=perf_counter()-started))
     return int(not result.wasSuccessful())

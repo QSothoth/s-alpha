@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import unittest
 
-from .guard import FULL_DATA, JOBS, MARTIN, MIXED_INPUTS, ROOT, SOURCE_SUFFIXES, WRITE_FLAGS
+from .guard import FULL_DATA, JOBS, MARTIN, MIXED_INPUTS, ROOT, SOURCE_SUFFIXES, WRITE_FLAGS, _protected
 
 protected = {MARTIN/'flow/behaviour/2026.json', MARTIN/'flow/stage-profile-holdout.json',
              MARTIN/'notes/legs_frozen.json', MARTIN/'notes/trades.csv'}
@@ -33,9 +33,7 @@ def install_regression_guard():
         if any(path.is_relative_to(folder) for folder in fixtures):
             return
         if (any(path.is_relative_to(p) for p in (*FULL_DATA, *MIXED_INPUTS, *other)) or
-                any(path.is_relative_to(p) for p in roots) and (
-                    path.name == 'trades.csv' or any('holdout' in p.lower() for p in path.parts)
-                    or path.name.startswith('2026.'))):
+                any(path.is_relative_to(p) for p in roots) and _protected(path)):
             message = f'selection-only guard excludes real full-period input: {path}'
             if os.getpid() == pid:
                 raise unittest.SkipTest(message)

@@ -15,6 +15,7 @@ from studies.trader_replication.execution import notional_room
 from studies.trader_replication.system import DailyProof, Pos, Rules, daily_atr, daily_proof_plan
 
 from .cache import prior_liquidity
+from .feedback_gate import GROSS_CAPS, RISK_CAPS, FeedbackGate
 
 ENTRY_STOP = 'entry_day_prior_low'
 SALE_REASONS = {'weak_close', 'signal_low', 'ema9', 'ema21', 'stale',
@@ -28,6 +29,7 @@ class GateHook:
     daily_caps: tuple = (5, 5, 2)
     deep_red_breadth: float = .30
     customize: Callable | None = None
+    feedback_mode: str | None = None
 
 
 class GateSession:
@@ -37,13 +39,16 @@ class GateSession:
         self.processed = 0
         self.recent = deque(maxlen=10)
         self.trace = {}
+        self.feedback_gate = FeedbackGate(hook.feedback_mode) if hook.feedback_mode else None
 
-    def start(self, d, trades, rules):
+    def start(self, d, trades, rules, prior_equity=1.):
         cutoff = self.days[d-1]
+        closed = []
         for trade in trades[self.processed:]:
             assert trade['exit'] <= cutoff
             if trade['side'] == 1 and trade['why'] != 'end':
                 self.recent.append(trade['pnl'])
+                closed.append(trade)
         self.processed = len(trades)
         status, wins, pnl = feedback(self.recent)
         flags = [values[d-1] for values in self.below.values()]
@@ -68,9 +73,18 @@ class GateSession:
                 count = 0
         if hook.customize is not None:
             cap, count = hook.customize(item, cap, count)
+        risk = rules.risk
+        if self.feedback_gate is not None:
+            item.update(self.feedback_gate.update(closed, prior_equity))
+            tier = self.feedback_gate.tier
+            item.update(index_gross=cap, feedback_equity=prior_equity)
+            if hook.feedback_mode != 'FB-RK':
+                cap = min(cap, GROSS_CAPS[tier])
+            risk = min(risk, RISK_CAPS[tier])
+            item['feedback_risk'] = risk
         item.update(max_gross=cap, max_new=count, tight=cap < rules.max_gross or count < rules.max_new_all)
         self.trace[d] = item
-        return replace(rules, max_gross=cap, max_new_long=count, max_new_all=count)
+        return replace(rules, max_gross=cap, max_new_long=count, max_new_all=count, risk=risk)
 
     def audit(self, ledger, track, rules, day_index):
         days = ledger['curve']['days']
@@ -83,11 +97,37 @@ class GateSession:
         for item in self.trace.values():
             recent = [t['pnl'] for t in closed if t['exit'] < item['day']][-10:]
             assert feedback(recent) == (item['feedback'], item['wins'], item['feedback_pnl'])
+        if self.feedback_gate is not None:
+            by_exit = {}
+            for trade in closed:
+                by_exit.setdefault(trade['exit'], []).append(trade)
+            expected = FeedbackGate(self.hook.feedback_mode)
+            equity = 1.
+            for day, ending in zip(days, ledger['curve']['equity'], strict=True):
+                d = day_index[day]
+                item = self.trace[d]
+                cutoff = self.days[d-1]
+                assert item['cutoff'] == cutoff and item['feedback_equity'] == equity
+                fields = expected.update(by_exit.get(cutoff, ()), equity)
+                assert all(item[key] == value for key, value in fields.items())
+                assert item['feedback_risk'] == min(rules.risk, RISK_CAPS[expected.tier])
+                limit = item['index_gross']
+                if self.hook.feedback_mode != 'FB-RK':
+                    limit = min(limit, GROSS_CAPS[expected.tier])
+                assert item['max_gross'] == limit
+                equity = ending
         for attempt in track['entry_attempts']:
             if attempt['reason'] == 'filled':
                 equity, amount = attempt['equity'], attempt['amount']
                 gross = (attempt['gross'] + amount) / (equity - amount*rules.buy_cost)
-                assert gross <= self.trace[day_index[attempt['day']]]['max_gross'] + 1e-9
+                item = self.trace[day_index[attempt['day']]]
+                assert gross <= item['max_gross'] + 1e-9
+                if self.feedback_gate is not None:
+                    fill, stop = attempt['price'], attempt['stop']
+                    buy, sell = (rules.buy_cost, rules.sell_cost) if attempt['side'] > 0 else (
+                        rules.sell_cost, rules.buy_cost)
+                    risk = amount / fill * (abs(fill-stop) + fill*buy + stop*sell)
+                    assert risk <= item['feedback_risk']*equity + 1e-10
         for trade in ledger['trades']:
             for event in trade['executions']:
                 if event['action'] == 'add':
@@ -451,7 +491,7 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
         fees = fill*cost + stop*exit_cost
         cap_room = notional_room(min(queue.trial_weight, rules.max_position), equity, 0, cost)
         gross_room = notional_room(live_rules.max_gross, equity, gross, cost)
-        risk_room = rules.risk*equity/(width + fees/fill)
+        risk_room = live_rules.risk*equity/(width + fees/fill)
         amount = min(cap_room, gross_room, risk_room, reserved.get(j, float('inf')))
         attempt.update(equity=equity, gross=gross, amount=amount if amount > queue.min_order_equity_frac*equity else 0.)
         if amount <= queue.min_order_equity_frac*equity:
@@ -472,7 +512,7 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
         return ranker.order(names, d, scores, codes, competing)
 
     for d in range(first, last+1):
-        live = gate.start(d, trades, rules)
+        live = gate.start(d, trades, rules, curve[-1] if curve else 1.)
         reserved = (queue.reserve(d, panel, book, ep, ranked, positions, cash + marked(d-1, mark),
                                   marked(d-1, mark, absolute=True), live, mask) if prior_entry else {})
         equity = cash + marked(d-1, mark) if d > first else 1.

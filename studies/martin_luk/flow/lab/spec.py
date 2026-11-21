@@ -4,6 +4,7 @@ import re
 
 from .cache import FOLDS, STAGES, pf0
 from .engine import EntryQueueHook, GateHook, ManagerHook, RankerHook, UniverseHook
+from .feedback_gate import MODES
 from .guard import read_json
 from .replay import Candidate
 
@@ -65,6 +66,9 @@ def _candidate(raw):
         raise ValueError('Unknown ranker or queue mode')
     if item.gate.mode not in ('R-idx', 'R-fb', 'R-both', 'DR1', 'none'):
         raise ValueError(f'Unknown gate mode: {item.gate.mode}')
+    if item.gate.feedback_mode is not None and (
+            item.gate.mode != 'R-idx' or item.gate.feedback_mode not in MODES):
+        raise ValueError('Stepped feedback requires R-idx and a known feedback mode')
     if (len(item.gate.gross_caps) != 3 or len(item.gate.daily_caps) != 3
             or any(not 0 < cap <= 2.8 for cap in item.gate.gross_caps)
             or any(type(cap) is not int or not 0 <= cap <= 5 for cap in item.gate.daily_caps)
