@@ -2,6 +2,8 @@
 
 使用说明见 [skills/trader-screens](../../skills/trader-screens/SKILL.md)。只读，不接 custody。看板上每位交易员就是 [`studies/trader_replication/systems.py`](../trader_replication/systems.py) 登记的系统，由 [`runner.py`](../trader_replication/runner.py) 运行，和横向比对表是同一份实现；数据经 [`studies/trader_data`](../trader_data/README.md)（默认 live）。
 
+2026-11-21 起看板的 `martin_luk` 是 v5 孪生系统（`v5 MW-b+SKWC (L2.8)`，研究版，美股多头，`board_run` 调 `studies/martin_luk/twin_v5.py`，盘中临时面板也运行；结果与核对见 [V5_TWIN_CN](../martin_luk/reports/V5_TWIN_CN.md)），原 R74 + S7 改登记为研究版 `martin_luk_r74`（`--traders martin_luk_r74`）。下文“原 R74 + S7”指该研究版。
+
 Martin 的 IE47 研究版另登记为 `martin_luk_ie47`（`IE47 + E5`，未冻结），用 `scan run us --traders martin_luk_ie47` 或加 `--provisional` 单独运行；`scan list` 同时列出它和原 R74 + S7。E5 在三日观察内首次收盘高于昨高时收盘买入，从次日起管理；盘中模式沿用收盘前 10–15 分钟的临时日 K 信号约定。冻结期回放直接核对独立 `martin_luk/reports/e5_compare.json`，保留 E3 的旧比较结果。默认整板继续使用原版本，避免同一人的两个版本被计作两位交易员的共同买入。选股移植记录见 [E1 报告](../martin_luk/reports/E1_CN.md)，E5 结果、门禁及 live 数据缺口见 [E5 报告](../martin_luk/reports/E5_CN.md)。
 
 当前七套策略的方法论、执行及证据审查见 [2026-10-25 审查报告](reports/STRATEGY_REVIEW_20261025_CN.md)，附可复跑的微型用例与冻结美股候选核查；报告记录问题，不代表已修复。

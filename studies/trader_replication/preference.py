@@ -1,0 +1,169 @@
+"""A trader's preference intervals as a five-bin, unimodal naive-Bayes score (v5 standard component).
+
+The math is the one fitted for Martin Luk in studies/martin_luk/flow/lab/sl6_fit.py and sl7.py (U-nb-11):
+
+- each feature is binned into fifths of the market's distribution on the same sessions (the reference rows: the
+  eligible stocks that are not the trader's picks), so a bin means "where among that day's market" a stock sits;
+- the positives are the trader's real entries, measured on the session before the entry (d-1), never on d;
+- per feature, the log ratio of the trader's share in a bin to the market's share (add-one smoothing);
+- the five ratios are projected onto the closest rise-then-fall sequence (weighted pool-adjacent-violators on both
+  sides of the best peak), so his sweet-spot interval carries the weight and a lone extreme bin cannot turn the
+  feature into "more is better";
+- an optional liquidity floor (a minimum on one feature, no upper cap) removes the rows below it before the fit and
+  scores them NaN.
+
+Differences from the frozen U-nb-11 (disclosed, not hidden): its six interval ratios are the raw smoothed ratios,
+not projected (perf63_pct is [-0.25, -1.52, -1.48, -0.68, 1.42], not unimodal) -- `unimodal=False` is that fit;
+its bins are integer-midrank ranks against the full sorted reference array, here quantile cut points of the same
+reference rows, which agree except on ties at a cut point; and U-nb-11 adds these ratios to a frozen logistic
+term over 37 features, which this component does not include.
+
+A fitted model is a plain JSON dict: the four inner cut points of each feature in its own units, the five weights,
+the counts behind them.  Missing values add 0.  Martin's frozen twin keeps the exact integer-midrank reference
+arrays for bit parity (studies/martin_luk/twin_v5.py); this component stores value cut points so any trader's
+model fits in a few kilobytes.
+
+    model = UnimodalPreference(liquidity=('dollar_vol20_M', 65.)).fit(X, pos, names)
+    s = score(X_today, model)
+    pass_rate(score(X, model), pos, threshold)
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+BINS = 5
+VERSION = 'unimodal-nb-5bin-v1'
+
+
+def prior_session_rows(values, entry_days, entry_cols):
+    """values[d-1, j] for entries on session d in column j: the only row a preference may use for an entry on d."""
+    d = np.asarray(entry_days, dtype=np.int64)
+    if np.any(d < 1):
+        raise ValueError('An entry on the first session has no prior session')
+    return np.asarray(values)[d - 1, np.asarray(entry_cols, dtype=np.int64)]
+
+
+def _monotone(y, w):
+    """Weighted pool-adjacent-violators: the closest non-decreasing sequence."""
+    blocks = []
+    for value, weight in zip(y, w):
+        blocks.append([value * weight, weight, 1])
+        while len(blocks) > 1 and blocks[-2][0] / blocks[-2][1] > blocks[-1][0] / blocks[-1][1]:
+            a, b = blocks.pop(), blocks.pop()
+            blocks.append([a[0] + b[0], a[1] + b[1], a[2] + b[2]])
+    if not blocks:
+        return np.zeros(0)
+    return np.concatenate([np.full(n, total / weight) for total, weight, n in blocks])
+
+
+def unimodal(y, w):
+    """Closest rise-then-fall sequence to y under weights w (an end bin may be the peak)."""
+    y = np.asarray(y, float)
+    w = np.maximum(np.asarray(w, float), 1e-12)
+    best = None
+    for k in range(len(y) + 1):
+        z = np.concatenate([_monotone(y[:k], w[:k]), _monotone(y[k:][::-1], w[k:][::-1])[::-1]])
+        err = float(np.sum(w * (z - y) ** 2))
+        if best is None or err < best[0] - 1e-12:
+            best = (err, z)
+    return best[1]
+
+
+def is_unimodal(z, tol=1e-12):
+    z = np.asarray(z, float)
+    k = int(np.argmax(z))
+    return bool(np.all(np.diff(z[:k + 1]) >= -tol) and np.all(np.diff(z[k:]) <= tol))
+
+
+def _bins(values, cuts):
+    return np.minimum(np.searchsorted(np.asarray(cuts, float), values, side='right'), BINS - 1)
+
+
+@dataclass(frozen=True)
+class UnimodalPreference:
+    smoothing: float = 1.
+    unimodal: bool = True
+    liquidity: tuple | None = None        # (feature name, minimum); no upper cap
+
+    def _liquid(self, X, names):
+        if self.liquidity is None:
+            return np.ones(len(X), dtype=bool)
+        name, floor = self.liquidity
+        col = np.asarray(X[:, list(names).index(name)], float)
+        with np.errstate(invalid='ignore'):
+            return np.isfinite(col) & (col >= float(floor))
+
+    def fit(self, feature_matrix, pos_mask, feature_names, *, pool_mask=None):
+        """feature_matrix: rows x features, each row a (session, stock) already measured on d-1; pos_mask: the rows
+        that are the trader's entries; pool_mask: the eligible market rows (default all rows)."""
+        X = np.asarray(feature_matrix, float)
+        names = [str(n) for n in feature_names]
+        pos = np.asarray(pos_mask, dtype=bool)
+        if X.ndim != 2 or X.shape[1] != len(names) or pos.shape != (len(X),):
+            raise ValueError('feature_matrix must be rows x features, matching feature_names and pos_mask')
+        pool = np.ones(len(X), dtype=bool) if pool_mask is None else np.asarray(pool_mask, dtype=bool)
+        keep = pool & self._liquid(X, names)
+        if not (keep & pos).any() or not (keep & ~pos).any():
+            raise ValueError('Need both positive and reference rows above the liquidity floor')
+        s = float(self.smoothing)
+        features = {}
+        for i, name in enumerate(names):
+            col = X[:, i]
+            ref = col[keep & ~pos]
+            ref = np.sort(ref[np.isfinite(ref)])
+            if len(ref) < BINS:
+                raise ValueError(f'{name}: too few reference values')
+            cuts = np.quantile(ref, np.arange(1, BINS) / BINS)
+            market = col[keep]
+            market = market[np.isfinite(market)]
+            mine = col[keep & pos]
+            mine = mine[np.isfinite(mine)]
+            pool_counts = np.bincount(_bins(market, cuts), minlength=BINS)
+            pos_counts = np.bincount(_bins(mine, cuts), minlength=BINS)
+            p_pos = (pos_counts + s) / (pos_counts.sum() + BINS * s)
+            p_pool = (pool_counts + s) / (pool_counts.sum() + BINS * s)
+            raw = np.log(p_pos / p_pool)
+            weights = unimodal(raw, p_pool) if self.unimodal else raw
+            peak = int(np.argmax(weights))
+            features[name] = dict(cuts=[float(c) for c in cuts], weights=[float(w) for w in weights],
+                                  raw_log_ratio=[float(r) for r in raw], positive_counts=pos_counts.tolist(),
+                                  pool_counts=pool_counts.tolist(), peak_bin=peak + 1,
+                                  sweet_spot=[None if peak == 0 else float(cuts[peak - 1]),
+                                              None if peak == BINS - 1 else float(cuts[peak])])
+        return dict(version=VERSION, bins=BINS, smoothing=s, unimodal=bool(self.unimodal),
+                    liquidity=None if self.liquidity is None else [self.liquidity[0], float(self.liquidity[1])],
+                    columns=names, features=features, positives=int((keep & pos).sum()),
+                    reference_rows=int((keep & ~pos).sum()), missing_contribution=0.)
+
+
+def score(feature_matrix, model_dict, feature_names=None):
+    """Sum of the fitted bin weights per row; NaN features add 0; rows below the liquidity floor score NaN."""
+    X = np.asarray(feature_matrix, float)
+    names = list(feature_names) if feature_names is not None else list(model_dict['columns'])
+    out = np.zeros(len(X), dtype=float)
+    for name, spec in model_dict['features'].items():
+        col = X[:, names.index(name)]
+        finite = np.isfinite(col)
+        w = np.asarray(spec['weights'], float)
+        out[finite] += w[_bins(col[finite], spec['cuts'])]
+    if model_dict.get('liquidity'):
+        name, floor = model_dict['liquidity']
+        liq = X[:, names.index(name)]
+        with np.errstate(invalid='ignore'):
+            out[~(np.isfinite(liq) & (liq >= floor))] = np.nan
+    return out
+
+
+def pass_rate(scores, pos_mask, threshold):
+    """dict(positives, market): the share of the trader's rows and of the other rows scoring >= threshold."""
+    s = np.asarray(scores, float)
+    pos = np.asarray(pos_mask, dtype=bool)
+    ok = np.isfinite(s)
+    with np.errstate(invalid='ignore'):
+        hit = ok & (s >= threshold)
+    mine, other = ok & pos, ok & ~pos
+    return dict(positives=float(hit[mine].mean()) if mine.any() else None,
+                market=float(hit[other].mean()) if other.any() else None,
+                n_positives=int(mine.sum()), n_market=int(other.sum()), threshold=float(threshold))

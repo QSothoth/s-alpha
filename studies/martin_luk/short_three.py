@@ -7,7 +7,7 @@ import numpy as np
 
 from studies.trader_replication import systems as SY, shorts as SH, fidelity as F, panels, system as Y
 
-x = SY.get('martin_luk')
+x = SY.get('martin_luk_r74')
 st = x.study
 A = st.arrays('us')
 inside = [t for t in st.trades() if t.side == 'short' and t.dated and panels.WINDOW[0] <= t.entry_date <= panels.WINDOW[1]]

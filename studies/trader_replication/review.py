@@ -79,7 +79,7 @@ def card(id_):
     if id_ == 'dan_zanger':
         from studies.dan_zanger.replicate import CARD
         return dict(CARD, per_year_by={}, note='"at least 200 trades" in 23 months of 1998-2000: a floor')
-    return CARDS[id_]
+    return CARDS['martin_luk' if id_ == 'martin_luk_r74' else id_]
 
 
 def _placebo(st, A, entries, rules, pool, seg):

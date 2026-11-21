@@ -123,17 +123,28 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
         from . import martin_candidates
         candidates = martin_candidates.build(p, ds, mode, names=nm)
     del p
-    traders = []
+    traders, unavailable = [], []
     with intraday.shared(panel, market) if panel is not None else nullcontext():
         for x in SY.board(market, versions=bool(only)):
-            if (only and x.id not in only) or (panel is not None and getattr(x, 'board_run', None)):   # Holguin sells at the open
+            if (only and x.id not in only) or (panel is not None and getattr(x, 'skip_provisional', False)):  # Holguin sells at the open
                 continue
             t0 = time.perf_counter()
-            t = runner.run(x, market, mode, days)
-            if seconds is not None:
-                seconds[x.id] = round(time.perf_counter() - t0, 2)
-            if t['last_day'] != last:
-                raise RuntimeError(f"{x.id}: replay ends {t['last_day']}, data {last}")
+            try:
+                t = runner.run(x, market, mode, days)
+                if t['last_day'] != last:
+                    raise RuntimeError(f"{x.id}: replay ends {t['last_day']}, data {last}")
+            except (RuntimeError, FileNotFoundError) as exc:
+                # one trader's missing inputs (stale benchmark ETFs, no prebuilt cache) must not take the board
+                # down: the others still run and the board names him as unavailable; an explicit --traders
+                # request still stops on the error
+                if only:
+                    raise
+                unavailable.append(dict(id=x.id, name=x.id.replace('_', ' ').title(), label=x.label,
+                                        error=f'{type(exc).__name__}: {exc}'))
+                continue
+            finally:
+                if seconds is not None:
+                    seconds[x.id] = round(time.perf_counter() - t0, 2)
             t['wanted_n'] = len(t['wanted'])
             t['wanted'] = t['wanted'][:WANTED_N]
             traders.append(t)
@@ -155,7 +166,7 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
         description = f'{name}，所属行业为{industry}。' if name and industry else ''
         stocks[code] = dict(history, description=description)
     result = dict(market=market, mode=mode, data=ds.id, digest=digest, last_day=last, days=days, names=len(codes),
-                  state=state, traders=traders, common=overlaps(traders, inds),
+                  state=state, traders=traders, unavailable=unavailable, common=overlaps(traders, inds),
                   presentation=dict(window=60, market_curve=market_curve, stocks=stocks))
     if candidates is not None:
         result['martin_candidates'] = candidates
@@ -177,6 +188,8 @@ def show(r):
     print(f"\n== {data.NAMES[r['market']]} {r['last_day']} 交易员看板（{r['mode']}）；股票池等权指数"
           f"{'站上' if st['above_ema20'] else '跌破'} 20 EMA、{'站上' if st['above_ema50'] else '跌破'} 50 EMA")
     print(focus.LEGEND)
+    for line in board.unavailable_lines(r):
+        print(line)
     print('\n== 跨股票共性与分歧')
     for group in aggregation.groups(r)[:4]:
         print(f"  {aggregation.title(group)}｜{' · '.join(group['labels'])}｜"

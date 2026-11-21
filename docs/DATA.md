@@ -364,6 +364,14 @@ cd data/trader-pack-20261025 && sha256sum -c PACK_CHECKSUMS.sha256 && for z in *
 
 不在包里、只留本机的：`data/trader-live`（看板增量）、`data/trader-data/cache`、`data/martin-luk-cache`（可重建的缓存），以及 `data/new-styles-sources-20261025`（新流派交易员的一手材料：Karl 结单 PDF、Holguin 台账网页、Sam 访谈字幕，含他人公开的个人资料，不转发到公开仓库）。
 
+## 附录：Martin Luk v5 复刻模型与基准 live 叠加层（本机，未发布）
+
+看板 `martin_luk`（`studies/martin_luk/twin_v5.py`，研究版）运行时只读下面三处本机文件，不读 `/root/replication-jobs`。前两项是本机派生数据，尚未发 Release；发布要用户同意，发布后按本文件第 5 节登记 tag。
+
+- `data/martin-luk-v5-model/refs.npz`：冻结 U-nb-11 的精确参考分布，34 列（`r00`–`r33`，按 asset `model.technical` 顺序），2024–25 选择期快照的负样本、前 20 日均额 ≥ 6500 万，每列升序，共 5,888,262 个 float32。文件 11,143,864 字节，**SHA256 `532da30b510454e8be9acc5704b7e2bbc952bfe799738930f2844b8f17655927`**；内容摘要（每列 8 字节小端长度 + float32 字节）等于 `studies/martin_luk/reports/v5_mw_b_skwc_asset.json` 的 `model.reference_sha256`，两重校验都在 `twin_v5.load_asset`。它已经是 `np.savez_compressed` 存的 float32，再压缩不变小，也没有无损的更小类型；改成分位点近似会改变排序，账户就复现不了，所以保留原样。生成：`python -m studies.martin_luk.v5_export asset`（一次性，读 `/root/replication-jobs` 的 FZ4 拟合与 gap-review 里未跟踪的 R028 选择期快照，用法见脚本说明）。文件缺失时 `twin_v5` 抛 `FileNotFoundError` 指向本节，校验不符抛 `ValueError`，都不会静默降级。
+- `data/martin-luk-benchmarks-live/US.<代码>.csv` 与 `metadata.json`：twin 用的 10 只 ETF 日 K（QQQ、IWM、SPY、SMH、XLF、XLE、XLU、GDX、JETS、IBIT）。QQQ / IWM 只存 2026-10-16 锚点之后的行（之前用 `data/martin-luk-benchmarks-v1`），其余 8 只是完整序列（SPY 不复权，其余前复权）；2026-11-21 由 `v5_export benchmarks` 从 2026 live 评估的取数导出，截至 2026-11-20。来源、锚点、拼接比例、源文件和每个文件的 SHA256 在 `metadata.json`。之后只用 `python -m studies.trader_data.benchmarks_live refresh` 手动追加已收盘交易日（OpenD `get_cur_kline`，不占历史 K 线额度；锚点收盘对不上就停；`metadata.json` 每次按磁盘上的 CSV 重算），**没有接进定时任务**。
+- `data/cache/martin_v5/<面板摘要>_<基准摘要>_<模型摘要>.npz`：regime 与打分矩阵的缓存，可随时删掉重建（每个面板冷构建约 19 分钟），最多保留 4 份。模型摘要覆盖 asset 与 refs 的 SHA256、打分依赖的模块文件、`twin_v5.py` 里打分函数的源码和 `SCORE_VERSION`。2026-11-21 改键时，两份既有缓存（11-21 06:19 / 06:48 构建）只是改名：构建之后 asset、refs、打分函数和所依赖的模块都没有改过。
+
 ## 附录：日 K 突破趋势跟随研究数据（已发布 Release）
 
 [studies/trend_breakout/](../studies/trend_breakout/README.md) TF1–TF14 用到的数据，2026-10-12～13 一次性前台取数（不是后台或定时采集），2026-10-13 发布到 `QSothoth/s-alpha`。研究已结束，结论为负，见该切片 README。

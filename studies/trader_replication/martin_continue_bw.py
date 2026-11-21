@@ -46,7 +46,7 @@ def main():
         raise ValueError('explicit frozen mode and v1 or v2 required')
     root = Path(__file__).resolve().parents[2]
     pins = json.loads((root / 'studies/trader_replication/DATA_PIN.json').read_text())
-    W, cfg = systems.get('martin_luk').load()
+    W, cfg = systems.get('martin_luk_r74').load()
     if cfg.get('setup') != 'E11+E10+E2+EW1' or cfg.get('short', {}).get('setups') != ['Z15']:
         raise ValueError('configured setups changed; re-audit compact implementation')
     base = getattr(W, 'base', W)

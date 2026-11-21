@@ -9,8 +9,8 @@ from studies.trader_replication.martin_continue_bb import data_with_system, rean
 class Reanchor(unittest.TestCase):
     def test_data_factory_receives_the_selected_system_instance(self):
         selected = object()
-        self.assertIs(data_with_system(selected, lambda: systems.get('martin_luk')), selected)
-        self.assertIsNot(systems.get('martin_luk'), selected)
+        self.assertIs(data_with_system(selected, lambda: systems.get('martin_luk_r74')), selected)
+        self.assertIsNot(systems.get('martin_luk_r74'), selected)
 
     def test_one_factor_per_name_preserves_turnover_and_raw(self):
         p = {'open': np.array([[2., 4.], [3., np.nan]]), 'high': np.array([[2., 4.], [3., np.nan]]),

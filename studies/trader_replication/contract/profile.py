@@ -7,6 +7,7 @@ assumption must state the proxy it uses and its expected impact.  docs/TRADER_PR
 """
 from __future__ import annotations
 
+from datetime import date
 import json
 from pathlib import Path
 
@@ -16,6 +17,11 @@ STATUS = ('active', 'exploration', 'retired')
 LAYERS = ('pool', 'selection', 'ranking', 'entry', 'stop', 'sizing', 'add', 'exit', 'regime', 'short', 'execution')
 INSTRUMENTS = ('stock', 'option', 'stock_proxy')
 REQUIRED = ('trader', 'version', 'updated', 'instrument', 'sources', 'versions', 'scoring', 'targets', 'mechanisms')
+# Optional (v5): how far daily bars can reach him -- A (his own rules on daily bars), B-proxy (a daily proxy of an
+# intraday rule), B-rule (the rule set itself is our reading), C (no dated evidence) -- and his eras, each with its
+# period, a summary and its evidence; a profile without them still loads.
+TIERS = ('A', 'B-proxy', 'B-rule', 'C')
+ERA_KEYS = ('id', 'period', 'summary', 'evidence')
 
 
 def path_for(trader):
@@ -41,6 +47,28 @@ def evidence_problems(where, items):
     return out
 
 
+def period_problems(where, period):
+    """An era's period: [first, last] as ISO dates YYYY-MM-DD with first <= last."""
+    if not period:
+        return []                                       # reported as a missing key
+    if not isinstance(period, (list, tuple)) or len(period) != 2:
+        return [f'{where}.period: a [first, last] pair of ISO dates']
+    days = []
+    for value in period:
+        try:
+            if not isinstance(value, str):
+                raise ValueError
+            parsed = date.fromisoformat(value)
+            if parsed.isoformat() != value:
+                raise ValueError
+            days.append(parsed)
+        except ValueError:
+            return [f'{where}.period: {value!r} is not an ISO date YYYY-MM-DD']
+    if days[0] > days[1]:
+        return [f'{where}.period: {period[0]} is after {period[1]}']
+    return []
+
+
 def problems(profile):
     out = [f'missing {k}' for k in REQUIRED if k not in profile]
     if out:
@@ -58,6 +86,27 @@ def problems(profile):
         out += evidence_problems(f'targets.{name}', target.get('evidence', []))
         if not target.get('evidence'):
             out.append(f'targets.{name}: a target needs evidence')
+    if 'replicability_tier' in profile and profile['replicability_tier'] not in TIERS:
+        out.append(f"replicability_tier {profile['replicability_tier']!r} not in {TIERS}")
+    if 'eras' in profile:
+        eras = profile['eras']
+        if not isinstance(eras, list) or not eras:
+            out.append('eras: a non-empty list of eras')
+            eras = []
+        seen = set()
+        for i, era in enumerate(eras):
+            if not isinstance(era, dict):
+                out.append(f'eras[{i}]: an era is a dict with {ERA_KEYS}')
+                continue
+            missing = [k for k in ERA_KEYS if not era.get(k)]
+            if missing:
+                out.append(f'eras[{i}]: missing {missing}')
+            if era.get('id') in seen:
+                out.append(f"eras[{i}]: id {era.get('id')!r} repeated")
+            seen.add(era.get('id'))
+            out += period_problems(f"eras.{era.get('id', i)}", era.get('period'))
+            if era.get('evidence'):
+                out += evidence_problems(f"eras.{era.get('id', i)}", era['evidence'])
     ids = set()
     for m in profile['mechanisms']:
         mid = m.get('id')

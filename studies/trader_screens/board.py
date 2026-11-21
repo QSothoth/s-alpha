@@ -292,6 +292,11 @@ def research_candidates(run):
     return lines + ['']
 
 
+def unavailable_lines(r):
+    """One warning line per trader whose run stopped on missing inputs (scan.run kept the other traders)."""
+    return [f"> ⚠ {u['name']}（{u['label']}）本期不可用，未计入下表：{u['error']}" for u in r.get('unavailable', [])]
+
+
 def market(r):
     days = r['days']
     st = r['state']
@@ -303,6 +308,8 @@ def market(r):
     if r.get('provisional'):
         p = r['provisional']
         lines += [f"盘中临时 · {p['now'][11:16]} 快照，持仓为临时情形的模拟结果。", '']
+    bad = unavailable_lines(r)
+    lines += bad + ([''] if bad else [])
     lines += cross_stock(r)
     groups = focus.stock_groups(r)
     primary = [g for g in groups if g['focus']]

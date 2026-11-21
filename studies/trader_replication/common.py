@@ -300,7 +300,7 @@ def floors(sid, st, A, cfg):
             if above50:
                 out.append(('above50', lag(F.c > F.sma(50))))
             return out
-        if sid == 'martin_luk':
+        if sid in ('martin_luk', 'martin_luk_r74'):
             R = st.base.R
             pool, w, _ = R.system_signals(A, cfg)
             spec = R.POOLS[cfg.get('pool') or R.chosen('r20_pool.json', 'U0')]

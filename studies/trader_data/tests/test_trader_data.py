@@ -428,5 +428,118 @@ class ApiTests(Base):
                 TD.resolve_mode('paper')
 
 
+
+class BenchmarkOverlayTests(unittest.TestCase):
+    """supplemental.benchmark / benchmark_ohlc: frozen mode reads only the release; live mode fills the days the
+    release lacks from LIVE_BENCHMARKS and never lets a live row replace a frozen one."""
+
+    def setUp(self):
+        from studies.trader_data import supplemental as S
+        self.S = S
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        (root / 'frozen').mkdir()
+        (root / 'live').mkdir()
+        (root / 'frozen' / 'US.SYN.csv').write_text(
+            'time_key,open,high,low,close,volume,turnover\n'
+            '2026-10-15 00:00:00,1,11,9,10,0,0\n2026-10-16 00:00:00,1,12,10,11,0,0\n', encoding='utf-8')
+        (root / 'live' / 'US.SYN.csv').write_text(
+            'time_key,open,high,low,close\n2026-10-16,1,99,98,98.5\n2026-10-19,1,13,11,12\n', encoding='utf-8')
+        (root / 'live' / 'US.ONLY.csv').write_text('time_key,open,high,low,close\n2026-10-19,1,3,1,2\n',
+                                                   encoding='utf-8')
+        self.patch = mock.patch.multiple(S, ROOT=root, BENCHMARKS=root / 'frozen', LIVE_BENCHMARKS=root / 'live')
+        self.patch.start()
+        self.days = ['2026-10-15', '2026-10-16', '2026-10-19', '2026-10-20']
+
+    def tearDown(self):
+        self.patch.stop()
+        self.tmp.cleanup()
+
+    def test_frozen_mode_is_the_release_only(self):
+        values, sources = self.S.benchmark('US.SYN', self.days)
+        np.testing.assert_array_equal(values, [10, 11, np.nan, np.nan])
+        self.assertEqual(list(sources), ['frozen/US.SYN.csv'])
+        bars, _ = self.S.benchmark_ohlc('US.SYN', self.days, 'frozen')
+        np.testing.assert_array_equal(bars['high'], [11, 12, np.nan, np.nan])
+        with self.assertRaises(FileNotFoundError):
+            self.S.benchmark('US.ONLY', self.days)
+
+    def test_live_mode_overlays_missing_days_with_frozen_precedence(self):
+        values, sources = self.S.benchmark('US.SYN', self.days, 'live')
+        np.testing.assert_array_equal(values, [10, 11, 12, np.nan])     # 2026-10-16 stays frozen (11, not 98.5)
+        self.assertEqual(sorted(sources), ['frozen/US.SYN.csv', 'live/US.SYN.csv'])
+        bars, _ = self.S.benchmark_ohlc('US.SYN', self.days, 'live')
+        np.testing.assert_array_equal(bars['close'], [10, 11, 12, np.nan])
+        np.testing.assert_array_equal(bars['high'], [11, 12, 13, np.nan])
+        np.testing.assert_array_equal(bars['low'], [9, 10, 11, np.nan])
+        only, _ = self.S.benchmark('US.ONLY', self.days, 'live')
+        np.testing.assert_array_equal(only, [np.nan, np.nan, 2, np.nan])
+
+    def test_mode_is_validated(self):
+        with self.assertRaises(ValueError):
+            self.S.benchmark_ohlc('US.SYN', self.days, 'paper')
+
+
+
+class BenchmarkRefreshTests(unittest.TestCase):
+    def test_splice_appends_only_after_a_matching_anchor(self):
+        from studies.trader_data import benchmarks_live as BL
+        rows = {'2026-11-19': dict(close='10.0'), '2026-11-20': dict(close='11.0')}
+        fetched = [('US.X', '2026-11-19', 1, 2, 0.5, 10.0), ('US.X', '2026-11-20', 1, 12, 10, 11.0),
+                   ('US.X', '2026-11-23', 11, 13, 10.5, 12.5)]
+        add = BL.splice(rows, fetched)
+        self.assertEqual(list(add), ['2026-11-23'])
+        self.assertEqual(float(add['2026-11-23']['close']), 12.5)
+        self.assertEqual(float(add['2026-11-23']['high']), 13.0)
+        moved = [(c, d, o, h, l, x * 0.99) for c, d, o, h, l, x in fetched]       # vendor re-adjusted history
+        with self.assertRaises(ValueError):
+            BL.splice(rows, moved)
+        with self.assertRaises(ValueError):
+            BL.splice(rows, fetched[2:])                                          # no anchor session
+
+    def test_partial_failure_then_retry_keeps_metadata_in_step_with_the_files(self):
+        import tempfile
+        from datetime import datetime
+        from pathlib import Path
+        from studies.trader_data import benchmarks_live as BL
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = {}
+            for name in ('US.A.csv', 'US.B.csv'):
+                (root / name).write_text('time_key,open,high,low,close\n2026-11-20,1.0,2.0,0.5,10.0\n',
+                                         encoding='utf-8')
+                files[name] = dict(rows=1, first='2026-11-20', last='2026-11-20', kind='qfq',
+                                   sha256=BL.sha(root / name))
+            (root / 'metadata.json').write_text(json.dumps(dict(files=files)), encoding='utf-8')
+            bars = {code: [(code, '2026-11-20', 1, 2, .5, 10.), (code, '2026-11-23', 10, 11, 9, 10.5),
+                           (code, '2026-11-24', 10, 12, 9, 11.)] for code in ('US.A', 'US.B')}
+
+            class Source:
+                def __init__(self, broken):
+                    self.broken = broken
+
+                def bars(self, codes, start, end):
+                    for code in codes:
+                        if code in self.broken:
+                            yield code, None, [r for r in bars[code] if r[1] != '2026-11-20']   # no anchor
+                        else:
+                            yield code, None, [r for r in bars[code] if r[1] <= end]
+            before_close = datetime(2026, 11, 24, 15, 0, tzinfo=BL.NEW_YORK)     # 11-24 not finished yet
+            with mock.patch.object(BL, 'LIVE_BENCHMARKS', root):
+                with self.assertRaises(ValueError):
+                    BL.refresh(Source({'US.B'}), now=before_close)
+                meta = json.loads((root / 'metadata.json').read_text(encoding='utf-8'))
+                self.assertEqual((meta['files']['US.A.csv']['last'], meta['files']['US.A.csv']['rows']),
+                                 ('2026-11-23', 2))                    # A appended before B failed: recorded
+                self.assertEqual(meta['files']['US.A.csv']['sha256'], BL.sha(root / 'US.A.csv'))
+                self.assertEqual(BL.refresh(Source(set()), now=before_close), {'US.A.csv': 0, 'US.B.csv': 1})
+                meta = json.loads((root / 'metadata.json').read_text(encoding='utf-8'))
+                for name in files:
+                    info = meta['files'][name]
+                    self.assertEqual((info['last'], info['rows'], info['sha256']),
+                                     ('2026-11-23', 2, BL.sha(root / name)))
+                self.assertEqual(BL.status(), {'US.A.csv': '2026-11-23', 'US.B.csv': '2026-11-23'})
+
+
 if __name__ == '__main__':
     unittest.main()

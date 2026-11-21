@@ -56,7 +56,7 @@ def bench(days, code):
 
 class Data:
     def __init__(self):
-        self.W, self.cfg = SY.get('martin_luk').load()
+        self.W, self.cfg = SY.get('martin_luk_r74').load()
         self.base = getattr(self.W, 'base', self.W)
         self.A = A = self.base.arrays('us')
         self.reg, self.rules, _, self.pool = self.W.build(A, self.cfg)

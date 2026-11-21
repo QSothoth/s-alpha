@@ -22,7 +22,7 @@ def ema(c, n):
 
 
 def main():
-    W, cfg = SY.get('martin_luk').load()
+    W, cfg = SY.get('martin_luk_r74').load()
     base = getattr(W, 'base', W)
     A = base.arrays('us')
     e, rules, mask, pool = W.build(A, cfg)

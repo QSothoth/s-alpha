@@ -68,7 +68,7 @@ def load_adapter(cut):
 
 
 def make_data(adapter):
-    selected = systems.get('martin_luk')
+    selected = systems.get('martin_luk_r74')
     wrapper, _ = selected.load()
     base = getattr(wrapper, 'base', wrapper)
 

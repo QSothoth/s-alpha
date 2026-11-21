@@ -31,6 +31,9 @@ class System:
     comparison: Path | None = None   # independent research record, preserving earlier versions' saved results
     instrument: str = 'stock'         # what the account trades: 'stock', 'option' (his own tool), 'stock_proxy'
     timing: dict | None = None        # contract.Timing fields once checked for this version; None = unknown
+    era: str = ''                     # the trader's era this version replicates (TRADER_PROFILE.json eras), e.g. '2025-26'
+    replicability_tier: str = ''      # contract/profile.TIERS: how far daily bars reach his rules; '' = not graded
+    skip_provisional: bool = False    # True: not run on the provisional (pre-close) panel, e.g. it trades at the open
 
     @property
     def style(self):
@@ -49,8 +52,11 @@ class System:
         from studies import trader_data as TD
         from .contract import Manifest, Timing
         tag = TD.tag()
-        pin = json.loads((Path(__file__).with_name('DATA_PIN.json')).read_text(encoding='utf-8'))
-        digest = pin.get(tag, {}).get(market, 'unknown') if TD.resolve_mode(mode) == 'frozen' else 'live'
+        if TD.resolve_mode(mode) == 'frozen':
+            pin = json.loads((Path(__file__).with_name('DATA_PIN.json')).read_text(encoding='utf-8'))
+            digest = pin.get(tag, {}).get(market, 'unknown')
+        else:                                         # each live snapshot is its own data: hash what it holds
+            digest = TD.dataset(market, 'live').digest()
         costs = registered_costs(self, market)
         timing = self.timing or REGISTERED_TIMING.get(self.id, {})
         if callable(timing):
@@ -101,7 +107,8 @@ def with_short(*short_paths):
 
 
 REGISTERED_TIMING = {
-    'martin_luk': with_short(RESTING),
+    'martin_luk': RESTING,
+    'martin_luk_r74': with_short(RESTING),
     'martin_luk_ie47': CLOSE,
     # C1C puts the same-day EP (including its completed volume) ahead of other close signals.
     'christian_flanders': lambda market: dict(paths=(dict(CLOSE, rank_inputs='close'), RESTING))
@@ -198,7 +205,7 @@ def _martin_ie47():
 def all_(versions=False):
     """Carried systems; versions=True also lists the separate, US-only IE47 research version."""
     # 2026-10-19: long-short versions frozen by the user (gate v2, studies/<id>/notes/SHORTS_CONCLUSION_CN.md)
-    result = [System('martin_luk', 'R74 + S7', 'frozen', _martin(('s7.json', 'S7C')), registered='2026-10-19'),
+    result = [
             # 2026-10-20: + the common-gap version validated on 2026 (user approved, reports/COMMON_RESULTS_CN.md)
             System('christian_flanders', 'R15 C4 + C1C + S4', 'frozen',
                    _study('christian_flanders', 'r15.json', ('s4.json', 'F4A'), {'rank': 'ep_own'}),
@@ -232,6 +239,10 @@ def all_(versions=False):
             System('dan_zanger', 'R13 NOCAP_SLEEP10', 'research', _carried('dan_zanger', 'r13.json', 'NOCAP_SLEEP10'),
                    registered='2026-10-30')]
     if versions:
+        # 2026-11-21: the 2026-10-19 frozen board version, kept for its research tools and historical comparisons;
+        # the board's martin_luk is the v5 twin (primary_us)
+        result.append(System('martin_luk_r74', 'R74 + S7', 'research', _martin(('s7.json', 'S7C')),
+                             registered='2026-10-19', trader='martin_luk'))
         result.append(System('martin_luk_ie47', 'IE47 + E5', 'research', _martin_ie47,
                              registered='2026-11-05', markets=('us',), wrap=False, trader='martin_luk',
                              comparison=ROOT/'studies/martin_luk/reports/e5_compare.json'))
@@ -250,6 +261,33 @@ def _holguin_run(system, market, mode=None, days=1, A=None):
     return run(system, market, mode, days, A)
 
 
+def _martin_v5():
+    """The v5 twin is its own engine (studies/martin_luk/twin_v5.py); its configuration is the frozen asset's
+    account section, with the account costs in rule_opts for the manifest."""
+    def load():
+        from types import SimpleNamespace
+        asset = json.loads((ROOT / 'studies/martin_luk/reports/v5_mw_b_skwc_asset.json').read_text(encoding='utf-8'))
+        cfg = dict(asset['account'], rule_opts=dict(buy_cost=.0005, sell_cost=.0005, margin_rate=.07,
+                                                    borrow_rate=.03))
+        return SimpleNamespace(name='Martin Luk', id='martin_luk'), cfg
+    return load
+
+
+def _martin_v5_run(system, market, mode=None, days=1, A=None):
+    from studies.martin_luk.twin_v5 import run
+    return run(system, market, mode, days, A)
+
+
+def primary_us():
+    """2026-11-21: Martin Luk's board system is the v5 twin MW-b + SK+WC at L2.8 (studies/martin_luk/reports/
+    V5_TWIN_CN.md), US only, as a research version: SK+WC was chosen after the 2026 results were seen and the user
+    has not approved it to replace a frozen version; R74 + S7 stays as martin_luk_r74 (versions=True)."""
+    return [System('martin_luk', 'v5 MW-b+SKWC (L2.8)', 'research', _martin_v5(), freeze='2026-11-20',
+                   registered='2026-11-21', markets=('us',), wrap=False, board_run=_martin_v5_run,
+                   comparison=ROOT / 'studies/martin_luk/reports/v5_compare.json', timing=RESTING,
+                   era='2025-26', replicability_tier='A')]
+
+
 def new_styles():
     """2026-10-27 (user approved): the other styles' research versions, US only, on the board -- not in the
     comparison (all_()), whose loops assume the stock engine on three markets.  studies/trader_replication/reports/
@@ -257,19 +295,33 @@ def new_styles():
     return [System('evan_medeiros', 'ERR6 XS5TO50L1', 'research', _carried('evan_medeiros', 'err6.json', 'XS5TO50L1'),
                    registered='2026-10-27', markets=('us',), wrap=False),
             System('alfredo_holguin', 'ERR7 OWN180Y', 'research', _holguin(), registered='2026-10-27',
-                   markets=('us',), wrap=False, board_run=_holguin_run, instrument='option')]
+                   markets=('us',), wrap=False, board_run=_holguin_run, instrument='option',
+                   skip_provisional=True)]
 
 
 def board(market=None, versions=False):
     """The board's carried systems; explicit version selection additionally exposes independent research versions."""
-    return [x for x in all_(versions) + new_styles() if market is None or market in getattr(x, 'markets', ('us', 'hk', 'cn'))]
+    return [x for x in primary_us() + all_(versions) + new_styles()
+            if market is None or market in getattr(x, 'markets', ('us', 'hk', 'cn'))]
 
 
 def get(id_):
-    return next(x for x in board(versions=True) if x.id == id_)
+    """A registered version by id, or 'id@era' (e.g. 'martin_luk@2025-26'): the version of that id replicating the
+    era, as registered (System.era) or listed in the trader's profile eras when the version names none."""
+    base, _, era = id_.partition('@')
+    for x in board(versions=True):
+        if x.id != base:
+            continue
+        if not era or x.era == era:
+            return x
+        if not x.era:
+            p = x.profile
+            if p and era in {e.get('id') for e in p.get('eras', [])}:
+                return x
+    raise KeyError(f'no registered system {id_!r}')
 
 
-STYLE = {'martin_luk': '动量波段', 'martin_luk_ie47': '动量波段',
+STYLE = {'martin_luk': '动量波段', 'martin_luk_r74': '动量波段', 'martin_luk_ie47': '动量波段',
          'christian_flanders': '动量波段', 'clement_ang': '动量波段', 'qullamaggie': '动量波段',
          'oliver_kell': '动量波段', 'marios_stamatoudis': '动量波段', 'dan_zanger': '动量波段',
          'mark_minervini': '成长股趋势',
@@ -285,7 +337,21 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                         '盘中模式沿用收盘前 10–15 分钟的临时日 K 信号约定',
                         '每笔风险 0.5%，单只 ≤25%，总仓位 ≤280%，最多 11 只，每日最多新开 4 笔；'
                         '不加 QQQ 市况过滤；研究版，未冻结，保留 R74 + S7；用 --traders martin_luk_ie47 单独查看'),
-    'martin_luk': ('R74 + S7（已冻结）',
+    'martin_luk': ('v5 MW-b+SKWC (L2.8)（研究版）',
+                   '流动池（前 20 日日均成交额 ≥ 6500 万美元、ADR 4%–12%、量能放大或 60 / 126 日强势、JS1 个股或题材阶段向好）里，'
+                   '离 9 EMA 不远（-0.8 ~ +0.6 ADR）、近 5 天有内包 / 回踩 / 缩量形态的票；按 2024–25 拟合的 U-nb-11 '
+                   '偏好区间分（ADR、成交额、离 9 / 50 EMA、1 / 3 月涨幅的五档区间 + 37 个日 K 因子；冻结的原始比值不做单峰投影，'
+                   'ADR、1 月、3 月涨幅三项不是单峰）排序，分数只用前一天收盘的数据；不做 EP 跳空（ep=False）',
+                   '前一晚按分数从高到低预留资金（不够就停），次日挂在前一天高点上方的买入止损单：盘中越过前高按前高成交，'
+                   '开盘就高于前高按开盘价；止损在前一天低点，买入当天不按日 K 判止损；每笔风险 0.5%、首仓不超过 15%',
+                   '止损保持计划位（收盘 ≥ 1R 且站上 9 EMA 证实后才上移到买入日低点，SK）；不做弱收盘卖出（WC off）；'
+                   '收盘跌破 9 EMA 次日开盘卖，浮盈 ≥ 2R 后改为跌破 21 EMA；5 天没证实且不赚钱就卖；≥ 3R 放量冲顶或远离 9 EMA 各减 15%',
+                   'MW-b 动态杠杆：新开仓后总仓位 ≤ 1.0x、最多 7 只、每天 ≤ 3 笔；有已确认赢家（收盘 ≥ 1R 且在 9 EMA 上方）'
+                   '且最近 10 笔正常时 ≤ 1.8x、8 只、4 笔；最近 10 笔转差时 ≤ 1.0x、5 只。赢家收盘 ≥ 1R 且在 9 EMA 上方，'
+                   '次日开盘加码到单只 30%，加码后总仓位 ≤ 2.8x（2.8x 是上限不是常态）；QQQ、IWM 一只在 50 EMA 下方时上限 1.8x，'
+                   '两只都在下方时 1.0x、每天 ≤ 2 笔；账户从高点回撤防守时改用 9 EMA 离场、暂停加码；只做美股多头，没有空头。'
+                   '研究版：SK+WC 在看过 2026 年结果后选出，未经用户批准替代冻结版，前向记录从 2026-11-20 起算'),
+    'martin_luk_r74': ('R74 + S7（研究版，原冻结看板版）',
                    '流动池里 1 / 3 / 6 月涨幅前 10%（近 5 天出现过）进观察名单；突破、内包、周线突破、基底路径，加 EP 跳空（≥ max(5%, 1 ADR)、2 倍量、收在开盘上方）',
                    '收盘买，当日低点止损，宽度 1% ~ min(5%, 0.5 ADR)，宽了就上移到上限',
                    '+10R 卖 30%，余下收盘跌破 21 日 EMA',

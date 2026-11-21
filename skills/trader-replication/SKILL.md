@@ -1,53 +1,62 @@
 ---
 name: trader-replication
-description: 按公开交易员的流程复刻，用情境画像评估选股、交易、衔接和合并结果。不产生交易许可，不下单，不接 custody。
+description: 版本 v5.1（2026-11-21，高保真数字孪生工厂精简版）。按公开交易员的真实身份参数、少维单峰选股偏好区间、纯因果日 K 触价/限价挂单与动态呼吸式杠杆构建数字孪生；前置 10 分钟日 K 可复刻性准入定级（Tier A/B/C），支持分代档案（@era），强制档案生效机制与代码参数一一对应，经 Codex 独立盲审后交接 trader-screens 与 live。不产生交易许可，不下单，不接 custody。
 ---
 
-# 复刻公开交易员
+# 复刻公开交易员（trader-replication v5.1）
 
-**选择期盲区硬线。** 设置 `RFLOW_SELECTION_ONLY=1` 时，接手、设计和汇报均禁止读取 `flow/OVERVIEW_CN.md`、问题梳理页（Martin 的 `flow/REVIEW_20261113_CN.md`）及含留出期结果的资料。改读任务明确允许的选择期封存摘要，例如 `/root/replication-jobs/ft-campaign/SEAL_V2_SUMMARY_CN.md` 和 `/root/replication-jobs/fz2/PACKAGE_CN.md`。`rflow overview`、`status`、`next` 在选择期模式下拒绝执行。选择期实验使用任务指定的守卫和入口。此条优先于下文及 references 的必读清单。
+> **核心定位（必读）**：用标准化、零魔改的流水线批量构建 `N` 个**忠于交易员本人身份的数字孪生（Digital Twin）**，作为 [trader-screens](../trader-screens/SKILL.md) 全局多流派看板上的真实风格探针，观察不同流派在实盘行情中的共识、分化与敞口扩散。
+> 开工、写任务书、验收与汇报前，必先读 [用户说过的话](../../docs/USER_VIEWS_CN.md)、根 [AGENTS.md](../../AGENTS.md) 与 [TRADER_PROTOCOL_CN 第 7–10 节](../../docs/TRADER_PROTOCOL_CN.md)。操作模板与验收清单见 [PLAYBOOK_CN.md](references/PLAYBOOK_CN.md)。
+> **代码拦截与流程要求边界**：出处与格式校验（`contract/profile.py`）、比较与时点合法性校验（`contract/manifest.py`、`timing.py`）、留出登记（`contract/holdout.py`）、单峰偏好（`preference.py`）与动态敞口包络（`exposure.py`）已有代码实现；`Tier A/B/C` 准入定级、防空转轮次上限及“档案生效项与代码实际开关逐项一致”由主控与 Codex 盲审流程强制执行。
 
-在获准读取完整期资料时，接手或向用户汇报前先读对应交易员 `flow/OVERVIEW_CN.md`，逐项查看覆盖、收益差距、规则出处、上限和未解问题。页面或数据缺失时明确说明未量。接手 Martin 还要先读 `studies/martin_luk/flow/REVIEW_20261113_CN.md` 和 `flow/OBSERVE_20261113_CN.md`。
+---
 
-本 skill 的现行实现只有一个：`study/gap-review-20261030` 分支的 rflow 流程及本文件。main 上的 v2.1 和 `docs/replication-skill-v3-20261104` 分支是历史版本，不再按它们操作。旧流程的 `references/workflow_issues.jsonl` 随旧 workflow 关闭，只作历史资料；rflow 期间发现的流程问题记入该交易员 `flow/backlog.jsonl`，发现即记，不积压。
+## 一、五条第一性铁律（保真优先，严禁魔改优化）
 
-获准读取完整期资料后，按以下命令接手 Martin 的流程：
+1. **像他本人，不求“更稳更好”的理财曲线**
+   - 交易员本人声明的**峰值杠杆天花板**（如 Martin `2.8x`、Flanders `2.2x`、Zanger `2.0x`、Clement `2.0x`、Kell/Medeiros `1.5x`、Sean Ryan `1.0x`）、**常驻持仓集中度**与**流派自然胜率**（动量波段 `≤35%`、VCP 趋势 `35%–50%`、均值回归 `~60%–70%`、卖权收租 `~90%`）是身份锚点，**严禁为平滑回撤阉割本人杠杆，也严禁把动量派 `≤35%` 胜率门禁强套给非动量或保本流派**。
+   - 逆风期按本人止损/均线/市况规则真实回撤并收缩敞口，正是全局看板需要的流派冷暖信号。无杠杆 `L1` 仅作内部诊断对照，不冒充本人正式版。
+2. **档案生效项与代码实际行为 100% 对齐，零私加补丁**
+   - 每位交易员维护 `studies/<id>/notes/TRADER_PROFILE.json`（`contract.profile.load` 校验）。
+   - **生效一致性硬线（Step 1 复盘教训）**：`TRADER_PROFILE.json` 中标为 `active` 的每一条机制与数值参数（含日 K 执行代理参数如超时天数、均线切换阈值、反馈窗口）必须与实际运行代码严格一致并给出出处（`quote` / `ledger_stat` / `aggregate` / `user_directive` / `exec_assumption`）；代码未启用或已关闭的通道（如未接空头、关闭 EP、关闭首日弱收砍单）必须标为 `retired` 或 `exploration`，绝不允许“档案写生效、代码实际没跑”。
+3. **纯日 K 因果挂单，消灭“收盘买+当日低点窄止损”与“偷看当日低点”两类失真**
+   - 选股、偏好打分、排序与挂单预算只读 `d-1` 及更早已知信息（`preference.prior_session_rows`）。
+   - **共享引擎（`system.py`）标准因果触价突破写法**：前夜在已知枢轴 `trigger`（如前一日高点 `lag(h)`、N 日箱体高点 `lag(hi(N))`）挂突破买单，当日 `h[d] > trigger` 时按 `fill = max(o[d], trigger)` 盘中成交，**初始止损必须设在入场时已知位置**（如 `lag(l)` 或基底低点，并用 `fill * (1 - max_stop_pct)` 封顶、`1%` 托底），若当日 `l[d] <= stop` 则按保守同根止损 `day_exit = stop` 结算——**全程只用日 K、零未来信息、无需 `preclose` 快照近似**。
+   - 严禁在策略代码里硬编码他做过的票名或日期。
+4. **杠杆是“呼吸式动态状态机”，不是焊死的常数**
+   - 通过 `exposure.ExposureEnvelope` 或引擎渐进规则建模：冷启动/负反馈期压在试错档（如 `≤1.0x`）→ 指数绿灯、近期交易正反馈且持仓出现确认赢家（如 `≥+1R` 站稳短期均线）时升温 → 峰值上限 `max_gross` 专供确认赢家加码或超跌分批；破线离场后自然退回现金。
+   - 汇报时用 `exposure.summarize_exposure` 同时披露成交后与收盘敞口分位数（最低 / 中位 / P90 / 峰值 / 逆风期收缩）。
+5. **轻量化自包含资产（零外部大二进制依赖）**
+   - 除历史封存特例（Martin `FZ7` 逐位复现实验保留外部参考秩并在 `DATA.md` 记账）外，**后续所有复刻交易员一律使用 `preference.UnimodalPreference` 基于 `5–8` 个向量化日 K 特征拟合分位数切点**，模型资产以纯文本 JSON（`<20 KB`）直接随仓库提交，单人全周期冷跑控制在 **`<10 秒`、内存 `<500 MiB`**，严禁再造 10+ 分钟重型冷缓存或未发布外部 `.npz` 依赖。
 
-```bash
-/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow overview martin_luk
-/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow status martin_luk
-/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow next martin_luk
-/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow brief martin_luk
-/opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow profile martin_luk
-```
+---
 
-`rflow overview` 不重跑策略，按现存凭据刷新全景页；当前完整适配只有 Martin。`status` 末尾给出摘要。开策略轮时，全景页及当前版本的分层诊断必须有效。`rflow profile` 在画像缺失、摘要不符或当前版本与组件变化时调用该交易员登记的画像生成器；目前只接入 Martin。开轮前先生成情境画像，按[情境因素清单](references/CONTEXT_FACTORS_CN.md)逐项对照本人、系统与同池同日基准。运行方式、计划字段及已知限制见 [rflow 说明](../../studies/trader_replication/rflow/README_CN.md)；`flow init` 和完整起步命令尚未实现。旧 `WORKFLOW_CN.md` 与 WF 轮次保留为历史记录。
+## 二、标准四步流水线
 
-遵守根目录和 `studies/AGENTS.md`，以及[核心规则](references/RULES_CORE_CN.md)：
+### 第 0 步 · 10 分钟“日 K 可复刻性”准入定级
 
-1. 策略代码不读取交易员的台账、票名、日期、段表或未来标签。喂票只用于评执行。
-2. 使用批准的冻结数据与日频信息，不拉新数据。按日的白名单补充数据可用。
-3. 选择年用于选择；留出年按预登记评测，不进入下一轮设计。
-4. 遵守候选数量与参数范围。预登记先于运行。
-5. 权重、硬线和增分门槛由用户档案提供，接受判定调用 `rflow.scoring.accept_by_score`，总账只追加。阶段分布先作为诊断，不改五项打分。
-6. 候选比较当前完整系统，其余线使用冻结配置；双方覆盖均用选择期末已完成的同一批段。
-7. 统一报告收益、覆盖、盈亏比、胜率和有足够公开样本的多空匹配度；缺少必要凭据时不接受。
-8. 历史轮次的数字、判定与报告不回改。
-9. 匹配度计分冻结在 v4。新增衡量内容只进报告项和可信检查；改计分须用户授权并记 `standard_change` 事件。
-10. 任务书默认不设 `g1_all`：先按匹配度与硬线筛选，只有可能被接受的候选才跑独立 G1。
-11. 留出年亏损触发检查点后，停止开新候选轮，先完成 A–G 方向审查并取得用户的方向决定才恢复。
-12. 向用户汇报任何版本成绩前自查四项：利润集中度与段内/段外收益来源、分项里有没有口径造成的满分、不加杠杆（L1）的收益、逐层时点表。流程打出的分和页面是输入，不是结论。
+开工前核对 `notes/RULES_CN.md`、`notes/trades.csv` 与日 K 可观测性，先定级再动手：
+- **`Tier A`（日 K 高保真复刻）**：选股、形态、触发、止损、离场核心均在日 K 结构上，且窗口内有可测带日期实盘样本验证真票命中。
+- **`Tier B-proxy`（期权日 K 代理）**：选股择时在日 K，本人用期权（如卖周度 Put、买波段期权）；用正股代理或已登记期权模型复刻，披露非线性损耗边界。
+- **`Tier B-rule`（原话规则孪生）**：本人一手原话规则完整，但 `2023–2026` 无逐笔带日期台账；严格按原话零魔改装配，核对公开年度/胜率/持有期统计，看板标 `原话规则（无同期台账）`。
+- **`Tier C`（日 K 不可复刻）**：核心优势在秒/分钟级盘口剥头皮、日内精确分钟做空、小票融券 locate 或未公开私有模型——留存诚实日 K 证伪基线后直接归档标 `Tier C`，**绝不魔改凑曲线上看板**。
 
-## 结果口径、留出与档案（2026-11-18 起，先于上面各条）
+### 第 1 步 · 少维单峰偏好区间 + 分代档案（`@era`）
 
-依据[复刻架构评审](../../docs/TRADER_REPLICATION_REVIEW_20261118_CN.md)，实现在 `studies/trader_replication/contract/`，规定见 [TRADER_PROTOCOL_CN 第 7–10 节](../../docs/TRADER_PROTOCOL_CN.md)：
+1. **拟合选股审美区间（`preference.UnimodalPreference`）**：
+   - 在选择期（严禁偷看留出期）提取 `d-1` 向量化特征（20 日均成交额只设下限不封顶、ADR20、均线排列、距 52 周高低点位置、多周期相对强度、波动收敛度）；
+   - 拟合 5 箱单峰对数似然比，核验选择期可测实盘票的入池通过率（目标 `≥75%`，若因本人某阶段做小票/ETF 受限须如实披露），竞争名额时按偏好分排序。
+   - *注：若需复现非单峰历史拟合，显式传 `unimodal=False` 并在报告中披露哪些特征非单峰。*
+2. **登记策略分代进化（`@era`）**：
+   - 在 `TRADER_PROFILE.json` 的 `eras` 字段用合法 ISO 日期区间登记各阶段打法演变（如 `2024` vs `2025-26`），并在 `systems.get('<id>@<era>')` 支持按代际解析。
 
-- **比较只走一个入口**：汇报和晋升用的分差只能由 `contract.compare` 给出。股票池、喂票或喂日期、数据、区间、时点、费用、种子不一致，或任一边用了事后名单，只列诊断、不写分差，也不说"提高了 x 分"。
-- **留出按人记**：打开留出前先查 `studies/<交易员>/notes/HOLDOUT_LEDGER.jsonl`。Martin 的 2026 已看过三次，只能作历史复核；普通策略轮一律设 `selection_only`。
-- **档案先于任务书**：每份任务书开头贴 `contract.profile.provenance_table` 的机制出处表（原话 / 台账统计 / 公开汇总 / 用户指令 / 执行假设）。没有出处的机制只能放探索分支；新机制要先在档案里登记。
-- **时点**：收盘确认的信号按收盘成交，只能作为声明过的收盘前近似；当日最终的量价不能用于给当天的单子排序。
-- **标的匹配**：台账标的只用 `studies/trader_data/symbols.match` 按完整代码匹配。
+### 第 2 步 · 原话执行骨架装配（≤2 轮成套校准，防空转）
 
-读[衡量标准与数据契约](references/STANDARD_CN.md)了解记分卡、G1 和数据依赖。按需读 [METHOD_CN](references/METHOD_CN.md) 的原话、三层对照和方向复盘；旧 G0–G6 表见[历史覆盖口径](references/METHOD_LEGACY_COVERAGE_CN.md)。状态报告列出已实现功能和待决事项。
+按 `Pool & Preference → Causal Trigger → Original Stop/Exit → Breathing Exposure → Regime/Short` 一次成套装配：
+- 跑前 5 秒打印生效参数与触发次数，确认无静默失效（如 `screens.py` 硬编码覆盖配置）；
+- 仅针对“漏掉哪类真票 / 大赢家在哪个环节被提前洗出”做 ≤2 轮有原话出处的成套修正，不搞网格搜参。
 
-冻结后的系统和看板由 [trader-screens](../trader-screens/SKILL.md) 管理。研究运行前检查内存和磁盘，使用项目虚拟环境，单进程处理，并保留预登记和来源。
+### 第 3 步 · Codex 独立盲审 + 《五维 Master 差距对照卡》 + 故障隔离上板
+
+1. **独立盲审四门禁**：① 同一面板两截点因果前缀误差 `0.00e+00` 且 `Timing.problems()==[]`；② `contract.profile.load` 零错误且 `active` 机制与代码开关 100% 一致、洁净检出无未跟踪代码依赖；③ 敞口序列真实呼吸且不越上限；④ 单测全绿，`runner.py` CLI 与 `scan.py`（`frozen` / `live` / 单交易员缺数故障隔离）实跑通过。
+2. **统一输出 `studies/<id>/reports/V5_TWIN_CN.md`**：按 [PLAYBOOK_CN.md](references/PLAYBOOK_CN.md) 填齐五维差距表（区分候选挂单、资金预留与实际成交，区分样本内选择期与前向观察期）。

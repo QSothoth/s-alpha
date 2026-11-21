@@ -1,8 +1,8 @@
 {
  "trader": "martin_luk",
- "version": "P2",
- "updated": "2026-11-18",
- "note": "复刻档案：每个生效机制都要有出处；没有出处的只能留在探索分支。2024–25 是拟合期，2026 已看过三次（HOLDOUT_LEDGER.jsonl），只能作历史复核。",
+ "version": "P3-v5",
+ "updated": "2026-11-21",
+ "note": "复刻档案：每个生效机制都要有出处；没有出处的只能留在探索分支。status=active 只标 twin_v5（看板 martin_luk，v5 MW-b+SKWC，只做多、ep=False、funded_prefix 挂单）实际执行的机制，params 是代码里的冻结取值（test_v5_components 逐项核对）。2024–25 是拟合期，2026 已看过三次（HOLDOUT_LEDGER.jsonl），只能作历史复核。",
  "instrument": {
   "own": "stock",
   "replicated_as": "stock"
@@ -23,9 +23,10 @@
   "user_directives": "/root/replication-jobs/USER_DIRECTIVES_CN.md"
  },
  "versions": {
-  "board": "R74 + S7（studies/trader_replication/systems.py，已冻结）",
+  "board": "v5 MW-b+SKWC (L2.8)（studies/trader_replication/systems.py martin_luk，研究版，freeze 2026-11-20、登记 2026-11-21；SK+WC 在看过 2026 结果后选出，用户未批准替代冻结版；studies/martin_luk/reports/V5_TWIN_CN.md）",
   "research_baseline": "v5 / L2.8（studies/martin_luk/flow，v4 得分 57.57）",
-  "fast_control": "M（CAL8 / MH1 快工具全池对照，49.95；与 v5 不同口径，只在同口径下比较）"
+  "fast_control": "M（CAL8 / MH1 快工具全池对照，49.95；与 v5 不同口径，只在同口径下比较）",
+  "legacy_board": "R74 + S7（systems.py martin_luk_r74，研究版，2026-10-19 至 2026-11-20 的看板版本）"
  },
  "scoring": {
   "standard": "v4",
@@ -127,7 +128,7 @@
    "evidence": [
     {
      "kind": "quote",
-     "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@0:41:12"
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@0:43:45、0:44:15"
     }
    ]
   },
@@ -165,7 +166,12 @@
      "kind": "quote",
      "ref": "studies/martin_luk/notes/RULES_CN.md ① lS9z@1:39:52；VKNE@00:18:13"
     }
-   ]
+   ],
+   "implementation": "日 K 执行为观察池 ADR 4%–12%、前 20 日均额 ≥ 3000 万（E2E1 Features.eligible），再叠 v5_pool_floor；ADR ≥ 5% 未按原数执行（拟合区间下限 4%）",
+   "params": {
+    "adr_low": 0.04,
+    "adr_high": 0.12
+   }
   },
   {
    "id": "scans",
@@ -178,7 +184,11 @@
      "ref": "studies/martin_luk/notes/RULES_CN.md ② lS9z@1:30:37–1:33:42"
     }
    ],
-   "note": "盘前跳空扫描只能在开盘时点知道；前夜排名用不到它（manifest timing.rank_inputs）"
+   "note": "盘前跳空扫描只能在开盘时点知道；前夜排名用不到它（manifest timing.rank_inputs）",
+   "implementation": "日 K 只执行“近 60 / 126 日强势（strength 0.45）或放量且 JS1 个股 / 题材分 ≥ −0.5”；盘前跳空扫描未执行（ep=False）",
+   "params": {
+    "strength": 0.45
+   }
   },
   {
    "id": "watchlist_tiers",
@@ -190,7 +200,8 @@
      "kind": "quote",
      "ref": "studies/martin_luk/notes/RULES_CN.md ③ lS9z@1:35:15"
     }
-   ]
+   ],
+   "implementation": "JS1 个股阶段（cap_stock_state 的 9 > 21 > 50 EMA 结构）与题材分进入观察池和偏好分"
   },
   {
    "id": "setups",
@@ -208,7 +219,8 @@
      "n": 54,
      "note": "精选样本，比例不稳"
     }
-   ]
+   ],
+   "implementation": "只执行突破 / 回调：近 5 天有内包、回踩或缩量形态（recent_setup），离 9 EMA −0.8 ~ +0.6 ADR；EP 见 ep_channel（未执行）"
   },
   {
    "id": "entry_trigger",
@@ -220,7 +232,8 @@
      "kind": "quote",
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑤ VKNE@1:56:44"
     }
-   ]
+   ],
+   "implementation": "日 K 代理：挂在前一天高点上方的买入止损单（funded_prefix_resting_order）；1/5 分钟触发和“离当日低点 > 3% 不追”未执行（gap_adr=None）"
   },
   {
    "id": "stop",
@@ -232,7 +245,8 @@
      "kind": "quote",
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ VKNE@0:18:13、1:58:18"
     }
-   ]
+   ],
+   "implementation": "止损在前一天低点（突破 K 的前一根），保持计划位见 keep_planned_stop；宽度上限没有单独执行，只通过 0.5% 风险定仓位"
   },
   {
    "id": "partial_exits",
@@ -244,7 +258,12 @@
      "kind": "quote",
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ VKNE@2:27:27"
     }
-   ]
+   ],
+   "implementation": "≥ 3R 后放量冲顶（3 倍量、20 日新高、收在下部 40%）或收盘高于 9 EMA 3 个 ADR，各减 15%、各一次，次日开盘执行；小时线伸展不可得",
+   "params": {
+    "trim_r": 3.0,
+    "trim_fraction": 0.15
+   }
   },
   {
    "id": "trail_9ema",
@@ -256,7 +275,8 @@
      "kind": "quote",
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ VKNE@2:29:01"
     }
-   ]
+   ],
+   "implementation": "收盘跌破 9 EMA 次日开盘清仓；浮盈 ≥ 2R 后改 21 EMA（ema21_switch）"
   },
   {
    "id": "early_exit_ex14",
@@ -276,14 +296,14 @@
    "id": "climax_sell",
    "layer": "exit",
    "rule": "高位放量（成交额新高）全卖",
-   "status": "active",
+   "status": "exploration",
    "evidence": [
     {
      "kind": "quote",
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ lS9z@1:17:10"
     }
    ],
-   "note": "v5 的“持有满 10 日才生效”是我们加的条件，单列为 climax_maturity"
+   "note": "twin_v5 不做放量全卖：只执行 partial_exits 里 ≥ 3R 放量冲顶减 15%"
   },
   {
    "id": "e2e5_volume_exit",
@@ -333,7 +353,7 @@
    "id": "e2e5_drawdown_exit",
    "layer": "exit",
    "rule": "市场连涨数月且自己回撤时卖得更积极",
-   "status": "exploration",
+   "status": "active",
    "evidence": [
     {
      "kind": "quote",
@@ -349,14 +369,19 @@
      "proxy": "以过去三个日历月账户收益至少 50% 和当日账户回撤至少 15% 为日 K 代理，收紧证实仓 EMA 并暂停加仓。",
      "impact": "量组合回撤防守对公开段后回吐、账户收益和持有的影响。"
     }
-   ]
+   ],
+   "implementation": "账户过去三个日历月 ≥ +50% 且从高点回撤 ≥ 15% 时，证实仓改 9 EMA 离场、暂停加码（engine ScaledDrawdown，L2.8 时阈值不缩放）",
+   "params": {
+    "drawdown_defence": true
+   }
   },
   {
    "id": "climax_maturity",
    "layer": "exit",
    "rule": "v5：持有满 10 个交易日后才执行高位放量全卖",
    "status": "exploration",
-   "evidence": []
+   "evidence": [],
+   "note": "twin_v5 没有持有天数门槛（engine ManagerHook.decision）；保留为探索项"
   },
   {
    "id": "risk_budget",
@@ -369,19 +394,25 @@
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@0:16:11"
     }
    ],
-   "note": "2% 止损 × 1.5% 试仓 ≈ 0.03% 风险；用足 0.5% 会反推出 25% 首仓（评审第 4 点）"
+   "note": "2% 止损 × 1.5% 试仓 ≈ 0.03% 风险；用足 0.5% 会反推出 25% 首仓（评审第 4 点）",
+   "implementation": "首仓 = min(0.5% 风险 / 止损宽度, 15% 权益)（EntryQueueHook.trial_weight）",
+   "params": {
+    "risk": 0.005,
+    "trial_weight": 0.15
+   }
   },
   {
    "id": "trial_size",
    "layer": "sizing",
    "rule": "试仓按成交市值 1–2% 权益，多空相同",
-   "status": "active",
+   "status": "exploration",
    "evidence": [
     {
      "kind": "user_directive",
      "ref": "/root/replication-jobs/USER_DIRECTIVES_CN.md (2026-11-17)"
     }
-   ]
+   ],
+   "note": "twin_v5 首仓上限是 15% 权益（risk_budget），未执行 1–2% 试仓"
   },
   {
    "id": "confirm_add",
@@ -398,7 +429,13 @@
      "ref": "/root/replication-jobs/USER_DIRECTIVES_CN.md (2026-11-17)"
     }
    ],
-   "note": "“证实”的具体条件（收盘 ≥ 1R / 2R）尚无原话或台账依据，取值要标为工程值"
+   "note": "“证实”的具体条件（收盘 ≥ 1R / 2R）尚无原话或台账依据，取值要标为工程值",
+   "implementation": "证实（winner_confirmation）后次日开盘加码到单只 30%，一次（proof_targets）",
+   "params": {
+    "proof_targets": [
+     0.3
+    ]
+   }
   },
   {
    "id": "proof_stage2_ema21",
@@ -442,7 +479,11 @@
      "kind": "user_directive",
      "ref": "/root/replication-jobs/USER_DIRECTIVES_CN.md (2026-11-17)"
     }
-   ]
+   ],
+   "implementation": "单只 ≤ 30%（account_rules max_position）；小盘 ≤ 20% 未单独执行",
+   "params": {
+    "max_position": 0.3
+   }
   },
   {
    "id": "gross_cap",
@@ -452,9 +493,13 @@
    "evidence": [
     {
      "kind": "quote",
-     "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@0:43:45"
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@0:41:12（去年最多约 280% 多头）"
     }
-   ]
+   ],
+   "implementation": "MW-b 加码后总仓位 ≤ 2.8x（L2.8，上限不是常态）",
+   "params": {
+    "leverage": "L2.8"
+   }
   },
   {
    "id": "max_positions",
@@ -468,9 +513,13 @@
     },
     {
      "kind": "quote",
-     "ref": "studies/martin_luk/notes/RULES_CN.md ⑦"
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@0:43:45（通常 3–4 只）、0:44:15（顺时 6–7 只，保证金最高时 11 只）"
     }
-   ]
+   ],
+   "implementation": "硬上限 15 只（account_rules max_open）；MW-b 再按 7 / 8 / 5 只分档",
+   "params": {
+    "max_open": 15
+   }
   },
   {
    "id": "daily_open_cap",
@@ -488,7 +537,11 @@
      "kind": "user_directive",
      "ref": "/root/replication-jobs/USER_DIRECTIVES_CN.md (2026-11-17)"
     }
-   ]
+   ],
+   "implementation": "MW-b：每天 ≤ 3 笔（有确认赢家且反馈正常 ≤ 4、两指数都在 50 EMA 下 ≤ 2）；account_rules 硬上限 5",
+   "params": {
+    "max_new_all": 5
+   }
   },
   {
    "id": "regime_feedback",
@@ -500,25 +553,27 @@
      "kind": "quote",
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@3:47:36"
     }
-   ]
+   ],
+   "implementation": "MW-b：最近 10 笔反馈（feedback_window）+ QQQ / IWM 收盘相对 50 EMA 定档"
   },
   {
    "id": "short_first_rally",
    "layer": "short",
    "rule": "第一次跌破 50 EMA 后第一次反抽到 50 EMA；当日高点止损；两三天内分批了结",
-   "status": "active",
+   "status": "exploration",
    "evidence": [
     {
      "kind": "quote",
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑧ VKNE@3:43:56"
     }
-   ]
+   ],
+   "note": "twin_v5 只做多；空头 S7 只在研究版 martin_luk_r74（R74 + S7）里"
   },
   {
    "id": "close_fill_proxy",
    "layer": "execution",
    "rule": "日 K 收盘确认的入场按收盘成交",
-   "status": "active",
+   "status": "retired",
    "evidence": [
     {
      "kind": "exec_assumption",
@@ -526,13 +581,14 @@
      "proxy": "收盘价代替盘中 1/5 分钟触发，代表看板收盘前 10–15 分钟的临时日 K 运行",
      "impact": "入场比他晚、价更高，按当日低点的止损更宽；比较时 manifest 标 proxy=preclose"
     }
-   ]
+   ],
+   "note": "v5 不用收盘成交：入场是前高上方的挂单（funded_prefix_resting_order），盘中成交；R74 / IE47 研究版仍用收盘代理"
   },
   {
    "id": "same_bar_stop",
    "layer": "execution",
    "rule": "入场当根也触及止损时按止损计并标“路径未知”",
-   "status": "active",
+   "status": "retired",
    "evidence": [
     {
      "kind": "exec_assumption",
@@ -540,7 +596,8 @@
      "proxy": "日 K 不知道盘中先后",
      "impact": "保守：低估他入场当日的存活"
     }
-   ]
+   ],
+   "note": "v5 入场当天不判止损（entry_day_stop_off），执行时序审计要求 path_unknown 为空；“当根触及止损按止损计”只属于收盘代理的研究版"
   },
   {
    "id": "slot_priority_rotation",
@@ -557,6 +614,235 @@
    "status": "retired",
    "evidence": [],
    "note": "R025：让位卖掉的老赢家此后继续大涨，配对账 −912R"
+  },
+  {
+   "id": "mw_b_dynamic_leverage",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "MW-b 动态杠杆：新仓总仓位 ≤ 1.0x（有已确认赢家且最近 10 笔反馈正常时 ≤ 1.8x），确认的赢家次日开盘加码到单只 30%，加码后总仓位 ≤ 2.8x；最近 10 笔转差时收回 1.0x / 5 只；2.8x 是上限不是常态",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@0:41:12（最多约 280% 多头）、3:03:16（新仓顺利才继续加）"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@3:47:36（最看重自己新仓的反馈）"
+    }
+   ],
+   "implementation": "studies/martin_luk/flow/lab/ar4.py Exposure(\"MW-b\") + BudgetQueue；studies/martin_luk/twin_v5.py",
+   "params": {
+    "exposure": "MW-b"
+   }
+  },
+  {
+   "id": "v5_pool_floor",
+   "layer": "pool",
+   "status": "active",
+   "rule": "观察池要求前 20 个交易日日均成交额 ≥ 6500 万美元（只设下限、不设上限）",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/SOURCES.md 56ECvN_79n0（2025-11-25）只加日均成交额 1 亿美元以上"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "/root/replication-jobs/fz1/FREEZE.json pool（M-c-int-65m）",
+     "proxy": "日 K 前 20 日均成交额 6500 万代替他盘中看的 1 亿美元名单",
+     "impact": "放宽到 6500 万多纳入一部分次一级流动性的票"
+    }
+   ],
+   "implementation": "即 liquidity_floor_65m：UniverseHook(liquidity_floor=65M) 与打分行同口径（cache.prior_liquidity）",
+   "params": {
+    "liquidity_floor": 65000000.0
+   }
+  },
+  {
+   "id": "weak_close_sale",
+   "layer": "exit",
+   "status": "retired",
+   "rule": "买入当天收盘位置弱（C-50 / C-uw）就卖",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "/root/replication-jobs/hl1（WC-off 消融）",
+     "proxy": "研究者加的日 K 当日收盘位置",
+     "impact": "他没说过；关掉后 2026 全年 MW-b 由 −16.0% 变为 −10.1%（只关 WC）"
+    }
+   ],
+   "note": "v5 关闭（WC off）：人为补丁，不属于他的规则"
+  },
+  {
+   "id": "day1_stop_snap",
+   "layer": "stop",
+   "status": "retired",
+   "rule": "买入次日起把止损上移到买入日低点（无论是否证实）",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "/root/replication-jobs/hl1（S-keep 消融）",
+     "proxy": "日 K 用买入日低点代替他盘中的前一根低点",
+     "impact": "日 K 上过早收紧，第 1 天被洗出；v5 保持计划止损（SK），证实后才上移"
+    }
+   ],
+   "note": "v5 保持计划止损（keep_planned_stop）"
+  },
+  {
+   "id": "ep_channel",
+   "layer": "entry",
+   "status": "exploration",
+   "rule": "EP：跳空 ≥ 1.5 ATR、1.5 倍量、收在上部的次日开盘买（他说跳空 10% 以上、靠近前高、越过开盘区间高点）",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ④ lS9z@1:13:34–1:14:34"
+    }
+   ],
+   "params": {
+    "ep": false
+   },
+   "note": "v5 冻结为 ep=False（FZ7 与 2026 live 评估的参考脚本均如此）；原实现任务书写 ep=True，与参考脚本冲突，保留参考账"
+  },
+  {
+   "id": "funded_prefix_resting_order",
+   "layer": "execution",
+   "status": "active",
+   "rule": "前一晚按偏好分从高到低给候选预留资金（不够就停），次日挂在前高上方的买入止损单；开盘已高于前高按开盘价，盘中越过按前高成交",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/twin_v5.py recipe()；studies/martin_luk/flow/lab/engine.py",
+     "proxy": "日 K 上用前一天高点代替他 1/5 分钟 K 的前一根高点",
+     "impact": "比他晚触发、成交价偏高；预留顺序只用前一晚已知的分数"
+    }
+   ],
+   "params": {
+    "queue": "funded_prefix",
+    "open_then_intraday": true
+   }
+  },
+  {
+   "id": "entry_day_stop_off",
+   "layer": "execution",
+   "status": "active",
+   "rule": "挂单成交当天不按日 K 判断是否先触及止损；次日起计划止损生效",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/twin_v5.py recipe()；studies/martin_luk/flow/lab/engine.py（stop_for：d == d0 时 entry_day_stop=False 返回 −inf）",
+     "proxy": "日 K 不知道成交与触及止损的先后，买入当天不卖",
+     "impact": "偏乐观：他盘中会在当日低点止损；执行时序审计要求 path_unknown 为空"
+    }
+   ],
+   "params": {
+    "entry_day_stop": false
+   }
+  },
+  {
+   "id": "keep_planned_stop",
+   "layer": "stop",
+   "status": "active",
+   "rule": "止损保持在计划位（前一天低点），收盘证实（winner_confirmation）后才上移到买入日低点（SK）",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ VKNE@0:18:13、1:58:18（突破 K / 前一根 K 低点，进场前设好）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "/root/replication-jobs/hl1（S-keep 消融）；studies/martin_luk/flow/lab/hl1.py StopManager",
+     "proxy": "日 K 的买入日低点代替他盘中的前一根低点，只在证实后使用",
+     "impact": "取代 day1_stop_snap，避免第 1 天被日 K 过早收紧洗出；在看过 2026 结果后选出（V5_TWIN_CN.md）"
+    }
+   ],
+   "params": {
+    "keep_planned_stop": true
+   }
+  },
+  {
+   "id": "stale_exit",
+   "layer": "exit",
+   "status": "active",
+   "rule": "买入后满 5 个交易日仍未证实且收盘不高于买入价，次日开盘卖出",
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/martin_luk/notes/SOURCES.md（2024 年 104 胜 319 负，赢家平均持有 5 天）",
+     "n": 423
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/twin_v5.py recipe()；studies/martin_luk/flow/lab/engine.py ManagerHook.stale_days",
+     "proxy": "5 天取自他 2024 年赢家平均持有天数，是日 K 工程值",
+     "impact": "清掉不动的仓位、腾出预算"
+    }
+   ],
+   "params": {
+    "stale_days": 5
+   }
+  },
+  {
+   "id": "ema21_switch",
+   "layer": "exit",
+   "status": "active",
+   "rule": "浮盈收盘 ≥ 2R 后离场线由 9 EMA 改为 21 EMA（账户回撤防守时仍用 9 EMA）",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ VKNE@2:29:01（后来不看收盘，止损放在 9 EMA 下方一点）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/twin_v5.py recipe()；studies/martin_luk/flow/lab/engine.py ManagerHook.ema_switch_r",
+     "proxy": "用 21 EMA 近似他放在 9 EMA 下方的宽一点的止损；2R 是工程值，没有原话",
+     "impact": "拿住主升浪，回吐比 9 EMA 多"
+    }
+   ],
+   "params": {
+    "ema_switch_r": 2.0
+   }
+  },
+  {
+   "id": "winner_confirmation",
+   "layer": "add",
+   "status": "active",
+   "rule": "收盘浮盈 ≥ 1R 且在 9 EMA 上方算证实：可加码、止损可上移、MW-b 放宽到 1.8x",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@3:03:16（新仓顺利才继续加）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/twin_v5.py recipe()；studies/martin_luk/flow/lab/engine.py ManagerHook.confirm_r",
+     "proxy": "“顺利”用收盘 ≥ 1R 且站上 9 EMA 表示；1R 是工程值",
+     "impact": "决定加码、止损上移与敞口分档"
+    }
+   ],
+   "params": {
+    "confirm_r": 1.0
+   }
+  },
+  {
+   "id": "feedback_window",
+   "layer": "regime",
+   "status": "active",
+   "rule": "最近 10 笔已平仓：胜率 < 15% 或合计亏损即“转差”，MW-b 收回 1.0x / 5 只；不满 10 笔按正常",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@3:47:36（最看重自己新仓的反馈）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/flow/lab/engine.py GateSession.recent；flow/rounds/E2E2/diagnose.py feedback",
+     "proxy": "用最近 10 笔已平仓结果代替他对新仓表现的感受",
+     "impact": "亏损期自动降敞口"
+    }
+   ],
+   "params": {
+    "feedback_window": 10
+   }
   }
  ],
  "unknowns": [
@@ -564,5 +850,50 @@
   "每笔真实仓位",
   "加仓 / 分批 / 重试在 940 笔里的计数口径",
   "名单可知日（公开复盘发布日期）"
+ ],
+ "replicability_tier": "A",
+ "eras": [
+  {
+   "id": "2024",
+   "period": [
+    "2024-01-02",
+    "2024-12-31"
+   ],
+   "summary": "小账户、高贝塔：ADR > 5% 的热门小中盘（GME / AMC / SOUN / QUBT / CLSK 等）突破与 EP，赢家平均持有约 5 天；全年 104 胜 319 负、平均 +15% / −3%，收益 283%；基本只做多",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ① lS9z@1:39:52（讲 2024 年）"
+    },
+    {
+     "kind": "aggregate",
+     "ref": "studies/martin_luk/notes/SOURCES.md（2024 年 104 胜 319 负）",
+     "n": 423
+    }
+   ]
+  },
+  {
+   "id": "2025-26",
+   "period": [
+    "2025-01-02",
+    "2026-11-20"
+   ],
+   "summary": "账户变大后只把日均成交额 1 亿美元以上的领涨股加进观察名单（日 K 用前 20 日均额 ≥ 6500 万近似），回调到 9 / 21 EMA 为主力买点；2025 年 940 笔、胜率约 22%；除 12 月外约三成利润来自空头",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/SOURCES.md 56ECvN_79n0（2025-11-25）只加日均成交额 1 亿美元以上"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md ⑧ VKNE@0:29:47"
+    },
+    {
+     "kind": "aggregate",
+     "ref": "studies/martin_luk/notes/RULES_CN.md 交易量行 VKNE@0:20:24",
+     "n": 940
+    }
+   ]
+  }
  ]
 }

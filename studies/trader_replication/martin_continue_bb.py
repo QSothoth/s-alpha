@@ -34,14 +34,14 @@ def reanchor(p):
 
 def data_with_system(selected, factory=Data):
     original_get = systems.get
-    with patch.object(systems, 'get', side_effect=lambda name: selected if name == 'martin_luk' else original_get(name)):
+    with patch.object(systems, 'get', side_effect=lambda name: selected if name == 'martin_luk_r74' else original_get(name)):
         return factory()
 
 
 def main(cut, mode):
     if mode not in ('full', 'normal', 'reanchored'):
         raise ValueError('mode must be full, normal or reanchored')
-    selected = systems.get('martin_luk')
+    selected = systems.get('martin_luk_r74')
     wrapper, _ = selected.load()
     base = getattr(wrapper, 'base', wrapper)
     summary = {}

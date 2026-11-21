@@ -68,7 +68,11 @@ def reference(system, market):
     if not path.exists():
         return None
     from .compare import code_digest, config_digest
-    r = json.loads(path.read_text(encoding='utf-8')).get(system.id, {}).get('markets', {}).get(market)
+    rows = json.loads(path.read_text(encoding='utf-8'))
+    # a renamed version (martin_luk -> martin_luk_r74) keeps its row under the trader's key; the config and code
+    # digests below still have to match, so another version of the same trader cannot pass for it
+    entry = rows.get(system.id) or rows.get(getattr(system, 'trader', '') or system.id, {})
+    r = entry.get('markets', {}).get(market)
     if not r or r['run']['config_digest'] != config_digest(system.config) \
             or r['run'].get('code_digest') != code_digest():
         return None
@@ -194,13 +198,13 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
 
 
 def main(argv):
+    """runner <market> [frozen|live] [id or id@era ...]: the board's systems on that market (every registered
+    version when ids are given, e.g. martin_luk_r74), each through run() -- the same resolution as the board."""
     market = argv[1]
     mode = argv[2] if len(argv) > 2 else None
     names = argv[3:]
-    for x in SY.all_(versions=True):
+    for x in [SY.get(n) for n in names] if names else SY.board(market, versions=True):
         if market not in x.markets:
-            continue
-        if names and x.id not in names:
             continue
         r = run(x, market, mode)
         print(r['name'], r['label'], r['last_day'], f"account {r['account']['ret']:+.3f}",

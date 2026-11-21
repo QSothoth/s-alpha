@@ -17,7 +17,7 @@ from . import ledger as L, panels
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent / 'reports' / 'gap_review'
-IDS = ('martin_luk', 'christian_flanders', 'clement_ang', 'qullamaggie', 'oliver_kell', 'mark_minervini',
+IDS = ('martin_luk_r74', 'christian_flanders', 'clement_ang', 'qullamaggie', 'oliver_kell', 'mark_minervini',
        'marios_stamatoudis')
 SPAN = ('2023-02-01', '2026-10-16')
 
