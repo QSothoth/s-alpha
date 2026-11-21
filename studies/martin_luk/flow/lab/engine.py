@@ -15,6 +15,7 @@ from studies.trader_replication.execution import notional_room
 from studies.trader_replication.system import DailyProof, Pos, Rules, daily_atr, daily_proof_plan
 
 from .cache import prior_liquidity
+from .cooldown import Cooldown
 from .feedback_gate import GROSS_CAPS, RISK_CAPS, FeedbackGate
 
 ENTRY_STOP = 'entry_day_prior_low'
@@ -31,6 +32,7 @@ class GateHook:
     customize: Callable | None = None
     feedback_mode: str | None = None
     breadth_mode: str | None = None
+    cooldown: bool = False
 
 
 class GateSession:
@@ -227,8 +229,8 @@ class EntryQueueHook:
     gap_adr: float | None = None
     entry_day_stop: bool = False
 
-    def reserve(self, d, panel, book, ep, ranked, pos, equity, gross, rules, mask):
-        names = [j for j in book[d] if j not in pos and (mask is None or not mask[d, j])]
+    def reserve(self, d, panel, book, ep, ranked, pos, equity, gross, rules, mask, blocked=frozenset()):
+        names = [j for j in book[d] if j not in pos and j not in blocked and (mask is None or not mask[d, j])]
         room = max(0, min(rules.max_new_all, rules.max_open-len(pos)))
         names = ranked(names, d, len(names) > room)[:room]
         budget = max(0., notional_room(rules.max_gross, equity, gross, rules.buy_cost))
@@ -248,13 +250,13 @@ class EntryQueueHook:
             budget -= amount
         return reserved
 
-    def orders(self, d, panel, features, book, ep, ranked, pos, rules, mask, reserved):
+    def orders(self, d, panel, features, book, ep, ranked, pos, rules, mask, reserved, blocked=frozenset()):
         o, h, l, c = (panel[k] for k in ('open', 'high', 'low', 'close'))
         p = d-1
         if self.mode == 'next_open':
             proposed = {}
             for j, channel in book.get(p, {}).items():
-                if mask is not None and mask[p, j]:
+                if j in blocked or (mask is not None and mask[p, j]):
                     continue
                 stop = float(l[p, j])
                 if channel == 'B':
@@ -358,6 +360,7 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
     first, last = map(context['di'].__getitem__, period)
     o, h, l, c = (panel[k] for k in ('open', 'high', 'low', 'close'))
     gate = GateSession(gate_hook, days, below, breadth, retreat)
+    cooldown = Cooldown() if gate_hook.cooldown else None
     defence = ScaledDrawdown(days[context['di'].get('2024-01-02', first):], rules.max_gross)
     proof = DailyProof(targets=manager.proof_targets, risk_fraction=None, freeze_stop=manager.freeze_proof_stop)
     prior_entry = queue.mode != 'next_open'
@@ -538,8 +541,13 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
 
     for d in range(first, last+1):
         live = gate.start(d, trades, rules, curve[-1] if curve else 1.)
+        blocked = frozenset()
+        if cooldown is not None:
+            triggered = cooldown.start(d, trades, context['di'])
+            gate.trace[d].update(cooldown_started=triggered, cooldown_active=sorted(cooldown.until))
+            blocked = {context['ci'][code] for code in cooldown.until}
         reserved = (queue.reserve(d, panel, book, ep, ranked, positions, cash + marked(d-1, mark),
-                                  marked(d-1, mark, absolute=True), live, mask) if prior_entry else {})
+                                  marked(d-1, mark, absolute=True), live, mask, blocked) if prior_entry else {})
         equity = cash + marked(d-1, mark) if d > first else 1.
         longs = sum(q.size*mark(q.j, d-1) for q in positions.values() if q.side > 0)
         debit = rules.margin_rate / 252 * max(0., longs-equity)
@@ -573,11 +581,12 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
             fill_adds(d, live)
 
         filled = Counter()
-        for order in queue.orders(d, panel, features, book, ep, ranked, positions, live, mask, reserved):
+        for order in queue.orders(d, panel, features, book, ep, ranked, positions, live, mask, reserved, blocked):
             enter(order, d, live, reserved, filled)
         if universe.short_orders is not None:
             for order in universe.short_orders(d, panel, positions):
-                enter(order, d, live, {}, filled)
+                if order.j not in blocked:
+                    enter(order, d, live, {}, filled)
 
         deferred = []
         for q in list(positions.values()):
