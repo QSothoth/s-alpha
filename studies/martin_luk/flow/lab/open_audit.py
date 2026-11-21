@@ -18,6 +18,7 @@ def install():
     if os.environ.get('RFLOW_SELECTION_ONLY') != '1':
         raise RuntimeError('Selection-only file audit requires RFLOW_SELECTION_ONLY=1')
     opened, denied, fixtures = set(), set(), set()
+    stream = (directory / f'open-{os.getpid()}.json').open('w', encoding='utf-8')
     regression = os.environ.get('RFLOW_LAB_REGRESSION_PID') == str(os.getpid())
     reports = (MARTIN / 'reports', Path('/opt/opend-us-options/studies/martin_luk/reports'))
 
@@ -47,9 +48,11 @@ def install():
         opened.add(str(path))
 
     def flush():
-        path = directory / f'open-{os.getpid()}.json'
-        path.write_text(json.dumps(dict(readable_paths=sorted(opened), denied_paths=sorted(denied)),
-                                   ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        # Regression workers can later restrict path-based writes to their own work directory.
+        with stream:
+            json.dump(dict(readable_paths=sorted(opened), denied_paths=sorted(denied)),
+                      stream, ensure_ascii=False, indent=2)
+            stream.write('\n')
 
     sys.addaudithook(audit)
     atexit.register(flush)
