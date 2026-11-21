@@ -35,7 +35,7 @@ def candidate_stats(case):
     return case.get('full', case['fast'])
 
 
-def likeness_table(groups):
+def likeness_table(groups, labels=('L2.8 底座 / R / DD / RK', 'L1 底座 / R / DD / RK')):
     rows = []
     for key, label, public, fmt in likeness.metrics():
         reference = ('–'.join(format(x, fmt) for x in public) if isinstance(public, tuple) else
@@ -46,7 +46,7 @@ def likeness_table(groups):
             delta, direction = likeness.gap(value, public)
             shown = format(value, fmt) if value is not None else '—'
             values.append(f'{shown}（{delta:.0%} {direction}）' if delta is not None else shown)
-        rows.append([label, reference, ' / '.join(values[:4]), ' / '.join(values[4:])])
+        rows.append([label, reference, *(' / '.join(part) for part in split_columns(values, len(labels)))])
     for key, label, reference, fmt in (
             ('win', '全期胜率', '20%–30%', '.2%'), ('mean_win', '平均赢', '+18% 至 +25%', '+.2%'),
             ('mean_loss', '平均亏', '−4% 至 −6%', '+.2%'), ('payoff', '盈亏比', '3–4', '.2f'),
@@ -54,8 +54,14 @@ def likeness_table(groups):
             ('winner_peak', '赢家峰值仓位中位', '20%–30%', '.2%'),
             ('drawdown', '最大回撤', '幅度 ≤45%', '.2%')):
         values = [format(mean(group, ('likeness_scale', key)), fmt) for group in groups]
-        rows.append([f'神似 · {label}', reference, ' / '.join(values[:4]), ' / '.join(values[4:])])
-    return table(['LK1 / 神似指标', 'Martin / 目标', 'L2.8 底座 / R / DD / RK', 'L1 底座 / R / DD / RK'], rows)
+        rows.append([f'神似 · {label}', reference, *(' / '.join(part) for part in split_columns(values, len(labels)))])
+    return table(['LK1 / 神似指标', 'Martin / 目标', *labels], rows)
+
+
+def split_columns(values, count):
+    width, remainder = divmod(len(values), count)
+    assert width and not remainder
+    return (values[start:start+width] for start in range(0, len(values), width))
 
 
 def counts(rows):

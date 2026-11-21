@@ -12,7 +12,8 @@ import unittest
 from .guard import MARTIN, ROOT, install_guard, preflight_check
 
 LAB = Path(__file__).resolve().parent
-LAB_TESTS = ('studies.martin_luk.tests.test_lab', f'{__package__}.test_feedback_gate')
+LAB_TESTS = ('studies.martin_luk.tests.test_lab', f'{__package__}.test_feedback_gate',
+             f'{__package__}.test_breadth_gate')
 SUITES = {
     'lab/round': None,
     'custody': 'custody/tests',

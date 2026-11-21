@@ -30,16 +30,18 @@ class GateHook:
     deep_red_breadth: float = .30
     customize: Callable | None = None
     feedback_mode: str | None = None
+    breadth_mode: str | None = None
 
 
 class GateSession:
-    def __init__(self, hook, days, below, breadth):
+    def __init__(self, hook, days, below, breadth, retreat=None):
         self.hook, self.days = hook, days
         self.below, self.breadth = below, breadth
         self.processed = 0
         self.recent = deque(maxlen=10)
         self.trace = {}
         self.feedback_gate = FeedbackGate(hook.feedback_mode) if hook.feedback_mode else None
+        self.retreat = retreat
 
     def start(self, d, trades, rules, prior_equity=1.):
         cutoff = self.days[d-1]
@@ -82,6 +84,15 @@ class GateSession:
                 cap = min(cap, GROSS_CAPS[tier])
             risk = min(risk, RISK_CAPS[tier])
             item['feedback_risk'] = risk
+        if hook.breadth_mode is not None:
+            active = bool(self.retreat[d-1]) and (hook.breadth_mode != 'BR-b' or below == 0)
+            item.update(breadth_active=active, breadth_retreat=bool(self.retreat[d-1]))
+            if active:
+                count //= 2
+                cap = min(cap, 1.8)
+                if rules.max_gross == 1.:
+                    risk = min(risk, .0035)
+            item['breadth_risk'] = risk
         item.update(max_gross=cap, max_new=count, tight=cap < rules.max_gross or count < rules.max_new_all)
         self.trace[d] = item
         return replace(rules, max_gross=cap, max_new_long=count, max_new_all=count, risk=risk)
@@ -114,20 +125,34 @@ class GateSession:
                 limit = item['index_gross']
                 if self.hook.feedback_mode != 'FB-RK':
                     limit = min(limit, GROSS_CAPS[expected.tier])
-                assert item['max_gross'] == limit
+                assert item['max_gross'] == (min(limit, 1.8) if item.get('breadth_active') else limit)
                 equity = ending
+        if self.hook.breadth_mode is not None:
+            for d, item in self.trace.items():
+                below = sum(int(values[d-1]) for values in self.below.values())
+                active = bool(self.retreat[d-1]) and (self.hook.breadth_mode != 'BR-b' or not below)
+                count = min(rules.max_new_all, self.hook.daily_caps[below])
+                cap = min(rules.max_gross, self.hook.gross_caps[below])
+                risk = min(rules.risk, RISK_CAPS[item['feedback_tier']]) if self.feedback_gate else rules.risk
+                if self.feedback_gate:
+                    cap = min(cap, GROSS_CAPS[item['feedback_tier']])
+                assert item['cutoff'] == self.days[d-1] and item['breadth_active'] == active
+                assert item['max_new'] == (count // 2 if active else count)
+                assert item['max_gross'] == (min(cap, 1.8) if active else cap)
+                assert item['breadth_risk'] == (min(risk, .0035) if active and rules.max_gross == 1. else risk)
         for attempt in track['entry_attempts']:
             if attempt['reason'] == 'filled':
                 equity, amount = attempt['equity'], attempt['amount']
                 gross = (attempt['gross'] + amount) / (equity - amount*rules.buy_cost)
                 item = self.trace[day_index[attempt['day']]]
                 assert gross <= item['max_gross'] + 1e-9
-                if self.feedback_gate is not None:
+                if self.feedback_gate is not None or self.hook.breadth_mode is not None:
                     fill, stop = attempt['price'], attempt['stop']
                     buy, sell = (rules.buy_cost, rules.sell_cost) if attempt['side'] > 0 else (
                         rules.sell_cost, rules.buy_cost)
                     risk = amount / fill * (abs(fill-stop) + fill*buy + stop*sell)
-                    assert risk <= item['feedback_risk']*equity + 1e-10
+                    limit = item.get('breadth_risk', item.get('feedback_risk'))
+                    assert risk <= limit*equity + 1e-10
         for trade in ledger['trades']:
             for event in trade['executions']:
                 if event['action'] == 'add':
@@ -326,13 +351,13 @@ class ScaledDrawdown(Drawdown):
 
 
 def simulate(panel, features, book, ep, context, below, breadth, scores, mask, rules, period, *,
-             gate_hook, universe, ranker, queue, manager, audit):
+             gate_hook, universe, ranker, queue, manager, audit, retreat=None):
     """Settle account events in session order and expose the causal trace."""
     rules = WorkflowRules(**vars(rules))
     days, codes = context['days'], context['codes']
     first, last = map(context['di'].__getitem__, period)
     o, h, l, c = (panel[k] for k in ('open', 'high', 'low', 'close'))
-    gate = GateSession(gate_hook, days, below, breadth)
+    gate = GateSession(gate_hook, days, below, breadth, retreat)
     defence = ScaledDrawdown(days[context['di'].get('2024-01-02', first):], rules.max_gross)
     proof = DailyProof(targets=manager.proof_targets, risk_fraction=None, freeze_stop=manager.freeze_proof_stop)
     prior_entry = queue.mode != 'next_open'

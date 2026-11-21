@@ -22,7 +22,7 @@ from studies.trader_replication import funnel, standard_indicators as si, system
 from studies.trader_replication.contract import Manifest, Timing, compare
 from studies.trader_replication.rflow.scoring import match_score
 
-from . import cache, engine
+from . import breadth_gate, cache, engine
 from .engine import EntryQueueHook, GateHook, ManagerHook, RankerHook, UniverseHook
 from .guard import JOBS, L1, L2, ROOT, check_dates, install_guard, preflight_check, read_json, sha256
 
@@ -233,6 +233,7 @@ class Replay:
         self.limits = read_json(JOBS/'e2e2/manifest.json')['limits']
         self.books, self.grids = {}, {}
         self.breadth = None
+        self.list_width = None
         self.seed = self.mask = None
         self.spans = segment_days(ctx)
 
@@ -261,6 +262,12 @@ class Replay:
             self.grids[key] = grid
         return self.grids[key]
 
+    def breadth_lists(self):
+        if self.list_width is None:
+            counts = breadth_gate.list_counts(self.panel)
+            self.list_width = counts, breadth_gate.retreat_flags(counts)
+        return self.list_width
+
     def evaluate(self, recipe, leverage, seed):
         started = perf_counter()
         if self.seed != seed:
@@ -280,10 +287,11 @@ class Replay:
         pending, completed, ep = self.book(recipe.universe)
         delayed = recipe.queue.mode == 'next_open'
         audit = evaluator.execution_timing()
+        retreat = self.breadth_lists()[1] if recipe.gate.breadth_mode else None
         curve, trades, gate, track = engine.simulate(
             self.panel, self.features, completed if delayed else pending, ep, self.context, self.below, self.breadth,
             self.scores(recipe), self.mask, rules, period, gate_hook=recipe.gate, universe=recipe.universe,
-            ranker=recipe.ranker, queue=recipe.queue, manager=recipe.manager, audit=audit)
+            ranker=recipe.ranker, queue=recipe.queue, manager=recipe.manager, audit=audit, retreat=retreat)
         tape = dict(curve=curve, trades=trades, margin=track['margin'])
         error, attempts = check_ledger(tape, self.panel, self.context, track, audit, rules, recipe)
         gate.audit(tape, track, rules, self.context['di'])

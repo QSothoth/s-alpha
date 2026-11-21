@@ -2,6 +2,7 @@
 from dataclasses import dataclass, fields
 import re
 
+from .breadth_gate import MODES as BREADTH_MODES
 from .cache import FOLDS, STAGES, pf0
 from .engine import EntryQueueHook, GateHook, ManagerHook, RankerHook, UniverseHook
 from .feedback_gate import MODES
@@ -69,6 +70,10 @@ def _candidate(raw):
     if item.gate.feedback_mode is not None and (
             item.gate.mode != 'R-idx' or item.gate.feedback_mode not in MODES):
         raise ValueError('Stepped feedback requires R-idx and a known feedback mode')
+    if item.gate.breadth_mode is not None and (
+            item.gate.mode != 'R-idx' or item.gate.breadth_mode not in BREADTH_MODES
+            or item.gate.feedback_mode != ('FB-DD' if item.gate.breadth_mode == 'BR-c' else None)):
+        raise ValueError('Breadth gates require R-idx and BR-c additionally requires FB-DD')
     if (len(item.gate.gross_caps) != 3 or len(item.gate.daily_caps) != 3
             or any(not 0 < cap <= 2.8 for cap in item.gate.gross_caps)
             or any(type(cap) is not int or not 0 <= cap <= 5 for cap in item.gate.daily_caps)

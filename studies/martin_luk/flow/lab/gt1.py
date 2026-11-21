@@ -80,13 +80,11 @@ def feedback_stats(tape):
                                for item in trace), intervals=intervals)
 
 
-def segment_impact(runner, recipe, tape, baseline):
+def segment_signals(runner, recipe, reduced):
     pending, _, ep = runner.book(recipe.universe)
     context = runner.context
-    reduced = {context['di'][t['day']] for t in tape['gate'] if t['feedback_tier']}
     dates, ci = context['days'], context['ci']
-    base, own = ({(e['day'], e['code']): e['weight'] for e in book['entries']} for book in (baseline, tape))
-    signal_days, touched, weakened = set(), [], []
+    signal_days, touched = set(), []
     legs = context['snap']['legs']
     assert len(legs) == 28
     for leg in legs:
@@ -100,10 +98,25 @@ def segment_impact(runner, recipe, tape, baseline):
         if signals:
             touched.append(key)
             signal_days.update(dates[d] for d in signals)
-        entries = [(dates[d], code) for d in half if (dates[d], code) in base]
+    return dict(signal_days=sorted(signal_days), touched=touched)
+
+
+def weakened_segments(runner, reduced, tape, baseline):
+    dates = runner.context['days']
+    base, own = ({(e['day'], e['code']): e['weight'] for e in book['entries']} for book in (baseline, tape))
+    weakened = []
+    for leg in runner.context['snap']['legs']:
+        half = reduced.intersection(range(leg['first'], (leg['first']+leg['peak'])//2 + 1))
+        entries = [(dates[d], leg['code']) for d in half if (dates[d], leg['code']) in base]
         if any(own.get(entry, 0.) < base[entry] - 1e-10 for entry in entries):
-            weakened.append(key)
-    return dict(signal_days=sorted(signal_days), touched=touched, weakened=weakened)
+            weakened.append(leg['key'])
+    return weakened
+
+
+def segment_impact(runner, recipe, tape, baseline):
+    reduced = {runner.context['di'][t['day']] for t in tape['gate'] if t['feedback_tier']}
+    return dict(segment_signals(runner, recipe, reduced),
+                weakened=weakened_segments(runner, reduced, tape, baseline))
 
 
 def evaluate(runner, recipe, level, seed):
