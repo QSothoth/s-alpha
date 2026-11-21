@@ -1,11 +1,14 @@
 import hashlib
 import json
+import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from studies.trader_replication.rflow import adopt, events, overview, rounds
+from studies.trader_replication.rflow import __main__ as cli
 
 
 class OverviewTests(unittest.TestCase):
@@ -23,6 +26,17 @@ class OverviewTests(unittest.TestCase):
         for key in overview.NAMES:
             part = text.split(f'## {key} ', 1)[1].split('\n## ', 1)[0]
             self.assertIn('未量', part)
+
+    def test_selection_cli_refuses_commands_before_resolving_trader(self):
+        with patch.dict(os.environ, {'RFLOW_SELECTION_ONLY': '1'}), \
+             patch.object(adopt, 'trader_paths', side_effect=AssertionError('unexpected trader lookup')), \
+             patch('sys.stderr') as stderr:
+            for command in ('overview', 'status', 'next'):
+                with self.subTest(command=command), patch.object(sys, 'argv', ['rflow', command]), \
+                     self.assertRaises(SystemExit) as error:
+                    cli.main()
+                self.assertEqual(error.exception.code, 1)
+                self.assertIn(f'选择期禁用 {command}', stderr.write.call_args.args[0])
 
     def test_registered_traders_use_their_own_flow_directory(self):
         with tempfile.TemporaryDirectory() as tmp:

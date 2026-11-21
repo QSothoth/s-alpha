@@ -2,13 +2,20 @@
 import argparse
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 
 from . import adopt, brief, context, events, machine, overview, profile, rounds, scoring, versions
 
 
+def require_full_period(command):
+    if os.environ.get('RFLOW_SELECTION_ONLY') == '1':
+        raise ValueError(f'选择期禁用 {command}，请查阅选择期封存摘要')
+
+
 def status(trader):
+    require_full_period('status')
     _, directory = adopt.trader_paths(trader)
     journal = events.read(directory / 'events.jsonl')
     if not journal:
@@ -96,6 +103,8 @@ def main():
     parser.add_argument('--directory', help='隔离副本的 flow 目录')
     args = parser.parse_args()
     try:
+        if args.command in ('overview', 'next'):
+            require_full_period(args.command)
         if args.command in ('approve', 'decision'):
             item = args.trader
             if item == 'martin_luk' or not args.by:

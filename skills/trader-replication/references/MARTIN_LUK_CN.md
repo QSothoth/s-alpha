@@ -1,5 +1,7 @@
 # 第一个例子：Martin Luk（2026-10-16～17）
 
+> 本页含混合期历史资料。设置 `RFLOW_SELECTION_ONLY=1` 时，禁止阅读本页、全景页和问题梳理页。只读任务允许的选择期封存摘要，例如 `ft-campaign/SEAL_V2_SUMMARY_CN.md` 或 `fz2/PACKAGE_CN.md`。
+
 USIC 2024 +283%、2025 +969.8% 的香港交易员，美股动量波段，紧止损、低胜率（2025 年 209 胜 731 负）。完整过程与数字见 [REPLICATION_CN](../../../studies/martin_luk/reports/REPLICATION_CN.md)，逐轮记录见 [ROUNDS_CN](../../../studies/martin_luk/notes/ROUNDS_CN.md)，R1–R18 的旧结论见 [FINAL_CN](../../../studies/martin_luk/reports/FINAL_CN.md)。
 
 ## 运行

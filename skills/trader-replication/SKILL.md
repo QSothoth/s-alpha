@@ -5,11 +5,13 @@ description: 按公开交易员的流程复刻，用情境画像评估选股、�
 
 # 复刻公开交易员
 
-接手或向用户汇报前，先读对应交易员 `flow/OVERVIEW_CN.md`，逐项查看覆盖、收益差距、规则出处、上限和未解问题；页面或数据缺失时明确说明未量。接手 Martin 还要先读 `studies/martin_luk/flow/REVIEW_20261113_CN.md`（问题梳理、方向与 owner 决定）和 `flow/OBSERVE_20261113_CN.md`（28 段 K 线逐段观察：花名册、安静日入场、段内暴力）。
+**选择期盲区硬线。** 设置 `RFLOW_SELECTION_ONLY=1` 时，接手、设计和汇报均禁止读取 `flow/OVERVIEW_CN.md`、问题梳理页（Martin 的 `flow/REVIEW_20261113_CN.md`）及含留出期结果的资料。改读任务明确允许的选择期封存摘要，例如 `/root/replication-jobs/ft-campaign/SEAL_V2_SUMMARY_CN.md` 和 `/root/replication-jobs/fz2/PACKAGE_CN.md`。`rflow overview`、`status`、`next` 在选择期模式下拒绝执行。选择期实验使用任务指定的守卫和入口。此条优先于下文及 references 的必读清单。
+
+在获准读取完整期资料时，接手或向用户汇报前先读对应交易员 `flow/OVERVIEW_CN.md`，逐项查看覆盖、收益差距、规则出处、上限和未解问题。页面或数据缺失时明确说明未量。接手 Martin 还要先读 `studies/martin_luk/flow/REVIEW_20261113_CN.md` 和 `flow/OBSERVE_20261113_CN.md`。
 
 本 skill 的现行实现只有一个：`study/gap-review-20261030` 分支的 rflow 流程及本文件。main 上的 v2.1 和 `docs/replication-skill-v3-20261104` 分支是历史版本，不再按它们操作。旧流程的 `references/workflow_issues.jsonl` 随旧 workflow 关闭，只作历史资料；rflow 期间发现的流程问题记入该交易员 `flow/backlog.jsonl`，发现即记，不积压。
 
-继续 Martin 的研究时，先运行：
+获准读取完整期资料后，按以下命令接手 Martin 的流程：
 
 ```bash
 /opt/opend-us-options/.venv/bin/python -m studies.trader_replication.rflow overview martin_luk
