@@ -19,8 +19,9 @@ from .cooldown import Cooldown
 from .feedback_gate import GROSS_CAPS, RISK_CAPS, FeedbackGate
 
 ENTRY_STOP = 'entry_day_prior_low'
+HALF_EXITS = {'ema9': 'ema9_half_trim', DRAWDOWN_EXIT: 'top_drawdown_half_trim'}
 SALE_REASONS = {'weak_close', 'signal_low', 'ema9', 'ema21', 'stale',
-                'climax_trim', 'extension_trim', DRAWDOWN_EXIT}
+                'climax_trim', 'extension_trim', DRAWDOWN_EXIT, *HALF_EXITS.values()}
 
 
 @dataclass(frozen=True)
@@ -306,6 +307,13 @@ class ManagerHook:
     def overnight_stop(self, q, entry_low, *, opening_day=None):
         return float(entry_low)
 
+    def proof_r(self, stage):
+        return stage
+
+    def ema_exit(self, q, price, fast, slow, defending):
+        line, label = ((fast, DRAWDOWN_EXIT) if defending else (slow, 'ema21')) if q.daily_exit_ema21 else (fast, 'ema9')
+        return (label, 1.) if price < line else None
+
     def decision(self, q, d, panel, features, defending, prior_entry):
         j = q.j
         price, fast, slow = (float(panel[k][d, j]) for k in ('close', 'e9', 'e21'))
@@ -321,11 +329,11 @@ class ManagerHook:
         gain = (price-q.fill)/(q.fill-q.stop0)
         q.daily_exit_ema21 |= gain >= self.ema_switch_r
         q.ema_stop_confirmed |= gain >= self.confirm_r and price > fast
-        line, label = ((fast, DRAWDOWN_EXIT) if defending else (slow, 'ema21')) if q.daily_exit_ema21 else (fast, 'ema9')
         if price < stop:
             return 'signal_low', 1.
-        if price < line:
-            return label, 1.
+        ema = self.ema_exit(q, price, fast, slow, defending)
+        if ema is not None:
+            return ema
         if d-q.d0 >= self.stale_days and not q.ema_stop_confirmed and price <= q.fill:
             return 'stale', 1.
         if gain >= self.trim_r:
@@ -577,6 +585,8 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
             if positions.get(q.j) is q:
                 opening = o[d, q.j]
                 if np.isfinite(opening) and opening > 0:
+                    if why in HALF_EXITS.values():
+                        size *= q.size
                     sell_part(q, min(size, q.size), opening, d, why, 'open', 'close', signal)
                 else:
                     sales.append((q, size, why, signal))
@@ -621,11 +631,14 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
             signal = manager.decision(q, d, panel, features, defending, prior_entry)
             if signal is not None:
                 why, fraction = signal
-                sales.append((q, q.size*fraction, why, d))
+                size = fraction if why in HALF_EXITS.values() else q.size*fraction
+                sales.append((q, size, why, d))
             elif not defending and (d > q.d0 or manager.allow_entry_day_proof):
                 j, stage = q.j, q.sig_adds+1
-                threshold = q.fill + stage*(q.fill-q.stop0)
-                if stage <= len(proof.targets) and float(c[d, j]) >= threshold and c[d, j] > panel['e9'][d, j]:
+                if stage > len(proof.targets):
+                    continue
+                threshold = q.fill + manager.proof_r(stage)*(q.fill-q.stop0)
+                if float(c[d, j]) >= threshold and c[d, j] > panel['e9'][d, j]:
                     atr = daily_atr(h, l, c, d, j)
                     if np.isfinite(atr):
                         ema_floor = float(panel['e9'][d, j] - .5*atr)

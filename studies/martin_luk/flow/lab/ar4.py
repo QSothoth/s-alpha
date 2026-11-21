@@ -153,9 +153,11 @@ def additions(tape):
     return [event for trade in tape['trades'] for event in trade['executions'] if event['action'] == 'add']
 
 
-def evaluate(runner, base, name, seed, *, precheck=False):
+def evaluate(runner, base, name, seed, *, precheck=False, use_recipe_proof=False):
     exposure = Exposure(name, runner.panel['e9'], precheck)
-    manager = base.manager if name == SMOOTH else replace(base.manager, proof_targets=(.30,))
+    manager = base.manager
+    if name != SMOOTH and not use_recipe_proof:
+        manager = replace(manager, proof_targets=(.30,))
     recipe = replace(base, name=name, gate=replace(base.gate, customize=exposure.observe_gate),
                      queue=BudgetQueue(**asdict(base.queue)), manager=manager)
     row, tape = runner.evaluate(recipe, 'L2.8', seed, regime=exposure)
@@ -163,9 +165,9 @@ def evaluate(runner, base, name, seed, *, precheck=False):
     assert all(0 < item['entry_gross'] <= item['max_gross'] <= item['index_gross'] <= 2.8 for item in trace)
     caps = {item['day']: item for item in trace}
     adds = additions(tape)
-    target = manager.proof_targets[0]
-    assert all(event['proof_day'] == caps[event['time']]['cutoff'] and caps[event['time']]['confirmed'] > 0
-               and event['weight_after'] <= target + 1e-10 for event in adds)
+    assert all(event['proof_day'] == caps[event['time']]['cutoff']
+               and (manager.proof_r(event['stage']) < 1 or caps[event['time']]['confirmed'] > 0)
+               and event['weight_after'] <= manager.proof_targets[event['stage']-1] + 1e-10 for event in adds)
     weights = [entry['weight'] for entry in tape['entries']] + [event['weight_after'] for event in adds]
     row['gt1'] = dict(max_active=max(weights, default=0.))
     assert row['gt1']['max_active'] <= .30 + 1e-10 and row['max_holdings'] <= 15 and row['max_daily'] <= 5

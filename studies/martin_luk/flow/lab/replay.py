@@ -86,7 +86,7 @@ def check_ledger(ledger, panel, context, track, audit, rules, recipe):
             if action == 'add':
                 proof = di[event['proof_day']]
                 assert proof == k-1 and (d < proof or recipe.manager.allow_entry_day_proof)
-                assert float(panel['close'][proof, j]) >= price+(price-stop)-1e-10
+                assert float(panel['close'][proof, j]) >= price+recipe.manager.proof_r(event['stage'])*(price-stop)-1e-10
                 assert panel['close'][proof, j] > panel['e9'][proof, j]
                 assert fill == panel['open'][k, j] and event['weight_after'] <= event['target']+1e-10
             if action in engine.SALE_REASONS:
@@ -94,6 +94,8 @@ def check_ledger(ledger, panel, context, track, audit, rules, recipe):
                 assert decision.known.phase == 'close' and decision.known.session < k
                 assert decision.fill.phase == 'open' and fill == panel['open'][k, j]
                 assert event['signal_day'] == context['days'][decision.known.session]
+                if action in engine.HALF_EXITS.values():
+                    assert isclose(qty, shares, abs_tol=1e-10)
             if action == 'end':
                 end_fee += qty*fill*exit_fee
         assert abs(shares) < 1e-9 and isclose(cash, trade['pnl'], abs_tol=1e-9)

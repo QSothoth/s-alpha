@@ -12,13 +12,13 @@ CHECKS = dict(STAGES, capture='漏赚或段捕获', v4='合并 v4', drawdown='�
 PRIMARY = 'U-nb-L1 / SK+WC'
 
 
-def audit_opens(jobs):
+def audit_opens(jobs, *, out=OUT):
     readable, denied, fixtures = set(), set(), set()
     logs = []
     profiles = {MARTIN / 'flow/profile.json', Path('/opt/opend-us-options/studies/martin_luk/flow/profile.json')}
     indexes = {p.resolve() for p in replay.INDEX_FILES.values()}
     for job in jobs:
-        group = sorted((OUT / job / 'opens').glob('open-*.json'))
+        group = sorted((out / job / 'opens').glob('open-*.json'))
         if not group:
             raise ValueError(f'No file-open audit for {job}')
         logs.extend(group)
@@ -39,23 +39,24 @@ def audit_opens(jobs):
                 or any(p.startswith('eval-2026') for p in path.parts)
                 or path.suffix not in SOURCE_SUFFIXES and any('2026' in p for p in path.parts)
                 or path not in indexes and any(path.is_relative_to(root) for root in FULL_DATA)):
-            raise ValueError(f'HL1 audit crossed the selection boundary: {name}')
+            raise ValueError(f'File audit crossed the selection boundary: {name}')
     listing = ['# Audited file opens', *sorted(readable), '', '# Blocked test opens', *sorted(denied)]
-    (OUT / 'OPENED_FILES.txt').write_text('\n'.join(listing) + '\n', encoding='utf-8')
+    (out / 'OPENED_FILES.txt').write_text('\n'.join(listing) + '\n', encoding='utf-8')
     return len(logs), len(readable), len(denied)
 
 
 def groups(data, label):
     own = data['rows'][label]
-    base = data['controls'][ARMS[label][0]]
+    base = data['controls'][label.split(' / ', 1)[0]]
     return list(own.values()), [base[k] for k in own]
 
 
-def matched_trades(rows, references):
+def matched_trades(rows, references, *, metric='hl1'):
     matches = []
+    trades = f'{metric}_trades'
     for row, base in zip(rows, references, strict=True):
-        previous = {(t['code'], t['entry']): t for t in base['hl1_trades']}
-        for item in row['hl1_trades']:
+        previous = {(t['code'], t['entry']): t for t in base[trades]}
+        for item in row[trades]:
             other = previous.get((item['code'], item['entry']))
             if not other or not item['full_window'] or item['marked'] or other['marked']:
                 continue
@@ -67,20 +68,21 @@ def matched_trades(rows, references):
 
 def capture_table(data, arms):
     lines = []
+    metric = data.get('metric', 'hl1')
     for label in arms:
         rows, refs = groups(data, label)
-        matching = matched_trades(rows, refs)
+        matching = matched_trades(rows, refs, metric=metric)
         changes = [tuple(t['ret'] >= .15 for t in item[1:]) for item in matching]
 
         def counts(group):
-            return '/'.join(str(sum(r['hl1'][k] for r in group)) for k in ('captured', 'eligible', 'entries'))
+            return '/'.join(str(sum(r[metric][k] for r in group)) for k in ('captured', 'eligible', 'entries'))
 
         def stages(group):
-            a, b = (mean(group, ('hl1', k)) for k in ('touch', 'segments_captured'))
+            a, b = (mean(group, (metric, k)) for k in ('touch', 'segments_captured'))
             return f'{a:.2f} / {b:.2f}'
 
         lines.append((label, len(rows), counts(rows), counts(refs),
-                      f'{mean(rows, ("hl1", "miss_rate")):.2%} / {mean(refs, ("hl1", "miss_rate")):.2%}',
+                      f'{mean(rows, (metric, "miss_rate")):.2%} / {mean(refs, (metric, "miss_rate")):.2%}',
                       f'{sum(a for a, _ in changes)} / {sum(b for _, b in changes)}（{len(matching)} 笔）',
                       f'{sum(a and not b for a, b in changes)} / {sum(b and not a for a, b in changes)}',
                       stages(rows), stages(refs)))
@@ -102,17 +104,18 @@ def trade_examples(matches):
 def accounts_table(stages):
     lines = []
     for stage, data in stages.items():
+        metric = data.get('metric', 'hl1')
         for label in data['rows']:
             own, base = groups(data, label)
 
             def values(group):
                 return [format(mean(group, path), fmt) for path, fmt in (
-                    (('hl1', 'miss_rate'), '.2%'), (('hl1', 'holding'), '.2f'),
+                    ((metric, 'miss_rate'), '.2%'), ((metric, 'holding'), '.2f'),
                     (('trade_stats', 'mean_win'), '+.2%'), (('trade_stats', 'mean_loss'), '+.2%'),
                     (('trade_stats', 'payoff'), '.2f'), (('realized', 'winner_peak'), '.2%'))]
 
             def coverage(group):
-                touch, captured, total = (mean(group, ('hl1', k)) for k in ('touch', 'segments_captured', 'segments'))
+                touch, captured, total = (mean(group, (metric, k)) for k in ('touch', 'segments_captured', 'segments'))
                 overlaps = [w['known_leg'] for row in group for w in row['taste']]
                 return [f'{touch:.2f}/{captured:.2f}/{total:.0f}', f'{fmean(map(sl6.coverage, group)):.2f}',
                         f'{sum(overlaps)}/{len(overlaps)}']
