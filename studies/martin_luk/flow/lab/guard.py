@@ -48,6 +48,14 @@ def _protected(path):
             any('2026' in part or 'holdout' in part.lower() for part in path.parts))
 
 
+def mixed_review(path):
+    name = path.name.casefold()
+    return (name in {'overview_cn.md', 'review_20261113_cn.md'} or '问题梳理' in name
+            or (path.parts[-4:-1] == ('skills', 'trader-replication', 'references')
+                and name in {'martin_luk_cn.md', 'standard_cn.md'})
+            or _inside(path, (MARTIN / 'reports', Path('/opt/opend-us-options/studies/martin_luk/reports'))))
+
+
 class SelectionGuard:
     def __init__(self, selection_dir, writable_dirs, readable_array_dirs, extra_readable_files):
         self.selection_dir = Path(selection_dir).resolve()
@@ -78,6 +86,8 @@ class SelectionGuard:
                 self.write(args[0])
                 return
             path = Path(os.fsdecode(args[0])).resolve()
+            if mixed_review(path):
+                self.deny('read', path)
             if path.suffix.lower() in SOURCE_SUFFIXES:
                 return
             if _protected(path):

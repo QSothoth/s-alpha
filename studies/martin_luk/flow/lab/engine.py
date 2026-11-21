@@ -148,13 +148,15 @@ class GateSession:
                 gross = (attempt['gross'] + amount) / (equity - amount*rules.buy_cost)
                 item = self.trace[day_index[attempt['day']]]
                 assert gross <= item['max_gross'] + 1e-9
-                if self.feedback_gate is not None or self.hook.breadth_mode is not None:
+                if self.feedback_gate is not None or self.hook.breadth_mode is not None or 'ps1_state' in item:
                     fill, stop = attempt['price'], attempt['stop']
                     buy, sell = (rules.buy_cost, rules.sell_cost) if attempt['side'] > 0 else (
                         rules.sell_cost, rules.buy_cost)
                     risk = amount / fill * (abs(fill-stop) + fill*buy + stop*sell)
-                    limit = item.get('breadth_risk', item.get('feedback_risk'))
+                    limit = item.get('ps1_risk', item.get('breadth_risk', item.get('feedback_risk')))
                     assert risk <= limit*equity + 1e-10
+                if 'ps1_state' in item:
+                    assert attempt['open_before'] < item['ps1_max_open']
         for trade in ledger['trades']:
             for event in trade['executions']:
                 if event['action'] == 'add':
@@ -353,7 +355,7 @@ class ScaledDrawdown(Drawdown):
 
 
 def simulate(panel, features, book, ep, context, below, breadth, scores, mask, rules, period, *,
-             gate_hook, universe, ranker, queue, manager, audit, retreat=None):
+             gate_hook, universe, ranker, queue, manager, audit, retreat=None, regime=None):
     """Settle account events in session order and expose the causal trace."""
     rules = WorkflowRules(**vars(rules))
     days, codes = context['days'], context['codes']
@@ -511,7 +513,7 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
         if reason or live_rules.max_new_all == 0:
             attempt['reason'] = reason or 'daily_all'
             return
-        if j in positions or allocation.slots_full(rules.max_open, positions) or margin_pending:
+        if j in positions or allocation.slots_full(live_rules.max_open, positions) or margin_pending:
             attempt['reason'] = 'same_code' if j in positions else 'risk_or_gross'
             return
         width = abs(fill-stop)/fill
@@ -535,12 +537,19 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
         filled[side] += 1
         supplied[d, j] = order.signal, order.channel
         attempt['reason'] = 'filled'
+        if regime is not None:
+            attempt['open_before'] = len(positions) - 1
 
     def ranked(names, d, competing):
         return ranker.order(names, d, scores, codes, competing)
 
     for d in range(first, last+1):
         live = gate.start(d, trades, rules, curve[-1] if curve else 1.)
+        if regime is not None:
+            live, signal = regime.start(d, live, positions, c[d-1])
+            gate.trace[d].update(signal, max_gross=live.max_gross, max_new=live.max_new_all,
+                                 tight=(live.max_gross < rules.max_gross or live.max_new_all < rules.max_new_all
+                                        or live.risk < rules.risk or live.max_open < rules.max_open))
         blocked = frozenset()
         if cooldown is not None:
             triggered = cooldown.start(d, trades, context['di'])

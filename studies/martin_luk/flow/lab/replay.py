@@ -268,7 +268,7 @@ class Replay:
             self.list_width = counts, breadth_gate.retreat_flags(counts)
         return self.list_width
 
-    def evaluate(self, recipe, leverage, seed):
+    def evaluate(self, recipe, leverage, seed, *, regime=None):
         started = perf_counter()
         if self.seed != seed:
             self.seed, self.mask = seed, mask_for(self.panel['close'].shape, seed)
@@ -291,7 +291,8 @@ class Replay:
         curve, trades, gate, track = engine.simulate(
             self.panel, self.features, completed if delayed else pending, ep, self.context, self.below, self.breadth,
             self.scores(recipe), self.mask, rules, period, gate_hook=recipe.gate, universe=recipe.universe,
-            ranker=recipe.ranker, queue=recipe.queue, manager=recipe.manager, audit=audit, retreat=retreat)
+            ranker=recipe.ranker, queue=recipe.queue, manager=recipe.manager, audit=audit,
+            retreat=retreat, regime=regime)
         tape = dict(curve=curve, trades=trades, margin=track['margin'])
         error, attempts = check_ledger(tape, self.panel, self.context, track, audit, rules, recipe)
         gate.audit(tape, track, rules, self.context['di'])
@@ -308,6 +309,8 @@ class Replay:
         manifest = replace(manifest, tool='lab', period=period, timing=timing, seeds=(seed,),
                            pool=dict(manifest.pool, kind='hindsight'), code=sha256(engine.__file__),
                            costs=systems.stock_costs(rules.buy_cost, rules.sell_cost, rules.margin_rate, rules.borrow_rate))
+        if regime is not None:
+            manifest = replace(manifest, code=digest([manifest.code, regime.source_sha256]))
         row = score_account(self.context, self.panel, dict(tape, attempts=track['entry_attempts']), years)
         row.update(name=recipe.name, model=recipe.model, fold=recipe.fold, leverage=leverage, seed=seed,
                    manifest=manifest.to_dict(), settings=asdict(rules), ledger_sha256=tape['sha256'],
