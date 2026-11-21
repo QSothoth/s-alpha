@@ -42,7 +42,10 @@ def model_assets(out):
             if sha256(grid) != record['sha256']:
                 raise ValueError(f'Model grid differs from the seal for {key}')
             models[key] = dict(fit_source=str(source), fit_source_sha256=sha256(source),
-                               fit=record, score_grid=str(grid), score_grid_sha256=record['sha256'])
+                               fit=record, training_years=cache.FOLDS[fold],
+                               interaction_design=record.get('interactions', name in cache.INTERACTIONS),
+                               liquidity_square_option=record.get('liquidity_square'),
+                               score_grid=str(grid), score_grid_sha256=record['sha256'])
     return models
 
 
@@ -174,7 +177,7 @@ def report(out, stages):
         '同档同种子配对由 `contract.compare` 生成。固定股票池含事后成分，合同判为 `diagnostic`。'
         '下表按合同原值计算研究差、样本标准误和正向种子数，正回撤差表示回撤收窄。', '',
         table(['配置', '对照', 'Δv4', 'Δ回撤 pp', 'Δ两年收益 pp'], pair_rows(pooled)), '',
-        '下表为各配置全部种子的最少年度首开和各项观测上限。主动仓位按首开与加仓成交量。', '',
+        '下表为各配置全部种子的最少年度首开和各项观测上限。主动仓位按首开与加仓后的成交权重。', '',
         table(['配置', '年度首开最少', '年度最高胜率', '同时持仓最多', '单日首开最多', '单票主动峰值'], limits), '',
         '## LK1 与神似标尺', '',
         'LK1 括号内为相对公开值的差距。2025 年持有期来自公开的 7 笔。'
