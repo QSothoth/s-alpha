@@ -303,6 +303,9 @@ class ManagerHook:
     allow_entry_day_proof: bool = False
     freeze_proof_stop: bool = True
 
+    def overnight_stop(self, q, entry_low, *, opening_day=None):
+        return float(entry_low)
+
     def decision(self, q, d, panel, features, defending, prior_entry):
         j = q.j
         price, fast, slow = (float(panel[k][d, j]) for k in ('close', 'e9', 'e21'))
@@ -314,11 +317,11 @@ class ManagerHook:
                     and (self.weak_close != 'C-uw' or price < q.fill)):
                 return 'weak_close', 1.
             return None
+        stop = self.overnight_stop(q, panel['low'][q.d0, j]) if prior_entry else q.stop0
         gain = (price-q.fill)/(q.fill-q.stop0)
         q.daily_exit_ema21 |= gain >= self.ema_switch_r
         q.ema_stop_confirmed |= gain >= self.confirm_r and price > fast
         line, label = ((fast, DRAWDOWN_EXIT) if defending else (slow, 'ema21')) if q.daily_exit_ema21 else (fast, 'ema9')
-        stop = panel['low'][q.d0, j] if prior_entry else q.stop0
         if price < stop:
             return 'signal_low', 1.
         if price < line:
@@ -389,13 +392,13 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
     def opening_gross(d):
         return sum(q.size * at_open(q.j, d) for q in positions.values())
 
-    def stop_for(q, d):
+    def stop_for(q, d, *, at_open=False):
         if q.side < 0:
             return q.stop
         if not prior_entry:
             return -np.inf
         if d > q.d0:
-            return float(l[q.d0, q.j])
+            return manager.overnight_stop(q, l[q.d0, q.j], opening_day=d if at_open else None)
         return q.stop0 if queue.entry_day_stop else -np.inf
 
     def sell_part(q, size, price, d, why, phase='close', known=None, known_day=None):
@@ -579,7 +582,7 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
                     sales.append((q, size, why, signal))
         for q in list(positions.values()):
             opening = o[d, q.j]
-            if np.isfinite(opening) and (opening-stop_for(q, d))*q.side <= 0:
+            if np.isfinite(opening) and (opening-stop_for(q, d, at_open=True))*q.side <= 0:
                 sell_part(q, q.size, opening, d, 'gap_stop', 'open', 'prior_close')
             elif q.side < 0 and np.isfinite(opening) and opening > 0:
                 if d-q.d0 >= 2:
