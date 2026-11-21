@@ -239,8 +239,10 @@ def self_review(revision, frozen, profile):
     stages = read_stages()
     freeze, package = OUT / 'FREEZE.json', OUT / 'PACKAGE_CN.md'
     expected = manifest_for(revision, frozen, profile, stages)
-    if replay.digest(read_json(freeze)) != replay.digest(expected) or package.read_text() != render(stages):
-        raise ValueError('Freeze or package differs from the guarded evidence')
+    if replay.digest(read_json(freeze)) != replay.digest(expected):
+        raise ValueError('Freeze differs from the guarded evidence')
+    if package.read_text(encoding='utf-8') != render(stages):
+        raise ValueError('Package differs from the guarded evidence')
     if any(path.stat().st_mode & 0o222 for path in (freeze, package, OUT / profile['path'])):
         raise ValueError('FZ7 sealed file is writable')
     parity, suites = fz4_report.verification(OUT)
@@ -249,12 +251,12 @@ def self_review(revision, frozen, profile):
     disk_log, manual = OUT / 'disk.tsv', OUT / 'source-opens.log'
     minimum = min(fz5.disk(OUT), parity['disk_before_gib'], parity['disk_after_gib'],
                   *(stage['free_gib'] for stage in stages.values()),
-                  *(int(line.split('\t')[1]) / 1024**3 for line in disk_log.read_text().splitlines()))
+                  *(int(line.split('\t')[1]) / 1024**3 for line in disk_log.read_text(encoding='utf-8').splitlines()))
     if minimum < 3:
         raise ValueError(f'FZ7 disk floor breached: {minimum:.3f} GiB')
     current = Path(os.environ[LOG_DIR]) / f'open-{os.getpid()}.json'
     (OUT / 'OPENED_FILES.txt').write_text('\n'.join([
-        '人工读取和路径检查', *manual.read_text().splitlines(), '',
+        '人工读取和路径检查', *manual.read_text(encoding='utf-8').splitlines(), '',
         '打开审计、作业与磁盘记录', str(manual), str(disk_log), *map(str, logs), str(current),
         *(str(OUT / job / 'job-result.json') for job in jobs), '',
         '进程获准读取', *sorted(opened), '', '进程审计拦截读取', *sorted(denied), '',
@@ -281,5 +283,6 @@ def self_review(revision, frozen, profile):
         '三个指数原文件通过无缓冲前缀读取器在 2025-12-31 截止。'
         '正式回放与 parity 均用 FZ7 只读画像。开工的 Git 状态和人工阅读在 Python 审计之外，已列明命令涉及的路径。'
         ' [打开过的文件清单](OPENED_FILES.txt)',
+        '首次自审的清单吻合，回读中文报告时使用了系统默认编码。改为显式 UTF-8 后重新封包和自审。',
     ]
     (OUT / 'SELF_REVIEW_CN.md').write_text('\n\n'.join(sections) + '\n', encoding='utf-8')
