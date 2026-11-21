@@ -70,6 +70,7 @@ def manifest(out, revision, stages, previous):
                  if p.is_file() and '__pycache__' not in p.parts}
     models = model_assets(out)
     for key, model in models.items():
+        model['training_years'] = list(model['training_years'])
         if {k: v for k, v in model.items() if k != 'score_grid'} != {
                 k: v for k, v in previous['model_assets'][key].items() if k != 'score_grid'}:
             raise ValueError(f'FZ3 model differs from FZ2: {key}')
