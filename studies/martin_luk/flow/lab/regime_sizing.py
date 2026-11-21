@@ -78,6 +78,11 @@ def market_signals(runner, sensor, sessions, indexes):
 class RegimeSizing:
     def __init__(self, mode, level, signals):
         self.mode, self.budgets, self.signals = mode, BUDGETS[level], signals
+        if mode == 'RS-d':
+            if level != 'L2.8':
+                raise ValueError('RS-d requires L2.8')
+            strong, _, _, defensive = self.budgets
+            self.budgets = strong, strong, defensive, defensive
         self.states, self.confirmed = {}, set()
         self.source_sha256 = sha256(__file__)
 

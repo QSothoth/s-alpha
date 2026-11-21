@@ -46,3 +46,17 @@ class RegimeSizingTests(unittest.TestCase):
     def test_exact_boundaries(self):
         self.assertEqual([market_state(*row) for row in ((2, 0, .5), (1, 0, .3), (0, 2, .3), (0, 2, .29))],
                          [1, 2, 3, 4])
+
+    def test_rs_d_restores_full_budget_after_a_confirmed_headwind_probe(self):
+        signals = {day: dict(ps1_raw=state) for day, state in enumerate((1, 2, 3, 3, 4), 1)}
+        regime = RegimeSizing('RS-d', 'L2.8', signals)
+        rules = account_rules('L2.8')
+        probe = {0: SimpleNamespace(d0=3, side=1, fill=10., stop0=8.)}
+        states, budgets = [], []
+        for day in signals:
+            live, trace = regime.start(day, rules, probe if day == 4 else {}, [12.])
+            states.append(trace['ps1_state'])
+            budgets.append((live.max_gross, live.risk, live.max_new_all, live.max_open))
+        self.assertEqual(states, [1, 2, 3, 2, 4])
+        full, reduced = (2.8, .005, 5, 15), (.25, .0015, 1, 4)
+        self.assertEqual(budgets, [full, full, reduced, full, reduced])
