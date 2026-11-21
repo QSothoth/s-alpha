@@ -1,5 +1,5 @@
 """Native daily-bar execution for the frozen K-pre and E8-c accounts."""
-from collections import Counter, deque
+from collections import ChainMap, Counter, deque
 from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Callable
@@ -17,6 +17,7 @@ from studies.trader_replication.system import DailyProof, Pos, Rules, daily_atr,
 from .cache import prior_liquidity
 from .cooldown import Cooldown
 from .feedback_gate import GROSS_CAPS, RISK_CAPS, FeedbackGate
+from .reentry import CHANNEL as REENTRY_CHANNEL, ReentryState
 
 ENTRY_STOP = 'entry_day_prior_low'
 HALF_EXITS = {'ema9': 'ema9_half_trim', DRAWDOWN_EXIT: 'top_drawdown_half_trim'}
@@ -170,7 +171,7 @@ class UniverseHook:
     ep: bool = False
     short_orders: Callable | None = None
 
-    def build(self, panel, features, region, market, sessions, limits):
+    def build(self, panel, features, region, market, sessions, limits, *, reentry_screens=None):
         pending, completed, ep = {}, {}, {}
         high, low, close = (panel[k] for k in ('high', 'low', 'close'))
         for d in sessions:
@@ -179,8 +180,12 @@ class UniverseHook:
             watch = f['watch']
             if self.liquidity_floor:
                 watch = watch & prior_liquidity(panel['turnover'], d, self.liquidity_floor)
-            prior = watch & f['near'] & f['shape'] & (low[p] > 0) & (high[p] > low[p])
+            structure = (low[p] > 0) & (high[p] > low[p])
+            prior = watch & f['near'] & f['shape'] & structure
             pending[d] = {int(j): 'A' for j in np.flatnonzero(prior)}
+            if reentry_screens is not None:
+                reentry_screens[d] = dict(watch=watch, shape=f['shape'], structure=structure,
+                                          near_outside=np.isfinite(f['extension']) & ~f['near'])
             completed[d] = {int(j): channel for channel, mask in (('A', watch & f['a']), ('B', watch & f['ep']))
                             for j in np.flatnonzero(mask)}
             if self.ep:
@@ -284,8 +289,15 @@ class EntryQueueHook:
                 if op > stop:
                     proposed.append(Order(j, op, stop, 'open', p, channel))
             elif op > pdh or h[d, j] > pdh:
-                proposed.append(Order(j, max(op, pdh), float(l[p, j]), 'open' if op > pdh else 'intraday', d, channel))
+                signal = p if channel == REENTRY_CHANNEL else d
+                proposed.append(Order(j, max(op, pdh), float(l[p, j]), 'open' if op > pdh else 'intraday',
+                                      signal, channel))
         return sorted(proposed, key=lambda order: order.phase != 'open') if self.open_then_intraday else proposed
+
+
+@dataclass(frozen=True)
+class ReentryQueue(EntryQueueHook):
+    max_stop_hold: int | None = 3
 
 
 @dataclass(frozen=True)
@@ -366,7 +378,7 @@ class ScaledDrawdown(Drawdown):
 
 
 def simulate(panel, features, book, ep, context, below, breadth, scores, mask, rules, period, *,
-             gate_hook, universe, ranker, queue, manager, audit, retreat=None, regime=None):
+             gate_hook, universe, ranker, queue, manager, audit, retreat=None, regime=None, reentry_screens=None):
     """Settle account events in session order and expose the causal trace."""
     rules = WorkflowRules(**vars(rules))
     days, codes = context['days'], context['codes']
@@ -377,6 +389,8 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
     defence = ScaledDrawdown(days[context['di'].get('2024-01-02', first):], rules.max_gross)
     proof = DailyProof(targets=manager.proof_targets, risk_fraction=None, freeze_stop=manager.freeze_proof_stop)
     prior_entry = queue.mode != 'next_open'
+    reentry = ReentryState(queue.max_stop_hold) if reentry_screens is not None else None
+    reentry_signals, reentry_trace = {}, []
     cash, margin = 1., 0.
     positions, trades, curve, sales, adds = {}, [], [], [], []
     attempts, new, holdings, exposure, active_days = [], [], [], [], []
@@ -454,6 +468,8 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
             if state is not None:
                 trade['state'] = state
             trades.append(trade)
+            if reentry is not None and why != 'end':
+                reentry.close(panel, q.j, q.d0, d, q.side, why)
 
     def cover_margin(d):
         nonlocal margin_pending
@@ -545,6 +561,8 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
                 management=rules, cap=rules.max_position, entry_phase=order.phase)
         q.executions.append(dict(time=days[d], action='entry', price=float(fill), shares=float(size)))
         positions[j] = q
+        if reentry is not None:
+            reentry.stopped.pop(j, None)
         filled[side] += 1
         supplied[d, j] = order.signal, order.channel
         attempt['reason'] = 'filled'
@@ -566,8 +584,28 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
             triggered = cooldown.start(d, trades, context['di'])
             gate.trace[d].update(cooldown_started=triggered, cooldown_active=sorted(cooldown.until))
             blocked = {context['ci'][code] for code in cooldown.until}
-        reserved = (queue.reserve(d, panel, book, ep, ranked, positions, cash + marked(d-1, mark),
+        day_book = book
+        retries = {}
+        if reentry_signals:
+            key = d if prior_entry else d-1
+            day_orders = dict(book.get(key, {}))
+            for j, stopped in reentry_signals.items():
+                screens = {name: bool(flags[j]) for name, flags in reentry_screens[d].items()}
+                ordinary = j in day_orders
+                masked = mask is not None and bool(mask[key, j])
+                trace = dict(code=str(codes[j]), entry=days[stopped.entry], exit=days[stopped.exit],
+                             signal=days[d-1], day=days[d], high=stopped.high, screens=screens,
+                             ordinary=ordinary, masked=masked, cooldown=j in blocked,
+                             reserved=False, submitted=False)
+                reentry_trace.append(trace)
+                if all(screens.values()) and not ordinary:
+                    day_orders[j] = REENTRY_CHANNEL
+                    retries[j] = trace
+            day_book = ChainMap({key: day_orders}, book)
+        reserved = (queue.reserve(d, panel, day_book, ep, ranked, positions, cash + marked(d-1, mark),
                                   marked(d-1, mark, absolute=True), live, mask, blocked) if prior_entry else {})
+        for j in reserved.keys() & retries.keys():
+            retries[j]['reserved'] = True
         equity = cash + marked(d-1, mark) if d > first else 1.
         longs = sum(q.size*mark(q.j, d-1) for q in positions.values() if q.side > 0)
         debit = rules.margin_rate / 252 * max(0., longs-equity)
@@ -603,7 +641,9 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
             fill_adds(d, live)
 
         filled = Counter()
-        for order in queue.orders(d, panel, features, book, ep, ranked, positions, live, mask, reserved, blocked):
+        for order in queue.orders(d, panel, features, day_book, ep, ranked, positions, live, mask, reserved, blocked):
+            if order.channel == REENTRY_CHANNEL:
+                retries[order.j]['submitted'] = True
             enter(order, d, live, reserved, filled)
         if universe.short_orders is not None:
             for order in universe.short_orders(d, panel, positions):
@@ -651,9 +691,13 @@ def simulate(panel, features, book, ep, context, below, breadth, scores, mask, r
         exposure.append(gross/curve[-1] if curve[-1] > 0 else float('inf'))
         holdings.append(len(positions))
         new.append(sum(filled.values()))
+        if reentry is not None and d < last:
+            reentry_signals = reentry.signal(panel, d)
 
     for q in list(positions.values()):
         sell_part(q, q.size, mark(q.j, last), last, 'end')
     audit.validate()
     track = dict(new=new, open=holdings, gross=exposure, margin=margin, entry_attempts=attempts, active_days=active_days)
+    if reentry is not None:
+        track['reentry'] = reentry_trace
     return dict(days=days[first:last+1], equity=[float(v) for v in curve]), trades, gate, track

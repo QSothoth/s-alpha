@@ -239,11 +239,16 @@ class Replay:
         self.seed = self.mask = None
         self.spans = segment_days(ctx)
 
-    def book(self, universe):
-        if universe not in self.books:
-            self.books[universe] = universe.build(self.panel, self.features, self.context['regime_cache'],
-                                                 self.market, self.sessions, self.limits)
-        return self.books[universe]
+    def book(self, universe, *, reentry=False):
+        key = universe, reentry
+        if key not in self.books:
+            args = (self.panel, self.features, self.context['regime_cache'], self.market, self.sessions, self.limits)
+            if reentry:
+                screens = {}
+                self.books[key] = (*universe.build(*args, reentry_screens=screens), screens)
+            else:
+                self.books[key] = universe.build(*args)
+        return self.books[key]
 
     def scores(self, recipe):
         if recipe.ranker.mode == 'code_order':
@@ -286,7 +291,8 @@ class Replay:
         selected = [day for day in self.context['days'] if day[:4] in years]
         period = selected[0], selected[-1]
         rules = account_rules(leverage, risk=recipe.queue.risk)
-        pending, completed, ep = self.book(recipe.universe)
+        reentry = isinstance(recipe.queue, engine.ReentryQueue)
+        pending, completed, ep, *screens = self.book(recipe.universe, reentry=reentry)
         delayed = recipe.queue.mode == 'next_open'
         audit = evaluator.execution_timing()
         retreat = self.breadth_lists()[1] if recipe.gate.breadth_mode else None
@@ -294,8 +300,10 @@ class Replay:
             self.panel, self.features, completed if delayed else pending, ep, self.context, self.below, self.breadth,
             self.scores(recipe), self.mask, rules, period, gate_hook=recipe.gate, universe=recipe.universe,
             ranker=recipe.ranker, queue=recipe.queue, manager=recipe.manager, audit=audit,
-            retreat=retreat, regime=regime)
+            retreat=retreat, regime=regime, reentry_screens=screens[0] if reentry else None)
         tape = dict(curve=curve, trades=trades, margin=track['margin'])
+        if reentry:
+            tape['reentry'] = track['reentry']
         error, attempts = check_ledger(tape, self.panel, self.context, track, audit, rules, recipe)
         gate.audit(tape, track, rules, self.context['di'])
         tape.update(sha256=digest([trades, curve]), gate=list(gate.trace.values()))
