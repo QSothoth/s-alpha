@@ -93,6 +93,14 @@ class GateTests(unittest.TestCase):
         # positions still open at the window's end are not closed trades
         self.assertTrue(G.check_win(trades(35) + [dict(ret=.5, why='end')] * 10)['ok'])
 
+    def test_max_win_for_follows_central_hard_lines(self):
+        self.assertEqual(G.max_win_for('martin_luk'), .35)
+        self.assertEqual(G.max_win_for('qullamaggie'), .42)
+        self.assertEqual(G.max_win_for('mark_minervini'), .55)
+        self.assertEqual(G.max_win_for('evan_medeiros'), .78)
+        self.assertEqual(G.max_win_for('alfredo_holguin'), .35)
+        self.assertEqual(G.max_win_for('mark_minervini', 'mark_minervini_r0b'), .35)
+
     def test_data_check(self):
         w = ('2024-01-02', '2026-10-16')
         days = np.array(['2023-12-29', '2024-01-02', '2026-10-16'])

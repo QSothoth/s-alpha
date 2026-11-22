@@ -23,18 +23,10 @@ class RegistrationTests(unittest.TestCase):
         self.assertNotIn(legacy.id, {s.id for s in systems.board('us')})
         self.assertIn(legacy.id, {s.id for s in systems.board('cn', versions=True)})
         self.assertEqual(legacy.load()[0].id, 'martin_luk')
-        research = systems.get('martin_luk_ie47')
-        self.assertEqual((research.trader, research.version, research.status), ('martin_luk', 'IE47 + E5', 'research'))
-        self.assertEqual(research.markets, ('us',))
-        self.assertEqual(research.comparison.name, 'e5_compare.json')
-        self.assertNotIn(research.id, {s.id for s in systems.board('us')})
-        self.assertIn(research.id, {s.id for s in systems.board('us', versions=True)})
-        self.assertNotIn(research.id, {s.id for s in systems.board('cn', versions=True)})
-        st, cfg = research.load()
-        self.assertIsInstance(st, M.IE47Study)
-        expected = json.loads((M.STUDY.reports/'e5_selected.json').read_text())['config']
-        self.assertEqual(cfg, expected)
-        self.assertIn(research.id, compare.traders())
+        with self.assertRaises(KeyError):
+            systems.get('martin_luk_ie47')
+        self.assertNotIn('martin_luk_ie47', {s.id for s in systems.board('us', versions=True)})
+        self.assertNotIn('martin_luk_ie47', compare.traders())
 
     def test_independent_comparison_is_used_and_stale_code_is_refused(self):
         from studies.trader_replication import runner

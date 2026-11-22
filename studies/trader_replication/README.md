@@ -29,7 +29,7 @@
 | `shorts_robust.py` | 带入的多空版本的稳健性（借券 6%、空单风险减半、只在指数 < EMA50 做空、成本加倍），只报告 |
 | `system.py` | 多空日 K 组合：收盘确认入场、固定风险定仓、分批（按 R / 按信号）、EMA 跟踪（分批后或回撤 / 指定市场日换另一条）、保本、信号全卖、加码（一档或多档，止损提到成本价）、次日无延续离场、新仓反馈调风险、按日风险倍数、同时持仓上限、当天盘中止损；安慰剂（同一天同一名单随机换股、同样止损宽度）。新规则都在 `Rules` 里、默认关闭 |
 
-默认美股看板 ID（以 `systems.py` 为准）：`martin_luk`、`mark_minervini`、`christian_flanders`、`qullamaggie`、`oliver_kell`、`clement_ang`、`marios_stamatoudis`、`dan_zanger`、`evan_medeiros`、`alfredo_holguin`（后三者 2026-11-22 起是 v5；旧版 `dan_zanger_r13`、`evan_medeiros_err6`、`alfredo_holguin_err7` 与只登记的 `emanuela_elias`、`emanuela_elias_2025` 须显式选择）。
+默认美股看板 ID（以 `systems.py` 为准）：`martin_luk`、`mark_minervini`、`christian_flanders`、`qullamaggie`、`oliver_kell`、`clement_ang`、`marios_stamatoudis`、`dan_zanger`、`evan_medeiros`（旧版 `dan_zanger_r13`、`evan_medeiros_err6` 及各人旧版须显式选择；2026-11-22 起 `alfredo_holguin`、`emanuela_elias`、`martin_luk_ie47` 等期权/期权量依赖版本已退出登记并留档）。
 
 `simulate` 可接收真实分钟 OHLC：`px['session']` 是交易日编号，`px['daily_close']` 标记每日最后一根，止损和分批逐根运行，日线跟踪/加码/持有期限在日末执行，融资费用每日一次。省略这些字段仍按原日线模式，R74 数值已精确复现。`px['mark']` 只用于以前一已知收盘估值，不能用作可成交 OHLC。调用者必须提供因果入场和当时可知的指标，不会自动消除输入中的未来信息。
 

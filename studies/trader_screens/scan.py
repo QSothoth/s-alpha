@@ -117,16 +117,11 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
     tail_days, tail_close = p['days'][-61:].copy(), p['close'][-61:].copy()
     market_curve = runner.bounded_history(p['days'], pool_index(F), last)
     features = context.market_features(p, market) if panel is None else None
-    del F
-    candidates = None
-    if market == 'us' and panel is None and (not only or 'martin_luk' in only):
-        from . import martin_candidates
-        candidates = martin_candidates.build(p, ds, mode, names=nm)
-    del p
+    del F, p
     traders, unavailable = [], []
     with intraday.shared(panel, market) if panel is not None else nullcontext():
         for x in SY.board(market, versions=bool(only)):
-            if (only and x.id not in only) or (panel is not None and getattr(x, 'skip_provisional', False)):  # Holguin sells at the open
+            if (only and x.id not in only) or (panel is not None and getattr(x, 'skip_provisional', False)):
                 continue
             t0 = time.perf_counter()
             try:
@@ -168,8 +163,6 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
     result = dict(market=market, mode=mode, data=ds.id, digest=digest, last_day=last, days=days, names=len(codes),
                   state=state, traders=traders, unavailable=unavailable, common=overlaps(traders, inds),
                   presentation=dict(window=60, market_curve=market_curve, stocks=stocks))
-    if candidates is not None:
-        result['martin_candidates'] = candidates
     aggregation.attach(result, features)
     return result
 
@@ -298,14 +291,6 @@ def main(argv=None):
         r = freshness = TD.dataset(args.market, 'live').update()
         print(f"== {data.NAMES[args.market]} 数据：原有最后一天 {r['last_before']}，补 {len(r['missing'])} 个交易日"
               f"{'（' + r['method'] + '）' if r['method'] else '（已是最新）'}，{r['rows']} 根日 K，{r['actions']} 个复权")
-        from studies.trader_replication import systems as SY
-        if (not only or only & {'alfredo_holguin', 'alfredo_holguin_err7'}) and any(x.id == 'alfredo_holguin' for x in SY.board(args.market)):
-            from studies.alfredo_holguin.replicate import STUDY as HO     # his names' IV and the earnings calendar
-            from studies.trader_options import live as OL                 # (OpenD, on demand, no kline quota)
-            names = {t['symbol'].upper() for t in HO.his_trades() if t['symbol']}
-            o = OL.refresh({f'US.{s}' for s in names})
-            print(f"== 期权数据（Holguin 名单 {o['codes']} 只）：补 {o['rows']} 行波动率 / 统计，财报日历 {o['earnings']} 条"
-                  + (f"；{len(o['errors'])} 只失败" if o['errors'] else ''))
         if args.action == 'refresh':
             return
     if args.action == 'industry':

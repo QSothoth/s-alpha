@@ -146,8 +146,9 @@ class RegisteredResultsTests(unittest.TestCase):
         self.assertGreater(next(row['timing']['path_unknown'] for row in audit if row['market'] == 'us'), 0)
 
     def test_registered_legacy_rank_has_no_promotion(self):
-        for trader in ('dan_zanger_r13', 'alfredo_holguin_err7'):
-            manifest = systems.get(trader).manifest('us', ('2024-01-02', '2025-12-31'))
-            self.assertTrue(any(reason.startswith('ranking read at') for reason in manifest.problems()))
-        for trader in ('dan_zanger', 'alfredo_holguin'):              # the v5 twins rank the night before
-            self.assertEqual(systems.get(trader).manifest('us', ('2024-01-02', '2025-12-31')).timing.problems(), [])
+        manifest = systems.get('dan_zanger_r13').manifest('us', ('2024-01-02', '2025-12-31'))
+        self.assertTrue(any(reason.startswith('ranking read at') for reason in manifest.problems()))
+        self.assertEqual(systems.get('dan_zanger').manifest('us', ('2024-01-02', '2025-12-31')).timing.problems(), [])
+        for retired in ('alfredo_holguin', 'alfredo_holguin_err7'):
+            with self.assertRaises(KeyError):
+                systems.get(retired)

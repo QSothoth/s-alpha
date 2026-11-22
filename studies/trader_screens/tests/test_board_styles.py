@@ -15,8 +15,10 @@ class BoardStyles(unittest.TestCase):
             self.assertTrue(x.style, x.id)
         ids = {x.id for x in SY.board('hk')}
         self.assertNotIn('evan_medeiros', ids)
-        self.assertNotIn('alfredo_holguin', ids)
-        self.assertTrue({'evan_medeiros', 'alfredo_holguin'} <= {x.id for x in SY.board('us')})
+        self.assertIn('evan_medeiros', {x.id for x in SY.board('us')})
+        all_ids = {x.id for x in SY.board(versions=True)}
+        for retired in ('alfredo_holguin', 'alfredo_holguin_err7', 'emanuela_elias', 'emanuela_elias_2025'):
+            self.assertNotIn(retired, all_ids)
         self.assertEqual([x.id for x in SY.all_()], [x.id for x in SY.board('cn')])   # the comparison set unchanged
 
     def test_style_column_in_the_overview(self):

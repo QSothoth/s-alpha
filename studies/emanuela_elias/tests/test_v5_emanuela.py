@@ -12,19 +12,16 @@ from studies.trader_replication.tests.wave_b_shared import PERIOD, WaveBTwin, ar
 class Twin(WaveBTwin, unittest.TestCase):
     trader = 'emanuela_elias'
 
-    def test_both_eras_resolve_and_stay_off_the_default_board(self):
+    def test_registered_system_runs_the_frozen_spec_with_a_causal_contract(self):
+        # Archived off systems.py on 2026-11-22 (unified stock-only board pivot; stock proxy kept as historical archive).
+        for retired in ('emanuela_elias', 'emanuela_elias_2025'):
+            with self.assertRaises(KeyError):
+                SY.get(retired)
+
+    def test_both_eras_remain_documented_and_off_stock_board(self):
         eras = {e['id'] for e in self.profile['eras']}
         self.assertEqual(eras, {'2025_swing_key_level', '2026_active_trim_risk_reset'})
-        a = SY.get('emanuela_elias@2025_swing_key_level')
-        b = SY.get('emanuela_elias@2026_active_trim_risk_reset')
-        self.assertEqual((a.id, b.id), ('emanuela_elias_2025', 'emanuela_elias'))
-        self.assertFalse({a.id, b.id} & {x.id for x in SY.board()})
-        for x in (a, b):
-            self.assertEqual(x.instrument, 'stock_proxy')
-            self.assertEqual(x.markets, ('us',))
-            self.assertEqual(x.manifest('us', PERIOD, 'frozen').timing.problems(), [])
-        with self.assertRaises(KeyError):
-            SY.get('emanuela_elias@2024')
+        self.assertFalse({'emanuela_elias', 'emanuela_elias_2025'} & {x.id for x in SY.board(versions=True)})
 
     def test_the_2026_era_keeps_no_residual(self):
         new, old = self.cfg['rule_opts'], self.spec['eras']['2025_swing_key_level']['rule_opts']

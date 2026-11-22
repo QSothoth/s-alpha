@@ -16,7 +16,7 @@
 | `clement_ang` | `clement_ang_r15` | 已冻结 |
 | `marios_stamatoudis` | `marios_stamatoudis_r1` | 研究版 |
 
-2026-11-22 起另有 v5 研究版 `dan_zanger`（三个市场）、`evan_medeiros` 与 `alfredo_holguin`（只美股，期权估价）；旧版改用 `dan_zanger_r13`、`evan_medeiros_err6`、`alfredo_holguin_err7` 单独查看，`emanuela_elias`、`emanuela_elias_2025` 只登记、不上默认看板。v5 都没有获批替代旧版。
+2026-11-22 起切换统一纯正股底座：另有纯正股 v5 研究版 `dan_zanger`（三个市场）与 `evan_medeiros`（只美股多空），旧版改用 `dan_zanger_r13`、`evan_medeiros_err6` 单独查看；期权引擎 `alfredo_holguin` / `alfredo_holguin_err7`、期权代理 `emanuela_elias` / `emanuela_elias_2025`、依赖期权量的 `martin_luk_ie47` 及 `martin_candidates.py` 观察名单已退出看板登记与默认链路，历史研究留档。v5 均未获批替代冻结版。
 
 Martin 的 IE47 研究版另登记为 `martin_luk_ie47`（`IE47 + E5`，未冻结），用 `scan run us --traders martin_luk_ie47` 或加 `--provisional` 单独运行；`scan list` 同时列出它和原 R74 + S7。E5 在三日观察内首次收盘高于昨高时收盘买入，从次日起管理；盘中模式沿用收盘前 10–15 分钟的临时日 K 信号约定。冻结期回放直接核对独立 `martin_luk/reports/e5_compare.json`，保留 E3 的旧比较结果。默认整板继续使用原版本，避免同一人的两个版本被计作两位交易员的共同买入。选股移植记录见 [E1 报告](../martin_luk/reports/E1_CN.md)，E5 结果、门禁及 live 数据缺口见 [E5 报告](../martin_luk/reports/E5_CN.md)。
 

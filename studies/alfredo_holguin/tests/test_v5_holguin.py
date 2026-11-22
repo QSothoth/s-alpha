@@ -313,15 +313,16 @@ class Fit(unittest.TestCase):
 class Twin(WaveBTwin, unittest.TestCase):
     trader, legacy_id = 'alfredo_holguin', 'alfredo_holguin_err7'
 
-    def test_option_book_and_the_old_rank_is_flagged(self):
-        x = SY.get(self.trader)
-        self.assertEqual(x.instrument, 'option')
+    def test_registered_system_runs_the_frozen_spec_with_a_causal_contract(self):
+        # Archived off systems.py on 2026-11-22 (unified stock-only board pivot).
+        for retired in (self.trader, self.legacy_id):
+            with self.assertRaises(KeyError):
+                SY.get(retired)
+
+    def test_option_book_is_archived_off_stock_board(self):
         self.assertEqual(self.profile['instrument']['replicated_as'], 'option')
         self.assertTrue(self.profile['directive_conflict'])
-        self.assertTrue(x.skip_provisional)
-        old = SY.get(self.legacy_id).manifest('us', PERIOD, 'frozen')
-        self.assertTrue(any(p.startswith('ranking read at') for p in old.timing.problems()))
-        self.assertTrue(old.costs.startswith('regt'))
+        self.assertFalse({self.trader, self.legacy_id} & {x.id for x in SY.board(versions=True)})
 
     def test_the_code_fix_was_logged_as_a_historical_review(self):
         from studies.trader_replication.contract import holdout

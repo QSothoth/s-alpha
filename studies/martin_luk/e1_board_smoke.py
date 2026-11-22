@@ -33,13 +33,27 @@ def offline():
     sys.addaudithook(audit)
 
 
+def _leader_columns(panel, evening):
+    """Inline copy of archived IE5 leader scope for historical smoke replay."""
+    from studies.trader_replication.martin_continue_ie import completed_week
+    days = list(map(str, panel['days']))
+    a, b = completed_week(days, evening)
+    if b is None or b < 21:
+        return np.array([], dtype=int)
+    close = panel['close']
+    with np.errstate(all='ignore'):
+        dollar = close[b] * panel['volume'][a:b + 1].sum(0)
+        gain = close[b] / close[b - 21] - 1
+    return np.flatnonzero((dollar > 3e8) & np.isfinite(gain)
+                         & np.isfinite(close[evening]) & (close[evening] > 0))
+
+
 def inventory(mode):
     ds = TD.dataset('us', mode)
     p = TP.build(ds, write_cache=False)
     day = str(p['days'][-1])
     qqq, source = SP.benchmark('US.QQQ', p['days'], mode)
-    from studies.trader_screens.martin_candidates import leader_columns
-    scope = leader_columns(p, len(p['days'])-1)
+    scope = _leader_columns(p, len(p['days'])-1)
     option, option_sources = SP.option_volume(p['codes'], [day], mode)
     missing = [str(p['days'][t]) for t in np.flatnonzero(~np.isfinite(qqq))]
     return dict(mode=mode, last_day=day, stocks=len(p['codes']), scope=len(scope),

@@ -17,7 +17,7 @@ description: 交易员看板：假设研究过的交易员此刻在美股 / 港�
 
 看板上的每位交易员，就是 `studies/trader_replication/systems.py` 登记的那个版本（横向比对表只覆盖 `all_(versions=True)` 里的系统，含旧版 ID，不含 v5 研究版和其他流派；是否核对过看看板文末“回放核对”），由 `studies/trader_replication/runner.py` 从 2024-01-02 回放到最新收盘。看板自己不再有买点或账户逻辑。
 
-默认看板 ID（与 `systems.board('us')` 一致，`replicability` 会核对）：`martin_luk`、`mark_minervini`、`christian_flanders`、`qullamaggie`、`oliver_kell`、`clement_ang`、`marios_stamatoudis`、`dan_zanger`、`evan_medeiros`、`alfredo_holguin`；港股、A 股只有 `dan_zanger`。
+默认看板 ID（与 `systems.board('us')` 一致，`replicability` 会核对）：`martin_luk`、`mark_minervini`、`christian_flanders`、`qullamaggie`、`oliver_kell`、`clement_ang`、`marios_stamatoudis`、`dan_zanger`、`evan_medeiros`；港股、A 股只有 `dan_zanger`。（2026-11-22 起彻底切换纯正股底座：`alfredo_holguin` / `alfredo_holguin_err7` 期权引擎、`emanuela_elias` / `emanuela_elias_2025` 期权代理、`martin_luk_ie47` 与 `martin_candidates` 期权量观察名单已退出看板登记，历史研究留档。）
 
 | 状态 | 现在有谁 | 能信到什么程度 |
 |---|---|---|

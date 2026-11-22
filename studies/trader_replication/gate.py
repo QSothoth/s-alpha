@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import numpy as np
 
-MAX_WIN = .35
-MIN_TRADES = 30
+from .contract import hard_lines
+
+MAX_WIN = hard_lines.DEFAULT_WIN_RATE
+MIN_TRADES = hard_lines.MIN_CLOSED
 CUTS = ('2024-09-30', '2025-09-30')
 TOL = 1e-6
 
@@ -32,18 +34,10 @@ LEGACY_SUFFIXES = ('_r0b', '_r15', '_r11', '_r74', '_r6', '_r1')   # versions ma
 
 
 def max_win_for(trader, system_id=None):
-    """The win-rate ceiling of a system: scoring.hard_lines.win_rate_max of studies/<trader>/notes/TRADER_PROFILE.json
-    when he has one that sets it and the system is a v5 version, else MAX_WIN (the momentum traders' ceiling).  A
-    legacy version (system_id ends in LEGACY_SUFFIXES) keeps MAX_WIN: the new profile does not describe it."""
-    import json
-    from .contract import profile
+    """Centralized user-approved stock win-rate limit (contract/hard_lines.py); legacy suffixes keep 0.35."""
     if system_id and system_id.endswith(LEGACY_SUFFIXES):
         return MAX_WIN
-    path = profile.path_for(trader)
-    if not path.exists():
-        return MAX_WIN
-    value = json.loads(path.read_text(encoding='utf-8')).get('scoring', {}).get('hard_lines', {}).get('win_rate_max')
-    return float(value) if value is not None else MAX_WIN
+    return hard_lines.win_rate_limit(trader)
 
 
 def check_win(trades, max_win=MAX_WIN):
