@@ -308,14 +308,14 @@ def floors(sid, st, A, cfg):
             return {'brk': base + [('strength_list', w)], 'ep': base}
         p = cfg.get('pool', {})
         price = p.get('price', 5.0)
-        if sid == 'christian_flanders':
+        if sid in ('christian_flanders', 'christian_flanders_r15'):
             e = cfg.get('ep_pool', p)
             return {'brk': f(price, p.get('turnover', 20e6), p.get('adr', 3.0), p.get('above50', True)),
                     'ep': f(e.get('price', 5.0), e.get('turnover', 20e6))}
         if sid == 'clement_ang':
             return {'brk': f(price, p.get('turnover', 50e6), p.get('adr', 3.0), p.get('above50', True)),
                     'ep': f(price, p.get('turnover', 50e6))}
-        if sid == 'qullamaggie':
+        if sid in ('qullamaggie', 'qullamaggie_r11'):
             return {'brk': f(5.0, 20e6, p.get('adr', 4.0)) + [('strength_top2', lag(ST_strength(F) >= .98))],
                     'ep': f(5.0, cfg.get('ep', {}).get('liquid', 20e6))}
         if sid == 'oliver_kell':
@@ -324,7 +324,7 @@ def floors(sid, st, A, cfg):
             if rs.startswith('rs'):
                 out.append(('rs', lag(st.base.rs(A)) >= int(rs[2:]) / 100))
             return {'brk': out, 'ep': out}
-        if sid == 'mark_minervini':
+        if sid in ('mark_minervini', 'mark_minervini_r0b'):
             return {'brk': f(5.0, p.get('turnover', 20e6)), 'ep': f(5.0, p.get('turnover', 20e6))}
         if sid == 'marios_stamatoudis':
             b, e = cfg.get('brk', {}), cfg.get('ep', {})

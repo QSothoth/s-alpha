@@ -45,6 +45,50 @@ EP = dict(gap=.10, rvol=0.0, near=None, far_low=None)   # gap >= 10% (his "ideal
 BRKV = dict(rvol=2.0, up_adr=1.0, listing=False)   # "obvious to an 8-year-old": a wide-range up day on huge volume
 PP = dict(gain=1.0, flag=10, depth=.25)     # up 100% within 40 days, then a flag of at most 25% (Minervini's power play)
 
+# ----- v5 (skills/trader-replication v5.1): opt-in causal kinds, preference ranking and resting-order reservation.
+# A configuration without these keys never reaches the code below, so every legacy round replays bit for bit.
+# Causal kinds: the pattern is read on the prior close (row d uses only rows <= d-1), the order rests at a pivot
+# known the night before (a buy-stop, filled at max(open, pivot) when the day trades through it), the stop is a
+# level known at the fill, and a day whose low reaches that stop counts as stopped the same day (day_exit = stop):
+# no close, low, volume or turnover of the entry day decides membership, fill, stop or ranking.  The EP kind is
+# decided at the open (the gap is the day's first price) and filled there, with a stop known at the open; with
+# ep_orh_adr (v5.2) it is bought through a resting buy-stop that many ADRs (t-1) above the open, filled when the day
+# trades through it.  Order within the day (v5.2 gate 1): what fills at the 9:30 open (OPEN_FIRST priority prefix)
+# is settled before any order that only touches its level later in the day.
+CAUSAL_KINDS = ('vcp_c', 'pp_c', 'brk_c', 'pb_c', 'ep_c')
+VCP_C = dict(tight=10.0)                              # the legacy 'vcp' contraction, last 5-day range <= tight %
+PP_C = dict(gain=1.0, flag=10, depth=.25)             # the legacy 'pp' power play
+BRK_C = dict(near=.10, tight=15.0, pivot_near=None)   # within `near` of the 52-week high, 10-day range <= tight %,
+                                                      # (pivot_near) the close within that of the 10-day high pivot
+EP_C = dict(gap=.10, near=None, far_low=None, quiet=None)   # open gap >= gap; prior-close structure only
+STOP_REFS = ('l1', 'lo5', 'lo10')                     # prior low, 5- / 10-day low as of the prior close
+FEATURES_V5 = ('to20', 'adr', 'rs', 'dist_hi252', 'off_lo252', 'above_sma200', 'above_sma50', 'range10_pct',
+               'range10_adr', 'vol10_50', 'ret21', 'ret63', 'ret126', 'dist_ema20_adr')
+CLOSE_READS = ('rvol', 'heavy')                       # options of legacy kinds that read the day's own volume
+OPEN_FIRST = 1e8       # priority prefix of a causal order filled at the 9:30 open: it dominates the intraday orders'
+                       # (priorities are scores of a few units, a kind_order step of 1e7, 1e6 for a missing score), so
+                       # the engine's take() settles the open batch before any order that only touches later (v5.2)
+TIE_RS = .05           # weight of the prior-close RS percentile (0..1) added to the preference score: it breaks the
+                       # coarse five-bin ties and near-ties by relative strength, not by ticker column (v5.2)
+
+
+def json_digest(value):
+    import hashlib
+    import json
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def v5_rules(base, **kw):
+    """The engine rules: system.Rules unless rule_opts name a field only the workflow schema has (e.g.
+    winner_only_leverage), then that schema (system.simulate converts Rules to it anyway, so equal fields run the
+    same); legacy configurations always get system.Rules exactly as before."""
+    import dataclasses
+    own = {f.name for f in dataclasses.fields(Y.Rules)}
+    if set(kw) <= own:
+        return replace(base, **kw)
+    from studies.martin_luk.wf05_engine import Rules as WorkflowRules
+    return WorkflowRules(**{**vars(base), **kw})
+
 
 class Flanders(study.Study):
     id, name = 'christian_flanders', 'Christian Flanders'
@@ -97,7 +141,66 @@ class Flanders(study.Study):
                 m = (F.to20 >= p.get('turnover', 20e6)) & (F.raw >= p['price']) & (F.adr >= p.get('adr', 3.0))
             if p.get('above50', True):
                 m &= F.c > F.sma(50)
+            if p.get('trend200'):                       # v5: above a 200-day line that rose over 20 sessions
+                s200 = F.sma(200)
+                m &= (F.c > s200) & (s200 > lag(s200, 20))
+            if cfg.get('pref_min') is not None:         # v5: preference score of this close >= pref_min
+                m &= self.pref_raw(A, cfg) >= cfg['pref_min']
         return m
+
+    # ----- v5 preference (studies/trader_replication/preference.py) -----
+    def feature(self, A, name):
+        """One v5 preference feature on row d from bars <= d (callers lag it: a decision on d reads row d-1)."""
+        F = A['F']
+
+        def f():
+            if name == 'to20':
+                return F.to20
+            if name == 'adr':
+                return F.adr
+            if name == 'rs':
+                return self.rs(A)
+            if name == 'dist_hi252':
+                return F.c / F.hi(252)
+            if name == 'off_lo252':
+                return F.c / self.low52(F)
+            if name == 'above_sma200':
+                return F.c / F.sma(200)
+            if name == 'above_sma50':
+                return F.c / F.sma(50)
+            if name == 'range10_pct':
+                return F.range(10)
+            if name == 'range10_adr':
+                return F.range(10) / F.adr
+            if name == 'vol10_50':
+                return F.vol(10) / F.vol(50)
+            if name.startswith('ret'):
+                return F.ret(int(name[3:]))
+            if name == 'dist_ema20_adr':
+                return (F.c / F.ema(20) - 1) * 100 / F.adr
+            raise KeyError(name)
+        return F.get(('v5_feature', name), f)
+
+    def pref_model(self, cfg):
+        import json
+        return json.loads((self.reports / cfg['pref_model']).read_text(encoding='utf-8'))
+
+    def pref_raw(self, A, cfg):
+        """The preference score of each (row, name) from bars <= that row (preference.score on the model's columns,
+        scored a block of rows at a time); NaN below the model's liquidity floor."""
+        from studies.trader_replication import preference as P
+        F = A['F']
+        model = self.pref_model(cfg)
+
+        def f():
+            cols = [self.feature(A, n) for n in model['columns']]
+            T, N = cols[0].shape
+            out = np.full((T, N), np.nan)
+            for a in range(0, T, 64):
+                X = np.stack([c[a:a + 64].reshape(-1) for c in cols], axis=1)
+                out[a:a + 64] = P.score(X, model).reshape(-1, N)
+            return out
+        return F.get(('v5_pref', cfg['pref_model'], json_digest(model)), f)
 
     def strength_ok(self, A, cfg):
         F, s = A['F'], cfg.get('strength', '')
@@ -186,6 +289,79 @@ class Flanders(study.Study):
                          & (F.vol(10) < F.vol(50)) & (F.c >= .95 * F.hi(10)))
                 m = pool & lag(ready) & (F.h > pivot)
                 out['vcp'] = (m, np.fmax(F.o, pivot), F.l)
+        if any(k in names for k in CAUSAL_KINDS):
+            out.update(self.causal_setups(A, cfg, [k for k in names if k in CAUSAL_KINDS]))
+        return out
+
+    def stop_ref(self, A, cfg, kind):
+        """The stop level of a causal kind, known at the prior close: 'l1' the prior day's low, 'lo5' / 'lo10' the
+        lowest low of the 5 / 10 sessions to the prior close (the contraction's low)."""
+        F = A['F']
+        ref = cfg.get('stop_ref_by_kind', {}).get(kind, cfg.get('stop_ref', 'l1'))
+        if ref not in STOP_REFS:
+            raise ValueError(f'stop_ref {ref!r}: one of {STOP_REFS}')
+        return lag({'l1': F.l, 'lo5': F.lo(5), 'lo10': F.lo(10)}[ref])
+
+    def causal_setups(self, A, cfg, names):
+        """kind -> (mask, fill level, stop level) of the causal kinds; A['v5'][kind] keeps what the reservation and
+        the placebo need: 'armed' (the resting order exists: pattern and pool as of the prior close), 'pivot' (the
+        buy-stop) and 'pool' (the names the kind can come from, as of the prior close).  Every array a decision on
+        row d reads here is lagged (rows <= d-1), except the day's open (EP: the gap) and high (did the stop trade)."""
+        F = A['F']
+        for k in CLOSE_READS:                           # the legacy EP's same-day volume reads are not causal
+            if cfg.get('ep_c', {}).get(k):
+                raise ValueError(f'causal EP cannot read the day\'s {k}')
+        base = lag(self.pool(A, cfg))
+        out, info = {}, A.setdefault('v5', {})
+        with np.errstate(invalid='ignore', divide='ignore'):
+            for kind in names:
+                if kind == 'ep_c':
+                    o = dict(EP_C, **cfg.get('ep_c', {}))
+                    pool = lag(self.ep_pool(A, cfg))
+                    m = pool & (F.o / lag(F.c) - 1 >= o['gap'])
+                    if o['near'] is not None:           # gaps into (or near) the prior 52-week high
+                        m &= F.o >= (1 - o['near']) * lag(self.high52(F))
+                    if o['far_low'] is not None:        # not an EP near the lows
+                        m &= F.o >= (1 + o['far_low']) * lag(self.low52(F))
+                    if o['quiet'] is not None:          # not up much over the prior 3 months (S01 / S04)
+                        m &= lag(F.ret(63)) < o['quiet']
+                    info[kind] = dict(armed=m, pivot=None, pool=pool)
+                    orh = cfg.get('ep_orh_adr')
+                    if orh:                             # v5.2 opening-range buffer: the gap is read at the open and a
+                        trigger = F.o * (1 + orh * lag(F.adr) / 100)   # buy-stop rests `orh` ADRs (t-1) above it; the
+                        out[kind] = (m & (F.h >= trigger), trigger, np.full(F.c.shape, np.nan))  # day trades up to it
+                    else:
+                        out[kind] = (m, F.o, np.full(F.c.shape, np.nan))
+                    continue
+                if kind == 'vcp_c':
+                    o = dict(VCP_C, **cfg.get('vcp_c', {}))
+                    ready = ((F.range(5) < F.range(5, 5)) & (F.range(5, 5) < F.range(10, 10))
+                             & (F.range(5) <= o['tight']) & (F.vol(10) < F.vol(50)) & (F.c >= .95 * F.hi(10)))
+                    pivot = lag(F.hi(10))
+                elif kind == 'pp_c':
+                    o = dict(PP_C, **cfg.get('pp_c', {}))
+                    ready = ((F.hi(40) / F.lo(40) >= 1 + o['gain']) & (F.range(o['flag']) <= o['depth'] * 100)
+                             & (F.c >= (1 - o['depth']) * F.hi(40)))
+                    pivot = lag(F.hi(o['flag']))
+                elif kind == 'brk_c':
+                    o = dict(BRK_C, **cfg.get('brk_c', {}))
+                    ready = (F.c >= (1 - o['near']) * self.high52(F)) & (F.range(10) <= o['tight'])
+                    if o['pivot_near'] is not None:
+                        ready &= F.c >= (1 - o['pivot_near']) * F.hi(10)
+                    pivot = lag(F.hi(10))
+                elif kind == 'pb_c':
+                    e10, e20 = F.ema(10), F.ema(20)
+                    ready = (F.l <= e10 * 1.01) & (F.c >= e20) & (e10 > e20) & (F.c > F.sma(50))
+                    pivot = lag(F.h)
+                else:
+                    raise ValueError(kind)
+                pool_k = base                                   # the names this kind's resting orders can come from:
+                if kind in cfg.get('strength_by_kind', {}):     # the pool's floors and preference as of t-1 and the
+                    pool_k = self.kind_strength(A, cfg, kind, base)   # kind's own strength rule (t-1) (v5.2: the
+                armed = pool_k & lag(ready) & np.isfinite(pivot)      # placebo draws from this, not the wider pool)
+                info[kind] = dict(armed=armed, pivot=pivot, pool=pool_k)
+                # a buy-stop trades at its pivot: an open at or through it fills whatever the high turns out to be
+                out[kind] = (armed & (np.fmax(F.o, F.h) >= pivot), np.fmax(F.o, pivot), self.stop_ref(A, cfg, kind))
         return out
 
     def kind_pools(self, A, cfg, kinds):
@@ -203,6 +379,8 @@ class Flanders(study.Study):
                     out[k] = lag(m & (F.c > F.sma(50)) if sc.get('above50', True) else m)
                 elif k == 'ep':
                     out[k] = lag(self.ep_pool(A, cfg))
+                elif k in CAUSAL_KINDS:                 # the exact pool the kind's orders were armed from
+                    out[k] = A['v5'][k]['pool']
                 else:
                     out[k] = base
         return out
@@ -242,8 +420,12 @@ class Flanders(study.Study):
         mode, smin, cap = cfg.get('entry', 'level'), cfg.get('stop_min', .01), cfg.get('stop_cap', 0.0)
         prio = self.priority(A, cfg)
         out = [[] for _ in range(len(c))]
+        reserved = self.reserve(A, cfg, masks, prio)
         for kind, (m, level, stop) in masks.items():
             mode = cfg.get('entry_by_kind', {}).get(kind, cfg.get('entry', 'level'))
+            if mode in ('causal_stop', 'open_causal'):
+                self.causal_entries(A, cfg, kind, mode, m, level, stop, prio, reserved, out)
+                continue
             for d, j in zip(*np.nonzero(m)):
                 if d == 0 or not np.isfinite(c[d, j]):
                     continue
@@ -280,9 +462,107 @@ class Flanders(study.Study):
                 out[d].append((pr, int(j), 1, float(fill), float(s), kind, exit0))
         return out
 
+    def reserve(self, A, cfg, masks, prio):
+        """cfg['orders'] = N: each night the N best-ranked (prior-close priority) armed resting orders of the
+        causal buy-stop kinds, one per name; only those can fill the next day (the capital reserved the night
+        before, not a ranking of the names that happened to trigger).  None: every armed order rests."""
+        n = cfg.get('orders')
+        if not n:
+            return None
+        kinds = [k for k in masks if k in A.get('v5', {}) and A['v5'][k]['pivot'] is not None
+                 and cfg.get('entry_by_kind', {}).get(k, cfg.get('entry')) == 'causal_stop']
+        if not kinds:
+            return None
+        armed = np.zeros(prio.shape, bool)
+        for k in kinds:
+            armed |= A['v5'][k]['armed']
+        out = []
+        for d in range(len(prio)):
+            js = np.flatnonzero(armed[d])
+            if len(js) > n:
+                p = np.where(np.isfinite(prio[d, js]), prio[d, js], np.inf)
+                js = js[np.lexsort((js, p))[:n]]
+            out.append(set(int(j) for j in js))
+        return out
+
+    def causal_entries(self, A, cfg, kind, mode, m, level, stop, prio, reserved, out):
+        """'causal_stop': the resting buy-stop at the pivot (A['v5'][kind]['pivot'], known the night before) fills
+        at max(open, pivot) when the open or the high is at or above it; a day that opens more than gap_cap above the pivot is not chased; the stop is the
+        kind's prior-close stop level, kept between max_stop (or max_stop_adr[kind] ADRs as of the prior close, the
+        tighter) and stop_min below the fill.  'open_causal': bought at the open, the stop min(ep_stop_cap,
+        ep_adr_mult ADRs as of the prior close) below it.  Either way the day's low reaching the stop stops it that
+        day (day_exit = stop: the stop is known at the fill, so this is exact up to the same-bar order).  cfg
+        'pilot': the new position is at most this share of equity (the entry's own cap; adds may take it to the
+        rules' max_position)."""
+        F = A['F']
+        o, l = F.o, F.l
+        smin, cap = cfg.get('stop_min', .01), cfg.get('max_stop', .08)
+        gap_cap = cfg.get('gap_cap')
+        adr = lag(F.adr)
+        k_adr = cfg.get('max_stop_adr', {}).get(kind)
+        info = A['v5'][kind]
+        order = cfg.get('kind_order')
+        for d, j in zip(*np.nonzero(m)):
+            if d == 0 or not np.isfinite(o[d, j]):
+                continue
+            if mode == 'causal_stop':
+                if info['pivot'] is None:
+                    raise ValueError(f'{kind}: a causal stop entry needs a pivot')
+                if reserved is not None and int(j) not in reserved[d]:
+                    continue
+                piv = info['pivot'][d, j]
+                if gap_cap is not None and o[d, j] > piv * (1 + gap_cap):
+                    continue
+                fill, s = level[d, j], stop[d, j]
+                w = cap
+                if k_adr and np.isfinite(adr[d, j]):
+                    w = min(w, k_adr * adr[d, j] / 100)
+            elif cfg.get('ep_orh_adr'):
+                # v5.2 opening-range buffer: the buy-stop level (the open plus ep_orh_adr ADRs, level[d, j]) is
+                # known at the open and the day traded up to it (mask); the stop is known at the fill: the open
+                # less min(ep_stop_cap, ep_adr_mult ADRs), no more than ep_stop_cap below the fill
+                fill = level[d, j]
+                cap_ep = cfg.get('ep_stop_cap', .10)
+                w = cap_ep
+                mult = cfg.get('ep_adr_mult', 1.0)
+                wo = min(cap_ep, mult * adr[d, j] / 100) if mult is not None and np.isfinite(adr[d, j]) else cap_ep
+                s = max(o[d, j] * (1 - wo), fill * (1 - cap_ep))
+            else:
+                fill = o[d, j]
+                w = cfg.get('ep_stop_cap', .10)
+                mult = cfg.get('ep_adr_mult', 1.0)            # None: the cap alone (a fixed stop below the open)
+                if mult is not None and np.isfinite(adr[d, j]):
+                    w = min(w, mult * adr[d, j] / 100)
+                s = fill * (1 - w)
+            if not (np.isfinite(fill) and fill > 0):
+                continue
+            if not np.isfinite(s):
+                s = fill * (1 - w)
+            s = min(max(s, fill * (1 - w)), fill * (1 - smin))
+            exit0 = float(s) if l[d, j] <= s else None
+            pr = prio[d, j]
+            pr = pr if np.isfinite(pr) else 1e6
+            if order:
+                pr = pr + 1e7 * (order.index(kind) if kind in order else len(order))
+            # 9:30 open fills (an opening print at or through the pivot, or an EP bought at the open) come
+            # strictly before any order that only touches its level later in the day: slots, capital and the
+            # daily count go to them first, whatever the day's highs turn out to be (v5.2 gate 1)
+            if (mode == 'open_causal' and not cfg.get('ep_orh_adr')) or (mode == 'causal_stop' and o[d, j] >= piv):
+                pr -= OPEN_FIRST
+            pilot = cfg.get('pilot')
+            out[d].append((pr, int(j), 1, float(fill), float(s), kind, exit0) + ((None, float(pilot)) if pilot else ()))
+
     def priority(self, A, cfg):
         """Lower goes first."""
         p = cfg.get('priority', 'strength')
+        if p == 'pref':                                  # v5: best preference score as of t-1 first; equal
+            score = lag(self.pref_raw(A, cfg))           # scores (the five-bin sum is coarse) by the tiebreak,
+            tie = cfg.get('tiebreak')                    # also as of t-1: 'rs' composite RS percentile
+            if tie == 'rs':
+                score = score + TIE_RS * np.nan_to_num(lag(self.rs(A)))
+            elif tie:
+                raise ValueError(tie)
+            return -score
         if p == 'strength':
             return -lag(S.strength(A['F']))
         if p == 'rs':
@@ -329,7 +609,7 @@ class Flanders(study.Study):
         costs = study.COSTS[A['market']]
         ro = {k: tuple(v) if isinstance(v, list) else v for k, v in cfg.get('rule_opts', {}).items()}
         kw = {'buy_cost': costs[0], 'sell_cost': costs[1], **ro}    # rule_opts may override the costs (robust)
-        rules = replace(Y.Rules(), max_new_long=cfg.get('max_new', 0), **kw)
+        rules = v5_rules(Y.Rules(), max_new_long=cfg.get('max_new', 0), **kw)
         rules = replace(rules, intraday_kinds=tuple(rules.intraday_kinds) + self.intraday_kinds(cfg, list(masks)))
         # placebo names: each entry's random name comes from its own kind's pool (kind_pools) as of the day before,
         # the same information time as Martin Luk's pool (docs/TRADER_PROTOCOL_CN.md); never the day's own signals.

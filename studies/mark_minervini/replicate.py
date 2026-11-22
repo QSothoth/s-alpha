@@ -49,7 +49,7 @@ class Minervini(CF.Flanders):
     def setups(self, A, cfg):
         F = A['F']
         out = super().setups(A, dict(cfg, setups=[s for s in cfg.get('setups', [])
-                                                  if s in ('ep', 'brk52', 'pp', 'vcp')]))
+                                                  if s in ('ep', 'brk52', 'pp', 'vcp') + CF.CAUSAL_KINDS]))
         if 'vcp_mm' in cfg.get('setups', ['vcp_mm']):
             x = [s for s in S.MarkMinervini().run(F)['setups'] if s.kind == 'triggered'][0]
             out['vcp_mm'] = (x.mask, x.price, x.stop)

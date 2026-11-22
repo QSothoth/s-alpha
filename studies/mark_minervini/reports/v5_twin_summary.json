@@ -1,0 +1,2540 @@
+{
+ "trader": "mark_minervini",
+ "version": "v5 VCP-C (L1.25)",
+ "config_digest": "6c59b41d9ebd5e0325ec92fce0e47218bf13099c8d9cd9bc48182be3baeec50c",
+ "spec_rounds": [
+  {
+   "id": "R0",
+   "config_digest_note": "first written spec",
+   "change": "—",
+   "selection_result": "2024–25：+53.3%（2024 +57.7%，2025 −2.8%），110 笔，胜率 19.1%，赢家持有 70.8 天；他的 18 笔带日期多头：入池 17、挂单 12、送到引擎 3、买到 0（随机期望 0.01）；收盘总敞口中位 1.08x、P90 1.25x",
+   "diagnosis": "NVDA 01-08 排第 1 但与 DELL/ANET 同分（五档分粗，满分并列按列号）后被每日 2 笔挡；NFLX 06-14、GE 07-23 因新开仓总敞口上限 1.0x 已满（risk_or_gross）；brk_c 每晚 300–480 只挂单，他的票排 20–200 名，进不了前 10 预留"
+  },
+  {
+   "id": "R1",
+   "change": "同分按 RS（E1Cpyd9LQks@00:22:00 相对优先）；近高点枢轴要求收盘离 10 日高 ≤5%（VCP 草案取值，RULES 表“保留”）；满仓 25%（JS4_6gv0PpI@01:34:30）；1R 卖一半、4R（≈+20%，中位止损约 5%）再卖 45%，留 10% 用 50 日线（JS4_6gv0PpI@01:14:30、lpqmTse5TKI@00:42:00、JS4_6gv0PpI@00:36:00）",
+   "selection_result": "2024–25：+53.3%（2024 +49.0%，2025 +2.9%），120 笔，胜率 21.7%，赢家持有 69.3 天；18 笔：入池 17、挂单 12、送到引擎 3、买到 1（随机期望 0.02）；收盘总敞口中位 1.05x、P90 1.25x",
+   "diagnosis": "账户长期满仓（中位 1.05x）：首仓按 0.5% 风险 / 约 5% 止损约 10%，8 只加上信号加仓把新开仓的 1.0x 用满，和他“职业生涯平均只投入约 40%–50%”（nV7LpnTieoQ@00:42:00–00:44:30）不符"
+  },
+  {
+   "id": "R2",
+   "change": "渐进式加大敞口：首仓试水 5%（pilot），只有赢家在新的合格买点加码（每次加一倍首仓），单只最多 25%（JS4_6gv0PpI@01:21:30–01:22:30“先开 5% 的仓，顺利后放大到 10%–15%”；JS4_6gv0PpI@01:00:30 每次加仓都要是合格买点；JS4_6gv0PpI@01:34:30）"
+  },
+  {
+   "id": "V5.2",
+   "change": "Codex 审计（Batch A1）后的 v5.2 成套修正，只用选择期（≤ 2025-12-31）核对，来源是 SKILL.md v5.2 与审计报告，不是 2026 结果：开盘成交先于盘中触价（开盘单带 OPEN_FIRST 优先级前缀）；偏好分同分按前一日 RS × 0.05 连续破平局；kind_pools 含各通道事前资格（pool、偏好、通道强度）；信号加码每笔持仓最多 1 次（add_signal_max=1，原先 601 次加码把中位总仓位焊在 1.10 倍）",
+   "selection_result": "2024–25：+28.4%（2024 +24.7%，2025 +3.0%），144 笔，胜率 31.3%，盈亏比 4.1，赢家持有 57.7 天；他的 18 笔带日期多头：入池 17、挂单 12、送到引擎 3、买到 1（随机期望 0.02）；收盘总敞口中位 0.56x、P90 0.65x、最高 0.75x（R1 为中位 1.05x、P90 1.25x）",
+   "decision": "冻结 V5.2，不再改配置：这一版没有按选择期收益挑参数（add_signal_max=1 取技能手册给的值），选择期收益下降而敞口回到他说的 40%–50% 附近"
+  },
+  {
+   "id": "A1c",
+   "change": "Codex A1b 审计的边界修正（配置不变）：买入止损改为开盘或最高 ≥ 枢轴即触发（原先要求最高 > 枢轴），同一个买点掩码也用于赢家加码信号",
+   "selection_result": "2024–25：+28.7%（2024 +25.0%，2025 +3.0%），143 笔，胜率 31.5%，盈亏比 4.1，赢家持有 57.7 天；他的 18 笔带日期多头：入池 17、挂单 12、送到引擎 3、买到 1（随机期望 0.02）；收盘总敞口中位 0.56x、P90 0.66x、最高 0.75x",
+   "decision": "按审计意见保留 ≥ 口径，没有按收益选择"
+  }
+ ],
+ "preference": {
+  "below_liquidity": 2,
+  "data": "920f88c4c039149473552f095c24052261d7e74d2d12e363490746d3ea745158",
+  "end": "2025-12-31",
+  "panel_last_day": "2025-12-31",
+  "pass_rate": {
+   "market": 0.26777109493158874,
+   "n_market": 28431,
+   "n_positives": 17,
+   "positives": 1.0,
+   "threshold": 0.0
+  },
+  "pass_rate_at_0": 1.0,
+  "pref_min": 0.0,
+  "sessions": 18,
+  "start": "2023-06-01",
+  "threshold_rule": "0 if >= 75% of positives score >= 0, else floor(P25 / 0.25) * 0.25",
+  "trades": [
+   "M07",
+   "M09",
+   "M10",
+   "M18",
+   "M23",
+   "M28",
+   "M32",
+   "M33",
+   "M37",
+   "M49",
+   "M50",
+   "M55",
+   "M56",
+   "M66",
+   "M67",
+   "M87",
+   "M89",
+   "M90",
+   "M91"
+  ]
+ },
+ "frozen": {
+  "last_day": "2026-10-16",
+  "data": "920f88c4c039149473552f095c24052261d7e74d2d12e363490746d3ea745158",
+  "v5": {
+   "seconds": 24.7,
+   "panel_load_seconds": 3.77,
+   "capture_selection": {
+    "n": 18,
+    "pool": 17,
+    "armed": 12,
+    "offered": 3,
+    "bought": 1,
+    "random_expect": 0.02
+   },
+   "capture_selection_rows": [
+    {
+     "id": "M09",
+     "ticker": "NVDA",
+     "day": "2024-01-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "M10",
+     "ticker": "GDDY",
+     "day": "2024-02-05",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M18",
+     "ticker": "MU",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M23",
+     "ticker": "NFLX",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M28",
+     "ticker": "GE",
+     "day": "2024-07-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M32",
+     "ticker": "SG",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M33",
+     "ticker": "GLW",
+     "day": "2024-10-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M37",
+     "ticker": "ONON",
+     "day": "2024-11-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M49",
+     "ticker": "BRK.B",
+     "day": "2025-03-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M50",
+     "ticker": "ALHC",
+     "day": "2025-03-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M55",
+     "ticker": "TATT",
+     "day": "2025-04-17",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M56",
+     "ticker": "TGTX",
+     "day": "2025-04-21",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M66",
+     "ticker": "CCL",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M67",
+     "ticker": "UBER",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M87",
+     "ticker": "BAH",
+     "day": "2024-05-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M89",
+     "ticker": "SG",
+     "day": "2024-10-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M90",
+     "ticker": "SHAK",
+     "day": "2024-10-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M91",
+     "ticker": "ALHC",
+     "day": "2025-03-18",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 17,
+    "pool": 16,
+    "armed": 12,
+    "offered": 3,
+    "bought": 1,
+    "random_expect": 0.02
+   },
+   "capture_holdout": {
+    "n": 5,
+    "pool": 4,
+    "armed": 2,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "M81",
+     "ticker": "BUD",
+     "day": "2026-06-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M82",
+     "ticker": "LLY",
+     "day": "2026-06-25",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M84",
+     "ticker": "DE",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M85",
+     "ticker": "FTI",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M88",
+     "ticker": "ARM",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 5,
+    "pool": 4,
+    "armed": 2,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 0.18640513317175955,
+    "by_year": {
+     "2024": 0.2501572657867217,
+     "2025": 0.029727519470306607,
+     "2026": -0.07839239816786603
+    },
+    "maxdd": 0.1613379937819266,
+    "trades": 219,
+    "per_year": 78.57539292730844,
+    "win": 0.2876712328767123,
+    "payoff": 3.3662390359481535,
+    "avg_win": 0.24097576064475534,
+    "avg_loss": -0.07158605139782677,
+    "days_win": 53.61904761904762,
+    "days_loss": 10.455128205128204,
+    "pnl_top10": 0.7622750157509286,
+    "stop_width": 0.05221518231961016,
+    "entry_weight": 0.045186096539364985,
+    "open_mean": 7.517831669044223
+   },
+   "years": {
+    "2024": {
+     "ret": 0.2501572657867217,
+     "trades": 67,
+     "win": 0.3880597014925373,
+     "payoff": 5.6250148074256305,
+     "days_win": 62.03846153846154,
+     "days_loss": 10.073170731707316
+    },
+    "2025": {
+     "ret": 0.029727519470306607,
+     "trades": 84,
+     "win": 0.2976190476190476,
+     "payoff": 2.8168440482867414,
+     "days_win": 51.68,
+     "days_loss": 10.491525423728813
+    },
+    "2026": {
+     "ret": -0.07839239816786603,
+     "trades": 68,
+     "win": 0.17647058823529413,
+     "payoff": 1.7123555975955456,
+     "days_win": 39.416666666666664,
+     "days_loss": 10.696428571428571
+    }
+   },
+   "exposure": {
+    "n": 701,
+    "max_gross": 1.25,
+    "min": 0.05044715531949825,
+    "p25": 0.4709508402269535,
+    "median": 0.5418252946360478,
+    "p75": 0.5911657981320235,
+    "p90": 0.633369319716731,
+    "max": 0.7510336201113796,
+    "mean": 0.5233592345807645,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.0,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "exposure_2026": {
+    "n": 199,
+    "max_gross": 1.25,
+    "min": 0.24685380585378872,
+    "p25": 0.4075438148837206,
+    "median": 0.47011649493580937,
+    "p75": 0.5237863202140973,
+    "p90": 0.5865472748243467,
+    "max": 0.6294148418930959,
+    "mean": 0.4695651629033022,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.0,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 0.5660419724524002,
+     "p90": 0.670435435894842,
+     "max": 0.7510336201113796
+    },
+    "2025": {
+     "median": 0.558520754549199,
+     "p90": 0.6350529095334012,
+     "max": 0.702855726882998
+    },
+    "2026": {
+     "median": 0.47011649493580937,
+     "p90": 0.5865472748243467,
+     "max": 0.6294148418930959
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.25,
+    "max_close": 0.7510336201113796,
+    "days_above": 0,
+    "share_above": 0.0,
+    "drift_allowed": 0.05,
+    "ok": true
+   },
+   "placebo": {
+    "real": 0.18640513317175955,
+    "median": 0.10554073772947525,
+    "p90": 0.24802515155802912,
+    "rank": 0.78,
+    "draws": 50,
+    "seconds": 18.2
+   }
+  },
+  "legacy": {
+   "seconds": 9.24,
+   "panel_load_seconds": 3.77,
+   "capture_selection": {
+    "n": 18,
+    "pool": 17,
+    "armed": 0,
+    "offered": 2,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_selection_rows": [
+    {
+     "id": "M09",
+     "ticker": "NVDA",
+     "day": "2024-01-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M10",
+     "ticker": "GDDY",
+     "day": "2024-02-05",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M18",
+     "ticker": "MU",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M23",
+     "ticker": "NFLX",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M28",
+     "ticker": "GE",
+     "day": "2024-07-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M32",
+     "ticker": "SG",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M33",
+     "ticker": "GLW",
+     "day": "2024-10-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M37",
+     "ticker": "ONON",
+     "day": "2024-11-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M49",
+     "ticker": "BRK.B",
+     "day": "2025-03-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M50",
+     "ticker": "ALHC",
+     "day": "2025-03-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M55",
+     "ticker": "TATT",
+     "day": "2025-04-17",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M56",
+     "ticker": "TGTX",
+     "day": "2025-04-21",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M66",
+     "ticker": "CCL",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M67",
+     "ticker": "UBER",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M87",
+     "ticker": "BAH",
+     "day": "2024-05-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M89",
+     "ticker": "SG",
+     "day": "2024-10-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M90",
+     "ticker": "SHAK",
+     "day": "2024-10-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M91",
+     "ticker": "ALHC",
+     "day": "2025-03-18",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 17,
+    "pool": 16,
+    "armed": 0,
+    "offered": 2,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout": {
+    "n": 5,
+    "pool": 5,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "M81",
+     "ticker": "BUD",
+     "day": "2026-06-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M82",
+     "ticker": "LLY",
+     "day": "2026-06-25",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M84",
+     "ticker": "DE",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M85",
+     "ticker": "FTI",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M88",
+     "ticker": "ARM",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 5,
+    "pool": 5,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 1.5661124050050068,
+    "by_year": {
+     "2024": 0.6822684978766937,
+     "2025": 0.2734280124872448,
+     "2026": 0.19785972911415417
+    },
+    "maxdd": 0.2527327052114068,
+    "trades": 294,
+    "per_year": 105.48477406679764,
+    "win": 0.1292517006802721,
+    "payoff": 14.630721420031927,
+    "avg_win": 0.49152174720123504,
+    "avg_loss": -0.03359518188407708,
+    "days_win": 72.47368421052632,
+    "days_loss": 5.859375,
+    "pnl_top10": 0.9777895289399774,
+    "stop_width": 0.02679628253153201,
+    "entry_weight": 0.12698625048687628,
+    "open_mean": 6.261055634807418
+   },
+   "years": {
+    "2024": {
+     "ret": 0.6822684978766937,
+     "trades": 75,
+     "win": 0.18666666666666668,
+     "payoff": 15.506998008487587,
+     "days_win": 84.5,
+     "days_loss": 6.80327868852459
+    },
+    "2025": {
+     "ret": 0.2734280124872448,
+     "trades": 106,
+     "win": 0.1509433962264151,
+     "payoff": 19.534245506218355,
+     "days_win": 71.625,
+     "days_loss": 6.388888888888889
+    },
+    "2026": {
+     "ret": 0.19785972911415417,
+     "trades": 113,
+     "win": 0.07079646017699115,
+     "payoff": 7.3640855592424295,
+     "days_win": 53.125,
+     "days_loss": 4.857142857142857
+    }
+   },
+   "exposure": {
+    "n": 701,
+    "max_gross": 1.0,
+    "min": 0.0,
+    "p25": 1.0000121331629004,
+    "median": 1.00004162031005,
+    "p75": 1.0000900690574865,
+    "p90": 1.000111030168641,
+    "max": 1.0002348219419666,
+    "mean": 0.9363186761782941,
+    "zero_days_frac": 0.018544935805991442,
+    "above_1x_frac": 0.7631954350927247,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.8031383737517832
+   },
+   "exposure_2026": {
+    "n": 199,
+    "max_gross": 1.0,
+    "min": 0.36881552951612756,
+    "p25": 0.9799164570632712,
+    "median": 1.0000450244226287,
+    "p75": 1.000085849926535,
+    "p90": 1.0001262822429569,
+    "max": 1.00020809697432,
+    "mean": 0.9555097895616085,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.7336683417085427,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.7989949748743719
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 1.0000307703422138,
+     "p90": 1.0001009871941053,
+     "max": 1.0001822321733806
+    },
+    "2025": {
+     "median": 1.0000596086053288,
+     "p90": 1.0001158924749551,
+     "max": 1.0002348219419666
+    },
+    "2026": {
+     "median": 1.0000450244226287,
+     "p90": 1.0001262822429569,
+     "max": 1.00020809697432
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.0,
+    "max_close": 1.0002348219419666,
+    "days_above": 535,
+    "share_above": 0.7631954350927247,
+    "drift_allowed": 0.05,
+    "ok": true
+   },
+   "placebo": {
+    "real": 1.5661124050050068,
+    "median": 0.19647497370035516,
+    "p90": 0.7127953633897788,
+    "rank": 1.0,
+    "draws": 50,
+    "seconds": 20.1
+   }
+  },
+  "L1": {
+   "seconds": 5.16,
+   "panel_load_seconds": 3.77,
+   "capture_selection": {
+    "n": 18,
+    "pool": 17,
+    "armed": 12,
+    "offered": 3,
+    "bought": 1,
+    "random_expect": 0.02
+   },
+   "capture_selection_rows": [
+    {
+     "id": "M09",
+     "ticker": "NVDA",
+     "day": "2024-01-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "M10",
+     "ticker": "GDDY",
+     "day": "2024-02-05",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M18",
+     "ticker": "MU",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M23",
+     "ticker": "NFLX",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M28",
+     "ticker": "GE",
+     "day": "2024-07-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M32",
+     "ticker": "SG",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M33",
+     "ticker": "GLW",
+     "day": "2024-10-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M37",
+     "ticker": "ONON",
+     "day": "2024-11-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M49",
+     "ticker": "BRK.B",
+     "day": "2025-03-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M50",
+     "ticker": "ALHC",
+     "day": "2025-03-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M55",
+     "ticker": "TATT",
+     "day": "2025-04-17",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M56",
+     "ticker": "TGTX",
+     "day": "2025-04-21",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M66",
+     "ticker": "CCL",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M67",
+     "ticker": "UBER",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M87",
+     "ticker": "BAH",
+     "day": "2024-05-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M89",
+     "ticker": "SG",
+     "day": "2024-10-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M90",
+     "ticker": "SHAK",
+     "day": "2024-10-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M91",
+     "ticker": "ALHC",
+     "day": "2025-03-18",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 17,
+    "pool": 16,
+    "armed": 12,
+    "offered": 3,
+    "bought": 1,
+    "random_expect": 0.02
+   },
+   "capture_holdout": {
+    "n": 5,
+    "pool": 4,
+    "armed": 2,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "M81",
+     "ticker": "BUD",
+     "day": "2026-06-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M82",
+     "ticker": "LLY",
+     "day": "2026-06-25",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M84",
+     "ticker": "DE",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M85",
+     "ticker": "FTI",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M88",
+     "ticker": "ARM",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 5,
+    "pool": 4,
+    "armed": 2,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 0.18640513317175955,
+    "by_year": {
+     "2024": 0.2501572657867217,
+     "2025": 0.029727519470306607,
+     "2026": -0.07839239816786603
+    },
+    "maxdd": 0.1613379937819266,
+    "trades": 219,
+    "per_year": 78.57539292730844,
+    "win": 0.2876712328767123,
+    "payoff": 3.3662390359481535,
+    "avg_win": 0.24097576064475534,
+    "avg_loss": -0.07158605139782677,
+    "days_win": 53.61904761904762,
+    "days_loss": 10.455128205128204,
+    "pnl_top10": 0.7622750157509286,
+    "stop_width": 0.05221518231961016,
+    "entry_weight": 0.045186096539364985,
+    "open_mean": 7.517831669044223
+   },
+   "years": {
+    "2024": {
+     "ret": 0.2501572657867217,
+     "trades": 67,
+     "win": 0.3880597014925373,
+     "payoff": 5.6250148074256305,
+     "days_win": 62.03846153846154,
+     "days_loss": 10.073170731707316
+    },
+    "2025": {
+     "ret": 0.029727519470306607,
+     "trades": 84,
+     "win": 0.2976190476190476,
+     "payoff": 2.8168440482867414,
+     "days_win": 51.68,
+     "days_loss": 10.491525423728813
+    },
+    "2026": {
+     "ret": -0.07839239816786603,
+     "trades": 68,
+     "win": 0.17647058823529413,
+     "payoff": 1.7123555975955456,
+     "days_win": 39.416666666666664,
+     "days_loss": 10.696428571428571
+    }
+   },
+   "exposure": {
+    "n": 701,
+    "max_gross": 1.0,
+    "min": 0.05044715531949825,
+    "p25": 0.4709508402269535,
+    "median": 0.5418252946360478,
+    "p75": 0.5911657981320235,
+    "p90": 0.633369319716731,
+    "max": 0.7510336201113796,
+    "mean": 0.5233592345807645,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.0,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "exposure_2026": {
+    "n": 199,
+    "max_gross": 1.0,
+    "min": 0.24685380585378872,
+    "p25": 0.4075438148837206,
+    "median": 0.47011649493580937,
+    "p75": 0.5237863202140973,
+    "p90": 0.5865472748243467,
+    "max": 0.6294148418930959,
+    "mean": 0.4695651629033022,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.0,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 0.5660419724524002,
+     "p90": 0.670435435894842,
+     "max": 0.7510336201113796
+    },
+    "2025": {
+     "median": 0.558520754549199,
+     "p90": 0.6350529095334012,
+     "max": 0.702855726882998
+    },
+    "2026": {
+     "median": 0.47011649493580937,
+     "p90": 0.5865472748243467,
+     "max": 0.6294148418930959
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.0,
+    "max_close": 0.7510336201113796,
+    "days_above": 0,
+    "share_above": 0.0,
+    "drift_allowed": 0.05,
+    "ok": true
+   }
+  }
+ },
+ "live": {
+  "last_day": "2026-11-20",
+  "data": "2235a07c81e8c0577a0cb48c4c3014e7c504705f3244761d7bc3cd610a60f511",
+  "v5": {
+   "seconds": 23.44,
+   "panel_load_seconds": 2.92,
+   "capture_selection": {
+    "n": 18,
+    "pool": 17,
+    "armed": 12,
+    "offered": 3,
+    "bought": 1,
+    "random_expect": 0.02
+   },
+   "capture_selection_rows": [
+    {
+     "id": "M09",
+     "ticker": "NVDA",
+     "day": "2024-01-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "M10",
+     "ticker": "GDDY",
+     "day": "2024-02-05",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M18",
+     "ticker": "MU",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M23",
+     "ticker": "NFLX",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M28",
+     "ticker": "GE",
+     "day": "2024-07-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M32",
+     "ticker": "SG",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M33",
+     "ticker": "GLW",
+     "day": "2024-10-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M37",
+     "ticker": "ONON",
+     "day": "2024-11-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M49",
+     "ticker": "BRK.B",
+     "day": "2025-03-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M50",
+     "ticker": "ALHC",
+     "day": "2025-03-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M55",
+     "ticker": "TATT",
+     "day": "2025-04-17",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M56",
+     "ticker": "TGTX",
+     "day": "2025-04-21",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M66",
+     "ticker": "CCL",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M67",
+     "ticker": "UBER",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M87",
+     "ticker": "BAH",
+     "day": "2024-05-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M89",
+     "ticker": "SG",
+     "day": "2024-10-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M90",
+     "ticker": "SHAK",
+     "day": "2024-10-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M91",
+     "ticker": "ALHC",
+     "day": "2025-03-18",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 17,
+    "pool": 16,
+    "armed": 12,
+    "offered": 3,
+    "bought": 1,
+    "random_expect": 0.02
+   },
+   "capture_holdout": {
+    "n": 5,
+    "pool": 4,
+    "armed": 2,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "M81",
+     "ticker": "BUD",
+     "day": "2026-06-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M82",
+     "ticker": "LLY",
+     "day": "2026-06-25",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M84",
+     "ticker": "DE",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M85",
+     "ticker": "FTI",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M88",
+     "ticker": "ARM",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 5,
+    "pool": 4,
+    "armed": 2,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 0.15708553944605153,
+    "by_year": {
+     "2024": 0.2501572361713087,
+     "2025": 0.029727511909064086,
+     "2026": -0.1011680307174403
+    },
+    "maxdd": 0.16911119251696471,
+    "trades": 227,
+    "per_year": 78.738603988604,
+    "win": 0.29515418502202645,
+    "payoff": 3.2035590070502966,
+    "avg_win": 0.22967683695217336,
+    "avg_loss": -0.07169427391432699,
+    "days_win": 52.701492537313435,
+    "days_loss": 10.29375,
+    "pnl_top10": 0.7894490021776603,
+    "stop_width": 0.05169818006201786,
+    "entry_weight": 0.045226329713357834,
+    "open_mean": 7.509641873278237
+   },
+   "years": {
+    "2024": {
+     "ret": 0.2501572361713087,
+     "trades": 67,
+     "win": 0.3880597014925373,
+     "payoff": 5.625014627088139,
+     "days_win": 62.03846153846154,
+     "days_loss": 10.073170731707316
+    },
+    "2025": {
+     "ret": 0.029727511909064086,
+     "trades": 84,
+     "win": 0.2976190476190476,
+     "payoff": 2.8168440757810767,
+     "days_win": 51.68,
+     "days_loss": 10.491525423728813
+    },
+    "2026": {
+     "ret": -0.1011680307174403,
+     "trades": 76,
+     "win": 0.21052631578947367,
+     "payoff": 1.452888993693803,
+     "days_win": 39.125,
+     "days_loss": 10.25
+    }
+   },
+   "exposure": {
+    "n": 726,
+    "max_gross": 1.25,
+    "min": 0.05044715221828354,
+    "p25": 0.47253438006216336,
+    "median": 0.5407961171570055,
+    "p75": 0.5918019142938855,
+    "p90": 0.6346617598822875,
+    "max": 0.7510336171494273,
+    "mean": 0.5240635088967862,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.0,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "exposure_2026": {
+    "n": 224,
+    "max_gross": 1.25,
+    "min": 0.24685378383689427,
+    "p25": 0.40921902581560754,
+    "median": 0.48079852884940877,
+    "p75": 0.5294409536074076,
+    "p90": 0.6006152621727094,
+    "max": 0.6731700210618653,
+    "mean": 0.4778515749149492,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.0,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 0.5660419438185836,
+     "p90": 0.6704354320441632,
+     "max": 0.7510336171494273
+    },
+    "2025": {
+     "median": 0.5585207690828515,
+     "p90": 0.6350529140364048,
+     "max": 0.7028557185893443
+    },
+    "2026": {
+     "median": 0.48079852884940877,
+     "p90": 0.6006152621727094,
+     "max": 0.6731700210618653
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.25,
+    "max_close": 0.7510336171494273,
+    "days_above": 0,
+    "share_above": 0.0,
+    "drift_allowed": 0.05,
+    "ok": true
+   }
+  },
+  "legacy": {
+   "seconds": 9.0,
+   "panel_load_seconds": 2.92,
+   "capture_selection": {
+    "n": 18,
+    "pool": 17,
+    "armed": 0,
+    "offered": 2,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_selection_rows": [
+    {
+     "id": "M09",
+     "ticker": "NVDA",
+     "day": "2024-01-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M10",
+     "ticker": "GDDY",
+     "day": "2024-02-05",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M18",
+     "ticker": "MU",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M23",
+     "ticker": "NFLX",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M28",
+     "ticker": "GE",
+     "day": "2024-07-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M32",
+     "ticker": "SG",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M33",
+     "ticker": "GLW",
+     "day": "2024-10-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M37",
+     "ticker": "ONON",
+     "day": "2024-11-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M49",
+     "ticker": "BRK.B",
+     "day": "2025-03-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M50",
+     "ticker": "ALHC",
+     "day": "2025-03-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M55",
+     "ticker": "TATT",
+     "day": "2025-04-17",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M56",
+     "ticker": "TGTX",
+     "day": "2025-04-21",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M66",
+     "ticker": "CCL",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M67",
+     "ticker": "UBER",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M87",
+     "ticker": "BAH",
+     "day": "2024-05-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M89",
+     "ticker": "SG",
+     "day": "2024-10-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M90",
+     "ticker": "SHAK",
+     "day": "2024-10-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M91",
+     "ticker": "ALHC",
+     "day": "2025-03-18",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 17,
+    "pool": 16,
+    "armed": 0,
+    "offered": 2,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout": {
+    "n": 5,
+    "pool": 5,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "M81",
+     "ticker": "BUD",
+     "day": "2026-06-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M82",
+     "ticker": "LLY",
+     "day": "2026-06-25",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M84",
+     "ticker": "DE",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M85",
+     "ticker": "FTI",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M88",
+     "ticker": "ARM",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 5,
+    "pool": 5,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 1.208942651220915,
+    "by_year": {
+     "2024": 0.6822676489435375,
+     "2025": 0.27342802357508056,
+     "2026": 0.031133613979464236
+    },
+    "maxdd": 0.33218455278697845,
+    "trades": 320,
+    "per_year": 110.997150997151,
+    "win": 0.121875,
+    "payoff": 13.865810231235887,
+    "avg_win": 0.4794252424914141,
+    "avg_loss": -0.03457607124979973,
+    "days_win": 71.51282051282051,
+    "days_loss": 5.92170818505338,
+    "pnl_top10": 0.9854794112903024,
+    "stop_width": 0.026755329235759143,
+    "entry_weight": 0.12831835652177997,
+    "open_mean": 6.274104683195592
+   },
+   "years": {
+    "2024": {
+     "ret": 0.6822676489435375,
+     "trades": 75,
+     "win": 0.18666666666666668,
+     "payoff": 15.506998712469937,
+     "days_win": 84.5,
+     "days_loss": 6.80327868852459
+    },
+    "2025": {
+     "ret": 0.27342802357508056,
+     "trades": 106,
+     "win": 0.1509433962264151,
+     "payoff": 19.534246664419097,
+     "days_win": 71.625,
+     "days_loss": 6.388888888888889
+    },
+    "2026": {
+     "ret": 0.031133613979464236,
+     "trades": 139,
+     "win": 0.06474820143884892,
+     "payoff": 6.356145150636016,
+     "days_win": 51.111111111111114,
+     "days_loss": 5.184615384615385
+    }
+   },
+   "exposure": {
+    "n": 726,
+    "max_gross": 1.0,
+    "min": 0.0,
+    "p25": 1.000007280252801,
+    "median": 1.0000416299465071,
+    "p75": 1.0000906366954627,
+    "p90": 1.0001121376293065,
+    "max": 1.0002348219420776,
+    "mean": 0.9370863412331356,
+    "zero_days_frac": 0.01790633608815427,
+    "above_1x_frac": 0.7575757575757576,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.8016528925619835
+   },
+   "exposure_2026": {
+    "n": 224,
+    "max_gross": 1.0,
+    "min": 0.36881555020095896,
+    "p25": 0.9786077590459239,
+    "median": 1.0000454690215745,
+    "p75": 1.0000933976250828,
+    "p90": 1.0001460368266293,
+    "max": 1.0002080969804186,
+    "mean": 0.9558560169157513,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.71875,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.7946428571428571
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 1.0000307705605436,
+     "p90": 1.0001009872076838,
+     "max": 1.00018223174981
+    },
+    "2025": {
+     "median": 1.0000596086036935,
+     "p90": 1.0001158924709608,
+     "max": 1.0002348219420776
+    },
+    "2026": {
+     "median": 1.0000454690215745,
+     "p90": 1.0001460368266293,
+     "max": 1.0002080969804186
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.0,
+    "max_close": 1.0002348219420776,
+    "days_above": 550,
+    "share_above": 0.7575757575757576,
+    "drift_allowed": 0.05,
+    "ok": true
+   }
+  },
+  "L1": {
+   "seconds": 3.21,
+   "panel_load_seconds": 2.92,
+   "capture_selection": {
+    "n": 18,
+    "pool": 17,
+    "armed": 12,
+    "offered": 3,
+    "bought": 1,
+    "random_expect": 0.02
+   },
+   "capture_selection_rows": [
+    {
+     "id": "M09",
+     "ticker": "NVDA",
+     "day": "2024-01-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "M10",
+     "ticker": "GDDY",
+     "day": "2024-02-05",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M18",
+     "ticker": "MU",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M23",
+     "ticker": "NFLX",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M28",
+     "ticker": "GE",
+     "day": "2024-07-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "M32",
+     "ticker": "SG",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M33",
+     "ticker": "GLW",
+     "day": "2024-10-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M37",
+     "ticker": "ONON",
+     "day": "2024-11-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M49",
+     "ticker": "BRK.B",
+     "day": "2025-03-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M50",
+     "ticker": "ALHC",
+     "day": "2025-03-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M55",
+     "ticker": "TATT",
+     "day": "2025-04-17",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M56",
+     "ticker": "TGTX",
+     "day": "2025-04-21",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M66",
+     "ticker": "CCL",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M67",
+     "ticker": "UBER",
+     "day": "2025-08-22",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M87",
+     "ticker": "BAH",
+     "day": "2024-05-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M89",
+     "ticker": "SG",
+     "day": "2024-10-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M90",
+     "ticker": "SHAK",
+     "day": "2024-10-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M91",
+     "ticker": "ALHC",
+     "day": "2025-03-18",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 17,
+    "pool": 16,
+    "armed": 12,
+    "offered": 3,
+    "bought": 1,
+    "random_expect": 0.02
+   },
+   "capture_holdout": {
+    "n": 5,
+    "pool": 4,
+    "armed": 2,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "M81",
+     "ticker": "BUD",
+     "day": "2026-06-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M82",
+     "ticker": "LLY",
+     "day": "2026-06-25",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M84",
+     "ticker": "DE",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M85",
+     "ticker": "FTI",
+     "day": "2026-08-31",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "M88",
+     "ticker": "ARM",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 5,
+    "pool": 4,
+    "armed": 2,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 0.15708553944605153,
+    "by_year": {
+     "2024": 0.2501572361713087,
+     "2025": 0.029727511909064086,
+     "2026": -0.1011680307174403
+    },
+    "maxdd": 0.16911119251696471,
+    "trades": 227,
+    "per_year": 78.738603988604,
+    "win": 0.29515418502202645,
+    "payoff": 3.2035590070502966,
+    "avg_win": 0.22967683695217336,
+    "avg_loss": -0.07169427391432699,
+    "days_win": 52.701492537313435,
+    "days_loss": 10.29375,
+    "pnl_top10": 0.7894490021776603,
+    "stop_width": 0.05169818006201786,
+    "entry_weight": 0.045226329713357834,
+    "open_mean": 7.509641873278237
+   },
+   "years": {
+    "2024": {
+     "ret": 0.2501572361713087,
+     "trades": 67,
+     "win": 0.3880597014925373,
+     "payoff": 5.625014627088139,
+     "days_win": 62.03846153846154,
+     "days_loss": 10.073170731707316
+    },
+    "2025": {
+     "ret": 0.029727511909064086,
+     "trades": 84,
+     "win": 0.2976190476190476,
+     "payoff": 2.8168440757810767,
+     "days_win": 51.68,
+     "days_loss": 10.491525423728813
+    },
+    "2026": {
+     "ret": -0.1011680307174403,
+     "trades": 76,
+     "win": 0.21052631578947367,
+     "payoff": 1.452888993693803,
+     "days_win": 39.125,
+     "days_loss": 10.25
+    }
+   },
+   "exposure": {
+    "n": 726,
+    "max_gross": 1.0,
+    "min": 0.05044715221828354,
+    "p25": 0.47253438006216336,
+    "median": 0.5407961171570055,
+    "p75": 0.5918019142938855,
+    "p90": 0.6346617598822875,
+    "max": 0.7510336171494273,
+    "mean": 0.5240635088967862,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.0,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "exposure_2026": {
+    "n": 224,
+    "max_gross": 1.0,
+    "min": 0.24685378383689427,
+    "p25": 0.40921902581560754,
+    "median": 0.48079852884940877,
+    "p75": 0.5294409536074076,
+    "p90": 0.6006152621727094,
+    "max": 0.6731700210618653,
+    "mean": 0.4778515749149492,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.0,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 0.5660419438185836,
+     "p90": 0.6704354320441632,
+     "max": 0.7510336171494273
+    },
+    "2025": {
+     "median": 0.5585207690828515,
+     "p90": 0.6350529140364048,
+     "max": 0.7028557185893443
+    },
+    "2026": {
+     "median": 0.48079852884940877,
+     "p90": 0.6006152621727094,
+     "max": 0.6731700210618653
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.0,
+    "max_close": 0.7510336171494273,
+    "days_above": 0,
+    "share_above": 0.0,
+    "drift_allowed": 0.05,
+    "ok": true
+   }
+  }
+ },
+ "prefix": [
+  {
+   "mode": "live",
+   "cut": "2026-08-14",
+   "full_last": "2026-11-20",
+   "max_equity_diff": 0.0,
+   "closed_trades": 205,
+   "closed_equal": true,
+   "ok": true
+  },
+  {
+   "mode": "live",
+   "cut": "2026-10-16",
+   "full_last": "2026-11-20",
+   "max_equity_diff": 0.0,
+   "closed_trades": 219,
+   "closed_equal": true,
+   "ok": true
+  }
+ ],
+ "timing_problems": [],
+ "rss_mib": 1396.5546875,
+ "gate": {
+  "fills": {
+   "ok": true,
+   "executions": 741,
+   "n_bad": 0,
+   "bad": []
+  },
+  "win_rate": {
+   "ok": true,
+   "status": "checked",
+   "win": 0.2876712328767123,
+   "trades": 219,
+   "max_win": 0.55,
+   "note": ""
+  },
+  "adds": {
+   "n": 150,
+   "on_days_closing_above_cap": 0,
+   "examples": []
+  },
+  "lookahead": {
+   "ok": true,
+   "cuts": [
+    {
+     "cut": "2024-09-30",
+     "ok": true,
+     "diff": []
+    },
+    {
+     "cut": "2025-09-30",
+     "ok": true,
+     "diff": []
+    }
+   ]
+  }
+ },
+ "diagnosis": {
+  "start": "2024-01-02",
+  "end": "2025-12-31",
+  "n": 18,
+  "stages": {
+   "bought": 1,
+   "armed_not_reserved": 9,
+   "pool_no_pattern": 5,
+   "engine:max_open": 2,
+   "out_of_pool": 1
+  },
+  "reserved_per_night_max": 10,
+  "armed_per_night": {
+   "median": 299.5,
+   "p90": 404.0
+  },
+  "engine_reasons": {
+   "filled": 151,
+   "same_code": 399,
+   "daily_long": 96,
+   "max_open": 1733
+  },
+  "rows": [
+   {
+    "id": "M09",
+    "ticker": "NVDA",
+    "day": "2024-01-08",
+    "stage": "bought",
+    "best_rank": 1
+   },
+   {
+    "id": "M10",
+    "ticker": "GDDY",
+    "day": "2024-02-05",
+    "stage": "armed_not_reserved",
+    "best_rank": 20
+   },
+   {
+    "id": "M18",
+    "ticker": "MU",
+    "day": "2024-04-26",
+    "stage": "pool_no_pattern",
+    "best_rank": null
+   },
+   {
+    "id": "M23",
+    "ticker": "NFLX",
+    "day": "2024-06-14",
+    "stage": "engine:max_open",
+    "best_rank": 2
+   },
+   {
+    "id": "M28",
+    "ticker": "GE",
+    "day": "2024-07-23",
+    "stage": "engine:max_open",
+    "best_rank": 1
+   },
+   {
+    "id": "M32",
+    "ticker": "SG",
+    "day": "2024-10-03",
+    "stage": "pool_no_pattern",
+    "best_rank": null
+   },
+   {
+    "id": "M33",
+    "ticker": "GLW",
+    "day": "2024-10-09",
+    "stage": "armed_not_reserved",
+    "best_rank": 90
+   },
+   {
+    "id": "M37",
+    "ticker": "ONON",
+    "day": "2024-11-19",
+    "stage": "pool_no_pattern",
+    "best_rank": null
+   },
+   {
+    "id": "M49",
+    "ticker": "BRK.B",
+    "day": "2025-03-13",
+    "stage": "armed_not_reserved",
+    "best_rank": 28
+   },
+   {
+    "id": "M50",
+    "ticker": "ALHC",
+    "day": "2025-03-14",
+    "stage": "armed_not_reserved",
+    "best_rank": 20
+   },
+   {
+    "id": "M55",
+    "ticker": "TATT",
+    "day": "2025-04-17",
+    "stage": "out_of_pool:turnover/pref",
+    "best_rank": null
+   },
+   {
+    "id": "M56",
+    "ticker": "TGTX",
+    "day": "2025-04-21",
+    "stage": "pool_no_pattern",
+    "best_rank": null
+   },
+   {
+    "id": "M66",
+    "ticker": "CCL",
+    "day": "2025-08-22",
+    "stage": "armed_not_reserved",
+    "best_rank": 48
+   },
+   {
+    "id": "M67",
+    "ticker": "UBER",
+    "day": "2025-08-22",
+    "stage": "armed_not_reserved",
+    "best_rank": 83
+   },
+   {
+    "id": "M87",
+    "ticker": "BAH",
+    "day": "2024-05-06",
+    "stage": "armed_not_reserved",
+    "best_rank": 202
+   },
+   {
+    "id": "M89",
+    "ticker": "SG",
+    "day": "2024-10-08",
+    "stage": "pool_no_pattern",
+    "best_rank": null
+   },
+   {
+    "id": "M90",
+    "ticker": "SHAK",
+    "day": "2024-10-10",
+    "stage": "armed_not_reserved",
+    "best_rank": 189
+   },
+   {
+    "id": "M91",
+    "ticker": "ALHC",
+    "day": "2025-03-18",
+    "stage": "armed_not_reserved",
+    "best_rank": 41
+   }
+  ]
+ }
+}

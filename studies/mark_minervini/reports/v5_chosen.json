@@ -1,0 +1,119 @@
+{
+ "trader": "mark_minervini",
+ "prereg": "2026-11-21 Batch A1（skills/trader-replication v5.1）：配置、偏好特征与阈值规则在任何回放之前写定；选择期 2024-01-02..2025-12-31 只用截至 2025-12-31 的面板；≤2 轮有原话出处的成套修正；2026 只在冻结后跑一次（HOLDOUT_LEDGER.jsonl）",
+ "legacy_id": "mark_minervini_r0b",
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "diagnostic_start": "2024-01-02",
+ "fit": {
+  "features": [
+   "to20",
+   "adr",
+   "rs",
+   "dist_hi252",
+   "above_sma200",
+   "range10_pct",
+   "vol10_50"
+  ],
+  "liquidity": [
+   "to20",
+   20000000.0
+  ],
+  "start": "2023-06-01",
+  "end": "2025-12-31"
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "config_digest_note": "first written spec",
+   "change": "—",
+   "selection_result": "2024–25：+53.3%（2024 +57.7%，2025 −2.8%），110 笔，胜率 19.1%，赢家持有 70.8 天；他的 18 笔带日期多头：入池 17、挂单 12、送到引擎 3、买到 0（随机期望 0.01）；收盘总敞口中位 1.08x、P90 1.25x",
+   "diagnosis": "NVDA 01-08 排第 1 但与 DELL/ANET 同分（五档分粗，满分并列按列号）后被每日 2 笔挡；NFLX 06-14、GE 07-23 因新开仓总敞口上限 1.0x 已满（risk_or_gross）；brk_c 每晚 300–480 只挂单，他的票排 20–200 名，进不了前 10 预留"
+  },
+  {
+   "id": "R1",
+   "change": "同分按 RS（E1Cpyd9LQks@00:22:00 相对优先）；近高点枢轴要求收盘离 10 日高 ≤5%（VCP 草案取值，RULES 表“保留”）；满仓 25%（JS4_6gv0PpI@01:34:30）；1R 卖一半、4R（≈+20%，中位止损约 5%）再卖 45%，留 10% 用 50 日线（JS4_6gv0PpI@01:14:30、lpqmTse5TKI@00:42:00、JS4_6gv0PpI@00:36:00）",
+   "selection_result": "2024–25：+53.3%（2024 +49.0%，2025 +2.9%），120 笔，胜率 21.7%，赢家持有 69.3 天；18 笔：入池 17、挂单 12、送到引擎 3、买到 1（随机期望 0.02）；收盘总敞口中位 1.05x、P90 1.25x",
+   "diagnosis": "账户长期满仓（中位 1.05x）：首仓按 0.5% 风险 / 约 5% 止损约 10%，8 只加上信号加仓把新开仓的 1.0x 用满，和他“职业生涯平均只投入约 40%–50%”（nV7LpnTieoQ@00:42:00–00:44:30）不符"
+  },
+  {
+   "id": "R2",
+   "change": "渐进式加大敞口：首仓试水 5%（pilot），只有赢家在新的合格买点加码（每次加一倍首仓），单只最多 25%（JS4_6gv0PpI@01:21:30–01:22:30“先开 5% 的仓，顺利后放大到 10%–15%”；JS4_6gv0PpI@01:00:30 每次加仓都要是合格买点；JS4_6gv0PpI@01:34:30）"
+  },
+  {
+   "id": "V5.2",
+   "change": "Codex 审计（Batch A1）后的 v5.2 成套修正，只用选择期（≤ 2025-12-31）核对，来源是 SKILL.md v5.2 与审计报告，不是 2026 结果：开盘成交先于盘中触价（开盘单带 OPEN_FIRST 优先级前缀）；偏好分同分按前一日 RS × 0.05 连续破平局；kind_pools 含各通道事前资格（pool、偏好、通道强度）；信号加码每笔持仓最多 1 次（add_signal_max=1，原先 601 次加码把中位总仓位焊在 1.10 倍）",
+   "selection_result": "2024–25：+28.4%（2024 +24.7%，2025 +3.0%），144 笔，胜率 31.3%，盈亏比 4.1，赢家持有 57.7 天；他的 18 笔带日期多头：入池 17、挂单 12、送到引擎 3、买到 1（随机期望 0.02）；收盘总敞口中位 0.56x、P90 0.65x、最高 0.75x（R1 为中位 1.05x、P90 1.25x）",
+   "decision": "冻结 V5.2，不再改配置：这一版没有按选择期收益挑参数（add_signal_max=1 取技能手册给的值），选择期收益下降而敞口回到他说的 40%–50% 附近"
+  },
+  {
+   "id": "A1c",
+   "change": "Codex A1b 审计的边界修正（配置不变）：买入止损改为开盘或最高 ≥ 枢轴即触发（原先要求最高 > 枢轴），同一个买点掩码也用于赢家加码信号",
+   "selection_result": "2024–25：+28.7%（2024 +25.0%，2025 +3.0%），143 笔，胜率 31.5%，盈亏比 4.1，赢家持有 57.7 天；他的 18 笔带日期多头：入池 17、挂单 12、送到引擎 3、买到 1（随机期望 0.02）；收盘总敞口中位 0.56x、P90 0.66x、最高 0.75x",
+   "decision": "按审计意见保留 ≥ 口径，没有按收益选择"
+  }
+ ],
+ "chosen_config": {
+  "setups": [
+   "vcp_c",
+   "pp_c",
+   "brk_c"
+  ],
+  "vcp_c": {
+   "tight": 10.0
+  },
+  "pp_c": {
+   "gain": 1.0,
+   "flag": 10,
+   "depth": 0.25
+  },
+  "brk_c": {
+   "near": 0.25,
+   "tight": 15.0,
+   "pivot_near": 0.05
+  },
+  "pool": {
+   "turnover": 20000000.0,
+   "adr": 0.0,
+   "above50": false,
+   "trend200": true
+  },
+  "pref_model": "v5_preference.json",
+  "pref_min": 0.0,
+  "priority": "pref",
+  "orders": 10,
+  "entry": "causal_stop",
+  "stop_ref": "lo5",
+  "max_stop": 0.08,
+  "stop_min": 0.01,
+  "max_new": 2,
+  "strength": "",
+  "filter": "",
+  "rule_opts": {
+   "risk": 0.005,
+   "feedback": 5,
+   "risk_low": 0.0025,
+   "risk_high": 0.0075,
+   "max_position": 0.25,
+   "max_gross": 1.25,
+   "winner_only_leverage": true,
+   "max_open": 8,
+   "trims": [
+    1.0,
+    4.0
+   ],
+   "trim_frac": 0.45,
+   "breakeven_r": 2.0,
+   "trail": "sma50",
+   "arm_trail_on_entry": true,
+   "add_signal": "sig_all",
+   "add_signal_frac": 1.0,
+   "add_signal_profit": true,
+   "add_signal_max": 1
+  },
+  "tiebreak": "rs",
+  "pilot": 0.05
+ }
+}

@@ -80,8 +80,8 @@ def reference(system, market):
 
 
 def stage(t, e):
-    """When an execution happened inside its day: 'open' (gap stop, a trade filled during the day), 'intraday'
-    (stop, R partial, target, a same-day stop) or 'close'."""
+    """When an execution happened inside its day: 'open' (gap stop), 'intraday' (any entry filled before the close,
+    at the open print or at its level later; stop, R partial, target, a same-day stop) or 'close'."""
     a = e['action']
     if a == 'entry':
         return 'intraday' if t.get('intraday') else 'close'

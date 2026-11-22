@@ -347,6 +347,22 @@ def market(r):
     return lines
 
 
+def replay_note(results):
+    """Versions registered after their freeze day: the days between the two are a historical review replay (the
+    configuration was written at registration, so those days were not observed one day at a time); only the sessions
+    after the registered day are live forward observations."""
+    seen, late = set(), []
+    for r in results:
+        for t in r['traders']:
+            if t['id'] not in seen and t.get('registered') and t['registered'] > t['freeze']:
+                seen.add(t['id'])
+                late.append(t)
+    if not late:
+        return ''
+    return ('冻结日到登记日之间是历史复核续跑（配置在登记当天才写定），登记日之后才是前向观察：'
+            + '；'.join(f"{t['name']} {t['freeze']}→{t['registered']}" for t in late) + '。')
+
+
 def render(results):
     results = results if isinstance(results, list) else [results]
     lines = ['# 交易员看板' + ('（盘中临时）' if any(r.get('provisional') for r in results) else ''), '',
@@ -357,10 +373,16 @@ def render(results):
     lines += table(['分类', '判定条件'], focus.RULES.items())
     lines += ['', focus.ORDERING, '', '</details>', '']
     scope = ['<details><summary>模拟口径与执行时点</summary>', '',
-             '> 各交易员按研究里登记的系统（与横向比对表同一版本）从 2024-01-02 回放到最新收盘。多头买入和跟踪线离场按收盘价；'
-             '卖空（开盘或反抽到价位）、跳空止损、盘中止损和按 R 分批发生在盘中，表里标了（开盘）（盘中）。'
+             '> 各交易员按研究里登记的系统从 2024-01-02 回放到最新收盘。'
+             '横向比对表（compare.py）只覆盖 all_(versions=True) 登记的系统（含旧版 ID），不含 v5 研究版和其他流派；'
+             '是否核对过以“回放核对”一行为准，比对表没有同配置、同代码的结果时就是未核对。'
+             '各系统按其声明时点成交（前夜触价、开盘或收盘前快照近似，详见各策略栏）；'
+             '共享引擎的股票入场只分收盘与盘中：开盘与盘中触价统称盘中成交，买入和卖空都标（盘中）；'
+             '独立引擎（Martin Luk v5、卖 Put）按自己的阶段标（开盘）或（盘中）；'
+             '止损和按 R 分批标（盘中），跳空止损标（开盘）。'
              '离场线是下一交易日的计划：盘中破止损即卖，收盘破跟踪线即卖；均线值是今天的，明天收盘时的线会变。'
              '冻结日 2026-10-16 之前全是样本内。不是投资建议或订单。'
+             + replay_note(results)
              + ('卖 Put 在开盘按模型估价成交、持有到周五到期，权利金是估算值。'
                 if any(h.get('option') for r in results for t in r['traders'] for h in t['buys'] + t['holdings'])
                 else ''), '', '</details>', '']

@@ -1,0 +1,631 @@
+{
+ "trader": "christian_flanders",
+ "version": "v5-A1",
+ "updated": "2026-11-21",
+ "note": "Batch A1 v5 孪生（2025-26 代际）：配置在任何回放前写定（reports/v5_chosen.json），选择期成套修正（v5.2 与 A1c 边界修正见 rounds）；台账没有 2026 年交易，2026 只看收益与行为（HOLDOUT_LEDGER.jsonl）",
+ "instrument": {
+  "own": "stock",
+  "replicated_as": "stock"
+ },
+ "replicability_tier": "A",
+ "eras": [
+  {
+   "id": "2024",
+   "period": [
+    "2024-01-02",
+    "2024-12-31"
+   ],
+   "summary": "照 Qullamaggie：前 3–5 天卖一半、余仓 10 日线；NVDA 约占全年利润八成",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑥ 离场（2024）Lot25@00:46:02–00:46:24；CF1"
+    },
+    {
+     "kind": "aggregate",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md 他公布的统计 2024",
+     "n": 400
+    }
+   ]
+  },
+  {
+   "id": "2025-26",
+   "period": [
+    "2025-01-02",
+    "2026-11-20"
+   ],
+   "summary": "高潮式拉升卖 70%–90%、缓涨跟 21 EMA；EP 约三成；月度亏损上限阶梯",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑥ 离场（2025 起）6aOn@00:06:23；l-Wej@00:48:23"
+    },
+    {
+     "kind": "aggregate",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md 他公布的统计 2025",
+     "n": 489
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "ledger": {
+   "path": "studies/christian_flanders/notes/trades.csv",
+   "sha256": "73cf39657b414c2b6e162eb1ec3627b86923f959a88abcba6ab0f5128c2c0848",
+   "rows": 66
+  },
+  "quotes": "studies/christian_flanders/notes/RULES_CN.md",
+  "data": {
+   "tag": "trader-data-v1",
+   "pin": "studies/trader_replication/DATA_PIN.json"
+  },
+  "user_directives": "/root/.gemini/antigravity-cli/brain/0f7c3f15-3318-4269-a5db-5832e948978f/scratch/waveA_t3_flanders_brief.md"
+ },
+ "versions": {
+  "board": "v5 VPE-C + S4 (L2.2)（systems.py christian_flanders，研究版，只美股，era 2025-26）",
+  "legacy_board": "R15 C4 + C1C + S4（systems.py christian_flanders_r15，2026-10-20 用户冻结的看板版）"
+ },
+ "scoring": {
+  "standard": "v5.1 五维差距卡（skills/trader-replication/references/PLAYBOOK_CN.md 第 4 节）",
+  "hard_lines": {
+   "win_rate_max": 0.35,
+   "entries_per_year_min": 52,
+   "annual_return_min": 0.0
+  }
+ },
+ "targets": {
+  "return_2024": {
+   "value": 4.335,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md 他公布的统计 USIC 2024",
+     "n": 400
+    }
+   ]
+  },
+  "return_2025": {
+   "value": 1.675,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md 他公布的统计 USIC 2025",
+     "n": 489
+    }
+   ]
+  },
+  "win_2024": {
+   "value": 0.308,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md 他公布的统计 CF2",
+     "n": 400
+    }
+   ]
+  },
+  "win_2025": {
+   "value": 0.305,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md 他公布的统计 CF2",
+     "n": 489
+    }
+   ]
+  },
+  "trades_2025": {
+   "value": 489,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md 他公布的统计 6aOn@00:12:26",
+     "n": 489
+    }
+   ]
+  },
+  "avg_win_loss_2025": {
+   "value": [
+    0.1744,
+    -0.0455
+   ],
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md 他公布的统计 CF2",
+     "n": 489
+    }
+   ]
+  },
+  "hold_days_2025": {
+   "value": [
+    17,
+    2.1
+   ],
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md 他公布的统计 CF2（赢 / 亏）",
+     "n": 489
+    }
+   ]
+  },
+  "avg_position": {
+   "value": 0.17,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md 他公布的统计 Lot25@01:11:11"
+    }
+   ]
+  },
+  "peak_gross": {
+   "value": 2.2,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑦ 杠杆 8vX@00:25:17"
+    }
+   ]
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "pool_liquidity",
+   "layer": "pool",
+   "status": "active",
+   "rule": "只做最强、高 ADR、流动性够的；价差大的不做或做小",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ① 股票池 Lot25@00:23:55、01:50:45；8vX@00:13:40、00:25:39"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/reports/r15.json 池子取值",
+     "proxy": "前 20 日成交额 ≥ 2000 万美元、价格 ≥ 5、ADR ≥ 2%、收在 50 日线上方（前一日）",
+     "impact": "低流动性票不入池；ADR 2% 是 R15 的研究者取值"
+    }
+   ],
+   "params": {
+    "pool.turnover": 20000000.0,
+    "pool.adr": 2.0,
+    "pool.above50": true
+   }
+  },
+  {
+   "id": "preference_interval",
+   "layer": "ranking",
+   "status": "active",
+   "rule": "买在涨的股票：2024 年交易过的股票平均 RS 约 98；从 52 周低点涨得最多的；贴着高点",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ① 股票池 Lot25@00:23:55"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ② 什么算强 8vX@00:23:48–00:24:32；6aOn@01:39:26"
+    },
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/christian_flanders/notes/trades.csv 2024-01-02..2025-12-31 带日期美股多头，入场前一日特征",
+     "n": 48
+    }
+   ],
+   "implementation": "preference.UnimodalPreference 在截至 2025-12-31 的面板上拟合 to20、adr、rs、off_lo252、dist_hi252、range10_pct、above_sma50 的五档单峰分；突破类入池要求分 ≥ pref_min；所有挂单与 EP 按分排序；同分与近似同分按前一日综合 RS 百分位 × 0.05 加到分数上（连续破平局，不按股票列号）",
+   "params": {
+    "pref_model": "v5_preference.json",
+    "pref_min": 0.0,
+    "priority": "pref",
+    "tiebreak": "rs"
+   }
+  },
+  {
+   "id": "setups_vcp_pp_pb",
+   "layer": "entry",
+   "status": "active",
+   "rule": "盯所有领涨股，等 VCP、power play、回踩；突破 52 周 / 历史高，所有最好的交易都在历史高或刚好在它下方",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ③ 观察名单 8vX@00:47:29"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ④ 形态 Lot25@00:31:56、00:43:26–00:44:11；CF2；6aOn@01:23:07"
+    }
+   ],
+   "implementation": "vcp_c 收缩、pp_c power play、brk_c 离 52 周高 10% 内且 10 日振幅 ≤ 15%、pb_c 10/20 EMA 回踩（都按前一日收盘判断）；买入止损挂在前一日已知的枢轴（10 日高 / 旗面高 / 前一日高）",
+   "params": {
+    "setups": [
+     "vcp_c",
+     "pp_c",
+     "brk_c",
+     "pb_c",
+     "ep_c"
+    ],
+    "vcp_c.tight": 10.0,
+    "pp_c.gain": 1.0,
+    "pp_c.flag": 10,
+    "pp_c.depth": 0.25,
+    "brk_c.near": 0.1,
+    "brk_c.tight": 15.0
+   }
+  },
+  {
+   "id": "ep_open",
+   "layer": "entry",
+   "status": "active",
+   "rule": "EP：跳空最好 10% 以上；不买离低点近的 EP；开盘区间高点入场、6% 止损也行",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ④ EP 的定义 Lot25@01:06:58–01:07:20"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ④ 形态（不买离低点近的 EP）"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑤ 入场 6aOn@01:28:10；CF2"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "skills/trader-replication/SKILL.md v5.2 铁律 ②（EP 开盘区间上破缓冲）",
+     "proxy": "日 K 没有开盘前几分钟的量和高点：用开盘价上方 0.2 倍前一日 ADR 的买入止损近似“开盘区间高点入场”，当日最高 ≥ 该价才成交",
+     "impact": "错过没有越过缓冲的 EP；越过时成交价比开盘价差约 0.2 ADR"
+    }
+   ],
+   "implementation": "ep_c：开盘相对前收跳空 ≥ 10%、开盘价 ≥ 52 周低点 1.5 倍（R15 的 far_low）、前一日成交额 ≥ 500 万且价格 ≥ 2（R15 EP 池）；开盘区间上破缓冲：开盘价加 0.2 倍前一日 ADR 处挂买入止损，当日最高 ≥ 该价才按该价盘中成交（单边低走不成交，避免追进高开低走的假 EP）；止损只用开盘已知量：取开盘价下方 6% 与成交价下方 6% 中较高者（成交价高于开盘价，所以就是成交价下方 6%）；当天最低触及止损就当天止损；不读当天成交量",
+   "params": {
+    "ep_c.gap": 0.1,
+    "ep_c.far_low": 0.5,
+    "ep_pool.turnover": 5000000.0,
+    "ep_pool.price": 2.0,
+    "entry_by_kind.ep_c": "open_causal",
+    "ep_stop_cap": 0.06,
+    "ep_orh_adr": 0.2
+   }
+  },
+  {
+   "id": "causal_buy_stop",
+   "layer": "execution",
+   "status": "active",
+   "rule": "突破用买入止损单；止损放在当日低点",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑤ 入场 Lot25@01:02:47、01:20:54；6aOn@00:47:44"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "skills/trader-replication/SKILL.md 铁律 3",
+     "proxy": "前一晚挂在枢轴的买入止损单，当日开盘或最高 ≥ 枢轴时按 max(开盘, 枢轴) 成交；他的“当日低点”止损在入场时还不知道，改用前一日低点",
+     "impact": "比他开盘区间高点的入场更宽松、止损更宽；无未来信息"
+    }
+   ],
+   "params": {
+    "entry": "causal_stop",
+    "stop_ref": "l1"
+   },
+   "implementation": "entry causal_stop；开盘或最高 ≥ 枢轴即触发，开盘价已不低于枢轴的订单按开盘价成交并先于盘中触价的订单结算；当日最低触及止损按止损当天卖出（day_exit）"
+  },
+  {
+   "id": "stop_width",
+   "layer": "stop",
+   "status": "active",
+   "rule": "止损在当日低点，一般 1%–6%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑥ 止损 Lot25@01:15:13"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑤ 入场 CF2（6% 止损）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/reports/r15.json stop_cap 0.06",
+     "proxy": "止损夹在成交价下方 1%–6%",
+     "impact": "很窄或很宽的形态按边界处理"
+    }
+   ],
+   "params": {
+    "max_stop": 0.06,
+    "stop_min": 0.01
+   }
+  },
+  {
+   "id": "resting_reservation",
+   "layer": "execution",
+   "status": "active",
+   "rule": "每晚只为排名前 N 的挂单预留资金",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/twin_v5.py 的前夜资金预留做法",
+     "proxy": "每晚按前一日偏好分（同分按 RS）取前 10 只突破类挂单，只有它们能在次日成交；EP 的信号在开盘时才知道、在开盘价上方 0.2 ADR 挂单，不占预留",
+     "impact": "开盘时关注 3–5 只、名单更长；N 取常见值 10，未调参"
+    }
+   ],
+   "params": {
+    "orders": 10
+   }
+  },
+  {
+   "id": "progressive_risk",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "默认每笔风险 0.25%–0.5%；做对了加到 0.75%–2.5%；连亏 2–4 笔就降",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑦ 仓位：渐进暴露 l-Wej@00:15:32–00:16:16、00:35:15；CF2；8vX@00:17:41"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A1 任务书（waveA_t3_flanders_brief）：risk 0.005、feedback 4、risk_low 0.0025、risk_high 0.01"
+    }
+   ],
+   "implementation": "每笔风险 0.5%；最近 4 笔合计亏时 0.25%、合计赚时 1%",
+   "params": {
+    "rule_opts.risk": 0.005,
+    "rule_opts.feedback": 4,
+    "rule_opts.risk_low": 0.0025,
+    "rule_opts.risk_high": 0.01
+   }
+  },
+  {
+   "id": "monthly_loss_cap",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "每月最多亏 5%（按当月新开交易）；亏损月之后的下个月上限依次降为 3%、2%、1%、0.5%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑦ 月度亏损上限 Lot25@00:51:21；l-Wej@00:16:16、00:19:47；6aOn@00:09:23"
+    }
+   ],
+   "params": {
+    "rule_opts.month_loss_cap": 0.05,
+    "rule_opts.month_cap_ladder": [
+     0.03,
+     0.02,
+     0.01,
+     0.005
+    ],
+    "rule_opts.month_cap_basis": "opened"
+   },
+   "implementation": "引擎按前一日收盘（prior_close）核对当月新开交易的累计亏损：越过当月上限后，当月不再新开仓；已有持仓不会被强制盘中平仓，仍按各自止损、跟踪线和信号离场，所以当月实际亏损可以超过上限"
+  },
+  {
+   "id": "pyramid_adds",
+   "layer": "add",
+   "status": "active",
+   "rule": "在赢家出现新的买点时金字塔加仓；只加赢家",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑦ 加仓 CF2；6aOn@00:19:08、00:41:46"
+    }
+   ],
+   "implementation": "持有中的票再次触发任一已登记买点（突破类开盘或最高 ≥ 枢轴，或 EP 最高 ≥ 开盘价加 0.2 ADR；不要求进前 10 预留）、且收盘在成本上方时，收盘加半个首仓",
+   "params": {
+    "rule_opts.add_signal": "sig_all",
+    "rule_opts.add_signal_frac": 0.5,
+    "rule_opts.add_signal_profit": true
+   }
+  },
+  {
+   "id": "winner_margin",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "只有多只赢家在走才上保证金；2024-01 NVDA 220% + SMCI 约 50%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑦ 杠杆 6aOn@01:38:20；8vX@00:25:17"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A1 任务书（waveA_t3_flanders_brief）：max_gross 2.2、winner_only_leverage=True"
+    }
+   ],
+   "implementation": "新开仓后总仓位 ≤ 1.0x；只有给浮盈仓位加码可到 2.2x（他说保证金也用于赢家在走时的新机会，引擎的赢家确认需要另一套试仓机制，未接）",
+   "params": {
+    "rule_opts.max_gross": 2.2,
+    "rule_opts.winner_only_leverage": true,
+    "rule_opts.max_position": 0.3
+   }
+  },
+  {
+   "id": "daily_capacity",
+   "layer": "execution",
+   "status": "active",
+   "rule": "每年约 400–500 笔，EP 约占三成；开盘时关注 3–5 只",
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md 他公布的统计·笔数 Lot25@00:33:07；6aOn@00:12:26、01:23:31（2025 年 489 笔，EP 约 138 笔）",
+     "n": 489
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "日 K 每日名额",
+     "proxy": "突破类每天 ≤ 2 笔，EP 另给 ≤ 1 笔，同时最多 12 只（平均仓位 17%，Lot25@01:11:11）",
+     "impact": "笔数仍低于他（约 220 笔 / 年）"
+    }
+   ],
+   "params": {
+    "max_new": 2,
+    "rule_opts.max_new_by_kind.ep_c": 1,
+    "rule_opts.max_open": 12
+   }
+  },
+  {
+   "id": "exit_2025",
+   "layer": "exit",
+   "status": "active",
+   "rule": "2025 起：快速、近乎高潮的拉升卖进强势，离均线很远（比 200 日线高 120% 以上）会卖 70%–90%；持续缓涨的拿着，跟 21 EMA",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑥ 离场（2025 起）6aOn@00:06:23、00:39:53、01:16:38、01:18:12；l-Wej@00:48:23、00:49:30"
+    }
+   ],
+   "implementation": "收盘高于 200 日线 120% 时卖原始仓位 80%（每笔一次），余下收盘跌破 21 EMA 离场",
+   "params": {
+    "rule_opts.trim_signal": "ext200_120",
+    "rule_opts.trim_signal_frac": 0.8,
+    "rule_opts.trim_signal_max": 1,
+    "rule_opts.trail": "ema21",
+    "rule_opts.arm_trail_on_entry": true
+   }
+  },
+  {
+   "id": "short_r200",
+   "layer": "short",
+   "status": "active",
+   "rule": "熊市里找反抽到下行 200 日线的低风险空点；空单有利润就很快了结",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑧ 空头 6aOn@01:24:36–01:25:21；8vX@00:31:26"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "studies/christian_flanders/notes/SHORTS_CONCLUSION_CN.md S4 F4A（2026-10-19 用户冻结的空头）"
+    }
+   ],
+   "implementation": "S4 F4A 原样：前一日收在下行 200 日线下方、60 天内压回过反抽，在前一日 200 日线挂限价卖空（只做开盘在线下、盘中反抽到线的成交；未启用 short.open_first），止损 min(5%, 半个 ADR)；指数前一日在 50 EMA 下方才开、每天 1 笔；第 1 天收盘盈利全部回补，最多 3 天",
+   "params": {
+    "short": {
+     "setups": [
+      "r200"
+     ],
+     "r200_rej": 1,
+     "gate": "below50",
+     "max_new": 1,
+     "stop_w": "cap",
+     "trail": "",
+     "trims": [],
+     "trim_day": 1,
+     "trim_day_frac": 1.0,
+     "max_days": 3
+    }
+   }
+  },
+  {
+   "id": "exit_2024_day3",
+   "layer": "exit",
+   "status": "exploration",
+   "rule": "2024：照 Qullamaggie，上涨的前 3–5 天卖一半，余仓收盘跌破 10 日线清仓",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑥ 离场（2024）Lot25@00:46:02–00:46:24；CF1"
+    }
+   ],
+   "note": "属于 2024 代际（eras 2024）；v5 登记的是 2025-26 代际，未启用",
+   "params": {
+    "rule_opts.trim_day": 3,
+    "rule_opts.trail": "sma10"
+   }
+  },
+  {
+   "id": "close_entry_c1c",
+   "layer": "execution",
+   "status": "retired",
+   "rule": "R15 C1C：收盘买、当日低点止损、当天 EP 按全天成交量排前",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/reports/r15.json、COMMON_RESULTS_CN.md",
+     "proxy": "收盘成交、当日最低价止损、当日成交量排序",
+     "impact": "未来信息：已由 causal_buy_stop / ep_open 取代"
+    }
+   ],
+   "params": {
+    "entry": "close"
+   }
+  },
+  {
+   "id": "hi52_board_screen",
+   "layer": "selection",
+   "status": "retired",
+   "rule": "R15：看板筛选里写死 ADR ≥ 3% 的 52 周新高突破",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_screens/screens.py ChristianFlanders",
+     "proxy": "写死的 ADR 3% 与 20M 门槛，配置的 ADR 2% 不生效（R03）",
+     "impact": "已由 v5 的因果形态与统一池子取代"
+    }
+   ],
+   "params": {
+    "setups": [
+     "hi52",
+     "ep"
+    ]
+   }
+  },
+  {
+   "id": "ncfd_regime",
+   "layer": "regime",
+   "status": "retired",
+   "rule": "NCFD（站上 5 日线的股票比例）过热时别太激进",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/christian_flanders/notes/RULES_CN.md ⑦ 市况 Lot25@00:42:19、01:12:59"
+    }
+   ],
+   "note": "多头不加市况过滤（filter 空）"
+  },
+  {
+   "id": "close_confirmed_management",
+   "layer": "execution",
+   "status": "active",
+   "rule": "收盘确认的跟踪离场、信号分批与加码按确认它的那个收盘价成交",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py（trail_next_open、add_next_open 关）",
+     "proxy": "收盘跌破均线离场、信号分批和加码都按当天收盘价成交；看板在收盘前 10–15 分钟用临时日 K 出信号（manifest proxy preclose 只管入场）",
+     "impact": "比次日开盘执行略好；入场时点合约（RESTING / OPEN）不覆盖这一步"
+    }
+   ]
+  },
+  {
+   "id": "reservation_held_names",
+   "layer": "execution",
+   "status": "active",
+   "rule": "前夜预留的挂单名额也会给已经持有的票",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/replicate.py Flanders.reserve",
+     "proxy": "按前一日偏好分取前 N 只已挂单的票，不排除已持有的",
+     "impact": "持有的票占掉名额时，当晚实际能新开的挂单少于 N"
+    }
+   ]
+  },
+  {
+   "id": "same_day_score_order",
+   "layer": "execution",
+   "status": "active",
+   "rule": "同一天几张挂单都触发时：开盘成交先于盘中触价；盘中触价之间按前一日分数先后",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py take()（按 priority 排序；开盘成交带 OPEN_FIRST 前缀，studies/christian_flanders/replicate.py causal_entries、studies/trader_replication/shorts.py level_entries）",
+     "proxy": "日 K 不知道各股盘中触发的先后：9:30 开盘即成交的订单（开盘价 ≥ 枢轴；开盘空单）先结算，盘中才触价的订单再按前一日偏好分（同分按 RS）依次占用剩余的每日名额、席位和总仓位；后触价的高分订单不能挤掉开盘成交",
+     "impact": "盘中触价订单之间的先后与真实不同：触发更早、分数更低的票可能被名额挡掉；开盘成交不受当天高点影响"
+    }
+   ]
+  }
+ ]
+}

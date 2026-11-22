@@ -74,7 +74,7 @@ def keep(entries, rk, K, ep_free):
 
 
 def main(name):
-    W, cfg = SY.get('christian_flanders').load()
+    W, cfg = SY.get('christian_flanders_r15').load()
     base = getattr(W, 'base', W)
     A = base.arrays('us')
     his = [x for x in base.located(A, base.trades()) if '2024-01-02' <= x[0].entry_date <= '2025-12-31' and x[0].side == 'long']

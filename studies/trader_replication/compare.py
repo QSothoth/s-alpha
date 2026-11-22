@@ -192,7 +192,7 @@ def one(name, st, cfg, market, src, draws=DRAWS, seed=1):
     span = [str(days[0]), str(days[-1])] if len(curve) == len(days) else ['?', '?']
     checks = dict(data=G.check_data(panels.TAG, A.get('digest'), span, pin['tag'], pin['markets'].get(market),
                                     panels.WINDOW, A['days']),
-                  win_rate=G.check_win(tr), fills=G.check_fills(A, tr),
+                  win_rate=G.check_win(tr, G.max_win_for(getattr(st, 'id', name), name)), fills=G.check_fills(A, tr),
                   lookahead=G.check_lookahead(st, cfg, market, full=A))
     out['gate'] = G.verdict(checks)
     out['run'] = dict(source=src, config=cfg, config_digest=config_digest(cfg), data=panels.TAG,

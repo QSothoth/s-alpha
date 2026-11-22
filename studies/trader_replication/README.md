@@ -19,7 +19,8 @@
 | `systems.py` | 登记的交易员系统：每人一份（研究模块 + 带入配置 + 版本 + 状态 + 冻结日），比对、看板、实际运行都只读这里 |
 | `runner.py` | 一个系统在一个市场上回放到最新一天：账户、当天买卖、没做的买点、持仓与引擎给出的离场线；回放截到冻结日与比对表核对。`python -m studies.trader_replication.runner us live` |
 | `success.py` | P1 的 G4/G5：已平仓≥30且胜率≤35%，每年实际开仓≥52且不亏；有出处的盈亏比、持有与笔数±20%，有出处的年度财富比对数差≤0.3。随机对照与 drop_top 只作诊断，旧报告不回改 |
-| `gate.py` | 工程门禁：数据版本与区间、不看未来（截面板前后决定一致）、成交价在当日区间内、胜率 ≤ 35%；单测 `tests/test_gate.py` |
+| `gate.py` | 工程门禁：数据版本与区间、不看未来（截面板前后决定一致）、成交价在当日区间内、胜率 ≤ 35%（交易员档案 `scoring.hard_lines.win_rate_max` 另有上限时按它，`max_win_for`，比对 `compare.one` 用它）；单测 `tests/test_gate.py` |
+| `twin_kit.py` | 共享引擎上的 v5 孪生（`CF.Flanders` 及其子类：Minervini、Qullamaggie）：截至选择期末的偏好拟合 `fit`、选择期回放与真票漏斗 `select`、冻结后一次性的 2026 回放、L1 对照、安慰剂、同面板因果前缀与留出登记 `final`；面板都按 `update=False` 读，不取数。共用单测 `tests/v5_shared.py` |
 | `compare.py` | 各交易员当前配置在统一数据层上的三市场横向比对与门禁，写 `reports/compare.json`、`reports/COMPARISON_CN.md`：`python -m studies.trader_replication.compare run [us,hk,cn] [交易员 ...]` |
 | `shorts.py` | 空头（多空一体，[TRADER_PROTOCOL_CN 第 5 节](../../docs/TRADER_PROTOCOL_CN.md)）：`LongShort` 包住各人的研究模块，配置没有 `short` 时原样调用其 build（`systems.py` 一律包上）；各人的 `short_setups` 给出收盘卖空掩码，或前一日决定的限价（反抽到线）/ 开盘 / 卖空止损单（跌破），止损在上方；同一天先开多再开空；`round <交易员> S1` 跑预登记轮次（只做多 / 多空合计 / 只做空 + 同池随机做空、下跌时段按月、小盘空单单列、门禁），`gate` 跑不看未来，`render` 写 `studies/<id>/reports/SHORTS_CN.md` |
 | `common.py` | 7 套登记系统的共同缺口（2026-10-20）：`funnel` 统一漏斗与第二层 R，`round C<n>` 共享机制在 7 人选择段上的横向表与接受规则，`validate V1` 落到个人后的一次性验证。配置里的 `common` 开关（`rank` / `stop` / `add` / `ep_slots` / `floor` / `small`）默认关闭，`shorts.LongShort` 才调用；结论在 `reports/COMMON_RESULTS_CN.md`（没有通过的共享机制） |

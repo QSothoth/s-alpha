@@ -1,0 +1,594 @@
+{
+ "trader": "qullamaggie",
+ "version": "v5-A1",
+ "updated": "2026-11-21",
+ "note": "Batch A1 v5 孪生（2023-26 代际）：配置在任何回放前写定（reports/v5_chosen.json），R0 后只有 v5.2 与 A1c 边界修正（见 rounds）；台账多在 2023 年（另跑 2023-02-01 起的诊断回放），没有 2026 年交易",
+ "instrument": {
+  "own": "stock",
+  "replicated_as": "stock"
+ },
+ "replicability_tier": "A",
+ "eras": [
+  {
+   "id": "2013-21",
+   "period": [
+    "2013-01-02",
+    "2021-11-30"
+   ],
+   "summary": "突破 + EP 并重，突破在趋势市里最好用",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 0. 2023 年的重点变化 2UgJ5CvVVK4@00:23:30；TZnX1qEiOkM@00:23:00"
+    }
+   ]
+  },
+  {
+   "id": "2023-26",
+   "period": [
+    "2023-01-03",
+    "2026-11-20"
+   ],
+   "summary": "几乎只做 EP；只在趋势市做前 2% 的窄幅突破；大盘股 20 日线、小盘 10 日线；ADR ≥ 4",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 0. 2023 年的重点变化 1AJIzXSkfyM@00:02:30；JNVA5cd_m7M@00:14:00"
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "ledger": {
+   "path": "studies/qullamaggie/notes/trades.csv",
+   "sha256": "ac0dcc27916cb532c6b2b54181c8b1ede71f2317b2013b6ce70276cb3187cc66",
+   "rows": 53
+  },
+  "quotes": "studies/qullamaggie/notes/RULES_CN.md",
+  "data": {
+   "tag": "trader-data-v1",
+   "pin": "studies/trader_replication/DATA_PIN.json"
+  },
+  "user_directives": "/root/.gemini/antigravity-cli/brain/0f7c3f15-3318-4269-a5db-5832e948978f/scratch/waveA_t4_qullamaggie_brief.md"
+ },
+ "versions": {
+  "board": "v5 EPB-C + S7 (L1.5)（systems.py qullamaggie，研究版，只美股，era 2023-26）",
+  "legacy_board": "R11 N3 + S7 + P1B + RB1（systems.py qullamaggie_r11，2026-10-25 用户冻结的看板版）"
+ },
+ "scoring": {
+  "standard": "v5.1 五维差距卡（skills/trader-replication/references/PLAYBOOK_CN.md 第 4 节）",
+  "hard_lines": {
+   "win_rate_max": 0.42,
+   "entries_per_year_min": 52,
+   "annual_return_min": 0.0
+  },
+  "note": "胜率上限 0.42 是任务书给的数（恢复第 3 天保本后），他本人说的是 2019 年 25%（S03）"
+ },
+ "targets": {
+  "win_2019": {
+   "value": 0.25,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 8. 仓位与风险 S03（2019 年胜率 25%）"
+    }
+   ]
+  },
+  "cagr_2013_2019": {
+   "value": 2.68,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 8. 仓位与风险 S03"
+    }
+   ]
+  },
+  "risk_per_trade": {
+   "value": [
+    0.003,
+    0.005
+   ],
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 8. 仓位与风险 S03"
+    }
+   ]
+  },
+  "positions": {
+   "value": [
+    8,
+    12
+   ],
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 10. 持仓数 2UgJ5CvVVK4@00:02:30（2023-05）"
+    }
+   ]
+  },
+  "position_size": {
+   "value": [
+    0.1,
+    0.2
+   ],
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 8. 仓位与风险 S01"
+    }
+   ]
+  },
+  "trades_per_year": {
+   "value": null,
+   "unknown": true,
+   "note": "没有公开笔数"
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "pool_adr_liquidity",
+   "layer": "pool",
+   "status": "active",
+   "rule": "ADR 4–5 以上、最好两位数；仓位不超过日均量 1%；太薄就放弃",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 1. 股票池 _y9Wo0eBP4A@01:10:30、00:48:30；1AJIzXSkfyM@00:29:00；SLhbpNuHegw@00:17:30"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A1 任务书（waveA_t4_qullamaggie_brief）：UnimodalPreference(liquidity=('to20', 10e6))，EP 与突破同用 1000 万美元成交额下限"
+    }
+   ],
+   "implementation": "突破池：前一日 20 日成交额 ≥ 1000 万美元、价格 ≥ 5、ADR ≥ 4%；EP 池：成交额 ≥ 1000 万、价格 ≥ 5",
+   "params": {
+    "pool.turnover": 10000000.0,
+    "pool.adr": 4.0,
+    "pool.above50": false,
+    "ep_pool.turnover": 10000000.0,
+    "ep_pool.price": 5.0
+   }
+  },
+  {
+   "id": "preference_interval",
+   "layer": "ranking",
+   "status": "active",
+   "rule": "选 1、3、6 个月涨幅前 1–2% 的股票；EP 优先；越烂的票涨得越多",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 2. 什么算强 S01"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 0. 2023 年的重点变化 1AJIzXSkfyM@00:02:30"
+    },
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/qullamaggie/notes/trades.csv 2023-02-01..2025-12-31 带日期美股多头，入场前一日特征",
+     "n": 24
+    }
+   ],
+   "implementation": "preference.UnimodalPreference 在截至 2025-12-31 的面板上拟合 to20、adr、ret21、ret63、ret126、range10_adr、dist_ema20_adr 的五档单峰分（ret126 在 2023 上半年缺数据，只有 5 个正样本有值）；突破入池要求分 ≥ pref_min；挂单与 EP 按分排序；同分与近似同分按前一日综合 RS 百分位 × 0.05 加到分数上（连续破平局，不按股票列号）；同一阶段内先 EP 后突破",
+   "params": {
+    "pref_model": "v5_preference.json",
+    "pref_min": 0.0,
+    "priority": "pref",
+    "tiebreak": "rs",
+    "kind_order": [
+     "ep_c",
+     "brk_c"
+    ]
+   }
+  },
+  {
+   "id": "ep_open",
+   "layer": "entry",
+   "status": "active",
+   "rule": "EP：跳空 10% 以上（直播放宽到 8–10%）；EP 必须第一天买；EP 在任何时候都可能有效；开盘区间高点入场",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 4.1 EP 定义 S04、S01、1AJIzXSkfyM@00:20:00"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 5. 入场 JNVA5cd_m7M@00:05:00"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 9. 市况过滤 VdQSDGZBLQE@00:52:00"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "日 K 没有开盘几分钟的量",
+     "proxy": "日 K 没有开盘 15–20 分钟的量：只在开盘跳空 ≥ 10% 且当天最高 ≥ 开盘价上方 0.2 倍前一日 ADR 时才买（开盘区间上破缓冲），不看当天成交量",
+     "impact": "缓冲不等于量能确认：成交价比开盘价差约 0.2 ADR，仍可能买进没有量能确认的跳空；EP 通道的收益见 V5_TWIN_CN.md（本批没有按 EP / 突破拆开）"
+    }
+   ],
+   "implementation": "ep_c：开盘相对前收 ≥ 10%；开盘区间上破缓冲：开盘价加 0.2 倍前一日 ADR 处挂买入止损，当日最高 ≥ 该价才按该价盘中成交（高开低走不成交）；止损在开盘价下方 min(10%, 1 ADR)，且不低于成交价下方 10%；不看当天成交量",
+   "params": {
+    "ep_c.gap": 0.1,
+    "entry_by_kind.ep_c": "open_causal",
+    "ep_orh_adr": 0.2
+   }
+  },
+  {
+   "id": "breakout_leaders",
+   "layer": "entry",
+   "status": "active",
+   "rule": "突破：过去 1–3 个月有一段大涨，之后有序回调、振幅收窄；1、3、6 个月涨幅前 2%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 4.2 突破 S01；JNVA5cd_m7M@00:10:30"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 2. 什么算强 S01"
+    }
+   ],
+   "implementation": "brk_c：前一日离 52 周高 25% 内、10 日振幅 ≤ 15%，且 1/3/6 月涨幅百分位最高者 ≥ 98%（st98，前一日）；买入止损挂在 10 日高点",
+   "params": {
+    "setups": [
+     "ep_c",
+     "brk_c"
+    ],
+    "brk_c.near": 0.25,
+    "brk_c.tight": 15.0,
+    "strength_by_kind.brk_c": [
+     "st98"
+    ]
+   }
+  },
+  {
+   "id": "causal_buy_stop",
+   "layer": "execution",
+   "status": "active",
+   "rule": "开盘区间高点入场（1 / 5 / 60 分钟），止损在当日低点",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 5. 入场 S01、S04；1AJIzXSkfyM@00:26:30"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "skills/trader-replication/SKILL.md 铁律 3",
+     "proxy": "突破：前一晚挂在 10 日高点的买入止损单，止损在前一日低点；EP：开盘价上方 0.2 倍前一日 ADR 的买入止损单，止损在开盘价下方",
+     "impact": "没有开盘区间确认，止损比他的当日低点宽"
+    }
+   ],
+   "params": {
+    "entry": "causal_stop",
+    "stop_ref": "l1"
+   },
+   "implementation": "突破：前一晚挂在 10 日高点的买入止损单，开盘或最高 ≥ 枢轴即触发，开盘价已不低于枢轴的按开盘价成交并先于盘中触价的订单结算；EP：开盘区间上破缓冲买入止损单（盘中触价）；当日最低触及止损按止损当天卖出（day_exit）"
+  },
+  {
+   "id": "stop_adr",
+   "layer": "stop",
+   "status": "active",
+   "rule": "止损宽度不超过 ATR / ADR；EP 不超过 1 倍、最多 1.5 倍 ADR",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 6. 止损 S01、S04"
+    }
+   ],
+   "implementation": "突破止损夹在成交价下方 1% 到 min(10%, 1 ADR)；EP 止损在开盘价下方 min(10%, 1 ADR)（ADR 取前一日）",
+   "params": {
+    "max_stop": 0.1,
+    "max_stop_adr.brk_c": 1.0,
+    "stop_min": 0.01,
+    "ep_stop_cap": 0.1,
+    "ep_adr_mult": 1.0
+   }
+  },
+  {
+   "id": "resting_reservation",
+   "layer": "execution",
+   "status": "active",
+   "rule": "每晚只为排名前 N 的突破挂单预留资金",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/twin_v5.py 的前夜资金预留做法",
+     "proxy": "每晚按前一日偏好分取前 10 只突破挂单；EP 的信号在开盘时才知道、在开盘价上方 0.2 ADR 挂单，不占预留",
+     "impact": "N 取常见值 10，未调参"
+    }
+   ],
+   "params": {
+    "orders": 10
+   }
+  },
+  {
+   "id": "risk_feedback_light",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "每笔风险多数 0.3–0.5%；市况不好时少做或减小仓位；表现差时下注偏小",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 8. 仓位与风险 S03、S01"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 9. 市况过滤 1AJIzXSkfyM@00:35:30–00:36:30；VdQSDGZBLQE@00:55:30"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 8. 仓位与风险 _y9Wo0eBP4A@00:56:30"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A1 任务书（waveA_t4_qullamaggie_brief）：risk_scale='lighthalf' 代替 light 硬关停；feedback 5、risk_low 0.0025"
+    }
+   ],
+   "implementation": "每笔风险 0.5%；最近 5 笔合计亏时 0.25%；池等权指数前一日不是绿灯（10 日线在 20 日线上方且都向上）时风险再减半，不再禁止开仓",
+   "params": {
+    "rule_opts.risk": 0.005,
+    "rule_opts.feedback": 5,
+    "rule_opts.risk_low": 0.0025,
+    "rule_opts.risk_scale": "lighthalf"
+   }
+  },
+  {
+   "id": "position_and_margin",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "单只隔夜不超过 30%、多数 10–20%；低波动上升趋势里先 20–30%，几周后满仓，再慢慢上保证金",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 8. 仓位与风险 S01、S03"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 5. 入场 TZnX1qEiOkM@00:46:00"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 9. 市况过滤 TZnX1qEiOkM@00:46:00"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A1 任务书（waveA_t4_qullamaggie_brief）：max_position 0.25、max_gross 1.5、winner_only_leverage=True"
+    }
+   ],
+   "implementation": "单只 ≤ 25%；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 1.5x",
+   "params": {
+    "rule_opts.max_position": 0.25,
+    "rule_opts.max_gross": 1.5,
+    "rule_opts.winner_only_leverage": true
+   }
+  },
+  {
+   "id": "adds",
+   "layer": "add",
+   "status": "active",
+   "rule": "买入后量价守住再加，之后又加",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 5. 入场 JNVA5cd_m7M@00:11:00（ALT）；_y9Wo0eBP4A@00:32:30"
+    }
+   ],
+   "implementation": "持有中的票再次触发突破（开盘或最高 ≥ 枢轴）或 EP（最高 ≥ 开盘价加 0.2 ADR），不要求进前 10 预留，且收盘在成本上方时，收盘加半个首仓",
+   "params": {
+    "rule_opts.add_signal": "sig_all",
+    "rule_opts.add_signal_frac": 0.5,
+    "rule_opts.add_signal_profit": true
+   }
+  },
+  {
+   "id": "capacity",
+   "layer": "execution",
+   "status": "active",
+   "rule": "不会再同时持 30 只；2023-05 持仓约 8–12 只",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 10. 持仓数 2UgJ5CvVVK4@00:23:00"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/qullamaggie/reports/p1.json P1B",
+     "proxy": "每天 ≤ 5 笔、最多 15 只",
+     "impact": "沿用登记版取值"
+    }
+   ],
+   "params": {
+    "max_new": 5,
+    "rule_opts.max_open": 15
+   }
+  },
+  {
+   "id": "day3_trim_breakeven",
+   "layer": "exit",
+   "status": "active",
+   "rule": "3–5 天减仓 1/3 到 1/2，再把止损移到成本价",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 7. 离场 S01"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 6. 止损 S01"
+    }
+   ],
+   "implementation": "第 3 个交易日收盘在成本上方时卖原始仓位一半，止损移到成本（RB1 去掉保本的补丁已撤销）",
+   "params": {
+    "rule_opts.trim_day": 3,
+    "rule_opts.trim_day_frac": 0.5,
+    "rule_opts.trim_day_profit": true,
+    "rule_opts.trim_day_breakeven": true
+   }
+  },
+  {
+   "id": "trail_20",
+   "layer": "exit",
+   "status": "active",
+   "rule": "他自己多用 20 日线（EMA），等第一个收盘跌破",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 7. 离场 SLhbpNuHegw@00:25:30；JNVA5cd_m7M@00:17:30；VdQSDGZBLQE@01:12:00"
+    }
+   ],
+   "params": {
+    "rule_opts.trail": "ema20",
+    "rule_opts.arm_trail_on_entry": true
+   },
+   "implementation": "收盘跌破 20 日 EMA（rule_opts.trail=ema20，与 v5_chosen.json 一致）后离场；原话里小盘用 10 日线、大盘股用 20 日线，这版统一用 20 日 EMA，不另设 10 日线离场"
+  },
+  {
+   "id": "parabolic_short",
+   "layer": "short",
+   "status": "active",
+   "rule": "抛物线做空：小盘涨 300–1000%+、连涨 3–5 天以上；先跌一次、反弹到 VWAP 失败时进场；止损在高点；目标 10、20 日线",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 4.3 抛物线做空 S01"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "studies/qullamaggie/notes/SHORTS_CONCLUSION_CN.md S7（2026-10-21 用户冻结）"
+    }
+   ],
+   "implementation": "S7 规则不变、v5.2 开盘单优先：前一日收红后，次日在前一日典型价（VWAP 近似）挂限价卖空或开盘卖空，止损在近两日高点上方且 ≤ 1.5 ADR；10 日线回补，最多 10 天；同一只票同一天的开盘空单（s_ptop）与反抽限价空单（s_pvwap）只留先发生的一张，开盘空单优先于盘中限价空单（short.open_first）；开盘已 ≥ 限价且低于止损时限价单按开盘价成交，与 s_ptop 同时成交时留 s_ptop",
+   "params": {
+    "short": {
+     "setups": [
+      "pvwap",
+      "ptop"
+     ],
+     "streak": 3,
+     "large": 99.0,
+     "small": 3.0,
+     "max_new": 2,
+     "max_width_adr": 1.5,
+     "targets": [
+      "sma10"
+     ],
+     "target_frac": 0.0,
+     "trail": "",
+     "trims": [],
+     "max_days": 10,
+     "open_first": true
+    }
+   }
+  },
+  {
+   "id": "light_hard_shutoff",
+   "layer": "regime",
+   "status": "retired",
+   "rule": "R11 / P1B：池等权指数不是绿灯时不开新多（filter light）",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 9. 市况过滤 1AJIzXSkfyM@00:36:30（少做或减小仓位，不是不做）"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 9. 市况过滤 VdQSDGZBLQE@00:52:00（EP 任何时候都可能有效）"
+    }
+   ],
+   "note": "挡掉他 10/30 笔真实交易（GAP_REVIEW A2/C5），v5 改为 risk_scale lighthalf",
+   "params": {
+    "filter": "light"
+   }
+  },
+  {
+   "id": "rb1_no_breakeven",
+   "layer": "exit",
+   "status": "retired",
+   "rule": "RB1：第 3 天卖一半后不移到成本（为过 35% 胜率门禁）",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/qullamaggie/notes/PREREG_RB1.md",
+     "proxy": "breakeven_r 0、trim_day_breakeven False",
+     "impact": "偏离 S01 原话；已撤销"
+    }
+   ],
+   "params": {
+    "rule_opts.trim_day_breakeven": false
+   }
+  },
+  {
+   "id": "close_entry",
+   "layer": "execution",
+   "status": "retired",
+   "rule": "R11：收盘买、当日低点止损",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/qullamaggie/reports/p1.json",
+     "proxy": "收盘成交、当日最低价止损、看板 EP 读全天 3 倍量",
+     "impact": "未来信息：已由 causal_buy_stop / ep_open 取代"
+    }
+   ],
+   "params": {
+    "entry": "close"
+   }
+  },
+  {
+   "id": "ep_volume_confirmation",
+   "layer": "entry",
+   "status": "exploration",
+   "rule": "开盘 15–20 分钟成交日均量；当天在下跌的 EP 不做",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/qullamaggie/notes/RULES_CN.md 4.1 EP 定义 S04；2UgJ5CvVVK4@00:21:30"
+    }
+   ],
+   "note": "要盘中数据；日 K 上没有因果替代（全天成交量收盘才知道）"
+  },
+  {
+   "id": "close_confirmed_management",
+   "layer": "execution",
+   "status": "active",
+   "rule": "收盘确认的跟踪离场、信号分批与加码按确认它的那个收盘价成交",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py（trail_next_open、add_next_open 关）",
+     "proxy": "收盘跌破均线离场、信号分批和加码都按当天收盘价成交；看板在收盘前 10–15 分钟用临时日 K 出信号（manifest proxy preclose 只管入场）",
+     "impact": "比次日开盘执行略好；入场时点合约（RESTING / OPEN）不覆盖这一步"
+    }
+   ]
+  },
+  {
+   "id": "reservation_held_names",
+   "layer": "execution",
+   "status": "active",
+   "rule": "前夜预留的挂单名额也会给已经持有的票",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/replicate.py Flanders.reserve",
+     "proxy": "按前一日偏好分取前 N 只已挂单的票，不排除已持有的",
+     "impact": "持有的票占掉名额时，当晚实际能新开的挂单少于 N"
+    }
+   ]
+  },
+  {
+   "id": "same_day_score_order",
+   "layer": "execution",
+   "status": "active",
+   "rule": "同一天几张挂单都触发时：开盘成交先于盘中触价；盘中触价之间按前一日分数先后",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py take()（按 priority 排序；开盘成交带 OPEN_FIRST 前缀，studies/christian_flanders/replicate.py causal_entries、studies/trader_replication/shorts.py level_entries）",
+     "proxy": "日 K 不知道各股盘中触发的先后：9:30 开盘即成交的订单（开盘价 ≥ 枢轴；开盘空单，含开盘已 ≥ 限价的卖空限价单）先结算，盘中才触价的订单再按前一日偏好分（同分按 RS）依次占用剩余的每日名额、席位和总仓位；后触价的高分订单不能挤掉开盘成交",
+     "impact": "盘中触价订单之间的先后与真实不同：触发更早、分数更低的票可能被名额挡掉；开盘成交不受当天高点影响"
+    }
+   ]
+  }
+ ]
+}

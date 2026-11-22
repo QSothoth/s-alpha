@@ -6,7 +6,9 @@ nothing about how the trader trades; they only ask whether the numbers can be tr
                the same when the bars after the cut are removed
     fills      every execution price lies inside that day's low..high
     win_rate   at most MAX_WIN over the run's closed trades (with at least MIN_TRADES; fewer is 'unchecked'): a
-               higher one on these traders' kind of system means a bug or a leak, not an edge
+               higher one on these traders' kind of system means a bug or a leak, not an edge.  A trader whose own
+               style wins more often (his profile's scoring.hard_lines.win_rate_max, e.g. Minervini's 40-50%) is
+               checked against that ceiling instead (max_win_for); MAX_WIN stays the default
 
 How good a system is (returns against his published years, behaviour, placebo) is for a person to judge; this gate
 only says "fit to be judged".
@@ -26,17 +28,36 @@ def closed(trades):
     return [t for t in trades if t['why'] != 'end']
 
 
-def check_win(trades):
-    """Win rate of closed trades (ret > 0).  A non-finite return fails; fewer than MIN_TRADES is 'unchecked'."""
+LEGACY_SUFFIXES = ('_r0b', '_r15', '_r11', '_r74', '_r6', '_r1')   # versions made before the profiles: 0.35 as before
+
+
+def max_win_for(trader, system_id=None):
+    """The win-rate ceiling of a system: scoring.hard_lines.win_rate_max of studies/<trader>/notes/TRADER_PROFILE.json
+    when he has one that sets it and the system is a v5 version, else MAX_WIN (the momentum traders' ceiling).  A
+    legacy version (system_id ends in LEGACY_SUFFIXES) keeps MAX_WIN: the new profile does not describe it."""
+    import json
+    from .contract import profile
+    if system_id and system_id.endswith(LEGACY_SUFFIXES):
+        return MAX_WIN
+    path = profile.path_for(trader)
+    if not path.exists():
+        return MAX_WIN
+    value = json.loads(path.read_text(encoding='utf-8')).get('scoring', {}).get('hard_lines', {}).get('win_rate_max')
+    return float(value) if value is not None else MAX_WIN
+
+
+def check_win(trades, max_win=MAX_WIN):
+    """Win rate of closed trades (ret > 0) against max_win.  A non-finite return fails; fewer than MIN_TRADES is
+    'unchecked'."""
     tr = closed(trades)
     ret = np.array([t['ret'] for t in tr], float)
     if len(ret) and not np.all(np.isfinite(ret)):
-        return dict(ok=False, status='failed', win=None, trades=len(tr), max_win=MAX_WIN, note='non-finite return')
+        return dict(ok=False, status='failed', win=None, trades=len(tr), max_win=max_win, note='non-finite return')
     if len(ret) < MIN_TRADES:
         return dict(ok=True, status='unchecked', win=float((ret > 0).mean()) if len(ret) else None, trades=len(tr),
-                    max_win=MAX_WIN, note=f'fewer than {MIN_TRADES} closed trades')
+                    max_win=max_win, note=f'fewer than {MIN_TRADES} closed trades')
     win = float((ret > 0).mean())
-    return dict(ok=win <= MAX_WIN, status='checked', win=win, trades=len(tr), max_win=MAX_WIN, note='')
+    return dict(ok=win <= max_win, status='checked', win=win, trades=len(tr), max_win=max_win, note='')
 
 
 def check_fills(A, trades):

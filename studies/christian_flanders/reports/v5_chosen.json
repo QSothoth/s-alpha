@@ -1,0 +1,150 @@
+{
+ "trader": "christian_flanders",
+ "prereg": "2026-11-21 Batch A1（skills/trader-replication v5.1）：配置、偏好特征与阈值规则在任何回放之前写定；选择期 2024-01-02..2025-12-31 只用截至 2025-12-31 的面板；≤2 轮有原话出处的成套修正；2026 只在冻结后跑一次（台账没有 2026 年的交易，2026 只能看收益与行为）",
+ "legacy_id": "christian_flanders_r15",
+ "era": "2025-26",
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "diagnostic_start": "2024-01-02",
+ "fit": {
+  "features": [
+   "to20",
+   "adr",
+   "rs",
+   "off_lo252",
+   "dist_hi252",
+   "range10_pct",
+   "above_sma50"
+  ],
+  "liquidity": [
+   "to20",
+   20000000.0
+  ],
+  "start": "2024-01-02",
+  "end": "2025-12-31"
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "change": "—",
+   "selection_result": "2024–25：+144.6%（2024 +29.4%，2025 +89.1%），337 笔，胜率 18.1%，盈亏比 7.5，赢家持有 22.1 天；他的 54 笔带日期多头：入池 50、挂单 33、送到引擎 21、买到 2（随机期望 0.03）；收盘总敞口中位 0.79x、P90 1.30x、最高 1.86x",
+   "diagnosis": "引擎拒单：新开仓总敞口 1.0x 已满（risk_or_gross）7 笔、每天 2 笔用完 6 笔（EP 与突破共用名额，02-07 AFRM/LEU/DOCS 三只 EP 全被挡）、持仓满 8 只 2 笔；他 400–489 笔/年，我们 168 笔/年"
+  },
+  {
+   "id": "R1",
+   "change": "EP 另给每天 1 笔名额，不占突破的 2 笔（2025 年 489 笔里 EP 约 138 笔，6aOn@00:12:26、01:23:31）；同时最多 12 只（平均仓位 17%，Lot25@01:11:11；峰值 2.2x 约 13 只）",
+   "selection_result": "2024–25：+159.4%（2024 +40.0%，2025 +85.3%），439 笔，胜率 15.7%，盈亏比 7.7，赢家持有 22.9 天；54 笔：入池 50、挂单 33、送到引擎 21、买到 3（随机期望 0.04）；收盘总敞口中位 0.95x、P90 1.43x、最高 2.19x",
+   "decision": "冻结 R1，不做第二轮：剩下的胜率差距（15.7% 对他 30.5%）落在执行层，他按开盘区间高点盘中入场、止损在当日低点，日 K 看不到；没有原话能在日 K 上补"
+  },
+  {
+   "id": "V5.2",
+   "change": "Codex 审计（Batch A1）后的 v5.2 成套修正，只用选择期（≤ 2025-12-31）核对，来源是 SKILL.md v5.2 与审计报告，不是 2026 结果：开盘成交先于盘中触价（开盘单带 OPEN_FIRST 优先级前缀）；偏好分同分按前一日 RS × 0.05 连续破平局；kind_pools 含各通道事前资格（pool、偏好、通道强度）；EP 改为开盘区间上破缓冲（开盘价加 0.2 倍前一日 ADR 处的买入止损，当日最高越过才按该价盘中成交，ep_orh_adr=0.2；原先开盘裸买，被高开低走的假 EP 止损）",
+   "selection_result": "2024–25：+266.3%（2024 +136.5%，2025 +54.9%），359 笔，胜率 18.9%，盈亏比 6.8，赢家持有 22.4 天；他的 54 笔带日期多头：入池 50、挂单 33、送到引擎 21、买到 3（随机期望 0.04）；收盘总敞口中位 0.99x、P90 1.26x、最高 1.63x",
+   "decision": "冻结 V5.2，不再改配置：ep_orh_adr 取手册给的 0.2，没有试别的值"
+  },
+  {
+   "id": "A1c",
+   "change": "Codex A1b 审计的边界修正（配置不变）：突破改为开盘或最高 ≥ 枢轴、EP 改为最高 ≥ 开盘价加 0.2 ADR 即触发（原先都要求严格越过），同一个买点掩码也用于赢家加码信号",
+   "selection_result": "2024–25：+105.8%（2024 +22.0%，2025 +68.7%），348 笔，胜率 16.4%，盈亏比 7.2，赢家持有 23.9 天；他的 54 笔带日期多头：入池 50、挂单 33、送到引擎 21、买到 3（随机期望 0.04）；收盘总敞口中位 0.77x、P90 1.20x、最高 1.49x",
+   "decision": "按审计意见保留 ≥ 口径，没有按收益选择。选择期消融：只补“开盘 = 枢轴”时与 V5.2 相同（+266.3%）；只补“最高 = 枢轴”时全部差异都来自加码信号（入场单独改仍是 +266.3%）：RXST 2024-01-30 的一次加码让路径分叉，2024-09-11 RKLB 被月损上限拒单。V5.2 的收益对这一条边界极敏感"
+  }
+ ],
+ "chosen_config": {
+  "setups": [
+   "vcp_c",
+   "pp_c",
+   "brk_c",
+   "pb_c",
+   "ep_c"
+  ],
+  "vcp_c": {
+   "tight": 10.0
+  },
+  "pp_c": {
+   "gain": 1.0,
+   "flag": 10,
+   "depth": 0.25
+  },
+  "brk_c": {
+   "near": 0.1,
+   "tight": 15.0
+  },
+  "ep_c": {
+   "gap": 0.1,
+   "far_low": 0.5
+  },
+  "pool": {
+   "turnover": 20000000.0,
+   "adr": 2.0,
+   "above50": true
+  },
+  "ep_pool": {
+   "turnover": 5000000.0,
+   "price": 2.0
+  },
+  "pref_model": "v5_preference.json",
+  "pref_min": 0.0,
+  "priority": "pref",
+  "tiebreak": "rs",
+  "orders": 10,
+  "entry": "causal_stop",
+  "entry_by_kind": {
+   "ep_c": "open_causal"
+  },
+  "stop_ref": "l1",
+  "max_stop": 0.06,
+  "stop_min": 0.01,
+  "ep_stop_cap": 0.06,
+  "ep_adr_mult": null,
+  "max_new": 2,
+  "strength": "",
+  "filter": "",
+  "rule_opts": {
+   "risk": 0.005,
+   "feedback": 4,
+   "risk_low": 0.0025,
+   "risk_high": 0.01,
+   "max_position": 0.3,
+   "max_gross": 2.2,
+   "winner_only_leverage": true,
+   "max_open": 12,
+   "month_loss_cap": 0.05,
+   "month_cap_ladder": [
+    0.03,
+    0.02,
+    0.01,
+    0.005
+   ],
+   "month_cap_basis": "opened",
+   "trims": [],
+   "trail": "ema21",
+   "arm_trail_on_entry": true,
+   "trim_signal": "ext200_120",
+   "trim_signal_frac": 0.8,
+   "trim_signal_max": 1,
+   "add_signal": "sig_all",
+   "add_signal_frac": 0.5,
+   "add_signal_profit": true,
+   "max_new_by_kind": {
+    "ep_c": 1
+   }
+  },
+  "short": {
+   "setups": [
+    "r200"
+   ],
+   "r200_rej": 1,
+   "gate": "below50",
+   "max_new": 1,
+   "stop_w": "cap",
+   "trail": "",
+   "trims": [],
+   "trim_day": 1,
+   "trim_day_frac": 1.0,
+   "max_days": 3
+  },
+  "ep_orh_adr": 0.2
+ }
+}

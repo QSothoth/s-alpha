@@ -1,0 +1,619 @@
+{
+ "trader": "mark_minervini",
+ "version": "v5-A1",
+ "updated": "2026-11-21",
+ "note": "Batch A1 v5 孪生：配置在任何回放前写定（studies/mark_minervini/reports/v5_chosen.json），选择期成套修正（v5.2 与 A1c 边界修正见 rounds），2026 的各次回放都记为历史复核（HOLDOUT_LEDGER.jsonl）",
+ "instrument": {
+  "own": "stock",
+  "replicated_as": "stock"
+ },
+ "replicability_tier": "A",
+ "eras": [
+  {
+   "id": "2023-26",
+   "period": [
+    "2023-06-01",
+    "2026-11-20"
+   ],
+   "summary": "SEPA + VCP / power play / cheat 枢轴；赢时渐进加大敞口、失效时收缩；短线在强势中卖、长持不破 50 日线",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话（2023-12 至 2025-10 节目与 X 帖子）"
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "ledger": {
+   "path": "studies/mark_minervini/notes/trades.csv",
+   "sha256": "523a52c305475b2c7c342e1250c9fb97dc8bc543541e9101fbe0d1a4b9f11a2c",
+   "rows": 91,
+   "note": "多数帖子用 we，是付费服务给会员的提示，不完全等于本人账户"
+  },
+  "quotes": "studies/mark_minervini/notes/RULES_CN.md",
+  "data": {
+   "tag": "trader-data-v1",
+   "pin": "studies/trader_replication/DATA_PIN.json"
+  },
+  "user_directives": "/root/.gemini/antigravity-cli/brain/0f7c3f15-3318-4269-a5db-5832e948978f/scratch/waveA_t2_minervini_brief.md"
+ },
+ "versions": {
+  "board": "v5 VCP-C (L1.25)（systems.py mark_minervini，研究版，只美股）",
+  "legacy_board": "R0b（systems.py mark_minervini_r0b，B 级基线）"
+ },
+ "scoring": {
+  "standard": "v5.1 五维差距卡（skills/trader-replication/references/PLAYBOOK_CN.md 第 4 节）",
+  "hard_lines": {
+   "win_rate_max": 0.55,
+   "entries_per_year_min": 52,
+   "annual_return_min": 0.0
+  },
+  "note": "胜率上限 0.55：他自述长期可持续胜率 40%–50%（nV7LpnTieoQ@00:30:30），不套动量派 35%（gate.max_win_for）"
+ },
+ "targets": {
+  "win_rate": {
+   "value": [
+    0.4,
+    0.5
+   ],
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·盈亏比与胜率 nV7LpnTieoQ@00:30:30（长期可持续 40%–50%）"
+    }
+   ]
+  },
+  "payoff_min": {
+   "value": 2.0,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·盈亏比与胜率 JS4_6gv0PpI@00:30:30"
+    }
+   ]
+  },
+  "avg_invested": {
+   "value": [
+    0.4,
+    0.5
+   ],
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·盈亏比与胜率 nV7LpnTieoQ@00:42:00–00:44:30"
+    }
+   ]
+  },
+  "trades_per_year": {
+   "value": 200,
+   "note": "他的算例，不是统计",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·盈亏比与胜率 nV7LpnTieoQ@00:42:00"
+    }
+   ]
+  },
+  "max_loss_pct": {
+   "value": 0.08,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·止损 JS4_6gv0PpI@00:18:00"
+    }
+   ]
+  },
+  "return_2021": {
+   "value": 3.348,
+   "note": "2021 USIC，不在数据期内",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 他公布的成绩 C21 主办方榜单"
+    }
+   ]
+  },
+  "holding_days": {
+   "value": null,
+   "unknown": true,
+   "note": "长持与短线并存，没有统一持有天数（档案）"
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "pool_liquidity",
+   "layer": "pool",
+   "status": "active",
+   "rule": "只做流动性够的成长股：持仓最多约为日均成交量的 10%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·仓位 WxrJhcrzll4@00:57:30"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_screens/screens.py MarkMinervini 草案取值",
+     "proxy": "前 20 日日均成交额 ≥ 2000 万美元、价格 ≥ 5 美元（F.liquid）代替他按日均量 10% 定容量",
+     "impact": "排除小票；他的 2 笔低成交额票不入池"
+    }
+   ],
+   "implementation": "pool.turnover 2000 万美元；不设 ADR 下限、不要求 50 日线上方（趋势由 200 日线规则管）",
+   "params": {
+    "pool.turnover": 20000000.0,
+    "pool.adr": 0.0,
+    "pool.above50": false
+   }
+  },
+  {
+   "id": "trend_template_200",
+   "layer": "pool",
+   "status": "active",
+   "rule": "股价必须在 200 日线之上，且 200 日线向上，才考虑买入",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·选股与形态 nV7LpnTieoQ@00:20:30"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md ② 趋势模板 MM3、MM5（1 个月 / 5 个月成熟度）"
+    }
+   ],
+   "implementation": "前一日收盘 > 200 日线，且 200 日线高于 20 个交易日前（pool.trend200）；书上 8 条模板的其余条件不硬卡，交给偏好分",
+   "params": {
+    "pool.trend200": true
+   }
+  },
+  {
+   "id": "preference_interval",
+   "layer": "ranking",
+   "status": "active",
+   "rule": "SEPA：趋势 + 相对强度 + 特定价格结构；相对强度 99 时可以不看基本面（相对优先）",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md ① 股票池 / 强度 MM1、MM2、MM3"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·选股与形态 E1Cpyd9LQks@00:22:00"
+    },
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/mark_minervini/notes/trades.csv 2023-06-01..2025-12-31 带日期（exact/chart）美股多头，入场前一日特征",
+     "n": 17
+    }
+   ],
+   "implementation": "preference.UnimodalPreference 在截至 2025-12-31 的面板上拟合 7 个前一日特征（to20、adr、rs、dist_hi252、above_sma200、range10_pct、vol10_50）的五档单峰对数似然比；分数 ≥ pref_min 才进池（预登记规则：≥75% 正样本得分 ≥ 0 则取 0）；挂单按分数排序；同分与近似同分按前一日综合 RS 百分位 × 0.05 加到分数上（连续破平局，不按股票列号）",
+   "params": {
+    "pref_model": "v5_preference.json",
+    "pref_min": 0.0,
+    "priority": "pref",
+    "tiebreak": "rs"
+   }
+  },
+  {
+   "id": "vcp_pivot",
+   "layer": "entry",
+   "status": "active",
+   "rule": "VCP：波幅和供给逐步收缩，在关键价位释放；低风险枢轴买入",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md ③ 形态 MM1、MM2、MM3"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md ④ 入场 MM1、MM2"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·X 帖子 1744478611749368024（NVDA 2024-01-08 开盘买入、带止损）"
+    }
+   ],
+   "implementation": "vcp_c：前一日三段振幅递减（5 日 < 前 5 日 < 前 10 日）、最近 5 日振幅 ≤ 10%、10 日均量 < 50 日均量、收盘在 10 日高 5% 内；买入止损挂在前一日的 10 日高点",
+   "params": {
+    "vcp_c.tight": 10.0
+   }
+  },
+  {
+   "id": "power_play",
+   "layer": "entry",
+   "status": "active",
+   "rule": "Power play（高而窄的旗形）：8 周内翻倍，再横盘约两周",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·选股与形态 WxrJhcrzll4@00:53:30、lpqmTse5TKI@01:01:30"
+    }
+   ],
+   "implementation": "pp_c：前一日 40 日高低比 ≥ 2、10 日旗面振幅 ≤ 25%、收盘不低于 40 日高的 75%（回撤 ≤ 25%）；买入止损挂在旗面高点（25% 是草案的 power play 上限，他的例子只回撤 7%–8%）",
+   "params": {
+    "pp_c.gain": 1.0,
+    "pp_c.flag": 10,
+    "pp_c.depth": 0.25
+   }
+  },
+  {
+   "id": "near_high_pivot",
+   "layer": "entry",
+   "status": "active",
+   "rule": "低位 cheat 买点看左侧套牢盘：基底回撤 15% 可行、50% 不碰；收紧的枢轴",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·选股与形态 JS4_6gv0PpI@01:16:00"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 看板初版取值 → 原话：VCP 离 10 日高 5% 以内（保留）"
+    }
+   ],
+   "implementation": "brk_c：前一日收盘在 52 周高点 25% 内、10 日振幅 ≤ 15%、收盘离 10 日高 ≤ 5%；买入止损挂在 10 日高点",
+   "params": {
+    "brk_c.near": 0.25,
+    "brk_c.tight": 15.0,
+    "brk_c.pivot_near": 0.05,
+    "setups": [
+     "vcp_c",
+     "pp_c",
+     "brk_c"
+    ]
+   }
+  },
+  {
+   "id": "causal_buy_stop",
+   "layer": "execution",
+   "status": "active",
+   "rule": "前一晚挂买入止损单：当日开盘或最高 ≥ 枢轴时按 max(开盘, 枢轴) 成交",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "skills/trader-replication/SKILL.md 铁律 3",
+     "proxy": "日 K：枢轴与止损都在前一日收盘已知，当日开盘或最高 ≥ 枢轴即成交（恰好等于也成交）",
+     "impact": "比他盘中实际买点略差（开盘跳过枢轴按开盘价成交），没有收盘确认与当日低点止损的未来信息"
+    }
+   ],
+   "implementation": "entry causal_stop；开盘或最高 ≥ 枢轴即触发，开盘价已不低于枢轴的订单按开盘价成交并先于盘中触价的订单结算；当日最低触及止损按止损当天卖出（day_exit）",
+   "params": {
+    "entry": "causal_stop"
+   }
+  },
+  {
+   "id": "resting_reservation",
+   "layer": "execution",
+   "status": "active",
+   "rule": "每晚只为排名前 N 的挂单预留资金",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/twin_v5.py 的前夜资金预留做法",
+     "proxy": "每晚按前一日偏好分（同分按 RS）取前 10 只挂单（每只一张），只有它们能在次日成交",
+     "impact": "他盘前只盯有限名单；N 取常见值 10，未调参"
+    }
+   ],
+   "params": {
+    "orders": 10
+   }
+  },
+  {
+   "id": "hard_stop",
+   "layer": "stop",
+   "status": "active",
+   "rule": "价格止损个位数百分比，硬上限 8%；反对按 ATR 放宽止损",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·止损 JS4_6gv0PpI@00:18:00"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·止损 lpqmTse5TKI@00:15:30–00:16:30"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md ⑤ 止损 MM2"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "引擎下限",
+     "proxy": "止损至少在成交价下方 1%",
+     "impact": "极窄形态不按 0.x% 止损"
+    }
+   ],
+   "implementation": "止损 = 前一日 5 日最低价（收缩低点），夹在成交价下方 1%–8%",
+   "params": {
+    "stop_ref": "lo5",
+    "max_stop": 0.08,
+    "stop_min": 0.01
+   }
+  },
+  {
+   "id": "progressive_exposure",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "渐进式加大敞口：先开 5% 的仓，顺利后放大到 10%–15%；只有小单先赚到钱才放大仓位和敞口（抓地力）",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·仓位 JS4_6gv0PpI@01:21:30–01:22:30"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·市况 WxrJhcrzll4@00:17:30、JS4_6gv0PpI@00:37:30"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md ⑦ 仓位 MM4（具体比例未公开）"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A1 任务书（waveA_t2_minervini_brief）：risk=0.005、feedback=5、risk_low=0.0025、risk_high=0.0075（他未公开每笔风险比例）"
+    }
+   ],
+   "implementation": "首仓不超过 5%（pilot）；每笔风险 0.5%，最近 5 笔合计亏时 0.25%、合计赚时 0.75%",
+   "params": {
+    "pilot": 0.05,
+    "rule_opts.risk": 0.005,
+    "rule_opts.feedback": 5,
+    "rule_opts.risk_low": 0.0025,
+    "rule_opts.risk_high": 0.0075
+   }
+  },
+  {
+   "id": "winner_adds",
+   "layer": "add",
+   "status": "active",
+   "rule": "每次加仓本身都要是合格买点；只在交易顺利时下大注",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·仓位 JS4_6gv0PpI@01:00:30–01:01:00、01:08:00"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·X 1854917670866407551（When my trades are working, I get very aggressive）"
+    }
+   ],
+   "implementation": "持有中的票再次出现 vcp_c / pp_c / brk_c 买点（已武装且当日开盘或最高 ≥ 枢轴，不要求进前 10 预留）、且收盘在成本上方时，收盘加一倍首仓（add_signal sig_all）；每笔持仓最多信号加码 1 次（add_signal_max=1），防止趋势股每次创 10 日新高都加码把总仓位焊死在上限",
+   "params": {
+    "rule_opts.add_signal": "sig_all",
+    "rule_opts.add_signal_frac": 1.0,
+    "rule_opts.add_signal_profit": true,
+    "rule_opts.add_signal_max": 1
+   }
+  },
+  {
+   "id": "position_cap",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "单只超过 20%–25% 就算超配，一般不让单只超过 30% 过夜",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·仓位 JS4_6gv0PpI@01:34:30"
+    }
+   ],
+   "params": {
+    "rule_opts.max_position": 0.25
+   }
+  },
+  {
+   "id": "winner_margin",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "超配一般是满仓的 1.25、1.5 或 2 倍；只给赚钱的仓位加码",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·仓位 JS4_6gv0PpI@01:32:00–01:33:00"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A1 任务书（waveA_t2_minervini_brief）：max_gross 1.25、winner_only_leverage=True"
+    }
+   ],
+   "implementation": "新开仓后总仓位 ≤ 1.0x；只有对浮盈仓位的加码可以把总仓位推到 1.25x",
+   "params": {
+    "rule_opts.max_gross": 1.25,
+    "rule_opts.winner_only_leverage": true
+   }
+  },
+  {
+   "id": "daily_capacity",
+   "layer": "execution",
+   "status": "active",
+   "rule": "每天最多新开 2 只、同时最多 8 只",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_screens/screens.py MarkMinervini 草案",
+     "proxy": "每天 ≤ 2 笔、同时 ≤ 8 只",
+     "impact": "他一年 200 笔的算例（nV7LpnTieoQ@00:42:00）约每天 1 笔；未调参"
+    }
+   ],
+   "params": {
+    "max_new": 2,
+    "rule_opts.max_open": 8
+   }
+  },
+  {
+   "id": "free_roll_and_strength_sales",
+   "layer": "exit",
+   "status": "active",
+   "rule": "涨幅等于止损幅度时卖一半（免费持仓）；几周到几个月涨 20%–30% 至少再减仓；牛市早期即使卖掉 90% 也留 10%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·卖出 JS4_6gv0PpI@01:14:30–01:15:30"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·卖出 lpqmTse5TKI@00:42:00"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·卖出 JS4_6gv0PpI@00:36:00–00:37:00"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "R 倍数代替百分比",
+     "proxy": "1R 卖原始仓位 45%（四舍五入的“一半”，两次合计 90%）、4R 再卖 45%；中位止损约 5%，4R ≈ +20%",
+     "impact": "止损宽的票第二次减仓更晚"
+    }
+   ],
+   "params": {
+    "rule_opts.trims": [
+     1.0,
+     4.0
+    ],
+    "rule_opts.trim_frac": 0.45
+   }
+  },
+  {
+   "id": "breakeven",
+   "layer": "stop",
+   "status": "active",
+   "rule": "股票涨 10%–15% 后把止损上移到保本",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·止损 WxrJhcrzll4@00:13:00"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "R 倍数代替百分比",
+     "proxy": "日内最高到 2R（中位止损约 5% 时约 +10%）止损移到成本",
+     "impact": "止损窄的票更早保本"
+    }
+   ],
+   "params": {
+    "rule_opts.breakeven_r": 2.0
+   }
+  },
+  {
+   "id": "trail_50",
+   "layer": "exit",
+   "status": "active",
+   "rule": "长线持仓用下跌卖点，例如不破 50 日线",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·卖出 WxrJhcrzll4@01:03:30–01:04:30"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 看板初版取值 → 原话：离场收盘跌破 50 日线（保留）"
+    }
+   ],
+   "params": {
+    "rule_opts.trail": "sma50",
+    "rule_opts.arm_trail_on_entry": true
+   }
+  },
+  {
+   "id": "close_entry_day_low",
+   "layer": "execution",
+   "status": "retired",
+   "rule": "R0b：收盘买、当日低点止损（看了当日收盘与最低价）",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/mark_minervini/reports/r0b.json",
+     "proxy": "收盘成交，止损用当日最低价",
+     "impact": "未来信息：已由 causal_buy_stop 取代"
+    }
+   ],
+   "params": {
+    "entry": "close",
+    "stop": "day"
+   }
+  },
+  {
+   "id": "market_conditions",
+   "layer": "regime",
+   "status": "retired",
+   "rule": "VIX、Investors Intelligence、宽度、三日推力、跟进日判断市况",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·市况 WxrJhcrzll4@00:23:00、lpqmTse5TKI@00:26:00、00:36:00、nV7LpnTieoQ@00:32:30"
+    }
+   ],
+   "note": "数据里没有 VIX、情绪调查与 ETF，未接（filter 空）"
+  },
+  {
+   "id": "index_short_hedge",
+   "layer": "short",
+   "status": "retired",
+   "rule": "用 SPY / DIA / QQQ / IWM 空单对冲；个股做空止损设在近期高点上方几个百分点",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·止损 lpqmTse5TKI@00:59:00、E1Cpyd9LQks@00:09:30"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·市况 X 2084371832962973788"
+    }
+   ],
+   "note": "没有 ETF 数据；研究里的 s4 个股空头（replicate.py short_setups）未接入 v5"
+  },
+  {
+   "id": "earnings_and_two_for_one",
+   "layer": "exit",
+   "status": "retired",
+   "rule": "只有浮盈垫底才持有过财报；二换一规则",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md 补充原话·仓位 E1Cpyd9LQks@00:30:00、JS4_6gv0PpI@01:26:30"
+    }
+   ],
+   "note": "没有财报日历；二换一未实现"
+  },
+  {
+   "id": "close_confirmed_management",
+   "layer": "execution",
+   "status": "active",
+   "rule": "收盘确认的跟踪离场、信号分批与加码按确认它的那个收盘价成交",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py（trail_next_open、add_next_open 关）",
+     "proxy": "收盘跌破均线离场、信号分批和加码都按当天收盘价成交；看板在收盘前 10–15 分钟用临时日 K 出信号（manifest proxy preclose 只管入场）",
+     "impact": "比次日开盘执行略好；入场时点合约（RESTING / OPEN）不覆盖这一步"
+    }
+   ]
+  },
+  {
+   "id": "reservation_held_names",
+   "layer": "execution",
+   "status": "active",
+   "rule": "前夜预留的挂单名额也会给已经持有的票",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/replicate.py Flanders.reserve",
+     "proxy": "按前一日偏好分取前 N 只已挂单的票，不排除已持有的",
+     "impact": "持有的票占掉名额时，当晚实际能新开的挂单少于 N"
+    }
+   ]
+  },
+  {
+   "id": "same_day_score_order",
+   "layer": "execution",
+   "status": "active",
+   "rule": "同一天几张挂单都触发时：开盘成交先于盘中触价；盘中触价之间按前一日分数先后",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py take()（按 priority 排序；开盘成交带 OPEN_FIRST 前缀，studies/christian_flanders/replicate.py causal_entries、studies/trader_replication/shorts.py level_entries）",
+     "proxy": "日 K 不知道各股盘中触发的先后：9:30 开盘即成交的订单（开盘价 ≥ 枢轴；开盘空单）先结算，盘中才触价的订单再按前一日偏好分（同分按 RS）依次占用剩余的每日名额、席位和总仓位；后触价的高分订单不能挤掉开盘成交",
+     "impact": "盘中触价订单之间的先后与真实不同：触发更早、分数更低的票可能被名额挡掉；开盘成交不受当天高点影响"
+    }
+   ]
+  }
+ ]
+}
