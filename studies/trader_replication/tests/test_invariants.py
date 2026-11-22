@@ -1,0 +1,162 @@
+"""Positive witnesses and mutations for the offline stock gate."""
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+import numpy as np
+
+from studies.trader_replication import funnel, invariants as I, system
+from studies.trader_replication.contract import Timing, hard_lines
+
+
+class ExecutionInvariants(unittest.TestCase):
+    def test_open_first_and_later_touch_mutation(self):
+        I.verify_open_first()
+        with self.assertRaisesRegex(I.Violation, "later touch displaced"):
+            I.verify_open_first(lambda px, side: I.competition_orders(px, side, open_first=False))
+
+    def test_entry_day_stop_and_silent_stop_off(self):
+        self.assertEqual(Timing("prior_close", "prior_close", "open").problems(), [])
+
+        def adapter(applies):
+            def execute(px, ema, rules, book, *dates, **options):
+                def order(d, entry):
+                    _, j, side, _, stop, kind, _ = entry
+                    exit_price = stop if applies and kind in ("rest", "open") and px["low"][d, j] <= stop else None
+                    return (*entry[:6], exit_price)
+                return system.simulate(px, ema, rules, [[order(d, e) for e in row] for d, row in enumerate(book)],
+                                       *dates, **options)
+            return execute
+
+        I.verify_entry_stop(adapter(True))
+        with self.assertRaisesRegex(I.Violation, "entry-day stop 98 missing"):
+            I.verify_entry_stop(adapter(False))
+
+    def test_independent_capital_catches_larger_fill_with_unchanged_cap(self):
+        I.verify_exposure()
+
+        def overfill(px, ema, rules, entries, *dates, **options):
+            result = system.simulate(px, ema, replace(rules, max_gross=2.), entries, *dates, **options)
+            for report in options["track"]["fill_gross"]:
+                report["ceiling"] = rules.max_gross
+            return result
+
+        with self.assertRaisesRegex(I.Violation, "post-fee gross"):
+            I.verify_exposure(overfill)
+
+    def test_strict_quote_bounds(self):
+        px = I.micro_panel()
+        result = I.replay(px, {}, I.micro_rules(), [[(0, 0, 1, 100., 98., "open", None)], [], [], []])
+        I.executions_in_range(px, result[2])
+        result[2][0]["executions"][0]["price"] = float(np.nextafter(104., 105.))
+        with self.assertRaisesRegex(I.Violation, r"range \[99"):
+            I.executions_in_range(px, result[2])
+
+    def test_full_replay_prefix_catches_future_reads(self):
+        class Study:
+            def __init__(self, reads_future):
+                self.reads_future = reads_future
+
+            def build(self, a, cfg, trace):
+                p = np.ones(a["close"].shape, bool)
+                orders = [[] for day in a["days"]]
+                size = float(a["close"][-1, 0]) / 50 if self.reads_future else 1.
+                orders[2].append((0, 0, 1, float(a["open"][2, 0]), 15., "open", None, None, None, size))
+                return orders, I.micro_rules(), p, p
+
+            def px(self, a):
+                return dict(a, dates=a["days"])
+
+            def ema_inputs(self, a, pool, rules):
+                return {}
+
+        panel = I.board_panel()
+        cut = [panel["days"][254]]
+        I.compare_prefix(lambda p, d: I.strategy_replay(Study(False), {}, p, "us", d), panel, cut)
+        with self.assertRaisesRegex(I.Violation, "prefix entries differs"):
+            I.compare_prefix(lambda p, d: I.strategy_replay(Study(True), {}, p, "us", d), panel, cut)
+
+
+class ArchitectureInvariants(unittest.TestCase):
+    def test_ast_catches_private_relative_absolute_and_option_field(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for path, source in {
+                "studies/trader_replication/system.py": "from studies.alpha import replicate\n",
+                "studies/alpha/replicate.py": "from ..beta.replicate import x\n",
+                "studies/beta/replicate.py": "x = 'option_volume'\n",
+                "studies/trader_data/panel.py": "from studies.trend_breakout import panel\n",
+                "studies/trend_breakout/panel.py": "",
+            }.items():
+                dest = root / path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(source)
+            issues = list(I.static_issues(root, {"alpha", "beta"}))
+        self.assertEqual({(i.subject, i.check) for i in issues}, {
+            ("studies.trader_replication.system", "import"), ("studies.alpha.replicate", "import"),
+            ("studies.beta.replicate", "derivative_field"),
+        })
+
+    def test_tracked_source_fingerprinting_can_read_source_without_opening_assets(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "benchmarks_live.py"
+            path.write_text("# source fingerprint only")
+            boundary = I.RuntimeBoundary(Path(directory), {path.name})
+            with I.audited(boundary):
+                self.assertEqual(path.read_text(), "# source fingerprint only")
+            self.assertFalse(boundary.violations)
+
+    def test_runtime_denial_survives_local_error_handler(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "option_volume.csv"
+            path.write_text("private")
+            boundary = I.RuntimeBoundary(Path(directory), {path.name})
+            with I.audited(boundary):
+                try:
+                    path.read_text()
+                except I.Violation:
+                    pass
+            self.assertEqual(boundary.violations, {str(path)})
+
+
+class ContractInvariants(unittest.TestCase):
+    def test_central_behavior_limits(self):
+        self.assertEqual(hard_lines.win_rate_limit("alfredo_holguin"), .35)
+        self.assertEqual(hard_lines.win_rate_limit("qullamaggie"), .42)
+        self.assertEqual(hard_lines.win_rate_limit("mark_minervini"), .55)
+        self.assertEqual(hard_lines.win_rate_limit("evan_medeiros"), .78)
+        self.assertEqual(hard_lines.limits_problems(.50, 16, 0), ["max_position", "max_open", "daily_entry_cap"])
+        good = hard_lines.account_problems("evan_medeiros", 104, .75, {"2024": 52, "2025": 52}, 0.,
+                                            years=("2024", "2025"))
+        self.assertEqual(good, [])
+        self.assertEqual(len(hard_lines.digest()), 64)
+
+    def test_active_values_are_compared_to_effective_rules(self):
+        p = {"mechanisms": [{"id": "cap", "status": "active", "params": {"rule_opts.max_position": .30}}]}
+        cfg = {"rule_opts": {"max_position": .30}}
+        self.assertEqual(list(I.active_problems(p, cfg, {"max_position": .30}, {})), [])
+        self.assertIn("effective 0.5", next(I.active_problems(p, cfg, {"max_position": .50}, {})))
+
+    def test_fit_dates_and_hindsight(self):
+        I.verify_fit_boundary()
+        model = {"fit": {"start": "2024-01-02", "end": "2025-12-31", "panel_last_day": "2025-12-31",
+                         "data": "sha", "trades": ["training-only"]}}
+        self.assertEqual(list(I.fit_problems(model, {"tickets": False, "dates": False})), [])
+        model["fit"]["panel_last_day"] = "2026-01-02"
+        issues = list(I.fit_problems(model, {"tickets": True, "dates": False}))
+        self.assertEqual(len(issues), 2)
+
+    def test_funnel_conservation_from_real_measure(self):
+        px = I.micro_panel()
+        rules = I.micro_rules()
+        curve, dates, trades, _, _ = I.replay(px, {}, rules, [[], [], [], []])
+        panel = {"days": dates, "codes": px["codes"], "close": px["close"], "open": px["open"]}
+        record = {"curve": {"days": dates, "equity": curve}, "trades": trades}
+        report = funnel.measure(panel, record, rules, {}, [
+            {"key": "leg1", "code": "US.A", "first": 1, "peak": 3, "top": 130., "gain": .30},
+        ])
+        self.assertEqual(list(I.funnel_problems(report, ["leg1"])), [])
+        report["total"]["layers"]["L6"] += 1
+        self.assertIn("funnel first-failure layers do not conserve the denominator",
+                      I.funnel_problems(report, ["leg1"]))

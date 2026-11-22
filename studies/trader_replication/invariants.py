@@ -1,0 +1,1103 @@
+"""Offline stock-board acceptance gate. Run with python -m studies.trader_replication.invariants."""
+from __future__ import annotations
+
+import argparse
+import ast
+import builtins
+from collections import Counter, defaultdict, deque
+from contextlib import ExitStack, contextmanager, redirect_stdout
+from dataclasses import asdict, dataclass
+from datetime import datetime
+import hashlib
+import importlib
+import io
+from itertools import groupby, islice
+import json
+import math
+import os
+from pathlib import Path
+import resource
+import subprocess
+import sys
+import time
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from .contract import hard_lines
+
+ROOT = Path(__file__).resolve().parents[2]
+PREFIX = "studies.trader_replication."
+SHARED = frozenset(PREFIX + name for name in """
+    allocation common compare config execution exposure features fidelity funnel gate human ledger
+    negations panels preference preopen regime runner shorts stage standard_indicators study system
+    mainleg signal_budget
+    systems twin_kit
+""".split())
+BOARD = frozenset("studies.trader_screens." + name for name in """
+    aggregation board confidence context data focus intraday martin_candidates scan screens
+""".split())
+DATA = frozenset("studies.trader_data" + suffix for suffix in (
+    "", ".dataset", ".live", ".panel", ".provider", ".providers", ".sources", ".symbols",
+))
+PANEL_IMPORTS = frozenset(("studies.trend_breakout.panel", "studies.trend_breakout.sources"))
+ASSEMBLY = PREFIX + "systems"
+EPS = 1e-9
+SELECTION_END = "2025-12-31"
+
+
+@dataclass(frozen=True)
+class Issue:
+    category: str
+    subject: str
+    check: str
+    detail: str
+
+
+class Violation(ValueError):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise Violation(message)
+
+
+def module_path(root, module):
+    path = root.joinpath(*module.split("."))
+    file = path.with_suffix(".py")
+    return file if file.is_file() else path / "__init__.py"
+
+
+def imports(tree, package, has_module):
+    """Resolve Python import statements and literal dynamic imports to repository modules."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                yield node.lineno, alias.name
+        elif isinstance(node, ast.ImportFrom):
+            name = node.module or ""
+            base = importlib.util.resolve_name("." * node.level + name, package) if node.level else name
+            children = [base + "." + alias.name for alias in node.names]
+            resolved = [child for child in children if has_module(child)]
+            for target in resolved or [base]:
+                yield node.lineno, target
+        elif isinstance(node, ast.Call) and node.args:
+            name = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            if name in ("import_module", "__import__"):
+                target = node.args[0]
+                yield node.lineno, target.value if isinstance(target, ast.Constant) else None
+
+
+def owner(module):
+    return module.split(".")[1] if module.startswith("studies.") and "." in module else ""
+
+
+def local_import_allowed(source, target, private):
+    if target is None:
+        return source == ASSEMBLY
+    if not target.startswith("studies."):
+        return True
+    if target in SHARED | BOARD | DATA or target.startswith(PREFIX + "contract."):
+        return True
+    if target == PREFIX + "contract":
+        return True
+    if target in PANEL_IMPORTS:
+        return source in DATA
+    if source == ASSEMBLY:
+        return target == "studies." + owner(target) + ".replicate" and owner(target) in private
+    return owner(source) in private and owner(source) == owner(target)
+
+
+def static_issues(root, private):
+    modules = SHARED | BOARD | DATA
+    for trader in private:
+        directory = root / "studies" / trader
+        if directory.is_dir():
+            modules |= {f"studies.{trader}.{name}" for name in (
+                "replicate", "swing", "board", "twin_v5") if (directory / (name + ".py")).is_file()}
+    remaining = sorted(modules)
+    visited = set()
+    while remaining:
+        source = remaining.pop()
+        if source in visited:
+            continue
+        visited.add(source)
+        path = module_path(root, source)
+        if not path.is_file():
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        package = source if path.name == "__init__.py" else source.rpartition(".")[0]
+        for line, target in imports(tree, package, lambda name: module_path(root, name).is_file()):
+            if target == "studies":  # package namespace has no trader module by itself
+                continue
+            if not local_import_allowed(source, target, private):
+                yield Issue("arch_red", source, "import", f"{line}: {target or 'unresolved dynamic import'}")
+            elif target and owner(target) in private:
+                remaining.append(target)
+        if source in BOARD or source in SHARED or owner(source) in private:
+            for node in ast.walk(tree):
+                value = node.value if isinstance(node, ast.Constant) else getattr(node, "attr", "")
+                if isinstance(value, str) and value.lower().endswith((".npz", ".npy")):
+                    yield Issue("arch_red", source, "private_asset", f"{node.lineno}: {value}")
+                if isinstance(value, str) and value.lower() in (
+                    "iv", "option_volume", "call_volume", "put_volume", "option_open_interest",
+                ):
+                    yield Issue("arch_red", source, "derivative_field", f"{node.lineno}: {value}")
+
+
+def forbidden_path(path):
+    parts = tuple(part.lower() for part in path.parts)
+    name = path.name.lower()
+    return (path.suffix.lower() in (".npz", ".npy", ".pkl")
+            or any(any(word in part for word in ("benchmark", "option_volume", "trader_options", "-etf-",
+                                                  "replication-jobs", "-v5-model", "implied_volatility"))
+                   for part in parts)
+            or name in ("iv", "iv.csv", "ledger.csv", "trades.csv", "trades.json", "holdout_ledger.jsonl")
+            or name.startswith(("trades_", "ledger_", "mainleg_")))
+
+
+_boundary = None
+
+
+def _audit(event, args):
+    if _boundary is not None:
+        _boundary.event(event, args)
+
+
+@contextmanager
+def audited(boundary):
+    global _boundary
+    old, _boundary = _boundary, boundary
+    bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    original = importlib.import_module
+    builtin_import = builtins.__import__
+
+    def checked_import(name, package=None):
+        boundary.event("import", (name,))
+        return original(name, package)
+
+    def checked_builtin(name, globals=None, locals=None, fromlist=(), level=0):
+        module = importlib.util.resolve_name("." * level + name, globals["__package__"]) if level else name
+        boundary.event("import", (module,))
+        for child in fromlist or ():
+            boundary.event("import", (module + "." + child,))
+        return builtin_import(name, globals, locals, fromlist, level)
+
+    try:
+        with patch.object(importlib, "import_module", checked_import), patch.object(builtins, "__import__", checked_builtin):
+            yield
+    finally:
+        _boundary = old
+        sys.dont_write_bytecode = bytecode
+
+
+sys.addaudithook(_audit)
+
+
+class RuntimeBoundary:
+    """Record every denied attempt, including those caught by board fallbacks."""
+
+    def __init__(self, root, tracked):
+        self.root = root
+        self.tracked = tracked
+        self.violations = set()
+
+    def event(self, event, args):
+        name = args[0] if args else None
+        if event in ("socket.connect", "socket.getaddrinfo", "subprocess.Popen", "os.system"):
+            self.deny(event)
+        if event == "import" and isinstance(name, str):
+            if name.startswith(("studies.trader_options", "futu")):
+                self.deny(name)
+        if event not in ("open", "os.listdir", "os.scandir") or not isinstance(name, (str, bytes, Path)):
+            return
+        path = Path(name.decode() if isinstance(name, bytes) else name).resolve()
+        is_source = path.suffix in (".py", ".pyc")
+        if forbidden_path(path) and not is_source:
+            self.deny(str(path))
+        if event != "open":
+            return
+        flags = args[2]
+        if flags & (os.O_ACCMODE | os.O_CREAT | os.O_TRUNC | os.O_APPEND):
+            self.deny(str(path))
+        if path.is_relative_to(self.root):
+            rel = str(path.relative_to(self.root))
+            if "__pycache__" in path.parts and path.suffix == ".pyc":
+                rel = str(Path(importlib.util.source_from_cache(str(path))).relative_to(self.root))
+            if rel not in self.tracked:
+                self.deny(rel)
+            if path.suffix in (".md", ".json") and path.stat().st_size > 1 << 20:
+                self.deny(rel)
+            if path.suffix not in (".py", ".pyc", ".json", ".md"):
+                self.deny(rel)
+        elif not any(path.is_relative_to(p) for p in (
+            Path(sys.base_prefix).resolve(), Path(sys.prefix).resolve(), Path("/usr/share/zoneinfo"),
+        )) and path not in (Path("/etc/localtime"), Path("/dev/null")):
+            self.deny(str(path))
+
+    def deny(self, name):
+        self.violations.add(name)
+        raise Violation(f"forbidden stock-board access: {name}")
+
+
+def board_panel(market="us"):
+    import numpy as np
+
+    sessions = np.busday_offset("2024-01-02", np.arange(285))
+    d = np.arange(len(sessions))[:, None]
+    j = np.arange(12)[None, :]
+    close = 20 + j + d * (.035 + j * .006) + np.sin(d / 6 + j) + (d % 13 == 0) * (1 + j / 4)
+    op = close + np.sin(d + j) * .45
+    low = np.minimum(op, close) - 1.
+    high = np.maximum(op, close) + 1.
+    volume = np.broadcast_to(15_000_000 * (1 + d % 11 / 10), close.shape).copy()
+    return dict(days=sessions.astype(str), codes=np.array([f"{market.upper()}.{i+1:04d}" for i in range(len(j[0]))]),
+                open=op, high=high, low=low, close=close, raw_close=close.copy(), volume=volume,
+                turnover=volume * close, digest="synthetic-stock-invariants", dataset="synthetic")
+
+
+class MemoryDataset:
+    id = "synthetic-stock-invariants"
+
+    def __init__(self, panel):
+        self.bars = panel
+
+    def panel(self, upto=None):
+        return prefix(self.bars, upto) if upto else prefix(self.bars, self.bars["days"][-1])
+
+    def digest(self):
+        return self.bars["digest"]
+
+    def names(self):
+        return {str(code): str(code) for code in self.bars["codes"]}
+
+    def actions(self):
+        return {}
+
+    def rows(self):
+        for j, code in enumerate(self.bars["codes"]):
+            for d, day in enumerate(self.bars["days"]):
+                yield code, day, [float(self.bars[key][d, j]) for key in
+                                  ("open", "high", "low", "raw_close", "volume", "turnover")]
+
+    def update(self):
+        last = str(self.bars["days"][-1])
+        return dict(last_before=last, missing=[], method="", rows=0, actions=0, expected_last_day=last)
+
+
+def frozen_sample(market):
+    """Take bounded code groups with enough observed history from the frozen selection period."""
+    from studies import trader_data
+    from studies.trader_data.dataset import FolderDataset
+    from studies.trader_data.panel import assemble
+
+    frozen = trader_data.frozen(market)
+    ds = FolderDataset(frozen.root, market, end=SELECTION_END)
+    stocks = {stock["code"]: stock for stock in ds.stocks()}
+    retained = {}
+    for code, rows in islice(groupby(ds.rows(), key=lambda row: row[0]), 256):
+        if code in stocks:
+            history = deque(rows, maxlen=305)
+            if len(history) == 305:
+                retained[code] = history
+        if len(retained) == 16:
+            break
+    require(bool(retained), f"{market}: frozen price sample is empty")
+    selected = [stocks[code] for code in retained]
+    from studies.trend_breakout.panel import csv_rows_through
+    from studies.trader_data.dataset import ACTION_COLUMNS
+
+    actions = defaultdict(list)
+    for code, day, a, b in csv_rows_through(ds.sub / "actions.csv.gz", ACTION_COLUMNS, SELECTION_END):
+        if code in retained:
+            actions[code].append((day, float(a), float(b)))
+    actions = {code: sorted(set(rows)) for code, rows in actions.items()}
+    sample = SimpleNamespace(stocks=lambda: selected,
+                             rows=lambda: (row for rows in retained.values() for row in rows),
+                             actions=lambda: {code: actions.get(code, []) for code in retained})
+    panel = assemble(sample)
+    panel = prefix(panel, SELECTION_END)  # the provider is hard-cut before adjustment too
+    panel["digest"] = evidence_sha256((market, panel["days"], panel["codes"], panel["raw_close"]))
+    panel["dataset"] = ds.id
+    require(len(panel["days"]) > 272, f"{market}: frozen price sample lacks warmup")
+    return panel
+
+
+def prefix(panel, cut):
+    import numpy as np
+
+    mask = panel["days"] <= cut
+    return {k: v[mask] if isinstance(v, np.ndarray) and v.ndim and k != "codes" else v
+            for k, v in panel.items()}
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                      default=lambda obj: obj.tolist())
+
+
+def evidence_sha256(value):
+    return hashlib.sha256(canonical(value).encode()).hexdigest()
+
+
+def fills_of(trades):
+    for trade in trades:
+        require(trade.get("executions"), f"{trade['code']} {trade['entry']}: missing executions")
+        for fill in trade["executions"]:
+            if fill["action"] != "end":
+                yield trade, fill
+
+
+def executions_in_range(px, trades):
+    codes = {str(c): j for j, c in enumerate(px["codes"])}
+    days = {str(d): i for i, d in enumerate(px["dates"])}
+    for trade, fill in fills_of(trades):
+        day, code = fill["time"][:10], trade["code"]
+        d, j = days[day], codes[code]
+        lo, hi, price, qty = px["low"][d, j], px["high"][d, j], fill["price"], fill["shares"]
+        require(all(map(math.isfinite, (lo, hi, price, qty))) and lo <= price <= hi and price > 0 and qty > 0,
+                f"{day} {code} {fill['action']}: {qty} shares at {price}, range [{lo}, {hi}]")
+
+
+def trade_events(px, trades, decisions):
+    waiting = defaultdict(deque)
+    for trade, fill in sorted(fills_of(trades), key=lambda row: (row[0]["entry"], row[0]["exit"])):
+        action = fill["action"]
+        role = "open" if action == "entry" else "add" if action == "add" else (
+            "exit" if fill is trade["executions"][-1] and trade["why"] != "end" else "reduce")
+        waiting[(fill["time"][:10], trade["code"], role)].append((trade, fill))
+    for decision in decisions:
+        d, phase = decision.fill.session, decision.fill.phase
+        queue = waiting[(str(px["dates"][d]), decision.code, decision.action)]
+        if queue:
+            yield d, phase, *queue.popleft()
+    require(not any(waiting.values()), "actual fill missing its execution phase")
+
+
+def audit_capital(px, rules, curve, dates, trades, audit, track, ceiling=None):
+    """Rebuild cash, marked equity and gross from stock executions and quotes."""
+    events = defaultdict(list)
+    for d, phase, trade, fill in trade_events(px, trades, audit.decisions):
+        events[d].append((phase, trade, fill))
+    reports = deque(track["fill_gross"])
+    by_date = {str(day): i for i, day in enumerate(px["dates"])}
+    cols = {str(code): j for j, code in enumerate(px["codes"])}
+    holdings = {}
+    cash = 1.
+    traces = []
+
+    def mark(j, d, field):
+        price = float(px[field][d, j])
+        if math.isfinite(price):
+            return price
+        for i in range(d - 1, -1, -1):
+            price = float(px["close"][i, j])
+            if math.isfinite(price):
+                return price
+        raise Violation(f"{px['dates'][d]} {px['codes'][j]}: no observed mark")
+
+    equity = 1.
+    max_weight = 0.
+    peak_positions = 0
+    for day, observed in zip(dates, curve, strict=True):
+        d = by_date[str(day)]
+        early_marks = {}
+        if holdings:
+            longs = sum(q * mark(j, d - 1, "close") for j, q in holdings.items() if q > 0)
+            shorts = sum(-q * mark(j, d - 1, "close") for j, q in holdings.items() if q < 0)
+            cash -= rules.margin_rate / 252 * max(0., longs - equity) + rules.borrow_rate / 252 * shorts
+        for phase, trade, fill in events[d]:
+            code, side, action = trade["code"], trade["side"], fill["action"]
+            j, price, shares = cols[code], fill["price"], fill["shares"]
+            increases = action in ("entry", "add")
+            signed = side * shares * (1 if increases else -1)
+            rate = rules.buy_cost if signed > 0 else rules.sell_cost
+            flow = -signed * price - abs(signed * price) * rate
+            cash += flow
+            holdings[j] = holdings.get(j, 0.) + signed
+            if trade["why"] != "end" and fill is trade["executions"][-1]:
+                holdings.pop(j)
+            if phase in ("open", "intraday") and action == "entry":
+                early_marks[j] = price
+            if not increases:
+                continue
+            early = phase in ("open", "intraday")
+            marked = {i: q * (price if i == j else early_marks.get(i, mark(i, d, "open")) if early
+                              else mark(i, d, "close")) for i, q in holdings.items()}
+            nav, gross = cash + sum(marked.values()), sum(map(abs, marked.values()))
+            require(nav > 0 and reports, f"{day} {code} {action}: no post-fill equity/trace")
+            row = reports.popleft()
+            require((row["day"], row["code"], row["action"], row["at"]) == (str(day), code, action, phase),
+                    f"{day} {code} {action}: phase or sequence disagrees with fill trace")
+            limit = rules.max_gross if ceiling is None else ceiling(d, phase, trade, fill)
+            if ceiling is None and getattr(rules, "winner_only_leverage", False) and action == "entry":
+                limit = min(1., limit)
+            require(math.isfinite(row["ceiling"]) and row["ceiling"] <= limit + EPS,
+                    f"{day} {code} {action}: reported ceiling {row['ceiling']} exceeds {limit}")
+            require(gross / nav <= min(limit, row["ceiling"]) + EPS and abs(gross / nav - row["gross"]) <= EPS,
+                    f"{day} {code} {action}: post-fee gross {gross/nav:.12g}, cap {min(limit, row['ceiling']):.12g}")
+            max_weight = max(max_weight, abs(marked[j]) / nav)
+            peak_positions = max(peak_positions, len(holdings))
+        equity = cash + sum(q * mark(j, d, "close") for j, q in holdings.items())
+        require(math.isclose(equity, float(observed), rel_tol=EPS, abs_tol=EPS),
+                f"{day}: cash + holdings {equity:.12g} differs from equity {observed:.12g}")
+        traces.append((cash, tuple(sorted(holdings.items()))))
+    require(not reports, "unmatched post-fill traces")
+    return traces, peak_positions, max_weight
+
+
+def replay(px, ema, rules, book, end=None, *, engine=None, timing=None, **options):
+    from . import system, systems
+    from .execution import ExecutionAudit
+    from .contract import Timing
+
+    engine = engine or system.simulate
+    audit = ExecutionAudit(timing or Timing(paths=(systems.EP_OPEN, systems.RESTING, systems.CLOSE)))
+    track = {"fill_gross": []}
+    curve, dates, trades = engine(px, ema, rules, book, str(px["dates"][0]), end or str(px["dates"][-1]),
+                                  audit=True, track=track, execution_audit=audit, **options)
+    return curve, dates, trades, audit, track
+
+
+def micro_panel():
+    import numpy as np
+
+    shape = (4, 3)
+    return dict(dates=np.array(["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"]),
+                codes=np.array(["US.A", "US.B", "US.C"]), open=np.full(shape, 100.),
+                high=np.full(shape, 104.), low=np.full(shape, 99.), close=np.full(shape, 103.))
+
+
+def micro_rules(**overrides):
+    from .system import Rules
+
+    return Rules(**dict({"trail": "", "trims": (), "max_open": 3, "max_new_all": 3,
+                         "gross_cost": True, "strict_batch_gross": True,
+                         "intraday_kinds": ("open", "rest"), "buy_cost": .002, "sell_cost": .002}, **overrides))
+
+
+def verify_entry_stop(engine=None):
+    for kind, price, low, expected in (
+        ("open", 100., 96., True), ("open", 100., 99., False),
+        ("rest", 102., 96., True), ("close", 103., 96., False),
+    ):
+        px = micro_panel()
+        px["low"][0, 0] = low
+        # A touched stop must be handled by the engine even if the adapter supplied only the order.
+        book = [[(0, 0, 1, price, 98., kind, None)], [], [], []]
+        trade_rows = replay(px, {}, micro_rules(), book, engine=engine)
+        trades, audit = trade_rows[2:4]
+        require(len(trades) == 1, f"{kind} {low}: fixture must actually enter")
+        events = trades[0]["executions"]
+        if expected:
+            require(len(events) == 2 and events[1]["action"] in ("stop", "stop_day0")
+                    and events[1]["time"] == events[0]["time"] and events[1]["price"] == 98.,
+                    f"{kind} low={low}: entry-day stop 98 missing, executions={events}")
+            if kind == "rest":
+                require(audit.path_unknown == [("US.A", 0)], "resting entry and stop must mark path_unknown")
+        else:
+            require(trades[0]["why"] == "end", f"{kind} low={low}: position stopped retroactively")
+
+
+def competition_orders(px, side, open_first=True):
+    """One open fill at equality, a duplicate path and a later touch on a different name."""
+    from .shorts import OPEN_FIRST
+
+    early = -OPEN_FIRST if open_first else 0
+    touch = 102. if side > 0 else 98.
+    book = [(early, 0, side, 100., 95. if side > 0 else 105., "open", None)]
+    for j in (0, 1):
+        extreme = px["high" if side > 0 else "low"][0, j]
+        if (extreme - touch) * side >= 0:
+            book.append((-1, j, side, touch, 95. if side > 0 else 105., "rest", None))
+    return [book, [], [], []]
+
+
+def verify_open_first(order_builder=competition_orders):
+    for side in (1, -1):
+        a = micro_panel()
+        a["high"][0, 0] = a["close"][0, 0] = a["open"][0, 0]
+        a["low"][0, :2] = 99.
+        a["high"][0, 1] = a["close"][0, 1] = 101.
+        b = {k: v.copy() for k, v in a.items()}
+        key = "high" if side > 0 else "low"
+        b[key][0, 1] = 103. if side > 0 else 97.
+        rules = micro_rules(max_open=1, max_new_all=1)
+        expected = None
+        for px in (a, b):
+            curve, dates, trades, audit, track = replay(px, {}, rules, order_builder(px, side))
+            actual = [(phase, t["code"], e["price"], e["shares"])
+                      for _, phase, t, e in trade_events(px, trades, audit.decisions) if e["action"] == "entry"]
+            require(len(actual) == 1 and actual[0][:3] == ("open", "US.A", 100.),
+                    f"side {side}: later touch displaced the opening fill: {actual}")
+            require(expected is None or expected == actual, f"side {side}: opening quantities changed")
+            expected = actual
+            executions_in_range(px, trades)
+            audit_capital(px, rules, curve, dates, trades, audit, track)
+        # Another valid touching route for the same symbol may not create a second position.
+        a[key][0, 0] = 103. if side > 0 else 97.
+        outcome = replay(a, {}, micro_rules(), order_builder(a, side))
+        entries = [fill for trade, fill in fills_of(outcome[2]) if trade["code"] == "US.A" and fill["action"] == "entry"]
+        require(len(entries) == 1 and entries[0]["price"] == 100., f"side {side}: duplicate path changed opening entry")
+
+
+def verify_exposure(engine=None):
+    px = micro_panel()
+    rules = micro_rules(risk=.2, max_position=.8, max_gross=1., add_frac=5., add_r=.1)
+    book = [[(0, 0, 1, 100., 95., "open", None),
+             (1, 1, -1, 98., 105., "rest", None)], [], [], []]
+    px["low"][0, 1] = 97.
+    px["close"][1, 0] = px["high"][1, 0] = 120.
+    px["open"][1, 0] = 105.
+    px["close"][1:, 1] = px["high"][1:, 1] = 104.5
+    result = replay(px, {}, rules, book, engine=engine)
+    executions_in_range(px, result[2])
+    audit_capital(px, rules, *result)
+    require(len(result[4]["fill_gross"]) >= 2, "exposure fixture must fill both sides of the batch")
+    require(result[4]["gross"][1] > rules.max_gross, "exposure fixture must drift beyond the ceiling")
+    require(not any(fill["action"] == "add" for _, fill in fills_of(result[2])),
+            "an add was admitted after passive drift exceeded the cap")
+    room = micro_rules(risk=.005, max_position=.3, max_gross=1.5, add_frac=.5, add_r=.1)
+    add_result = replay(px, {}, room, book, engine=engine)
+    audit_capital(px, room, *add_result)
+    require(any(fill["action"] == "add" for _, fill in fills_of(add_result[2])),
+            "exposure fixture must also exercise an add with available room")
+
+
+def compare_prefix(build, panel, cuts, full=None):
+    """Compare replay observables and a full-input run ending at each cut (pending orders included)."""
+    full = build(panel, None) if full is None else full
+    for cut in cuts:
+        short = build(prefix(panel, cut), cut)
+        cut_full = build(panel, cut)
+        n = len(short["curve"])
+        for key in ("entries", "pools", "signals", "arrays", "rules", "trades", "pending", "fees", "curve"):
+            require(canonical(cut_full[key]) == canonical(short[key]), f"{cut}: prefix {key} differs")
+        require(canonical(full["curve"][:n]) == canonical(short["curve"]), f"{cut}: equity prefix differs")
+        require(canonical(full["events"][:n]) == canonical(short["events"]), f"{cut}: executions prefix differs")
+        require(canonical(full["cash"][:n]) == canonical(short["cash"]), f"{cut}: cash or holdings prefix differs")
+
+
+def adjusted_prefix():
+    """Exercise the shared assembler with an ex-date and a listing beyond the cutoff."""
+    from studies.trader_data.panel import assemble
+    import numpy as np
+
+    p = board_panel()
+    d = -2
+    cutoff = p["days"][d]
+    old = MemoryDataset(prefix(p, cutoff))
+    new = MemoryDataset(p)
+    code = str(p["codes"][0])
+    ipo = "US.FUTURE"
+    future = str(p["days"][-1])
+    new.actions = lambda: {code: [(future, .5, 0.)]}
+    old.stocks = lambda: [{"code": c} for c in old.names()]
+    new.stocks = lambda: old.stocks() + [{"code": ipo}]
+    original = new.rows
+    new.rows = lambda: (*original(), (ipo, future, (20., 21., 19., 20., 1e6, 2e7)))
+    before, after = assemble(old), prefix(assemble(new), cutoff)
+    require(np.all(np.isnan(after["raw_close"][:, -1])), "future listing has historical bars")
+    require(np.array_equal(before["raw_close"], after["raw_close"][:, :-1], equal_nan=True),
+            "future action or listing changed raw history")
+    for field in ("open", "high", "low", "close", "volume"):
+        require(np.array_equal(before[field], after[field][:, :-1], equal_nan=True),
+                f"{cutoff}: future split already changes {field} at the shared panel boundary")
+
+
+def array_view(panel, market):
+    import numpy as np
+    from studies.trader_screens.screens import Feat
+
+    p = {k: v.copy() if isinstance(v, np.ndarray) else v for k, v in panel.items()}
+    f = Feat(p, market)
+    return dict(days=p["days"], codes=p["codes"], market=market, F=f,
+                open=f.o, high=f.h, low=f.l, close=f.c, turnover=f.turnover, raw=f.raw,
+                volume=f.v, to20=f.to20, adr=f.adr, has=np.isfinite(f.c), digest=p["digest"])
+
+
+def strategy_replay(study, config, panel, market, end=None, *, timing=None, arrays=None):
+    import numpy as np
+
+    a = array_view(panel, market) if arrays is None else arrays(panel)
+    trace = {}
+    book, rules, mask, pool = study.build(a, config, trace)
+    ema = study.ema_inputs(a, pool, rules)
+    px = study.px(a)
+    end = end or str(a["days"][-1])
+    n = int(np.searchsorted(a["days"], end, side="right"))
+    result = replay(px, ema, rules, book, end, timing=timing)
+    curve, dates, trades, audit, track = result
+    executions_in_range(px, trades)
+    capital, peak, weight = audit_capital(px, rules, *result)
+    events = [[] for _ in range(n)]
+    for d, phase, trade, fill in trade_events(px, trades, audit.decisions):
+        events[d].append((trade["code"], trade["side"], phase, fill))
+    return dict(curve=curve, events=events, cash=capital, entries=book[:n],
+                pools={"eligible": pool[:n], **{k: v[:n] for k, v in a.get("kind_pools", {}).items()}},
+                signals=mask[:n], arrays={k: v[:n] for k, v in ema.items()}, rules=asdict(rules),
+                trades=trades, pending=[(t["code"], t["state"]) for t in trades if t["why"] == "end"],
+                fees=track["margin"], capital_rules=rules, peak=peak, weight=weight)
+
+
+def perturb(panel, day, field):
+    p = {key: value.copy() if hasattr(value, "shape") else value for key, value in panel.items()}
+    if field == "high":
+        p[field][day] *= 1.12
+    elif field == "low":
+        p[field][day] *= .94
+    elif field == "close":
+        p[field][day] = p["low"][day] * .75 + p["high"][day] * .25
+        p["raw_close"][day] = p[field][day]
+    else:
+        p[field][day, ::2] *= 3
+        p[field][day, 1::2] *= .25
+    p["digest"] = evidence_sha256((p["digest"], str(p["days"][day]), field))
+    return p
+
+
+def same_day(build, panel, base):
+    def phase_orders(events, phases):
+        return [(c, s, phase, fill) for c, s, phase, fill in events if phase in phases]
+
+    for d in (len(panel["days"]) - 5, len(panel["days"]) - 1):
+        cut = str(panel["days"][d])
+        for field in ("high", "low", "close", "volume", "turnover"):
+            changed = build(perturb(panel, d, field), cut)
+            phases = ("open",) if field in ("low", "high") else ("open", "intraday")
+            require(canonical(changed["events"][:d]) == canonical(base["events"][:d]),
+                    f"{cut}: {field} changed prior executions")
+            require(canonical(phase_orders(changed["events"][d], phases)) ==
+                    canonical(phase_orders(base["events"][d], phases)),
+                    f"{cut}: {field} changed {phases} executions")
+            if field in ("volume", "turnover"):
+                def close_priority(book):
+                    rows = sorted(book[d], key=lambda e: e[0])
+                    return [(e[1], e[2], e[5]) for e in rows]
+
+                a, b = close_priority(base["entries"]), close_priority(changed["entries"])
+                shared = set(a) & set(b)
+                require([r for r in a if r in shared] == [r for r in b if r in shared],
+                        f"{cut}: {field} reordered common candidates")
+                require(canonical(changed["pools"]) == canonical({k: v[:d+1] for k, v in base["pools"].items()}),
+                        f"{cut}: {field} changed eligibility known before today's session")
+
+
+def flatten(config, parent=""):
+    for field, value in config.items():
+        path = f"{parent}{field}"
+        if isinstance(value, dict) and field != "short" and value:
+            yield from flatten(value, path + ".")
+        else:
+            yield path, value
+
+
+def active_problems(profile, config, rules, defaults):
+    effective = dict(flatten(config))
+    claimed = {}
+    for mechanism in profile["mechanisms"]:
+        for path, expected in mechanism.get("params", {}).items():
+            field = path.removeprefix("rule_opts.")
+            if field in rules and (path == field or path.startswith("rule_opts.")):
+                actual = rules[field]
+            else:
+                actual = effective.get(path)
+            same = actual is not None and canonical(expected) == canonical(actual)
+            if mechanism["status"] == "active":
+                if path in claimed and canonical(claimed[path]) != canonical(expected):
+                    yield f"{path}: conflicting active values"
+                claimed[path] = expected
+                if not same:
+                    yield f"{mechanism['id']} {path}: expected {expected!r}, effective {actual!r}"
+            elif same and actual not in (False, None, "", (), [], {}):
+                yield f"{mechanism['id']} {path}: {mechanism['status']} parameter still effective"
+    for path, value in effective.items():
+        if path not in claimed and path.removeprefix("rule_opts.") not in claimed and value not in (
+            False, None, "", (), [], {},
+        ):
+            yield f"{path}: enabled configuration has no active mechanism"
+    for field, value in rules.items():
+        if field in ("buy_cost", "sell_cost", "margin_rate", "borrow_rate"):
+            continue
+        if canonical(value) != canonical(defaults.get(field)) and value not in (False, None, "", (), [], {}):
+            if field not in claimed and "rule_opts." + field not in claimed and not any(
+                path.startswith(("trade.", "short.")) and path.endswith("." + field) for path in claimed
+            ):
+                if field not in ("intraday_kinds", "short_max_days") or not any(
+                    m["status"] == "active" and m["layer"] in ("entry", "execution", "short")
+                    for m in profile["mechanisms"]
+                ):
+                    yield f"Rules.{field}: effective override has no active mechanism"
+
+
+def fit_problems(model, hints):
+    if hints != {"tickets": False, "dates": False}:
+        yield "hindsight ticket/date hints"
+    if model is None:
+        return
+    fit = model.get("fit", {})
+    start, end, last = (fit.get(k) for k in ("start", "end", "panel_last_day"))
+    try:
+        from datetime import date
+        start, end, last = [date.fromisoformat(value) for value in (start, end, last)]
+        if not start <= last <= end <= date.fromisoformat(SELECTION_END):
+            yield "fit panel reaches beyond the frozen fit.end or the selection window"
+    except (TypeError, ValueError):
+        yield "missing or invalid fit dates"
+    if not fit.get("data") or not fit.get("trades"):
+        yield "missing fit data or fit trade identity"
+
+
+def verify_fit_boundary():
+    """Exercise the normal fitting entry point with a later bar and label on offer."""
+    from . import twin_kit
+
+    panel = board_panel()
+    days = panel["days"]
+    cutoff = str(days[-2])
+    spec = {"fit": {"start": str(days[30]), "end": cutoff, "features": ["close"],
+                    "liquidity": ["close", 1.]}}
+    known_day, later_day = str(days[-5]), str(days[-1])
+    labels = [SimpleNamespace(id=name, ticker="0001", side="long", dated=True, precision="exact",
+                              entry_date=day, window_lo=day, window_hi=day)
+              for name, day in (("known", known_day), ("future", later_day))]
+    study = SimpleNamespace(feature=lambda a, name: a[name], trades=lambda: labels)
+
+    def load(market, mode, upto=None):
+        require(upto == cutoff and mode == "frozen", "fitter failed to request the frozen selection prefix")
+        return array_view(prefix(panel, upto), market)
+
+    with patch.object(twin_kit, "spec", return_value=spec), patch.object(twin_kit, "study_of", return_value=study):
+        with patch.object(twin_kit, "panel", side_effect=load):
+            model = twin_kit.fit("fixture", write=False)
+        require(model["fit"]["trades"] == ["known"], "selection fit incorporated a future label")
+        with patch.object(twin_kit, "panel", return_value=array_view(panel, "us")):
+            try:
+                twin_kit.fit("fixture", write=False)
+            except AssertionError as error:
+                require("fit.end" in str(error), str(error))
+            else:
+                raise Violation("fitter accepted a panel extending past fit.end")
+
+
+def funnel_problems(report, expected_keys):
+    from .funnel import LAYERS
+
+    legs = report["per_leg"]
+    actual = Counter(row["key"] for row in legs)
+    if actual != Counter(expected_keys) or len(actual) != len(legs):
+        yield "true-ticket denominator or unique leg keys changed"
+    for rows, counts in [(legs, report["total"]), *(
+        ([row for row in legs if row["year"] == year], group) for year, group in report["annual"].items()
+    )]:
+        layers = Counter(row["layer"] for row in rows)
+        if counts["n"] != len(rows) or dict(counts["layers"]) != {k: layers[k] for k in LAYERS} or set(layers) - set(LAYERS):
+            yield "funnel first-failure layers do not conserve the denominator"
+        if counts["early_peak_held"] != layers["L6"] or counts["early_peak_held"] > counts["peak_held"]:
+            yield "early/peak coverage contradicts first-failure layers"
+    if sum(row["n"] for row in report["annual"].values()) != len(legs):
+        yield "annual funnel partitions do not conserve the denominator"
+
+
+def evidence_problems(trader, receipt, identity, *, has_ledger):
+    if not receipt or receipt.get("identity") != identity:
+        yield "missing or stale selection-period replay evidence"
+        return
+    account = receipt["account"]
+    yield from hard_lines.account_problems(trader, account["closed"], account["win_rate"],
+                                          account["opened_by_year"], account["return"], years=("2024", "2025"))
+    yield from hard_lines.limits_problems(account["max_position"], account["max_open"], account["daily_cap"])
+    rank = receipt.get("placebo_rank")
+    if rank is None or not hard_lines.MIN_PLACEBO_RANK <= rank <= 1.0:
+        yield f"same-pool random rank missing or below {hard_lines.MIN_PLACEBO_RANK:.2f}"
+    if has_ledger:
+        if not receipt.get("expected_legs") or not receipt.get("funnel"):
+            yield "dated ledger lacks a measured funnel"
+            return
+        yield from funnel_problems(receipt["funnel"], receipt["expected_legs"])
+        floor = receipt.get("min_early_peak_held")
+        if type(floor) is not int or floor < 0 or receipt["funnel"]["total"]["early_peak_held"] < floor:
+            yield "early peak-held count below its preregistered floor"
+
+
+def main_source_digest(tracked):
+    h = hashlib.sha256()
+    for file in sorted(tracked):
+        if (file.startswith(("studies/trader_", "studies/trend_breakout/"))
+                or "/replicate.py" in file or file.endswith("/TRADER_PROFILE.json")) and file.endswith((".py", ".json")):
+            if "/reports/" in file or "/tests/" in file:
+                continue
+            p = ROOT / file
+            if p.is_file():
+                h.update(file.encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def runtime_checks(tracked, names=None):
+    import numpy as np
+    from studies import trader_data
+    from studies.trader_data import panel as stock_panel
+    from studies.trader_screens import board, data, intraday, scan
+    from . import runner, system, systems
+
+    fixtures = {m: MemoryDataset(board_panel(m)) for m in ("us", "hk", "cn")}
+
+    def dataset(market, mode=None):
+        return fixtures[market]
+
+    def load(market, mode=None, upto=None, **kwargs):
+        return dataset(market, mode).panel(upto)
+
+    def provisional(market):
+        p = fixtures[market].bars
+        last = str(p["days"][-1])
+        day = str(np.busday_offset(last, 1))
+        tz = intraday.ZoneInfo(intraday.ZONE[market])
+        hour = {"us": "15:45", "hk": "15:45", "cn": "14:45"}[market]
+        now = datetime.fromisoformat(day + "T" + hour).replace(tzinfo=tz)
+        snaps = {code: dict({k: float(p[k][-1, j]) for k in (
+            "open", "high", "low", "close", "volume", "turnover")}, prev_close=float(p["raw_close"][-1, j]),
+            time=now.isoformat(), trading=True) for j, code in enumerate(p["codes"])}
+        return intraday.run(market, now=now, provider=SimpleNamespace(snapshot=lambda codes: snaps),
+                            calendar=lambda start, end: {last: "WHOLE", day: "WHOLE"},
+                            board=scan.with_confidence, only=names, log=lambda _: None)
+
+    def verify_board(result, expected):
+        missing = sorted(set(expected) - {row["id"] for row in result["traders"]})
+        require(not missing, f"missing board systems {missing}, diagnostics={result['unavailable']}")
+        board.render([result])
+
+    calls = []
+    simulate = system.simulate
+
+    def observed(*args, **options):
+        calls.append(1)
+        return simulate(*args, **options)
+
+    boundary = RuntimeBoundary(ROOT, tracked)
+
+    def check(subject, function):
+        boundary.violations.clear()
+        try:
+            with audited(boundary), redirect_stdout(io.StringIO()), np.errstate(all="ignore"):
+                function()
+        except Exception as error:
+            yield Issue("arch_red", subject, "runtime", f"{type(error).__name__}: {error}")
+        for access in sorted(boundary.violations):
+            yield Issue("arch_red", subject, "runtime_access", access)
+
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(trader_data, "dataset", dataset))
+        stack.enter_context(patch.object(trader_data, "load", load))
+        stack.enter_context(patch.object(stock_panel, "build", lambda ds, **kw: ds.panel()))
+        stack.enter_context(patch.object(data, "industries", return_value={}))
+        stack.enter_context(patch.object(system, "simulate", observed))
+        # The real CLI refresh branch is used, with only its stock provider replaced.
+        yield from check("scan refresh/us", lambda: scan.main(["refresh", "us"]))
+        for market in fixtures:
+            default = [s for s in systems.board(market) if names is None or s.id in names]
+            if not default:
+                continue
+            ids = [s.id for s in default]
+            yield from check("scan " + market, lambda: verify_board(scan.run(market, only=names), ids))
+            provisional_ids = [s.id for s in default if not getattr(s, "skip_provisional", False)]
+            yield from check("provisional " + market, lambda: verify_board(provisional(market), provisional_ids))
+        for registered in systems.board(versions=True):
+            if names is not None and registered.id not in names:
+                continue
+            for market in registered.markets:
+                def run_one():
+                    calls.clear()
+                    result = scan.run(market, mode="frozen", only={registered.id})
+                    verify_board(result, (registered.id,))
+                    require(len(calls) == 1,
+                            f"{registered.id}: board did not call shared system.simulate")
+                yield from check(registered.id + "/" + market, run_one)
+
+
+def registration_issues(registered):
+    from . import systems
+    from .contract import Timing
+
+    if registered.board_run is not None:
+        yield Issue("arch_red", registered.id, "board_run", "private dispatch is reachable from the board")
+    if registered.instrument != "stock":
+        yield Issue("arch_red", registered.id, "instrument", f"{registered.instrument!r}, expected 'stock'")
+    for market in registered.markets:
+        declaration = registered.timing or systems.REGISTERED_TIMING.get(registered.id, {})
+        timing = Timing(**(declaration(market) if callable(declaration) else declaration))
+        for problem in timing.problems():
+            yield Issue("causal_red", registered.id + "/" + market, "timing", problem)
+
+
+def check_registered(registered, market, receipts, code_digest, data_digest, samples, tracked):
+    from studies import trader_data
+    from . import panels, system
+    from .contract import profile
+
+    subject = f"{registered.id}/{market}"
+    trader = registered.trader or registered.id
+    try:
+        p = registered.profile
+        require(p is not None, "missing TRADER_PROFILE.json")
+    except Exception as exc:
+        yield Issue("behavior_red", subject, "profile", str(exc))
+        p = None
+    if p:
+        want = hard_lines.win_rate_limit(trader)
+        got = p["scoring"].get("hard_lines", {}).get("win_rate_max", want)
+        if got != want:
+            yield Issue("behavior_red", subject, "win_rate_ceiling", f"profile {got}, central stock limit {want}")
+        for mechanism in profile.active(p):
+            if not registered.trader and mechanism.get("params", {}).get("entry_day_stop") is False:
+                yield Issue("causal_red", subject, "entry_day_stop_off", mechanism["id"])
+
+    if registered.board_run is not None or registered.instrument != "stock":
+        return
+    boundary = RuntimeBoundary(ROOT, tracked)
+    try:
+        with audited(boundary):
+            st, cfg = registered.load()
+        if market not in samples:
+            return  # the unavailable market sample already emitted one gate failure
+        panel = samples[market]
+
+        def arrays(bars):
+            ds = MemoryDataset(bars)
+            with patch.object(panels, "load", side_effect=lambda _m, upto=None, mode=None: ds.panel(upto)):
+                return st.arrays(market, mode="frozen")
+
+        def build(bars, end):
+            with audited(boundary), patch.object(trader_data, "dataset", return_value=MemoryDataset(bars)):
+                result = strategy_replay(st, cfg, bars, market, end, arrays=arrays)
+            require(not boundary.violations, "registered study suppressed a forbidden access")
+            return result
+
+        base = build(panel, None)
+    except Exception as error:
+        for access in sorted(boundary.violations):
+            yield Issue("arch_red", subject, "runtime_access", access)
+        yield Issue("causal_red", subject, "replay", f"{type(error).__name__}: {error}")
+        return
+
+    for action, check in (
+        ("prefix", lambda: compare_prefix(build, panel, [panel["days"][i] for i in (255, 272)], base)),
+        ("same_day", lambda: same_day(build, panel, base)),
+    ):
+        try:
+            check()
+        except Exception as error:
+            yield Issue("causal_red", subject, action, f"{type(error).__name__}: {error}")
+
+    for access in sorted(boundary.violations):
+        yield Issue("arch_red", subject, "runtime_access", access)
+    if not any(base["events"]):
+        yield Issue("causal_red", subject, "fixture_coverage", "bounded real-price replay emitted no executions")
+    rules = base["capital_rules"]
+    cap = rules.max_new_all
+    if not cap and not cfg.get("short") and not (isinstance(cfg.get("sides"), (list, tuple)) and "short" in cfg["sides"]):
+        cap = rules.max_new_long + sum(rules.max_new_by_kind.values()) if rules.max_new_long else 0
+    for problem in hard_lines.limits_problems(rules.max_position, rules.max_open, cap):
+        yield Issue("behavior_red", subject, problem,
+                    f"max_position={rules.max_position}, max_open={rules.max_open}, daily_cap={cap}")
+    if base["peak"] > hard_lines.MAX_OPEN or base["weight"] > hard_lines.MAX_POSITION + EPS:
+        yield Issue("behavior_red", subject, "realized_concentration", f"{base['peak']} positions, max {base['weight']:.4f}")
+
+    if p:
+        for problem in active_problems(p, cfg, base["rules"], asdict(system.Rules())):
+            yield Issue("behavior_red", subject, "active_config", problem)
+    model = cfg.get("pref_model")
+    if isinstance(model, str):
+        model_path = st.reports / model
+        try:
+            model = json.loads(model_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            model = {}
+    for problem in fit_problems(model, cfg.get("hints", {"tickets": False, "dates": False})):
+        yield Issue("causal_red", subject, "fit", problem)
+
+    identity = dict(code=code_digest, config=evidence_sha256(cfg), data=data_digest,
+                    hard_lines=hard_lines.digest(), period=["2024-01-02", SELECTION_END])
+    has_ledger = getattr(st, "ledger", None)
+    try:
+        for problem in evidence_problems(trader, receipts.get(subject), identity, has_ledger=bool(has_ledger)):
+            yield Issue("behavior_red", subject, "real_evidence", problem)
+    except (KeyError, TypeError, ValueError) as error:
+        yield Issue("behavior_red", subject, "real_evidence", f"invalid evidence: {error}")
+
+
+def main(argv=None):
+    from . import systems
+
+    started = time.monotonic()
+    for variable in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ[variable] = "1"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--strict-behavior", action="store_true")
+    parser.add_argument("--traders", nargs="+", help="check these registered IDs or comma-separated IDs")
+    parser.add_argument("--evidence", type=Path, help="independent selection-period replay evidence JSON")
+    args = parser.parse_args(argv)
+    explicit = systems.board(versions=True)
+    default = systems.board()
+    registered = {r.id: r for r in explicit}
+    if not default or len(registered) != len(explicit) or len({r.id for r in default}) != len(default):
+        registry = [Issue("arch_red", "board", "registry", "empty default registry or duplicate system ID")]
+    elif not {r.id for r in default} <= registered.keys():
+        registry = [Issue("arch_red", "board", "registry", "default systems missing from explicit registry")]
+    else:
+        registry = []
+    names = {name for group in args.traders for name in group.split(",")} if args.traders else None
+    if names is not None and names - registered.keys():
+        parser.error("unknown IDs: " + ", ".join(sorted(names - registered.keys())))
+    chosen = [r for r in registered.values() if names is None or r.id in names]
+    private = {r.trader or r.id for r in registered.values()}
+    private.update(p.parent.parent.name for p in ROOT.glob("studies/*/notes/TRADER_PROFILE.json"))
+    tracked = set(subprocess.check_output(("git", "ls-files", "-z"), cwd=ROOT, text=True).split("\0"))
+    pins = json.loads((ROOT / "studies/trader_replication/DATA_PIN.json").read_text(encoding="utf-8"))
+    pins = pins.get("trader-data-v1", {})
+    receipts = json.loads(args.evidence.read_text(encoding="utf-8")) if args.evidence else {}
+    code = main_source_digest(tracked)
+    issues = registry + list(static_issues(ROOT, private))
+    for check, verify in (("entry_day_stop", verify_entry_stop), ("open_first", verify_open_first),
+                          ("capital", verify_exposure), ("data_prefix", adjusted_prefix), ("fit_boundary", verify_fit_boundary)):
+        try:
+            verify()
+        except Exception as error:
+            issues.append(Issue("causal_red", "shared", check, f"{type(error).__name__}: {error}"))
+    issues.extend(runtime_checks(tracked, names))
+    samples = {}
+    for m in sorted({market for r in chosen for market in r.markets}):
+        try:
+            samples[m] = frozen_sample(m)
+        except Exception as error:
+            issues.append(Issue("causal_red", m, "real_sample", f"{type(error).__name__}: {error}"))
+    for r in chosen:
+        issues.extend(registration_issues(r))
+        for m in r.markets:
+            issues.extend(check_registered(r, m, receipts, code, pins.get(m), samples, tracked))
+
+    frozen = {r.id for r in chosen if r.status in ("frozen", "promoted")}
+    for issue in tuple(issues):
+        if issue.category == "behavior_red" and issue.subject.split("/")[0] in frozen:
+            issues.append(Issue("behavior_red", issue.subject, "promotion_blocked", issue.check))
+    issues = sorted(set(issues), key=lambda i: (i.category, i.subject, i.check, i.detail))
+    elapsed = time.monotonic() - started
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    if elapsed > 60. or rss >= 500.:
+        issues.append(Issue("arch_red", "gate", "resource_budget", f"{elapsed:.3f} s, {rss:.2f} MiB"))
+    failed = any(i.category != "behavior_red" or args.strict_behavior or i.check == "promotion_blocked" for i in issues)
+    report = dict(ok=not failed, categories=dict(Counter(i.category for i in issues)),
+                  elapsed_s=round(elapsed, 3), rss_mib=round(rss, 2), hard_lines=hard_lines.digest(),
+                  code=code, systems=[r.id for r in chosen], issues=[asdict(i) for i in issues])
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        for i in issues:
+            print(f"{i.category} {i.subject} {i.check} {i.detail}")
+        print(f"{'REJECT' if failed else 'PASS'} {report['categories']} ({elapsed:.3f} s, {rss:.2f} MiB)")
+    return int(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
