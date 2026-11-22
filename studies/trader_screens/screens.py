@@ -82,11 +82,12 @@ def ema(x, n):
 class Feat:
     """Lazily computed daily features of one market panel (days x codes)."""
 
-    def __init__(self, p, market):
+    def __init__(self, p, market, copy=True):
+        """copy=False: p's float64 arrays were made for this Feat and are taken as they are."""
         self.p, self.market, self._c = p, market, {}
         self.days, self.codes = p['days'], p['codes']
         for k in ('open', 'high', 'low', 'close', 'volume', 'turnover', 'raw_close'):
-            setattr(self, k[0] if k in ('open', 'high', 'low', 'close') else k, p[k].astype(float))
+            setattr(self, k[0] if k in ('open', 'high', 'low', 'close') else k, p[k].astype(float, copy=copy))
         self.v, self.raw = self.volume, self.raw_close
 
     listing = False                  # new listings measured since their first bar (panels.arrays, TRADER_LISTING=1):

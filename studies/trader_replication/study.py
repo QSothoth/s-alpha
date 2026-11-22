@@ -23,6 +23,7 @@ first case; `studies.trader_replication.martin` adapts it and checks this module
 from __future__ import annotations
 
 from dataclasses import fields, replace
+from datetime import date, timedelta
 import json
 from pathlib import Path
 
@@ -53,6 +54,31 @@ def merged(base, change):
     for k, v in change.items():
         out[k] = dict(base.get(k) or {}, **v) if isinstance(v, dict) and isinstance(base.get(k), dict) else v
     return out
+
+
+def bounded_stop(fill, stop, width, stop_min):
+    """A causal order's stop: at most width and at least stop_min under the fill (no level: the width)."""
+    if not np.isfinite(stop):
+        stop = fill * (1 - width)
+    return min(max(stop, fill * (1 - width)), fill * (1 - stop_min))
+
+
+def with_next_session(A):
+    """A with one more session that has no bars yet.  Whatever a build reads on that row is known at the last
+    close, so the orders resting for the next session come out of the code that decides every earlier one."""
+    F = A['F']
+    last = date.fromisoformat(str(A['days'][-1])[:10])
+    following = last + timedelta(days=3 if last.weekday() == 4 else 2 if last.weekday() == 5 else 1)
+    days = np.append(np.asarray(A['days']).astype(str), following.isoformat())
+    blank = np.full((1, F.c.shape[1]), np.nan)
+    panel = {key: np.vstack([value, blank]) for key, value in (
+        ('open', F.o), ('high', F.h), ('low', F.l), ('close', F.c), ('volume', F.v), ('turnover', F.turnover),
+        ('raw_close', F.raw))}
+    ahead = S.Feat(dict(panel, days=days, codes=A['codes']), A['market'], copy=False)
+    ahead.p, ahead.listing, ahead.floor = {}, F.listing, F.floor
+    return dict(days=days, codes=A['codes'], market=A['market'], F=ahead, open=ahead.o, high=ahead.h, low=ahead.l,
+                close=ahead.c, turnover=ahead.turnover, raw=ahead.raw, volume=ahead.v, to20=ahead.to20,
+                adr=ahead.adr, has=np.isfinite(ahead.c))
 
 
 def ew_hold(A, pool, seg, lagged=False):
@@ -210,7 +236,7 @@ class Study:
         values.setdefault('sell_cost', sell_cost)
         if options.get('entry', self.entry_timing) == 'next_open':
             values.setdefault('intraday_kinds', ('signal',))
-        return Y.Rules(**values)
+        return Y.rules_with(Y.Rules(), **values)
 
     def regime(self, A, cfg):
         switch = cfg['switch']
@@ -304,6 +330,13 @@ class Study:
         common stop rule (common.py) that replaces it; `mode` is that rule's 'cap' or 'skip'."""
         return dict(cfg, stop_adr={}, stop_cap=0.0) if cfg.get('stop_adr') or cfg.get('stop_cap') else cfg
 
+    lists_orders = False             # True: next_orders lists what rests for the session after the last close
+
+    def next_orders(self, A, cfg):
+        """(orders, conditional) on with_next_session(A)'s last row: the orders already resting for that session
+        and the setups that can only be decided during it (each {'setup', 'at'})."""
+        raise NotImplementedError
+
     def named(self, A, pool, name):
         """Day arrays the engine reads by name (exit / trim signals, risk scales) that A does not hold."""
         if name == 'regime':
@@ -373,7 +406,7 @@ class Study:
     def px(self, A):
         return dict(open=A['open'], high=A['high'], low=A['low'], close=A['close'], dates=A['days'], codes=A['codes'],
                     kind_pools=A.get('kind_pools'),
-                    **{k: A[k] for k in ('allocation_max_open', 'allocation_rotate') if k in A})
+                    **{k: A[k] for k in ('allocation_max_open', 'allocation_rotate', 'resting_orders') if k in A})
 
     def ema_inputs(self, A, pool, rules):
         """Every array the rules read by name, built on demand through named()."""
@@ -384,6 +417,7 @@ class Study:
         names |= set(rules.short_targets)
         names |= {getattr(rules, k, '') for k in ('add_signal', 'trim_day_signal', 'proof_add_signal',
                                                 'proof_confirm_signal', 'rotate_score')}
+        names |= set(getattr(rules, 'named_inputs', ()))
         names |= {k for k in ('regime', 'allocation_max_open', 'allocation_rotate') if k in A}
         for k in names:
             if k and (k not in A or self.pool_dependent(k)):
@@ -1375,9 +1409,7 @@ class SetupStudy(Study):
                 s = fill * (1 - w)
             if not (np.isfinite(fill) and fill > 0):
                 continue
-            if not np.isfinite(s):
-                s = fill * (1 - w)
-            s = min(max(s, fill * (1 - w)), fill * (1 - smin))
+            s = bounded_stop(fill, s, w, smin)
             exit0 = float(s) if l[d, j] <= s else None
             pr = prio[d, j]
             pr = pr if np.isfinite(pr) else 1e6
@@ -1390,6 +1422,62 @@ class SetupStudy(Study):
                 pr -= OPEN_FIRST
             pilot = cfg.get('pilot')
             out[d].append((pr, int(j), 1, float(fill), float(s), kind, exit0) + ((None, float(pilot)) if pilot else ()))
+
+    lists_orders = True
+
+    def next_orders(self, A, cfg):
+        """The causal buy-stops armed for the last row (with_next_session), through the same setups, strength,
+        market filter, ranking and reservation as build; the rest are conditional."""
+        names = list(cfg.get('setups', ()))
+        modes = {k: cfg.get('entry_by_kind', {}).get(k, cfg.get('entry', 'level')) for k in names}
+        rests = [k for k in names if modes[k] == 'causal_stop' and k in self.causal_kinds and k != 'ep_c']
+        conditional = [dict(setup=k, at='close' if modes[k] == 'close' else 'open' if modes[k] == 'open_causal'
+                            else 'intraday') for k in names if k not in rests]
+        if not rests:
+            return [], conditional
+        d = len(A['days']) - 1
+        gate = self.market_ok(A, cfg)
+        if gate is not None and not gate[d]:
+            return [], conditional
+        setups = self.setups(A, dict(cfg, setups=rests))
+        ok = self.strength_ok(A, cfg)
+        prio = self.priority(A, cfg)
+        reserved = self.reserve(A, cfg, setups, prio)
+        adr, atr = lag(A['F'].adr)[d], None
+        if cfg.get('gap_atr') is not None or cfg.get('lod_atr') is not None:
+            atr = lag(A['F'].atr14)[d]
+        order = cfg.get('kind_order')
+        out = []
+        for kind, (_, _, stops) in setups.items():
+            info = A['v5'][kind]
+            armed = info['armed'][d] & self.kind_strength(A, cfg, kind, ok)[d]
+            k_adr = cfg.get('max_stop_adr', {}).get(kind)
+            for j in np.flatnonzero(armed):
+                if reserved is not None and int(j) not in reserved[d]:
+                    continue
+                trigger, width = float(info['pivot'][d, j]), cfg.get('max_stop', .08)
+                if not trigger > 0:
+                    continue
+                if k_adr and np.isfinite(adr[j]):
+                    width = min(width, k_adr * adr[j] / 100)
+                rank = float(prio[d, j]) if np.isfinite(prio[d, j]) else 1e6
+                if order:
+                    rank += 1e7 * (order.index(kind) if kind in order else len(order))
+                item = dict(code=str(A['codes'][j]), side=1, setup=kind, type='stop', price=trigger, rank=rank,
+                            stop=float(bounded_stop(trigger, stops[d, j], width, cfg.get('stop_min', .01))),
+                            status='reserved' if reserved is not None else 'armed')
+                if cfg.get('pilot'):
+                    item['cap'] = float(cfg['pilot'])
+                if cfg.get('gap_cap') is not None:
+                    item['max_open_price'] = trigger * (1 + cfg['gap_cap'])
+                if atr is not None and np.isfinite(atr[j]):
+                    if cfg.get('gap_atr') is not None:
+                        limit = trigger + cfg['gap_atr'] * float(atr[j])
+                        item['max_open_price'] = min(item.get('max_open_price', limit), limit)
+                    if cfg.get('lod_atr') is not None:
+                        item['min_open_price'] = trigger - cfg['lod_atr'] * float(atr[j])
+                out.append(item)
+        return sorted(out, key=lambda x: (x['rank'], x['code'])), conditional
 
     def priority(self, A, cfg):
         """Lower goes first."""

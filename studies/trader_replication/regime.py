@@ -11,6 +11,8 @@ import json
 
 import numpy as np
 
+from . import features
+
 NAMES = ('up', 'pullback', 'weak')
 UP, PULLBACK, WEAK = range(3)
 DEFAULTS = dict(version=1, frozen='2026-11-08', producer='idx_ema', source='equal_weight',
@@ -255,3 +257,21 @@ def stability(A, options=None, window=None):
     minimum = min((r['agreement'] for r in rows if r['agreement'] is not None), default=None)
     return dict(variants=rows, minimum=minimum, ok=minimum is not None and minimum >= .9)
 
+
+
+def market_stage(panel, to20, spans=(50,), options=None):
+    """(score, tier) per day of the liquid pool's equal-weight index, no ETF: features.stage_score of its bars and
+    the number of `spans` EMAs it closed below.  Both belong to that completed close: decisions read the row before."""
+    A = dict(days=panel['days'], close=panel['close'], high=panel['high'], low=panel['low'],
+             raw=panel['raw_close'], to20=to20)
+    c, h, l = index_prices(A, spec(options))
+    with np.errstate(invalid='ignore', divide='ignore'):
+        width = (h / l - 1)[:, None]
+    adr = np.full(width.shape, np.nan)
+    if len(c) >= 20:
+        adr[19:, 0] = np.lib.stride_tricks.sliding_window_view(width[:, 0], 20).mean(axis=1) * 100
+    score = features.stage_score(c[:, None], h[:, None], l[:, None], adr)[:, 0]
+    tier = np.zeros(len(c), np.int8)
+    for span in spans:
+        tier += c < ema(c, span)
+    return score, tier

@@ -25,10 +25,12 @@ class ExecutionInvariants(unittest.TestCase):
                     _, j, side, _, stop, kind, _ = entry
                     exit_price = stop if applies and kind in ("rest", "open") and px["low"][d, j] <= stop else None
                     return (*entry[:6], exit_price)
+                # since M1c the engine stops the entry day by itself: a silent stop-off has to disable that too
                 return system.simulate(px, ema, rules, [[order(d, e) for e in row] for d, row in enumerate(book)],
-                                       *dates, **options)
+                                       *dates, entry_day_stop=applies, **options)
             return execute
 
+        I.verify_entry_stop()               # the bare engine, given only the order
         I.verify_entry_stop(adapter(True))
         with self.assertRaisesRegex(I.Violation, "entry-day stop 98 missing"):
             I.verify_entry_stop(adapter(False))

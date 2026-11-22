@@ -201,6 +201,7 @@ def shared(p, market):
             q = {key: (v[:k] if isinstance(v, np.ndarray) and v.ndim and key != 'codes' else v)
                  for key, v in q.items()}
         return q
+    load.provisional = True                         # runner leaves the next session's order list out
     panels.load = load
     try:
         yield

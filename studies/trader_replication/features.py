@@ -27,3 +27,169 @@ def index_above(F, n):
         idx = pool_index(F)[:, None]
         return (idx > S.ema(idx, n))[:, 0]
     return F.get(('index_above', n), f)
+
+
+# ----- stock structure and stage from daily bars (JS1), a day across every stock at once
+
+def ema_rows(x, n):
+    """EMA down the rows, seeded at the first finite value and carried over gaps (standard_indicators.ema)."""
+    out = np.full(x.shape, np.nan)
+    value = np.full(x.shape[1:], np.nan)
+    alpha = 2 / (n + 1)
+    for d, row in enumerate(np.asarray(x, float)):
+        ok = np.isfinite(row)
+        started = ok & np.isfinite(value)
+        value[started] += alpha * (row[started] - value[started])
+        first = ok & ~started
+        value[first] = row[first]
+        out[d, ok] = value[ok]
+    return out
+
+
+def chan_points(high, low, lookback=52, min_gap=4):
+    """One stock's causal Chan points (buy3, buy2, cap, support): merged bars, confirmed fractals and stroke
+    endpoints, as studies.trend_breakout.chan.chan_stock."""
+    n = len(high)
+    buy3, buy2 = np.zeros(n, bool), np.zeros(n, bool)
+    cap, support = np.full(n, np.nan), np.full(n, np.nan)
+    known = np.isfinite(high) & np.isfinite(low)
+    highs, lows = high.tolist(), low.tolist()
+    merged_high, merged_low, ends = [], [], []
+    current = np.nan
+    for w, valid in enumerate(known.tolist()):
+        if valid:
+            h, l = highs[w], lows[w]
+            if merged_high and ((h <= merged_high[-1] and l >= merged_low[-1]) or
+                                (h >= merged_high[-1] and l <= merged_low[-1])):
+                pick = max if len(merged_high) < 2 or merged_high[-1] > merged_high[-2] else min
+                merged_high[-1] = pick(merged_high[-1], h)
+                merged_low[-1] = pick(merged_low[-1], l)
+            else:
+                merged_high.append(h)
+                merged_low.append(l)
+                k = len(merged_high) - 2
+                point = None
+                if k >= 1:
+                    if merged_high[k] > merged_high[k - 1] and merged_high[k] > h:
+                        point = 1, merged_high[k], k
+                    elif merged_low[k] < merged_low[k - 1] and merged_low[k] < l:
+                        point = -1, merged_low[k], k
+                if point is not None:
+                    kind, price, at = point
+                    appended = not ends
+                    if ends:
+                        last_kind, last_price, last_at = ends[-1]
+                        beyond = (kind > 0 and price > last_price) or (kind < 0 and price < last_price)
+                        if kind == last_kind:
+                            if beyond:
+                                ends[-1] = point
+                        else:
+                            appended = at - last_at >= min_gap and beyond
+                    if appended:
+                        ends.append(point)
+                        if len(ends) >= 2 and ends[-2][0] < 0:
+                            current = ends[-2][1]
+                        if kind < 0 and len(ends) >= 3:
+                            cap[w] = ends[-2][1]
+                            if len(ends) >= 6:
+                                zg = min(ends[-6][1], ends[-4][1])
+                                zd = max(ends[-5][1], ends[-3][1])
+                                buy3[w] = zg > zd and ends[-2][1] > zg and price > zg
+                            floor = np.nanmin(low[max(0, w - lookback + 1):w + 1])
+                            buy2[w] = price > ends[-3][1] and ends[-3][1] <= floor + 1e-12
+        support[w] = current
+    return buy3, buy2, cap, support
+
+
+def stock_states(high, low, close, adr_prior):
+    """Each stock's structure on each day from bars through that day: 0 none, 1 up, 2 pullback, 3 extended,
+    4 broken (JS1's cap state); NaN where the inputs are missing.  adr_prior: the prior session's ADR in percent."""
+    h, l, c, adr = (np.asarray(v, float) for v in (high, low, close, adr_prior))
+    n, m = c.shape
+    out = np.full((n, m), np.nan, np.float32)
+    if not n or not m:
+        return out
+    fast, mid, slow = (ema_rows(c, k) for k in (9, 21, 50))
+    buy, caps, support = np.zeros((n, m), bool), np.full((n, m), np.nan), np.full((n, m), np.nan)
+    for j in range(m):
+        b3, b2, caps[:, j], support[:, j] = chan_points(h[:, j], l[:, j])
+        buy[:, j] = b3 | b2
+    pivot_high, pivot_low, peak = (np.full(m, np.nan) for _ in range(3))
+    high_id, low_id, broken_high, broken_low = (np.full(m, -1) for _ in range(4))
+    bias = np.zeros(m, np.int8)
+    pulling = np.zeros(m, bool)
+    with np.errstate(all='ignore'):
+        for d in range(n):
+            if d >= 4:
+                p = d - 2
+                peers = [p - 2, p - 1, p + 1, p + 2]
+                top = (np.isfinite(h[p]) & np.isfinite(h[peers]).all(0)) & (h[p] > h[peers]).all(0)
+                pivot_high[top], high_id[top] = h[p, top], p
+                bottom = (np.isfinite(l[p]) & np.isfinite(l[peers]).all(0)) & (l[p] < l[peers]).all(0)
+                pivot_low[bottom], low_id[bottom] = l[p, bottom], p
+            on = (np.isfinite(c[d] + h[d] + l[d] + adr[d] + fast[d] + mid[d] + slow[d])
+                  & (c[d] > 0) & (adr[d] > 0))
+            unit = c[d] * adr[d] / 100.0
+            up = on & (high_id != broken_high) & (c[d] > pivot_high)
+            fell = on & (low_id != broken_low) & (c[d] < pivot_low)
+            down = fell & ~up                           # a break up takes the bias; the day still reads as broken
+            turned = up & (bias != 1)
+            peak[turned] = h[d, turned]
+            pulling[turned] = False
+            bias[up] = 1
+            broken_high[up] = high_id[up]
+            bias[down] = -1
+            broken_low[down] = low_id[down]
+            started = on & np.isfinite(peak)
+            peak[started] = np.where(h[d, started] > peak[started], h[d, started], peak[started])
+            fresh = on & ~np.isfinite(peak)
+            peak[fresh] = h[d, fresh]
+            stacked = fast[d] > mid[d]
+            touches = (l[d] <= fast[d] + 0.25 * unit) & (c[d] >= mid[d] - 0.25 * unit)
+            pull = stacked & ((((peak - c[d]) / unit >= 1.0) & touches) | buy[d])
+            pulling[on & pulling & (c[d] >= peak - 0.5 * unit)] = False
+            pulling[on & pull] = True
+            broken = (fell | ((bias < 0) & (c[d] < mid[d])) | ((c[d] < slow[d]) & (fast[d] < mid[d]))
+                      | (np.isfinite(support[d]) & (c[d] < support[d]) & (bias == 1)))
+            rising = up | (np.isfinite(caps[d]) & (c[d] > caps[d]) & buy[d])
+            ordered = stacked & (mid[d] > slow[d])
+            state = np.select([broken, rising, pulling & stacked, ordered & ((c[d] - fast[d]) / unit > 2.0),
+                               ordered & (c[d] >= mid[d])], [4, 1, 2, 3, 1], 0)
+            out[d, on] = state[on]
+    return out
+
+
+def stage_score(close, high, low, adr, fast=None, mid=None, slow=None, states=None):
+    """JS1's stage score of completed closes (days x series): 9 / 21 / 50 EMA stack in ADR units, plus half the
+    persistent five-bar break bias and, given stock_states, half the structure's value."""
+    c, h, l, a = (np.asarray(v, float) for v in (close, high, low, adr))
+    e9, e21, e50 = (ema_rows(c, k) if v is None else np.asarray(v, float)
+                    for k, v in ((9, fast), (21, mid), (50, slow)))
+    unit = c * a / 100
+    smc = np.zeros(c.shape, np.float32)
+    bias = np.zeros(c.shape[1], np.int8)
+    with np.errstate(all='ignore'):
+        score = ((e9 - e21) / unit + (e21 - e50) / unit + (c - e21) / unit) / 3
+        for d in range(5, len(c)):
+            ok = np.isfinite(c[d]) & np.isfinite(h[d-5:d]).all(0) & np.isfinite(l[d-5:d]).all(0)
+            rose = ok & (c[d] > h[d-5:d].max(0))
+            fell = ok & ~rose & (c[d] < l[d-5:d].min(0))
+            bias[rose], bias[fell] = 1, -1
+            smc[d, ok] = bias[ok]
+        score = score + .5 * smc
+        if states is not None:
+            valid = np.isfinite(states) & (states >= 0) & (states < 5)
+            score[valid] += .5 * np.array([0., 1., .5, .25, -1.])[states[valid].astype(int)]
+        valid = np.isfinite(c + h + l + a + e9 + e21 + e50) & (c > 0) & (a > 0)
+    score[~valid] = np.nan
+    return score.astype(np.float32)
+
+
+def winner_trim_signals(F, volume=3.0, extension=3.0):
+    """(climax, extended): a volume climax that closes in the lower part of a new 20-day high's bar, and a close
+    `extension` ADRs over the 9 EMA; AccountRules.winner_trims reads them only past winner_trim_r."""
+    with np.errstate(invalid='ignore', divide='ignore'):
+        where = np.where(F.h > F.l, (F.c - F.l) / (F.h - F.l), np.nan)
+        climax = (F.v >= volume * S.lag(F.vol(20))) & (F.h > S.lag(F.hi(20))) & (where <= .4)
+        extended = F.c >= F.ema(9) * (1 + extension * F.adr / 100)
+    return climax, extended

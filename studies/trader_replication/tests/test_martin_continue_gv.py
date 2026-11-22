@@ -32,7 +32,8 @@ class TestPrecisionScenarios(unittest.TestCase):
         rules = Rules(trail='', trims=(), intraday_kinds=('n1',), buy_cost=0, sell_cost=0, margin_rate=0)
         def run(hit):
             scenario, _ = sensitive_book(book, days, codes, {key}, hit)
-            curve, _, trades = simulate(px, {}, rules, scenario, days[0], days[-1], audit=True)
+            # this archived round predates the engine's own entry-day stop, where day_exit None meant "held"
+            curve, _, trades = simulate(px, {}, rules, scenario, days[0], days[-1], audit=True, entry_day_stop=False)
             return curve[-1], trades[0]['why']
         stopped, stopped_why = run(True)
         retained, retained_why = run(False)

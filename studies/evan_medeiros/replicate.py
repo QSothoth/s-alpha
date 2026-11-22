@@ -199,6 +199,32 @@ class Evan(GoalMixin, study.Study):
                     m &= F.ret(3) >= o['run']
         return m
 
+    lists_orders = True
+
+    def next_orders(self, A, cfg):
+        """The limits resting for the last row (study.with_next_session), priced as build prices them."""
+        F, rsi2, hv, *_ = self.feat(A)
+        d = len(A['days']) - 1
+        rank = cfg.get('priority', 'hv')
+        out = []
+        for side, name in ((1, 'long'), (-1, 'short')):
+            if name not in cfg.get('sides', ['long']):
+                continue
+            o = cfg[name]
+            score = -hv[d-1] if rank == 'hv' else (F.ret(3)[d-1] if rank == 'drop3' else rsi2[d-1]) * side
+            for j in np.flatnonzero(self.armed(A, cfg, side)[d-1]):
+                close = float(F.c[d-1, j])
+                if o.get('limit_atr'):              # the limit in ATRs instead of percent, as build
+                    level = close - side * float(F.atr14[d-1, j]) * o['limit_atr']
+                else:
+                    level = close * (1 - side * o.get('limit', .03))
+                if level > 0:
+                    out.append(dict(code=str(A['codes'][j]), side=side, setup='mrl' if side > 0 else 'mrs',
+                                    type='limit', status='armed', price=level,
+                                    stop=level * (1 - side * cfg.get('stop', .20)),
+                                    rank=float(score[j]) if np.isfinite(score[j]) else 1e6))
+        return sorted(out, key=lambda x: (x['rank'], x['code'])), []
+
     def build(self, A, cfg, trace=None):
         F = A['F']
         _, rsi2, hv, *_ = self.feat(A)

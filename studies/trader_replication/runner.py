@@ -1,6 +1,10 @@
 """One trader system on one market, as of the newest day of the data: the single implementation behind both the
 comparison (frozen data) and live running (the trader-screens board on live data).
 
+Besides the account it states intents, read from bars through that day alone and never sent anywhere:
+`pending_orders` (what rests for the next session), each holding's stop in force and the exits and adds waiting for
+the next open, and the exposure path.  Nothing here places an order (custody alone may).
+
 run(system, market, mode) replays the registered configuration (systems.py) with the research engine from START to
 the newest day and returns the account, the last `days` sessions' buys, sells and offered-but-not-taken entries,
 and the open positions with their exit levels read straight from the engine (stop, armed trail and its line, next
@@ -12,19 +16,23 @@ same code): on live data the part up to the freeze day must not move.
 """
 from __future__ import annotations
 
-import gc
+from collections import defaultdict, deque
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
 
-from . import system as Y, systems as SY
+from . import panels, study as ST, system as Y, systems as SY
+from .twin_kit import FeatureCache, release
 
 OUT = Path(__file__).resolve().parent / 'reports'
+CACHE_BYTES = 240 << 20            # derived features kept per panel: under 1 GB a trader without recomputing much
 WHY = {'stop': '跌破止损', 'gap_stop': '跳空跌破止损', 'trim': '按 R 分批', 'trail': '收盘跌破跟踪线',
        'signal': '信号离场', 'signal_trim': '信号分批', 'signal_trim2': '信号分批', 'day_trim': '到期分批',
-       'stop_day0': '当天止损', 'time': '持有到期', 'no_follow': '没有延续'}
+       'stop_day0': '当天止损', 'time': '持有到期', 'no_follow': '没有延续',
+       'trail_wide': '收盘跌破慢线', 'defence': '账户回撤防守离场', 'stale': '迟迟没走出来',
+       'winner_trim': '赢家分批', 'margin_call': '保证金不足减仓'}
 WHY_SHORT = {'stop': '涨破止损回补', 'gap_stop': '跳空涨破止损回补', 'trim': '按 R 回补一部分', 'trail': '收盘站上跟踪线回补',
              'stop_day0': '当天止损回补', 'time': '持有到期回补', 'no_follow': '没有延续回补',
              'target': '到达目标线回补'}
@@ -90,11 +98,47 @@ def stage(t, e):
     return 'intraday' if a in ('stop', 'trim', 'target', 'stop_day0') else 'close'
 
 
-def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
+def next_session_orders(st, cfg, A, rules, track):
+    """(orders, scope): the engine's reserved resting orders, else what the study lists for the next session
+    (study.with_next_session); scope says whether it lists them and which setups are decided only in that session."""
+    if getattr(rules, 'resting', ''):
+        # amount is in units of the replay's starting equity: the weight is the intent
+        orders = [{k: v for k, v in x.items() if k != 'amount'} for x in track['pending_orders']]
+        return orders, dict(listed=True, source='engine', conditional=[])
+    if not A:
+        return [], dict(listed=False, source='study', conditional=[])
+    ahead = ST.with_next_session(A)
+    ahead['F']._c = FeatureCache(CACHE_BYTES)
+    A.clear()                                   # one panel at a time: the last session's is not read again
+    release()
+    orders, conditional = st.next_orders(ahead, cfg)
+    del ahead
+    for x in orders:
+        x.pop('rank', None)
+        cap = min(rules.max_position, x.pop('cap', rules.max_position))
+        if x['price'] and x['stop'] is not None:
+            width = abs(x['price'] - x['stop']) / x['price']
+            x['weight_max'] = float(min(cap, rules.risk / width)) if width > 0 else float(cap)
+        else:
+            x['weight_max'] = float(cap)
+    return orders, dict(listed=True, source='study', conditional=conditional)
+
+
+def run(system, market, mode=None, days=1, A=None, *, execution_audit=None, pending=None):
+    """pending: list the study's orders for the next session (a second pass over the setups).  The default is yes,
+    except on the provisional pre-close panel (trader_screens.intraday.shared): its last bar is unfinished and
+    there is no time for it.  Everything else is reported either way."""
     if getattr(system, 'board_run', None):                 # a non-stock engine (systems.new_styles)
         return system.board_run(system, market, mode, days, A)
     st, cfg = system.study, system.config
-    A = A if A is not None else st.arrays(market, mode=mode)
+    if pending is None:
+        pending = not getattr(panels.load, 'provisional', False)
+    owned = A is None                           # loaded here: its bars may be freed once the replay is reported
+    A = dict(st.arrays(market, mode=mode)) if owned else A      # our own dict: a study may share the one it returns
+    if owned and getattr(A.get('F'), '_c', None) is not None:
+        kept, A['F']._c = A['F']._c, FeatureCache(CACHE_BYTES)      # bounded: only what is kept changes
+        for key in list(kept):
+            A['F']._c[key] = kept.pop(key)
     trace = {}
     entries, rules, mask, pool = st.build(A, cfg, trace)
     skipped = trace.get('limit_up') or []
@@ -103,7 +147,17 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
     dates, codes = A['days'], [str(c) for c in A['codes']]
     T = len(dates) - 1
     options = {'execution_audit': execution_audit} if execution_audit is not None else {}
-    curve, cdates, tr = Y.simulate(st.px(A), ema, rules, entries, SY.START, str(dates[T]), audit=True, **options)
+    track = dict(phases=[], positions=[], budgets=[], pending_orders=[], proof_adds=[])
+    curve, cdates, tr = Y.simulate(st.px(A), ema, rules, entries, SY.START, str(dates[T]), audit=True, track=track,
+                                   **options)
+    phases = defaultdict(deque)
+    for x in track['phases']:
+        phases[x['code'], x['entry'], x['day'], x['action']].append(x['phase'])
+    standing = {(x['code'], x['entry']): x for x in track['positions']}
+
+    def happened(t, e):
+        seen = phases[t['code'], t['entry'], e['time'][:10], e['action']]
+        return seen.popleft() if seen else stage(t, e)
     equity = float(curve[-1])
     di = {str(d): i for i, d in enumerate(cdates)}
     window = [str(d) for d in dates[max(T - days + 1, 0):T + 1]]
@@ -122,17 +176,17 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
         if t['entry'] in window:
             buys.append(dict(code=t['code'], day=t['entry'], setup=t['kind'], side=t['side'], price=t['fill'],
                              stop=t['stop'], weight=ex[0]['shares'] * ex[0]['price'] / prev_eq(t['entry']),
-                             stage=stage(t, ex[0])))
+                             stage=happened(t, ex[0])))
         for e in ex:
             if e['action'] in ('entry', 'end') or e['time'][:10] not in window:
                 continue
             if e['action'] == 'add':
                 buys.append(dict(code=t['code'], day=e['time'][:10], setup='加码', side=t['side'], price=e['price'],
-                                 stop=None, stage='close',
+                                 stop=None, stage=happened(t, e),
                                  weight=e['shares'] * e['price'] / prev_eq(e['time'][:10])))
                 continue
             why = (WHY if t['side'] > 0 else WHY_SHORT).get(e['action'], e['action'])
-            sells.append(dict(code=t['code'], day=e['time'][:10], why=why, side=t['side'], stage=stage(t, e),
+            sells.append(dict(code=t['code'], day=e['time'][:10], why=why, side=t['side'], stage=happened(t, e),
                               price=e['price'], ret=t['side'] * (e['price'] / t['fill'] - 1),
                               full=e is [x for x in ex if x['action'] != 'end'][-1] and t['why'] != 'end'))
     wanted = []
@@ -155,6 +209,10 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
         close = float(A['close'][seen[-1], j]) if len(seen) else t['fill']
         trail_name = '' if s.get('stop_ema_only') else (
             rules.trail_after_trim if rules.trail_after_trim and s.get('trims') else s['trail'])    # as the engine
+        now = standing.get((t['code'], t['entry']), {})
+        shown = ''                              # close_trail needs no arming: it is in force from the first close
+        if sd > 0 and isinstance(rules, Y.AccountRules) and (rules.close_trail or rules.close_trail_wide):
+            shown = trail_name = now.get('close_line') or rules.close_trail
         line = ema.get(trail_name) if trail_name else None
         R = abs(t['fill'] - t['stop'])
         holdings.append(dict(code=t['code'], entry_day=t['entry'], setup=t['kind'], side=sd, fill=t['fill'],
@@ -162,7 +220,7 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
                              tradable=bool(np.isfinite(A['close'][T, j])), ret=sd * (close / t['fill'] - 1),
                              r_now=sd * (close - t['fill']) / R if R else None,
                              stop=s['stop'], trail=float(line[T, j]) if line is not None and
-                             (s['armed'] or st.trail_always_active) else None,
+                             (shown or s['armed'] or st.trail_always_active) else None,
                              trail_name=trail_name, next_trim=s['next_trim'], trim_frac=s['trim_frac'],
                              next_add=s['next_add'], day_trim_pending=s['day_trim_pending'] and sd > 0,
                              trim_day=s['trim_day'], trim_day_frac=s['trim_day_frac'],
@@ -172,6 +230,10 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
                              short_trim_day=s.get('short_trim_day', 0), short_trim_day_frac=s.get('short_trim_day_frac', 0),
                              trim_signal=s.get('trim_signal', ''), trim_signal_frac=s.get('trim_signal_frac', 0),
                              breakeven=s.get('breakeven'),
+                             stop_in_force=now.get('stop_in_force'), close_stop=now.get('close_stop'),
+                             exit_pending=[dict(x, why=(WHY if sd > 0 else WHY_SHORT).get(x['why'], x['why']))
+                                           for x in now.get('exit_pending', ())],
+                             add_pending=bool(now.get('add_pending')),
                              **sig2, weight=s['shares'] * close / equity, days=int(T - int(np.searchsorted(dates, t['entry'])))))
     gate = st.market_gate(A, cfg)
     closed = [t for t in tr if t['why'] != 'end']
@@ -188,6 +250,16 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
                             short_exposure=float(sum(h['weight'] for h in holdings if h['side'] < 0))),
                freeze=system.freeze, registered=getattr(system, 'registered', ''),
                forward=forward(curve, cdates, tr, system.freeze))
+    gross = track.get('gross', [])
+    ceilings = {x['day']: x for x in track['budgets']}
+    out['exposure_path'] = [dict(day=day, gross=float(gross[di[day]]),
+                                 **{k: ceilings[day][k] for k in ('state', 'entry_gross', 'add_gross', 'max_open',
+                                                                  'max_new_all', 'index_gross') if day in ceilings})
+                            for day in window if day in di and di[day] < len(gross)]
+    if '' in ceilings:
+        out['next_budget'] = {k: v for k, v in ceilings[''].items() if k != 'day'}
+    if gross:
+        out['account']['gross_today'] = float(gross[-1])
     ref = reference(system, market)
     if ref is None:
         out['check'] = dict(ok=None, status='missing')
@@ -195,8 +267,20 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
         mine = years_until(curve, cdates, system.freeze)
         ok = all(abs(mine.get(y, np.nan) - v) < 1e-9 for y, v in ref['by_year'].items())
         out['check'] = dict(ok=ok, status='passed' if ok else 'failed', replay=mine, research=ref['by_year'])
-    del entries, mask, pool
-    gc.collect()
+    F, bars = A.get('F'), {}
+    if pending and getattr(st, 'lists_orders', False) and getattr(F, 'c', None) is not None \
+            and not cfg.get('common', {}).get('next_day'):
+        bars = {k: A[k] for k in ('days', 'codes', 'market', 'F')}
+    if getattr(F, '_c', None) is not None:      # the decisions are made: room for the next session's row
+        F._c.clear()
+        if owned:
+            F.p = {}
+    if owned:
+        A.clear()                               # with the arrays the build hung on it
+    del A, F, entries, mask, pool, ema
+    release()
+    out['pending_orders'], out['pending_scope'] = next_session_orders(st, cfg, bars, rules, track)
+    release()
     return out
 
 

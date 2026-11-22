@@ -355,6 +355,49 @@ class LongShort:
             rules = replace(rules, max_open_by_kind={**rules.max_open_by_kind, **{k: sc['max_open'] for k in kinds}})
         return combine(entries, se, sc.get('short_last', True), bool(sc.get('open_first'))), rules, mask, pool | spool
 
+    def next_orders(self, A, cfg):
+        """The long side's next_orders plus the short levels armed for the last row, with level_entries' stop."""
+        long_cfg, sc = split_cfg({k: v for k, v in cfg.items() if k != 'human'})
+        orders, conditional = self.base.next_orders(A, long_cfg)
+        if not sc or A['market'] != 'us':
+            return orders, conditional
+        d = len(A['days']) - 1
+        masks, _ = self.base.short_setups(A, sc)
+        allowed = gate_days(A, sc.get('gate', ''))[d]
+        shorts = []
+        for name, m in masks.items():
+            kind = f's_{name}'
+            if not isinstance(m, dict) or m.get('stop') is not None:
+                conditional.append(dict(setup=kind, at='close'))
+                continue
+            at_open, below = bool(m.get('at_open')), bool(m.get('below'))
+            if at_open:
+                conditional.append(dict(setup=kind, at='open'))     # some also read the open (a gap)
+            if not allowed:
+                continue
+            line = m.get('stop_line')
+            for j in np.flatnonzero(m['armed'][d]):
+                item = dict(code=str(A['codes'][j]), side=-1, setup=kind, status='armed', price=None, stop=None,
+                            type='market_open' if at_open else 'stop' if below else 'limit',
+                            rank=float(-A['to20'][d-1, j]) if np.isfinite(A['to20'][d-1, j]) else 0.)
+                if line is not None:
+                    if not np.isfinite(line[d, j]):
+                        continue
+                    item['stop'] = float(line[d, j])
+                if not at_open:
+                    level = float(m['level'][d, j])
+                    if not level > 0:
+                        continue
+                    floor = level * (1 + sc.get('stop_min', .01))
+                    stop = max(item['stop'], floor) if line is not None else level * (1 + level_width(A, sc, d, j))
+                    if too_wide(A, sc, d, j, level, stop):
+                        continue
+                    item.update(price=level, stop=float(stop))
+                    if not below:               # an open through the limit: not filled, or (open_first) under the stop
+                        item['max_open_price'] = item['stop'] if sc.get('open_first') else level
+                shorts.append(item)
+        return orders + sorted(shorts, key=lambda x: (x['rank'], x['code'])), conditional
+
     def short_only(self, A, cfg):
         """The same system with the longs taken out: (entries, rules, short pool)."""
         trace = {}

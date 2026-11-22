@@ -21,14 +21,14 @@ entry's at its close.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from collections import Counter, deque
 from datetime import date
 
 import numpy as np
 
-from . import allocation
-from .execution import notional_room, rank_before_fill
+from . import allocation, exposure as XP
+from .execution import RestingOrder, notional_room, rank_before_fill, reserve_funded_prefix, winner_close
 
 
 DAILY_EP_OPEN_KINDS = frozenset(('daily_ep_open', 'daily_ep_open_retry'))
@@ -237,11 +237,103 @@ class WorkflowRules(Rules):
     joint_budget_mult: float = 2.0  # whole-trade loss budget / actual admitted initial risk
 
 
+NEXT_OPEN_ACTIONS = ('entry', 'add', 'trim', 'exit')
+PHASES_OF_A_KIND = ('open', 'intraday', 'close', 'resting')
+RESTING = ('funded_prefix', 'all')
+
+
+@dataclass(frozen=True)
+class AccountRules(WorkflowRules):
+    """The account mechanisms of the shared board engine, each off by default and JSON-serializable, so a
+    configuration's rule_opts reach them through runner, board and live alike.  They manage longs.
+
+    Entry-day stops are not here: they are the engine's (simulate entry_day_stop) and cannot be switched off."""
+    trial_weight: float = 0.0       # > 0: a first position's after-fee weight cap, next to Rules.risk at its stop
+    exposure: dict = field(default_factory=dict)    # exposure.ExposureEnvelope options: each session's entry / add
+                                    # gross, names and new names from the prior close alone
+    phase_by_kind: dict = field(default_factory=dict)   # entry kind -> 'open' | 'intraday' | 'close' | 'resting'
+                                    # (the open when it fills there, else later that day): every kind is declared,
+                                    # the open settles before any later touch and no phase is inferred from prices
+    next_open_actions: tuple = ()   # of 'entry', 'add', 'trim', 'exit': confirmed at the close, filled at the next
+                                    # valid open
+    resting: str = ''               # px['resting_orders'][d], decided at the close of d - 1 and reserved on that
+                                    # close's account: 'funded_prefix' until the gross room ends (an untriggered
+                                    # order's money goes to no one), 'all' within the slots
+    min_order: float = .001         # of equity
+    confirm_r: float = 0.0          # > 0: a close this many R over the fill and above confirm_line proves the trade
+    confirm_line: str = 'e9'
+    confirmed_stop: str = ''        # 'entry_low': once proven the stop rises to the entry session's low, from the
+                                    # next session; it never falls
+    proof_targets: tuple = ()       # weight after the 1st, 2nd ... add: a close stage x confirm_r R over the fill
+                                    # and above confirm_line buys at the next open; the intraday stop keeps working
+    proof_add_risk: float = 0.0     # > 0: such an add also keeps the whole trade's loss at its stop within this
+    stale_days: int = 0             # > 0: out from this many sessions after entry while unproven and not in profit
+    close_trail: str = ''           # out on any close under this line after the entry session (no arming)
+    close_trail_wide: str = ''      # this line instead once a close was close_trail_wide_r R over the fill
+    close_trail_wide_r: float = 2.0
+    winner_trim_r: float = 3.0      # winner_trims: named close signals, each selling winner_trim_frac of the shares
+    winner_trim_frac: float = .15   # held once per position, one a day, only at least winner_trim_r R over the fill
+    winner_trims: tuple = ()
+    defence_line: str = ''          # under exposure.DrawdownDefence: out on a close under this line, no new adds
+    defence: dict = field(default_factory=dict)     # DrawdownDefence options
+
+    def __post_init__(self):
+        for name in ('next_open_actions', 'proof_targets', 'winner_trims'):
+            object.__setattr__(self, name, tuple(getattr(self, name)))
+        if set(self.next_open_actions) - set(NEXT_OPEN_ACTIONS):
+            raise ValueError(f'next_open_actions: of {NEXT_OPEN_ACTIONS}')
+        if set(self.phase_by_kind.values()) - set(PHASES_OF_A_KIND):
+            raise ValueError(f'phase_by_kind: of {PHASES_OF_A_KIND}')
+        if self.resting and self.resting not in RESTING:
+            raise ValueError(f'resting: one of {RESTING}')
+        if not 0 <= self.trial_weight <= 1 or not 0 < self.min_order < 1 or not 0 <= self.proof_add_risk < 1:
+            raise ValueError('invalid account sizing')
+        if self.confirm_r < 0 or self.stale_days < 0 or not 0 < self.winner_trim_frac <= 1:
+            raise ValueError('invalid winner management')
+        if self.confirmed_stop not in ('', 'entry_low'):
+            raise ValueError("confirmed_stop: '' or 'entry_low'")
+        if (self.confirmed_stop or self.proof_targets) and not self.confirm_r:
+            raise ValueError('a confirmed stop or proof add needs confirm_r')
+        if any(not 0 < w <= self.max_position for w in self.proof_targets):
+            raise ValueError('proof targets are weights within max_position')
+        if (self.close_trail or self.close_trail_wide) and self.trail:
+            raise ValueError("close_trail replaces the armed trail: set trail=''")
+        if self.close_trail_wide and not self.close_trail_wide_r > 0:
+            raise ValueError('close_trail_wide needs a positive R')
+        if self.proof_targets and (self.add_r or self.add_levels or self.add_signal or self.proof_risk):
+            raise ValueError('proof adds replace the other add rules')
+        if self.exposure:
+            envelope = XP.ExposureEnvelope.from_options(self.exposure)
+            if not (self.gross_cost and self.strict_batch_gross):
+                raise ValueError('an exposure envelope needs gross_cost and strict_batch_gross')
+            if self.confirm_r and envelope.confirm_r != self.confirm_r:
+                raise ValueError('exposure and position confirmation must share confirm_r')
+        if self.defence:
+            XP.DrawdownDefence(**self.defence)
+
+    @property
+    def manages_close(self):
+        return bool(self.confirm_r or self.stale_days or self.close_trail or self.close_trail_wide
+                    or self.winner_trims or self.defence_line)
+
+    @property
+    def named_inputs(self):
+        """The arrays simulate reads by name for these mechanisms."""
+        names = {self.close_trail, self.close_trail_wide, self.defence_line, *self.winner_trims}
+        if self.confirm_r:
+            names.add(self.confirm_line)
+        if self.exposure:
+            envelope = XP.ExposureEnvelope.from_options(self.exposure)
+            names |= {envelope.fast, envelope.gate, envelope.index}
+        return names - {''}
+
+
 def rules_with(base, **options):
     """base with options, in the narrowest schema that has every one of them."""
     if set(options) <= {f.name for f in fields(base)}:
         return replace(base, **options)
-    return WorkflowRules(**{**vars(base), **options})
+    schema = WorkflowRules if set(options) <= {f.name for f in fields(WorkflowRules)} else AccountRules
+    return schema(**{**vars(base), **options})
 
 
 @dataclass(frozen=True)
@@ -306,6 +398,9 @@ class Pos:
     ema_stop_confirmed: bool = False
     daily_exit_stop: float | None = None
     daily_exit_ema21: bool = False
+    proven: bool = False            # AccountRules.confirm_r
+    wide_trail: bool = False        # AccountRules.close_trail_wide
+    winner_trimmed: tuple = ()      # the AccountRules.winner_trims taken
 
 
 def risk_limited_stop(cash, shares, budget, sell_cost=0.0):
@@ -451,7 +546,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
              daily_tolerance=None, entry_close_stops=False, close_book_filter=None,
              day_book_filter=None, conservative_close_day0=False, joint_policy=None,
              execution_audit=None, trial_weight=0.0, next_open=False, daily_long='', daily_proof=False,
-             daily_trial=False, daily_exit=None, daily_structure_before_ema21=False):
+             daily_trial=False, daily_exit=None, daily_structure_before_ema21=False, entry_day_stop=True):
     """Run between ISO dates; return (equity array, dates, trades).
 
     joint_policy(d, j, kind): optional JS1 pure callback returning complete Rules.
@@ -467,7 +562,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     run every bar; daily management and financing retain their daily clocks. px['mark'] may contain
     forward-filled, already observed closes for valuation only; never use it as tradable OHLC.
     track: a dict that receives per-session lists 'gross' (long + short value / equity at the close), 'open'
-    (positions held at the close), 'new' (positions opened) and the total 'margin' interest paid.
+    (positions held at the close), 'new' (positions opened) and the total 'margin' interest paid.  Keys already in
+    it opt into more, none of which changes the account: 'phases' (when each execution happened inside its day),
+    'budgets' (each session's ceilings, the next session's included), 'pending_orders' (AccountRules.resting
+    orders reserved for the next session) and 'positions' (for each open position the stop in force next session
+    and what waits for the next open).
     A 'capital_trace' list opts into proof decisions, next-open sizing and entry sizing details.
     preopen: opt into the research-only fixed-share opening-limit reservation model.
     preopen_gap_moc: defer gap-through entries to an assumed same-day market-on-close exit.
@@ -491,6 +590,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     daily_exit varies completed-close EMA protection and resting profit orders for daily longs.
     daily_structure_before_ema21 keeps the initial close stop until an opening proof add,
     then uses the prior session's low (floored at the initial stop) until the EMA21 switch.
+    entry_day_stop: a position filled at the open or during the day is stopped that day when the day's range
+    reaches its initial stop, whether or not the study supplied a day_exit (which still takes precedence).  After
+    an intraday fill the order inside the bar is unknown: the stop is taken and the audit marks path_unknown.  A
+    close entry is never stopped by the bar it was bought on.  False only reproduces accounts recorded before
+    2026-11-22; it is not a Rules field, so no registered configuration can switch the stop off.
     """
     # Keep registered Rules' serialized configuration stable while using one execution loop.
     registered_rules = type(rules) is Rules
@@ -499,6 +603,40 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     if next_open and (preopen or daily_tolerance is not None or joint_policy is not None or rules.proof_risk):
         raise ValueError('Next-open sensitivity requires ordinary daily admission and management')
     closing_sales, closing_adds, closing_entries = [], [], []
+    account = rules if isinstance(rules, AccountRules) else None
+    envelope = defence = resting = None
+    phase_of, defer, managed = {}, frozenset(), False
+    risk_clamp = .005                       # the research trial-weight replay's cap; Rules.risk alone for AccountRules
+    if account is not None:
+        if preopen or next_open or daily_long or daily_proof or daily_tolerance is not None or joint_policy is not None:
+            raise ValueError('AccountRules replace the research execution modes; they do not combine')
+        if account.trial_weight:
+            if trial_weight:
+                raise ValueError('trial_weight is given twice')
+            trial_weight, risk_clamp = account.trial_weight, np.inf
+        defer = frozenset(account.next_open_actions)
+        if defer and (account.proof_risk or account.make_room_kind or account.rotate_below or account.rotate_rmax_r
+                      or account.rotate_score or account.gross_close or account.position_trim or account.climax_exit
+                      or account.yield_mature_winner):
+            raise ValueError('next-open actions need ordinary admission and management')
+        managed = account.manages_close
+        if managed and px.get('daily_close') is not None:
+            raise ValueError('close management reads daily bars')
+        if missing := account.named_inputs - set(ema):
+            raise ValueError(f'missing named inputs {sorted(missing)}')
+        phase_of = dict(account.phase_by_kind)
+        if account.resting:
+            resting = px.get('resting_orders')
+            if resting is None:
+                raise ValueError("resting rules need px['resting_orders']")
+        if account.exposure:
+            envelope = XP.ExposureEnvelope.from_options(account.exposure)
+            if (envelope.index_gross or envelope.index_daily) and not envelope.index:
+                raise ValueError('an index ceiling needs the name of its tier array')
+        if account.defence_line:
+            defence = XP.DrawdownDefence(**account.defence)
+    if next_open:
+        defer = frozenset(NEXT_OPEN_ACTIONS)
     if not 0 <= trial_weight <= 1 or (trial_weight and preopen):
         raise ValueError('Invalid trial weight or incompatible pre-reserved account')
     if daily_long and (daily_long not in ('structure', 'ema') or not trial_weight or
@@ -779,10 +917,128 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             return min(q.stop, q.fill - rules.hard_stop_mult * abs(q.fill - q.stop0))
         return q.stop
 
+    def entry_phase(e, d):
+        """The phase declared for the entry's kind (AccountRules.phase_by_kind), checked against its price."""
+        j, side, fill, kind = e[1], e[2], float(e[3]), e[5]
+        phase = phase_of.get(kind)
+        if phase is None:
+            raise ValueError(f'{kind}: no phase declared in phase_by_kind')
+        if phase == 'resting':
+            phase = 'open' if fill == o[d, j] else 'intraday'
+        if phase == 'open':
+            valid = fill == o[d, j]
+        elif phase == 'close':
+            valid = fill == c[d, j]
+        else:
+            valid = l[d, j] <= fill <= h[d, j]
+        if not valid:
+            raise ValueError(f'{dates[d]} {kind}: {fill} is not a {phase} fill of that bar')
+        return phase
+
     def intraday(e, d):
         """Filled before the close: a kind declared intraday, or a fill that is not that day's close."""
+        if phase_of:
+            return entry_phase(e, d) != 'close'
         return (e[5] in rules.intraday_kinds or (daily_long == 'ema' and e[5] in DAILY_LONG_OPEN_KINDS)
                 or e[5] == DAILY_TIMED_SHORT or not e[3] == c[d, e[1]])
+
+    def session_budget(d, completed):
+        """Session d's ceilings (exposure.Budget), from the close of d - 1 and the trades closed by then."""
+        if d < 1:
+            return XP.Budget('defence', 0., 0., max_new_all=0)
+        closed = []
+        for t in reversed(completed):
+            if t['side'] > 0 and t['why'] != 'end':
+                closed.append(t['pnl'])
+                if len(closed) == envelope.window:
+                    break
+        status = XP.feedback_status(closed[::-1], envelope.window, envelope.window, envelope.min_win_rate)
+        fast = ema[envelope.fast]
+        confirmed = XP.confirmed_winners([(q.fill, q.stop0, c[d-1, q.j], fast[d-1, q.j])
+                                          for q in pos.values() if q.side > 0], confirm_r=envelope.confirm_r)
+        is_open = bool(ema[envelope.gate][d-1]) if envelope.gate else True
+        tier = int(ema[envelope.index][d-1]) if envelope.index else None
+        return envelope.budget(gate_open=is_open, confirmed=confirmed, feedback=status, index_tier=tier)
+
+    def session_limits(budget):
+        """The rules' count limits, tightened to the session's budget."""
+        if budget is None:
+            return rules
+        tighter = {}
+        for name, cap in (('max_open', budget.max_open), ('max_new_all', budget.max_new_all)):
+            if cap:
+                tighter[name] = min(getattr(rules, name), cap) if getattr(rules, name) else cap
+        return replace(rules, **tighter) if tighter else rules
+
+    def reserve(d, budget, limits, prior_equity, prior_gross):
+        """The resting orders of session d with what each reserved on the account as of the close of d - 1."""
+        if d >= len(resting) or (budget is not None and (budget.max_new_all == 0 or budget.entry_gross <= 0)):
+            return []
+        cap = min(1., rules.max_gross) if rules.winner_only_leverage else rules.max_gross
+        if budget is not None:
+            cap = min(cap, budget.entry_gross)
+        return reserve_funded_prefix(
+            [RestingOrder(*row) for row in resting[d]], pos, equity=prior_equity, gross=prior_gross, gross_cap=cap,
+            max_open=limits.max_open, max_new=limits.max_new_all or None, weight=trial_weight, risk=rules.risk,
+            position_cap=rules.max_position, buy_cost=rules.buy_cost, sell_cost=rules.sell_cost,
+            min_order=account.min_order, funded=account.resting == 'funded_prefix')
+
+    def waiting(q):
+        """An exit of this position already waits for the next open."""
+        return q.trail_pending or q.climax_pending or any(
+            p is q and (why in ('trail', 'trail_wide', 'defence', 'stale') or size >= p.size * (1 - 1e-12))
+            for p, size, why, _ in closing_sales)
+
+    def manage_winners(d):
+        """AccountRules' management of longs at this close, after its stops and before it is marked."""
+        nav = cash + value(d)
+        defending = defence is not None and defence.active(day_names[:len(curve)], curve, nav, max(curve_peak, nav))
+        for q in list(pos.values()):
+            j = q.j
+            price = float(c[d, j])
+            if q.side < 0 or session[d] <= session[q.d0] or not (np.isfinite(price) and price > 0) or waiting(q):
+                continue
+            action, (q.proven, q.wide_trail, q.winner_trimmed) = winner_close(
+                account, q, d, session[d] - session[q.d0], price, ema, defending)
+            if q.proven and account.confirmed_stop == 'entry_low' and (action is None or action.fraction < 1):
+                q.stop = max(q.stop, float(l[q.d0, j]))       # from the next session: today's bar is over
+            if action is not None:
+                close_part(q, q.size * action.fraction, price, d, action.why)
+            elif not defending and q.sig_adds < len(account.proof_targets) \
+                    and price >= q.fill + (q.sig_adds + 1) * account.confirm_r * (q.fill - q.stop0) \
+                    and price > ema[account.confirm_line][d, j]:
+                proof_queue.append((q, d))
+
+    def fill_proofs(d):
+        """The adds proven at the last close, at this open, inside the budget and with the stop left where it is."""
+        policy = DailyProof(targets=account.proof_targets, risk_fraction=account.proof_add_risk or None)
+        for q, signal_day in sorted(proof_queue, key=lambda e: (e[0].d0, str(px['codes'][e[0].j]))):
+            price = float(o[d, q.j])
+            if pos.get(q.j) is not q or margin_pending is not None or not (np.isfinite(price) and price > 0):
+                continue
+            nav = cash + sum(p.side * p.size * at_open(p.j, d) for p in pos.values())
+            capped = rules if budget is None else replace(rules, max_gross=min(rules.max_gross, budget.add_gross))
+            status, plan = daily_proof_plan(q, price, nav, gross_open(d), None, capped, policy, frozen_stop=q.stop)
+            if plan is not None:
+                q.add_signal_day = signal_day
+                if not add_pos(q, price, d, signal=True, early=True, fixed_shares=plan['shares'],
+                               stop_price=plan['stop']):
+                    raise AssertionError('Sizing and booking disagree on a proof add')
+                if audit:
+                    q.executions[-1].update(proof_day=str(dates[signal_day]), stage=q.sig_adds)
+            if track is not None and 'proof_adds' in track:
+                track['proof_adds'].append(dict(day=str(dates[d]), code=str(px['codes'][q.j]),
+                                                proof_day=str(dates[signal_day]), status=status))
+        proof_queue.clear()
+
+    def record_phase(action, q, d, price, shares, phase):
+        if track is not None and 'phases' in track:
+            track['phases'].append(dict(day=str(dates[d]), code=str(px['codes'][q.j]), entry=str(dates[q.d0]),
+                                        action=action, phase=phase, price=float(price), shares=float(shares)))
+
+    def own_day0(side):
+        """Research modes that define the entry session's protection themselves."""
+        return preopen or (side > 0 and (entry_close_stops or daily_tolerance is not None or bool(daily_long)))
 
     def trim_levels(q):
         if q.side > 0:
@@ -790,7 +1046,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         return q.management.trims if rules.short_trims is None else rules.short_trims
 
     def close_part(q, size, price, d, why, phase='close', known=None, known_day=None):
-        if next_open and phase == 'close' and why != 'end' and known not in ('open', 'prior_close'):
+        if defer and phase == 'close' and why != 'end' and known not in ('open', 'prior_close') \
+                and (next_open or ('exit' if size >= q.size * (1 - 1e-12) else 'trim') in defer):
             closing_sales.append((q, size, why, d))
             return
         if execution_audit is not None and why != 'end':
@@ -847,6 +1104,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         q.cash += flow
         q.size -= size
         q.exits.append((d, price, size, why))
+        if why != 'end':
+            record_phase(why, q, d, price, size, phase)
         if rules.persistent_watch and q.j in lifecycle_recent and why != 'end':
             lifecycle_recent[q.j] = d
         if why != 'end':
@@ -973,7 +1232,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             gross=float((longs + shorts) / equity) if equity > 0 else float('inf'), ceiling=float(ceiling)))
 
     def open_pos(j, side, fill, stop, kind, d, equity, size_risk=None, max_pos=None, mult=None, add_mult=None,
-                 early=False, fixed=None, priority=(), allow_yield=False, capital=None):
+                 early=False, fixed=None, priority=(), allow_yield=False, capital=None, reserved=None):
         nonlocal cash, new_risk
         daily_open = daily_long == 'ema' and kind in DAILY_LONG_OPEN_KINDS
         if joint_policy is not None and len(pos) >= min(15, rules.max_open or 15):
@@ -1004,7 +1263,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                         rotation_score[d, q.j] if np.isfinite(rotation_score[d, q.j]) else -np.inf,
                         c[d, q.j]/q.fill, q.d0, str(px['codes'][q.j])))
                     scored_rotation = True
-        full = allocation.slots_full(rules.max_open, pos, d, px.get('allocation_max_open'))
+        full = allocation.slots_full(limits.max_open, pos, d, px.get('allocation_max_open'))
         if victim is None and full and rules.make_room_kind.get(kind):
             target = rules.make_room_kind.get(kind)
             if early or side < 0 or not target or (rotation_days is not None and not rotation_days[d]):
@@ -1090,6 +1349,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if victim is not None:
             marked_gross -= victim.size * float(c[d, victim.j])
         entry_gross = min(1., rules.max_gross) if rules.winner_only_leverage else rules.max_gross
+        if budget is not None:
+            entry_gross = min(entry_gross, budget.entry_gross)
         room = entry_gross * equity - marked_gross
         if rules.gross_cost or rules.winner_only_leverage or rules.winner_margin:
             current_value = sum(q.side * q.size * at_open(q.j, d) for q in pos.values()) if early else value(d)
@@ -1148,7 +1409,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             entry_cap = min(.30 if native_long and not daily_trial else trial_weight, cap)
             cap_room = notional_room(entry_cap, equity, 0, cost)
             gross_room = notional_room(entry_gross, equity, marked_gross, cost)
-            risk_room = (.005 if native_long else min(frac, .005)) * equity / (width + round_trip / fill)
+            risk_room = (.005 if native_long else min(frac, risk_clamp)) * equity / (width + round_trip / fill)
             val = min(cap_room, gross_room, risk_room)
             if rules.max_new_risk:
                 val = min(val, max(0., rules.max_new_risk-new_risk) * equity / risk)
@@ -1164,7 +1425,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 if rules.joint_search and side > 0:
                     capital['rooms']['trial_pool'] = trial_room
                     capital['trial_risk'] = trial_risk
-        if fixed is None and val <= .001 * equity:
+        if reserved is not None:
+            val = min(val, reserved)
+        if fixed is None and val <= (.001 if account is None else account.min_order) * equity:
             return
         if victim is not None:
             close_part(victim, victim.size, float(c[d, victim.j]), d,
@@ -1225,7 +1488,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     pos[j].risk_budget = min(pos[j].risk_budget, rules.proof_risk_cap * equity)
                 pos[j].admission_weight = val / (equity - val * rules.buy_cost) if trial_weight else val / equity
             if trial_weight:
-                pos[j].risk_budget = min(pos[j].risk_budget, .005 * equity)
+                pos[j].risk_budget = min(pos[j].risk_budget, risk_clamp * equity)
             if daily_long:
                 pos[j].risk_budget = .005 * equity
         if side > 0 and (rules.trial_feedback or rules.progressive_feedback):
@@ -1250,21 +1513,24 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if audit:
             pos[j].executions.append(dict(time=str(dates[d]), action='entry', price=float(fill), shares=float(size)))
         record_fill('entry', j, fill, d, early, entry_gross)
+        record_phase('entry', pos[j], d, fill, size, pos[j].entry_phase)
         return True
 
     def add_pos(q, price, d, frac=None, signal=False, early=False, fixed_shares=None, stop_price=None):
         nonlocal cash
         if margin_pending is not None:
             return
-        if next_open and not early:
+        if 'add' in defer and not early:
             closing_adds.append((q, frac, signal, fixed_shares, stop_price, d))
             return
-        if stop_price is not None and price <= stop_price and next_open:
+        if stop_price is not None and price <= stop_price and 'add' in defer:
             return
         if rules.proof_stop:
             price = float(price)
         eq = cash + (sum(p.side * p.size * at_open(p.j, d) for p in pos.values()) if early else value(d))
         add_gross = rules.max_gross
+        if budget is not None:
+            add_gross = min(add_gross, budget.add_gross)
         if (rules.winner_only_leverage or rules.winner_margin) and q.cash + q.size * price * (1-rules.sell_cost) <= 0:
             add_gross = min(1., add_gross)
         room = add_gross * eq - (gross_open(d) if early else gross(d))
@@ -1316,6 +1582,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if audit:
             q.executions.append(dict(time=str(dates[d]), action='add', price=float(price), shares=float(val / price)))
         record_fill('add', q.j, price, d, early, add_gross)
+        record_phase('add', q, d, price, val / price,
+                     'close' if not early else 'open' if price == o[d, q.j] else 'intraday')
         if stop_price is not None:
             q.stop = max(q.stop, stop_price)
         elif not signal:
@@ -1382,6 +1650,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 shares = (notional_room(target, eq, q.size * price, rules.buy_cost) / price
                           if trial_weight else target * eq / price - q.size)
         add_gross = rules.max_gross
+        if budget is not None:
+            add_gross = min(add_gross, budget.add_gross)
         if (rules.winner_only_leverage or rules.winner_margin) and q.cash + q.size * price * (1-rules.sell_cost) <= 0:
             add_gross = min(1., add_gross)
         shares = min(shares, (q.management.max_position * eq - q.size * price) /
@@ -1594,8 +1864,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     preplanned = None
     gap_moc_exits = []
 
-    def take(lst, d, eq_now, early, previous_close=False):
-        """Open the day's entries of one fill time, in priority order, under the day's caps."""
+    def take(lst, d, eq_now, early, previous_close=False, held_stops=None):
+        """Open the day's entries of one fill time, in priority order, under the day's caps.  held_stops: collect
+        this batch's entry-day stops there instead of filling them, so a later batch of the same day cannot spend
+        what a stop of unknown time frees."""
         nonlocal new_all, year_new, new_longs, tol_week_new, defensive_new_longs
         day_stops = []
         day_groups = groups[d] if groups is not None else {}
@@ -1608,7 +1880,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             incoming = {e[1] for e in lst if e[2] > 0 and e[1] not in pos}
             daily = {e[1] for e in lst if e[2] > 0 and e[1] not in pos and e[5] not in rules.max_new_by_kind}
             limited = (rules.max_new_long > 0 and len(daily) > max(0, rules.max_new_long-new_longs))
-            limited |= rules.max_open > 0 and len(incoming) > max(0, rules.max_open-len(pos))
+            limited |= limits.max_open > 0 and len(incoming) > max(0, limits.max_open-len(pos))
         if rank is not None and limited:
             def order_key(e):
                 value = rank[d - int(previous_close), e[1]] if e[2] > 0 else np.nan
@@ -1686,7 +1958,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     attempt['reason'] = 'risk_defense'
                 continue
             own = side > 0 and kind in rules.max_new_by_kind
-            reason = allocation.daily_reason(rules, side, kind, new_by_kind, new_longs, new_all, year_new)
+            if budget is not None and (budget.max_new_all == 0 or budget.entry_gross <= 0):
+                reason = 'exposure'
+            else:
+                reason = allocation.daily_reason(limits, side, kind, new_by_kind, new_longs, new_all, year_new)
             if reason:
                 if attempt is not None:
                     attempt['reason'] = reason
@@ -1760,11 +2035,12 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                               e[8] if len(e) > 8 else None, mult,
                               e[10] if len(e) > 10 else None, early=early, fixed=fixed, priority=pr,
                               allow_yield=rules.yield_mature_winner and e is top_long,
-                              capital=attempt if capital_trace is not None else None)
+                              capital=attempt if capital_trace is not None else None,
+                              reserved=reserved_today.get(id(e)))
             if attempt is not None:
                 attempt['reason'] = ('filled' if opened else 'same_code' if had else
                     'no_rebuy_day' if rules.no_rebuy_day and j in sold_today else
-                    'max_open' if allocation.slots_full(rules.max_open, pos, d, px.get('allocation_max_open')) else
+                    'max_open' if allocation.slots_full(limits.max_open, pos, d, px.get('allocation_max_open')) else
                     'max_open_kind' if kind in rules.max_open_by_kind and
                     sum(q.kind == kind for q in pos.values()) >= rules.max_open_by_kind[kind] else 'risk_or_gross')
             if preopen and early:
@@ -1821,6 +2097,15 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     gap_moc_exits.append((j, e[6]))
                 else:
                     day_stops.append((j, e[6]))
+            elif opened and early and entry_day_stop and not own_day0(side) \
+                    and ((l[d, j] if side > 0 else h[d, j]) - stop) * side <= 0:
+                day_stops.append((j, stop))
+        if held_stops is not None:
+            held_stops.extend(day_stops)
+        else:
+            stop_entry_day(day_stops, d)
+
+    def stop_entry_day(day_stops, d):
         for j, price in day_stops:
             q = pos[j]
             if q.kind != DAILY_TIMED_SHORT:
@@ -1871,11 +2156,68 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             close_part(q, .15*q.size, price, d, 'signal_trim')
         q.high_since_entry = max(q.high_since_entry, float(h[d, j]))
 
+    def report_next_session():
+        """track: what stands for the session after the last one, read from bars through the last one alone."""
+        nonlocal session
+        last_day, following = d1 - 1, d1
+        nav = float(curve[-1])
+        ahead = session_budget(following, trades) if envelope is not None else None
+        if ahead is not None and 'budgets' in track:
+            track['budgets'].append(dict(asdict(ahead), day=''))
+        if resting is not None and 'pending_orders' in track:
+            for order, amount in reserve(following, ahead, session_limits(ahead), nav, gross(last_day)):
+                track['pending_orders'].append(dict(
+                    code=str(px['codes'][order.j]), side=order.side, setup=order.kind, type='stop',
+                    price=float(order.trigger), stop=float(order.stop), status='reserved', amount=float(amount),
+                    weight_max=float(amount / nav) if nav > 0 else None))
+        if 'positions' not in track:
+            return
+        seen = session
+        session = np.append(seen[:d1], seen[last_day] + 1)          # live_stop reads the holding's age
+        for q in pos.values():
+            stop = live_stop(q, following)
+            policy = q.management if joint_policy is not None else rules
+            if q.side > 0 and q.confirmed and policy.winner_ema_stop:
+                line = 'e21' if policy.winner_ema_stop == 'e21' and q.winner_wide else 'e9'
+                level = ema[line][last_day, q.j] * .99
+                if np.isfinite(level):
+                    stop = max(stop, level)
+            exits = []
+            if q.trail_pending or q.climax_pending:
+                exits.append(dict(why='climax' if q.climax_pending else 'time' if q.time_pending else 'trail',
+                                  fraction=1., at='next_open'))
+            for p, size, why, _ in closing_sales:
+                if p is q:
+                    exits.append(dict(why=why, fraction=float(min(1., size / q.size)), at='next_open'))
+            if q.short_trim_pending:
+                exits.append(dict(why='day_trim', at='next_open',
+                                  fraction=float(min(1., rules.short_trim_day_frac * q.size0 / q.size))))
+            if q.kind == DAILY_TIMED_SHORT:
+                exits.append(dict(why='short_time_open', at='next_open',
+                                  fraction=1. if session[following] - session[q.d0] >= 2 else .5))
+            hold = rules.max_days if q.side > 0 else (rules.short_max_days or rules.max_days)
+            if hold and not rules.max_days_next_open and session[following] - session[q.d0] >= hold:
+                exits.append(dict(why='time', fraction=1., at='close'))
+            track['positions'].append(dict(
+                code=str(px['codes'][q.j]), entry=str(dates[q.d0]),
+                stop_in_force=float(stop) if np.isfinite(stop) else None,
+                close_stop=float(q.stop) if close_window(q, following) else None, exit_pending=exits,
+                close_line=(account.close_trail_wide if q.wide_trail else account.close_trail) if account else '',
+                add_pending=bool(q.add_pending is not None or any(a[0] is q for a in proof_queue)
+                                 or any(a[0] is q for a in closing_adds) or any(a[0] is q for a in daily_proofs)),
+                confirmed=bool(q.confirmed or q.proven)))
+        session = seen
+
+    proof_queue = []
+    budget, limits, reserved_today = None, rules, {}
+    day_names = [str(x) for x in dates[d0:d1]] if defence is not None else []
+    curve_peak = 1.0
     for d in range(d0, d1):
         if joint_policy is not None:
             rules = joint_policy(d, None, None)
             for q in pos.values():
                 q.management = joint_policy(d, q.j, q.kind)
+            limits = rules
         if rules.persistent_watch:
             lifecycle_recent.update({j: d-1 for j in lifecycle_picks.get(d-1, ())})
         focus_recent = dict(recent_longs) if rules.focus_pullback else {}
@@ -1885,6 +2227,14 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 tol_week, tol_week_new = week, 0
         gap_moc_exits = []
         equity = cash + value(d - 1) if d > d0 else 1.0
+        if envelope is not None:
+            budget = session_budget(d, trades)
+            limits = session_limits(budget)
+            if track is not None and 'budgets' in track:
+                track['budgets'].append(dict(asdict(budget), day=str(dates[d])))
+        resting_fills, reserved_today = [], {}
+        if resting is not None:         # before the open's exits and interest: the account of the night before
+            booked = reserve(d, budget, limits, equity, gross(d - 1) if d > d0 else 0.)
         if rules.month_loss_cap > 0:
             if d > d0 and str(dates[d])[:7] != str(dates[d - 1])[:7]:     # a new month opens at the previous close
                 lost = month_pnl(d) < 0 if rules.month_cap_basis == 'opened' else equity < month_open
@@ -2004,9 +2354,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     cash=float(cash), fraction=float(fraction), orders=preplanned['trace'],
                     unreserved_gross=float(preplanned['unreserved_gross']),
                     unreserved_cash=preplanned['unreserved_cash']))
-        if next_open:
-            waiting, closing_sales = closing_sales, []
-            for q, size, reason, signal_day in waiting:
+        if defer:
+            queued, closing_sales = closing_sales, []
+            for q, size, reason, signal_day in queued:
                 if pos.get(q.j) is not q:
                     continue
                 opening = o[d, q.j]
@@ -2055,6 +2405,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 close_part(q, rules.short_trim_day_frac * q.size0, opening, d, 'day_trim_open', 'open', 'prior_close')
         if daily_proofs:
             fill_daily_proofs(d)
+        if proof_queue:
+            fill_proofs(d)
         if rules.add_next_open:
             for q in sorted(pos.values(), key=lambda p: (p.d0, str(px['codes'][p.j]))):
                 if q.add_pending is None:
@@ -2101,7 +2453,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     filled = add_pos(q, opening, d, early=True)
                     add_event(q, d, 'filled' if filled else 'budget_rejected', opening)
                 q.add_pending = None
-        if next_open:
+        day0_stops = [] if phase_of or resting is not None else None
+        if defer:
             for q, fraction, signal, shares, stop, signal_day in closing_adds:
                 opening = o[d, q.j]
                 if pos.get(q.j) is q and np.isfinite(opening) and opening > 0:
@@ -2120,11 +2473,20 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             closing_entries.clear()
             if opening_orders:
                 take(opening_orders, d, cash + sum(q.side*q.size*at_open(q.j, d) for q in pos.values()),
-                     True, previous_close=True)
+                     True, previous_close=True, held_stops=day0_stops)
         day_orders = entries[d] if d < len(entries) else []
         if day_book_filter is not None:
             day_orders = day_book_filter(d, day_orders, pos, trades)
         tagged = [(intraday(e, d), e) for e in day_orders]
+        if resting is not None:     # ahead of the placebo, which swaps them like any other entry
+            for order, amount in booked:
+                fill = order.fill(float(o[d, order.j]), float(h[d, order.j]), float(l[d, order.j]))
+                if fill is not None:
+                    e = order.entry(fill)
+                    resting_fills.append(e)
+                    if account.resting == 'funded_prefix':
+                        reserved_today[id(e)] = amount
+            tagged += [(True, e) for e in resting_fills]
         if placebo is not None:
             tagged = swap(tagged, d)
         early = [e for f, e in tagged if f]
@@ -2139,8 +2501,19 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if timed_shorts:
             take(timed_shorts, d, trial_marks(d, True)[0], True, previous_close=True)
             early = [e for e in early if e[5] != DAILY_TIMED_SHORT]
-        if early:                                   # filled during the day: the account as of the open
+        if early and day0_stops is not None:        # explicit phases: the open settles first, then the touches
+            ours = {id(e) for e in resting_fills}
+            at_the_open = [e[3] == o[d, e[1]] if placebo is not None or not phase_of or id(e) in ours
+                           else entry_phase(e, d) == 'open' for e in early]
+            for wanted in (True, False):
+                batch = [e for e, flag in zip(early, at_the_open) if flag == wanted]
+                if batch:
+                    take(batch, d, cash + sum(q.side * q.size * at_open(q.j, d) for q in pos.values()), True,
+                         held_stops=day0_stops)
+        elif early:                                 # filled during the day: the account as of the open
             take(early, d, cash + sum(q.side * q.size * at_open(q.j, d) for q in pos.values()), True)
+        if day0_stops:
+            stop_entry_day(day0_stops, d)
         deferred_adds = []
         for q in list(pos.values()):
             j, s = q.j, q.side
@@ -2367,7 +2740,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 track.setdefault('lifecycle_book', {})[d] = late
         if close_book_filter is not None:
             late = close_book_filter(d, late, pos, trades)
-        if next_open:
+        if 'entry' in defer:
             closing_entries.extend(late)
         elif late:
             take(late, d, cash + value(d), False)
@@ -2395,7 +2768,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 if (fill-stop)/fill > cap+1e-12:
                     stop = fill*(1-cap)
                 retry_entries.append(((0,), j, 1, float(fill), float(stop), 'reentry_close', None))
-            if next_open:
+            if 'entry' in defer:
                 closing_entries.extend(retry_entries)
             elif retry_entries:
                 take(retry_entries, d, cash + value(d), False)
@@ -2425,7 +2798,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 if q.side > 0 and np.isfinite(price) and equity_close > 0 and q.size * price > .4 * equity_close:
                     shares = (q.size * price - .3 * equity_close) / (price * (1 - .3 * rules.sell_cost))
                     close_part(q, shares, price, d, 'cap_trim')
+        if managed:
+            manage_winners(d)
         curve.append(cash + value(d))
+        curve_peak = max(curve_peak, curve[-1])
         if (rules.maintenance is not None and margin_pending is None and pos and
                 (daily_close is None or daily_close[d]) and gross(d) * rules.maintenance > curve[-1]):
             margin_pending = dict(signal_day=str(dates[d]), sales=[])
@@ -2445,6 +2821,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     if track is not None:
         track['new'] = [x for x in track.get('new', []) if x is not None]
         track['margin'] = margin_paid
+        if d1 > d0:
+            report_next_session()
     for q in list(pos.values()):                                    # mark open trades at the last close
         close_part(q, q.size, last(q.j, d1 - 1), d1 - 1, 'end')
     if execution_audit is not None:
