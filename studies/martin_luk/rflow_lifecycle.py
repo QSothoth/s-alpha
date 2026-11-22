@@ -2,11 +2,11 @@
 import numpy as np
 
 from .rflow_focus import close_stop
+from studies.trader_replication.system import (
+    HISTORICAL_ROSTER as ROSTER, LIFECYCLE_KINDS as KINDS, PERSISTENT_WATCH as WATCH,
+    resolve_lifecycle as resolve,
+)
 from studies.trader_screens import screens
-
-WATCH = 'persistent_close_pdh'
-ROSTER = 'roster_close_pdh'
-KINDS = (WATCH, ROSTER)
 
 
 def nominations(A, picks):
@@ -70,24 +70,6 @@ def build(A, book, picks, rules):
                     if allowed:
                         rows.append(((0, d, str(A['codes'][j])), j, 1, fill, stop, kind, None, None, .30))
         result.append(rows)
-    return result
-
-
-def resolve(orders, d, recent):
-    active = {j for j, born in recent.items() if 0 <= d-born <= 60}
-    native = {e[1] for e in orders if e[2] > 0 and e[5] not in KINDS}
-    watch = {e[1] for e in orders if e[5] == WATCH and e[1] in active}
-    result = []
-    for e in orders:
-        j, kind = e[1], e[5]
-        if kind in KINDS and j in native:
-            continue
-        if kind == WATCH and j not in active:
-            continue
-        if kind == ROSTER and j in watch:
-            continue
-        tier = 1 if kind == WATCH else 2 if kind == ROSTER else 0
-        result.append(((tier, *e[0]), *e[1:]))
     return result
 
 

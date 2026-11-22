@@ -204,11 +204,11 @@ class TwinChecks:
         moved, checked = [], 0
         from contextlib import ExitStack
         from unittest import mock
-        from studies.christian_flanders import replicate as CF
+        from studies.trader_replication import study
         from studies.trader_replication import shorts
         with ExitStack() as stack:              # the days are chosen with the prefix; only the replays lose it
             if without_prefix:
-                stack.enter_context(mock.patch.object(CF, 'OPEN_FIRST', 0.0))
+                stack.enter_context(mock.patch.object(study, 'OPEN_FIRST', 0.0))
                 stack.enter_context(mock.patch.object(shorts, 'OPEN_FIRST', 0.0))
             for d in rows:
                 base = open_fills(st, cfg, A, d)

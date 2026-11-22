@@ -1,9 +1,9 @@
 """Causal pullback setups; only the executing account can qualify a K1 signal."""
 import numpy as np
 
-K1 = 'focus_pullback'
-K1B = 'nominated_pullback'
-KINDS = (K1, K1B)
+from studies.trader_replication.system import (
+    FOCUS_KINDS as KINDS, FOCUS_PULLBACK as K1, NOMINATED_PULLBACK as K1B, resolve_focus as resolve,
+)
 
 
 def close_stop(fill, low, adr):
@@ -52,28 +52,4 @@ def build(A, book, picks, rules):
                         rows.append(((0, d, codes[j]), j, 1, fill, stop, kind, None, None, .30))
         possible.update(e[1] for e in rows if e[2] > 0)
         result.append(rows)
-    return result
-
-
-def resolve(orders, d, recent):
-    """Resolve at the close using fills strictly before this session, including adds."""
-    active = {j: born for j, born in recent.items() if 0 < d-born <= 20}
-    originals = {e[1] for e in orders if e[2] > 0 and e[5] not in KINDS}
-    focus = {e[1] for e in orders if e[5] == K1 and e[1] in active}
-    result = []
-    for e in orders:
-        j, kind = e[1], e[5]
-        if kind in KINDS and j in originals:
-            continue
-        if kind == K1:
-            if j not in active:
-                continue
-            priority = (0, -active[j], str(j))
-        elif kind == K1B:
-            if j in focus:
-                continue
-            priority = (2, *e[0])
-        else:
-            priority = (1, *e[0])
-        result.append((priority, *e[1:]))
     return result

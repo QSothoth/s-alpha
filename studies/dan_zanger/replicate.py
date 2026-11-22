@@ -31,7 +31,6 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.christian_flanders import replicate as CF
 from studies.trader_replication import study
 from studies.trader_screens import screens as S
 
@@ -85,7 +84,7 @@ DRAFT = dict(
 )
 
 
-class Zanger(CF.Flanders):
+class Zanger(study.SetupStudy):
     id, name = 'dan_zanger', 'Dan Zanger'
     root = ROOT / 'studies' / 'dan_zanger'
     ledger = None
@@ -302,7 +301,7 @@ class Zanger(CF.Flanders):
         """Current P1 success checks. Same-pool random and drop-two replays are diagnostics;
         historical reports retain their original verdicts. reports/success_<tag>.json.
         """
-        from studies.trader_replication import gate as G, panels, success as SU
+        from studies.trader_replication import gate as G, panels
         cfg = self.config(report, key)
         A = self.arrays('us')
         entries, rules, mask, pool = self.build(A, cfg)
@@ -315,11 +314,11 @@ class Zanger(CF.Flanders):
                                         WINDOW, A['days']),
                       fills=G.check_fills(A, tr), lookahead=G.check_lookahead(self, cfg, 'us', full=A))
         val, _ = self.run(A, entries, VALIDATE, pool, rules)
-        drop, _ = self.run(A, SU.drop_top(A, entries, tr), WINDOW, pool, rules, placebo=0)
+        drop, _ = self.run(A, G.drop_top(A, entries, tr), WINDOW, pool, rules, placebo=0)
         ours = facts(st, tr, val, drop, {k: v['ok'] for k, v in checks.items()})
-        rows = SU.judge(CARD, ours)
+        rows = G.judge(CARD, ours)
         out = dict(report=report, key=key, config=cfg, card=CARD, used_validate=USED_VALIDATE, ours=ours,
-                   rules=[dict(rule=r, ok=ok, why=why) for r, ok, why in rows], passed=SU.passed(rows),
+                   rules=[dict(rule=r, ok=ok, why=why) for r, ok, why in rows], passed=G.passed(rows),
                    gate=checks, by_year=st['by_year'], maxdd=st['maxdd'], behaviour=st['behaviour'],
                    trades_by_year={y: study.year_trades(tr, y) for y in sorted(st['by_year'])},
                    why={w: sum(t['why'] == w for t in tr) for w in sorted({t['why'] for t in tr})},

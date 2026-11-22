@@ -19,7 +19,6 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.christian_flanders import replicate as CF
 from studies.trader_replication import study
 from studies.trader_screens import screens as S
 
@@ -36,7 +35,7 @@ DRAFT = dict(
 )
 
 
-class Minervini(CF.Flanders):
+class Minervini(study.SetupStudy):
     id, name = 'mark_minervini', 'Mark Minervini'
     root = ROOT / 'studies' / 'mark_minervini'
     ledger = root / 'notes' / 'trades.csv'
@@ -49,7 +48,7 @@ class Minervini(CF.Flanders):
     def setups(self, A, cfg):
         F = A['F']
         out = super().setups(A, dict(cfg, setups=[s for s in cfg.get('setups', [])
-                                                  if s in ('ep', 'brk52', 'pp', 'vcp') + CF.CAUSAL_KINDS]))
+                                                  if s in ('ep', 'brk52', 'pp', 'vcp') + study.CAUSAL_KINDS]))
         if 'vcp_mm' in cfg.get('setups', ['vcp_mm']):
             x = [s for s in S.MarkMinervini().run(F)['setups'] if s.kind == 'triggered'][0]
             out['vcp_mm'] = (x.mask, x.price, x.stop)

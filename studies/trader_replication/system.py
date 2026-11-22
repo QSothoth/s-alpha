@@ -21,7 +21,7 @@ entry's at its close.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from collections import Counter, deque
 from datetime import date
 
@@ -35,6 +35,12 @@ DAILY_EP_OPEN_KINDS = frozenset(('daily_ep_open', 'daily_ep_open_retry'))
 DAILY_SIGNAL_OPEN_KINDS = frozenset(('daily_signal_open', 'daily_signal_open_retry'))
 DAILY_LONG_OPEN_KINDS = DAILY_EP_OPEN_KINDS | DAILY_SIGNAL_OPEN_KINDS
 DAILY_TIMED_SHORT = 'daily_timed_short'
+FOCUS_PULLBACK = 'focus_pullback'
+NOMINATED_PULLBACK = 'nominated_pullback'
+FOCUS_KINDS = (FOCUS_PULLBACK, NOMINATED_PULLBACK)
+PERSISTENT_WATCH = 'persistent_close_pdh'
+HISTORICAL_ROSTER = 'roster_close_pdh'
+LIFECYCLE_KINDS = (PERSISTENT_WATCH, HISTORICAL_ROSTER)
 
 
 @dataclass(frozen=True)
@@ -183,6 +189,62 @@ class Rules:
 
 
 @dataclass(frozen=True)
+class WorkflowRules(Rules):
+    """Rules plus the opt-in mechanisms of the workflow rounds.  A registered configuration is serialized as
+    the narrowest schema that holds its options (rules_with); simulate runs both in one loop."""
+    winner_ema_stop: str = ''
+    drawdown_aggressive: bool = False
+    climax_exit: bool = False
+    climax_next_open: bool = False
+    climax_min_days: int = 0
+    climax_min_r: float = 0.0
+    position_trim: bool = False
+    probe_ema_priority: bool = False  # opt-in: armed long EMA stops also protect unconfirmed probes
+    trial_feedback: str = ''       # 'halve' or 'limit' after four early stops in five mature longs
+    progressive_feedback: str = ''
+    stage_accelerator: bool = False
+    block_market_stage: bool = False
+    block_peer_stage: bool = False
+    tailwind_cap: bool = False
+    drawdown_throttle: bool = False
+    block_double_weak: bool = False
+    pdh_entry: bool = False        # PDH entries close below their fill on the entry session
+    probe_stop_1r: bool = False    # unconfirmed longs use their original stop intraday from the next session
+    focus_pullback: bool = False  # repeat a leader pullback after a long fill in the prior 20 sessions
+    nominated_pullback: bool = False  # also allow IE47 nominations in the prior 20 sessions
+    persistent_watch: bool = False  # IE47 names persist 60 sessions after nomination or account execution
+    historical_roster: bool = False  # historical explosive movers may trigger at the close
+    reserve_native_slot: bool = False  # watch signals leave one max_open slot for native nominations
+    stop_sizing_1r: bool = False  # initial longs size on stop0, independent of the probe hard stop
+    winner_only_leverage: bool = False  # new positions use L1 capacity; extra gross is for profitable proof adds
+    winner_margin: bool = False  # L1 trial room counts only unconfirmed positions; total gross still binds
+    winner_target_weight: float = 0.0  # profitable proof targets this equity weight and raises its budget stop
+    rotate_losers_only: bool = False  # close-time rotation may evict only a currently losing position
+    yield_mature_winner: bool = False  # top pending close long may replace one 10-session, 10R winner per day
+    fresh_ignition_order: bool = False  # close return/ADR minus prior-close EMA21 extension/ADR
+    pool_breadth_min: int = 0      # minimum unique watch/roster triggers in the resolved close batch
+    rotate_rmax_r: float = 0.0      # > 0: rotate only positions whose maximum completed-close R is below this value
+    proof_risk_cap: float = 0.0     # > 0: also cap that long trade budget at this fraction of admission equity
+    confirmed_close_stop: bool = False  # confirmed longs use the stop at close and the original hard stop intraday
+    added_risk_1r: bool = False     # after long adds, raise the stop and intraday floor to cap cumulative loss at actual initial R
+    joint_search: bool = False      # JS1 opt-in; disabled preserves the frozen execution path
+    trial_pool_risk: float = 0.0    # initial-stop risk of unconfirmed or now-losing longs / equity
+    joint_confirm_r: float = 1.0
+    joint_confirm_days: int = 1
+    joint_confirm_position: float = .5  # completed close's location inside its daily range
+    joint_add_steps: int = 2        # successful close adds, including confirmation
+    joint_add_spacing_r: float = 1.0
+    joint_budget_mult: float = 2.0  # whole-trade loss budget / actual admitted initial risk
+
+
+def rules_with(base, **options):
+    """base with options, in the narrowest schema that has every one of them."""
+    if set(options) <= {f.name for f in fields(base)}:
+        return replace(base, **options)
+    return WorkflowRules(**{**vars(base), **options})
+
+
+@dataclass(frozen=True)
 class DailyLongExit:
     trim: bool = True
     atr_buffer: float = .5
@@ -257,6 +319,48 @@ def risk_limited_shares(cash, shares, price, stop, budget, buy_cost=0.0, sell_co
         float, (cash, shares, price, stop, budget, buy_cost, sell_cost))
     return max(0., (budget + cash + shares * stop * (1 - sell_cost)) /
                (price * (1 + buy_cost) - stop * (1 - sell_cost)))
+
+
+def resolve_focus(orders, d, recent):
+    """Resolve at the close using fills strictly before this session, including adds."""
+    active = {j: born for j, born in recent.items() if 0 < d-born <= 20}
+    originals = {e[1] for e in orders if e[2] > 0 and e[5] not in FOCUS_KINDS}
+    focus = {e[1] for e in orders if e[5] == FOCUS_PULLBACK and e[1] in active}
+    result = []
+    for e in orders:
+        j, kind = e[1], e[5]
+        if kind in FOCUS_KINDS and j in originals:
+            continue
+        if kind == FOCUS_PULLBACK:
+            if j not in active:
+                continue
+            priority = (0, -active[j], str(j))
+        elif kind == NOMINATED_PULLBACK:
+            if j in focus:
+                continue
+            priority = (2, *e[0])
+        else:
+            priority = (1, *e[0])
+        result.append((priority, *e[1:]))
+    return result
+
+
+def resolve_lifecycle(orders, d, recent):
+    active = {j for j, born in recent.items() if 0 <= d-born <= 60}
+    native = {e[1] for e in orders if e[2] > 0 and e[5] not in LIFECYCLE_KINDS}
+    watch = {e[1] for e in orders if e[5] == PERSISTENT_WATCH and e[1] in active}
+    result = []
+    for e in orders:
+        j, kind = e[1], e[5]
+        if kind in LIFECYCLE_KINDS and j in native:
+            continue
+        if kind == PERSISTENT_WATCH and j not in active:
+            continue
+        if kind == HISTORICAL_ROSTER and j in watch:
+            continue
+        tier = 1 if kind == PERSISTENT_WATCH else 2 if kind == HISTORICAL_ROSTER else 0
+        result.append(((tier, *e[0]), *e[1:]))
+    return result
 
 
 def daily_atr(high, low, close, d, j):
@@ -389,9 +493,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     then uses the prior session's low (floored at the initial stop) until the EMA21 switch.
     """
     # Keep registered Rules' serialized configuration stable while using one execution loop.
-    registered_rules = isinstance(rules, Rules)
+    registered_rules = type(rules) is Rules
     if registered_rules:
-        from studies.martin_luk.wf05_engine import Rules as WorkflowRules
         rules = WorkflowRules(**vars(rules))
     if next_open and (preopen or daily_tolerance is not None or joint_policy is not None or rules.proof_risk):
         raise ValueError('Next-open sensitivity requires ordinary daily admission and management')
@@ -2255,13 +2358,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 for q in sorted(held, key=weakness)[:-2]:
                     close_part(q, q.size, float(c[d, q.j]), d, 'theme_cap')
         if rules.focus_pullback or rules.nominated_pullback:
-            from studies.martin_luk import rflow_focus
-            late = rflow_focus.resolve(late, int(session[d]), focus_recent)
+            late = resolve_focus(late, int(session[d]), focus_recent)
             if track is not None:
                 track.setdefault('focus_book', {})[d] = late
         if rules.persistent_watch or rules.historical_roster:
-            from studies.martin_luk import rflow_lifecycle
-            late = rflow_lifecycle.resolve(late, d, lifecycle_recent)
+            late = resolve_lifecycle(late, d, lifecycle_recent)
             if track is not None:
                 track.setdefault('lifecycle_book', {})[d] = late
         if close_book_filter is not None:

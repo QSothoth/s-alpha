@@ -17,7 +17,6 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.christian_flanders import replicate as CF
 from studies.trader_replication import study
 from studies.trader_screens import screens as S
 
@@ -38,9 +37,9 @@ FINE_C = dict(tight=2.0)     # v5: the fine list's contraction, 5-day range <= t
                              # conditions are the pool's screens: cfg['pool'] above200 / near / atr50_max)
 
 
-class Clement(CF.Flanders):
+class Clement(study.SetupStudy):
     id, name = 'clement_ang', 'Clement Ang'
-    causal_kinds = CF.CAUSAL_KINDS + ('fine_c',)
+    causal_kinds = study.CAUSAL_KINDS + ('fine_c',)
     root = ROOT / 'studies' / 'clement_ang'
     ledger = root / 'notes' / 'trades.csv'
     cutoff = '2026-01-01'           # PREREG_R1: selection = trades whose window starts before this day
@@ -62,7 +61,7 @@ class Clement(CF.Flanders):
             return F.get(('v5_feature', name), lambda: F.range(5) / F.adr)
         if name == 'rs_phase':
             def f():
-                from studies.trader_screens.scan import pool_index
+                from studies.trader_replication.features import pool_index
                 line = F.c / pool_index(F)[:, None]
                 return line / S.ema(line, 21) - 1
             return F.get(('v5_feature', name), f)

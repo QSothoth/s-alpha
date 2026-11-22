@@ -20,7 +20,6 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.christian_flanders import replicate as CF
 from studies.trader_replication import study
 from studies.trader_screens import screens as S
 
@@ -144,9 +143,9 @@ def rsi_bear(A):
     return A['_ryan_bear']
 
 
-class Ryan(CF.Flanders):
+class Ryan(study.SetupStudy):
     id, name = 'sean_ryan', 'Sean Ryan'
-    causal_kinds = CF.CAUSAL_KINDS + ('wave2_c', 'shake_c')     # v5: his two long points as resting buy-stops
+    causal_kinds = study.CAUSAL_KINDS + ('wave2_c', 'shake_c')     # v5: his two long points as resting buy-stops
     root = ROOT / 'studies' / 'sean_ryan'
     ledger = root / 'notes' / 'trades.csv'
     cutoff = '2024-01-01'           # PREREG_R0: every dated trade of his is 2023 (selection); no ledger validation

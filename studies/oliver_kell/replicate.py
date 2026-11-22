@@ -18,7 +18,6 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.christian_flanders import replicate as CF
 from studies.trader_replication import study
 from studies.trader_screens import screens as S
 
@@ -39,9 +38,9 @@ POP_C = dict(tight=2.5, reach=1.0)  # contracted (10-day range <= tight ADRs, th
                                     # under the higher of the 10 / 20 EMA, within `reach` ADRs of it
 
 
-class Kell(CF.Flanders):
+class Kell(study.SetupStudy):
     id, name = 'oliver_kell', 'Oliver Kell'
-    causal_kinds = CF.CAUSAL_KINDS + ('pop_c', 'cross_c', 'ib2_c')
+    causal_kinds = study.CAUSAL_KINDS + ('pop_c', 'cross_c', 'ib2_c')
     root = ROOT / 'studies' / 'oliver_kell'
     ledger = root / 'notes' / 'trades.csv'
     cutoff = '2024-07-01'           # PREREG_R1 (ledger v2): selection = trades whose window starts before this day
@@ -72,7 +71,7 @@ class Kell(CF.Flanders):
             return F.get(('v5_feature', name), lambda: (F.c / F.ema(n) - 1) * 100)
         if name == 'ret2_vs_mkt':
             def f():
-                from studies.trader_screens.scan import pool_index
+                from studies.trader_replication.features import pool_index
                 idx = pool_index(F)[:, None]
                 return F.ret(2) - (idx / lag(idx, 2) - 1)
             return F.get(('v5_feature', name), f)

@@ -18,7 +18,6 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.qullamaggie import replicate as Q
 from studies.trader_replication import study
 from studies.trader_screens import screens as S
 
@@ -45,9 +44,9 @@ VOL_RANK = (40, 252, 20)     # v5 vol40_rank252: his scan's "40-day average volu
                              # (window, look-back, the fewest earlier values ranked against: the panel starts 2023-01)
 
 
-class Marios(Q.Qullamaggie):
+class Marios(study.BurstStudy):
     id, name = 'marios_stamatoudis', 'Marios Stamatoudis'
-    causal_kinds = Q.Qullamaggie.causal_kinds + ('flag_c',)
+    causal_kinds = study.CAUSAL_KINDS + ('flag_c',)
     root = ROOT / 'studies' / 'marios_stamatoudis'
     ledger = root / 'notes' / 'trades.csv'
     cutoff = '2024-01-01'           # PREREG_R0: the 2023 trades are the selection side; SMCI 2024-01-19 validation
