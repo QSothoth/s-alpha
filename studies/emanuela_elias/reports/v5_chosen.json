@@ -1,0 +1,283 @@
+{
+ "version": "v5 SWING stock proxy @2026",
+ "study": "swing",
+ "legacy": [
+  "r2.json",
+  "chosen"
+ ],
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "chosen_config": {
+  "sides": [
+   "long"
+  ],
+  "pool": {
+   "price": 10.0,
+   "turnover": 200000000.0
+  },
+  "trend": {
+   "sma_long": 250,
+   "sma_daily": 200
+  },
+  "setups": [
+   "pullback",
+   "base"
+  ],
+  "pullback": {
+   "breakout": 50,
+   "within": 20,
+   "touch": 0.01,
+   "tight": 0.85,
+   "need_high": false,
+   "trigger": "bounce"
+  },
+  "base": {
+   "drop": 0.2,
+   "high": 60,
+   "days": 10,
+   "width": 0.15
+  },
+  "stop_floor": 5,
+  "min_stop": 0.02,
+  "ext": 2.5,
+  "rule_opts": {
+   "risk": 0.02,
+   "max_position": 0.25,
+   "max_gross": 1.5,
+   "max_open": 6,
+   "trail": "e20",
+   "trims": [
+    2,
+    4
+   ],
+   "trim_frac": 0.5,
+   "max_days": 0,
+   "short_max_days": 0,
+   "borrow_rate": 0.03,
+   "gross_cost": true
+  },
+  "max_new": 3
+ },
+ "eras": {
+  "2025_swing_key_level": {
+   "sides": [
+    "long"
+   ],
+   "pool": {
+    "price": 10.0,
+    "turnover": 200000000.0
+   },
+   "trend": {
+    "sma_long": 250,
+    "sma_daily": 200
+   },
+   "setups": [
+    "pullback",
+    "base"
+   ],
+   "pullback": {
+    "breakout": 50,
+    "within": 20,
+    "touch": 0.01,
+    "tight": 0.85,
+    "need_high": false,
+    "trigger": "bounce"
+   },
+   "base": {
+    "drop": 0.2,
+    "high": 60,
+    "days": 10,
+    "width": 0.15
+   },
+   "stop_floor": 5,
+   "min_stop": 0.02,
+   "ext": 2.5,
+   "rule_opts": {
+    "risk": 0.02,
+    "max_position": 0.25,
+    "max_gross": 1.5,
+    "max_open": 6,
+    "trail": "e20",
+    "trims": [
+     2
+    ],
+    "trim_frac": 0.5,
+    "max_days": 0,
+    "short_max_days": 0,
+    "borrow_rate": 0.03,
+    "gross_cost": true
+   },
+   "max_new": 3
+  }
+ },
+ "variants": {
+  "2025_swing_key_level": {
+   "sides": [
+    "long"
+   ],
+   "pool": {
+    "price": 10.0,
+    "turnover": 200000000.0
+   },
+   "trend": {
+    "sma_long": 250,
+    "sma_daily": 200
+   },
+   "setups": [
+    "pullback",
+    "base"
+   ],
+   "pullback": {
+    "breakout": 50,
+    "within": 20,
+    "touch": 0.01,
+    "tight": 0.85,
+    "need_high": false,
+    "trigger": "bounce"
+   },
+   "base": {
+    "drop": 0.2,
+    "high": 60,
+    "days": 10,
+    "width": 0.15
+   },
+   "stop_floor": 5,
+   "min_stop": 0.02,
+   "ext": 2.5,
+   "rule_opts": {
+    "risk": 0.02,
+    "max_position": 0.25,
+    "max_gross": 1.5,
+    "max_open": 6,
+    "trail": "e20",
+    "trims": [
+     2
+    ],
+    "trim_frac": 0.5,
+    "max_days": 0,
+    "short_max_days": 0,
+    "borrow_rate": 0.03,
+    "gross_cost": true
+   },
+   "max_new": 3
+  },
+  "2026_active_trim_risk_reset": {
+   "sides": [
+    "long"
+   ],
+   "pool": {
+    "price": 10.0,
+    "turnover": 200000000.0
+   },
+   "trend": {
+    "sma_long": 250,
+    "sma_daily": 200
+   },
+   "setups": [
+    "pullback",
+    "base"
+   ],
+   "pullback": {
+    "breakout": 50,
+    "within": 20,
+    "touch": 0.01,
+    "tight": 0.85,
+    "need_high": false,
+    "trigger": "bounce"
+   },
+   "base": {
+    "drop": 0.2,
+    "high": 60,
+    "days": 10,
+    "width": 0.15
+   },
+   "stop_floor": 5,
+   "min_stop": 0.02,
+   "ext": 2.5,
+   "rule_opts": {
+    "risk": 0.02,
+    "max_position": 0.25,
+    "max_gross": 1.5,
+    "max_open": 6,
+    "trail": "e20",
+    "trims": [
+     2,
+     4
+    ],
+    "trim_frac": 0.5,
+    "max_days": 0,
+    "short_max_days": 0,
+    "borrow_rate": 0.03,
+    "gross_cost": true
+   },
+   "max_new": 3
+  }
+ },
+ "option_diagnostic": {
+  "dte": 30,
+  "mny": 0.0,
+  "frac": 0.05,
+  "spread": 0.01,
+  "v2": true,
+  "k": 0.05
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "adopt": "no choice between eras: each is her own description of that year; registered off the default board (versions=True)",
+   "changes": [
+    "base: E4 NHBNC, the daily swing built from her own letters, as plain stock",
+    "2025: half off at 2R, the runner trails the 20 EMA",
+    "2026: \"two exits max, first target and second target ... No more extra residual portion\": half at 2R, the rest at 4R (4R is the researcher’s number)"
+   ]
+  },
+  {
+   "id": "R1",
+   "at": "2026-11-22T09:37:41+00:00",
+   "kind": "defect fix",
+   "adopt": "adopted whatever the returns: fills passed the 1.5x ceiling (Wave BC audit, gate 3), found after the first 2026 review; the sizing was tried on the selection period only before this spec was written",
+   "changes": [
+    "gross_cost: the room of each order pays its own cost and the costs of the fills before it"
+   ],
+   "superseded": {
+    "why": "room was sized on the equity of the start of the batch, before its costs",
+    "v5": {
+     "config_digest": "fbc93e9e3b37f3748cb2f959116765cc493412e6d392ae6e3d2fbc627cf54da3",
+     "by_year": {
+      "frozen": {
+       "2024": 0.265258377764507,
+       "2025": 0.32994420410703906,
+       "2026": 0.011237609279504124
+      },
+      "live": {
+       "2024": 0.26525852772783765,
+       "2025": 0.32994401408236196,
+       "2026": -0.12099778083363455
+      }
+     }
+    },
+    "2025_swing_key_level": {
+     "config_digest": "58595082ce4f79189a958acf809542df36b8b9e5f9979183762a428703b2dd6b",
+     "by_year": {
+      "frozen": {
+       "2024": 0.27665776103968587,
+       "2025": 0.5506553191623207,
+       "2026": -0.14302278029578597
+      },
+      "live": {
+       "2024": 0.27665776153711086,
+       "2025": 0.5506552169269223,
+       "2026": -0.2454706119404464
+      }
+     }
+    }
+   }
+  }
+ ],
+ "trader": "emanuela_elias",
+ "batch": "wave B",
+ "preregistered_at": "2026-11-22T06:33:42+00:00",
+ "legacy_study": "replicate"
+}

@@ -1,6 +1,6 @@
-# 交易员高保真复刻极简手册（v5.2）
+# 交易员高保真复刻极简手册（v5.3）
 
-配合 [SKILL.md](../SKILL.md) 使用。原则：**先筛可复刻性，严格 `open < intraday < close` 分阶段撮合，EP 必带缓冲，加仓必设上限，档案代码池子三同源**。
+配合 [SKILL.md](../SKILL.md) 使用。原则：**先筛可复刻性，严格 `open < intraday < close` 分阶段撮合，EP 必带严格正缓冲，开仓上限零越界、不私加强平，档案代码池子三同源**。
 
 ---
 
@@ -17,15 +17,15 @@
 2. **`open` 绝对优先于 `intraday` 后触价**：
    - 开盘即成交订单（`F.o >= trigger` 触及或越过枢轴、开盘空单 `s_ptop`、`open_first` 下 `F.o >= level` 的空头限价单）排序优先级必须严格排在盘中后触价订单（`F.o < trigger <= F.h`、盘中 `s_pvwap`）之前，覆盖 `F.o == trigger == F.h` 边界；
    - 同日同标的空单（如 `s_ptop` 与 `s_pvwap`）先按时间先后互斥去重再截断 `max_new`，确保修改其他股票或本股盘中高点绝不改变早先已发生的开盘成交。
-3. **日 K 因果 EP 缓冲**：禁止 `fill = F.o` 裸买跳空；用 `trigger = F.o * (1 + k * lag(adr)/100)`（`k ≈ 0.15–0.25`），`F.h >= trigger` 才按 `trigger` 盘中成交，过滤单边高开低走。
-4. **事前筛选进 `kind_pools`**：将 `st98`、`pref_min`、均线/ADR/成交额等一切 `d-1` 准入条件同步交入 `kind_pools[k]`，杜绝随机对照池混入弱股。
-5. **呼吸敞口防焊死**：信号加码必设 `add_signal_max=1`（或 `2`）；支持确认赢家在手时升温 `warm_gross > 1.0x`。
+3. **日 K 因果 EP 正缓冲与 `PRECLOSE` 分流**：禁止 `fill = F.o` 裸买跳空；`EP_ORH` 须满足 `(lag(adr) > 0) & (trigger > F.o)` 且 `F.h >= trigger` 才按 `trigger` 盘中成交。重度依赖全天放量（`RVOL`）确认的突破流派优先用 `PRECLOSE`（`rank_inputs='prior_close'`）；`placebo_rank < 0.60` 的探索版不顶替已验证主版本。
+4. **事前筛选进 `kind_pools` + 期权未复权防拆股泄漏**：将一切 `d-1` 准入条件同步交入 `kind_pools[k]`；行权价间距、价差与按张费用一律用未复权报价与事前日历。
+5. **呼吸敞口防焊死与开仓上限裁定**：信号加码必设 `add_signal_max=1`；`max_gross` 按**开仓/加码成交当下零越界（`trade_time_breaches == 0`）**核验，持仓浮亏导致的轻微收盘市值漂移不私加每日强平减仓；多面板切换清理 `A['F']._c` 保持 RSS `< 1.0 GB`。
 
 ---
 
-## 3. Codex 独立盲审四门禁（单进程串行，4GB 内存防 swap）
+## 3. Codex 独立盲审四门禁 + `replicability.py` 全量门禁
 
-1. **门禁 1（跨日与日内双重因果）**：① 同源面板 `10-16` vs `11-20` 截断净值与平仓记录误差 `0.00e+00`；② **日内高点扰动单测**：固定开盘价与 `d-1` 数据，仅改变盘中高点 `F.h`，已满足开盘成交条件的订单不得被后触价订单挤掉或篡改；③ 选择期零 `2026` 拟合样本，`timing.problems() == []`。
-2. **门禁 2（三同源与洁净提交）**：`profile.load(id) == []`；`kind_pools` 精确包含事前强度/偏好门槛且候选 100% 在池内；旧版（`versions=True`）逐位不变；运行资产全部纳入版本控制。
-3. **门禁 3（敞口呼吸与五维卡）**：逐笔开仓/加码不越上限，中位敞口真实随行情收放（不长期焊死在上限），五维数据可复算。
-4. **门禁 4（离线单测与看板文案）**：`custody/tests`、`trader_screens/tests`、`v5` 单测与离线 `scan` / `runner` 全绿，看板成交时点与 `forward` / 历史复核文案准确无歧义。
+1. **门禁 1（跨日与日内双重因果）**：① 同源面板 `08-14` / `10-16` vs `11-20` 截断误差 `0.00e+00`（含防未来拆股改写历史）；② 日内高低点扰动单测（`open` 成交不被后触价挤掉，覆盖 `open == pivot == high` 与 `ADR == 0`）；③ 选择期零 `2026` 拟合样本，全看板 `timing.problems() == []`。
+2. **门禁 2（全库契约与 `Tier C` 隔离）**：`python -m studies.trader_replication.replicability` 退出码 `0`（全部 `TRADER_PROFILE.json` 零错误、`Tier C` 绝不进看板、生效机制同源、旧版 `versions=True` 逐位不变）。
+3. **门禁 3（敞口呼吸与五维卡）**：开仓/加码成交当下 `0` 越界，中位敞口随行情收放不焊死，五维数据可复算。
+4. **门禁 4（离线单测与看板文案）**：`custody/tests`、`watch/test_watch.py`、`trader_data/tests`、`trader_screens/tests`、`v5` 与 `test_replicability.py` 全绿，离线内存渲染 `scan` / `board` 无网络无写盘通过。

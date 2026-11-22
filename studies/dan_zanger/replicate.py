@@ -185,6 +185,18 @@ class Zanger(CF.Flanders):
         with np.errstate(invalid='ignore'):
             return np.where(np.isnan(g), own, g >= int(s[3:]) / 100)
 
+    def kind_pools(self, A, cfg, kinds):
+        """cfg['kind_pool'] = 'strength' (v5): a pattern's random names come from the names that pattern could buy,
+        i.e. the pool and the strength rule as of the prior close (R03)."""
+        out = super().kind_pools(A, cfg, kinds)
+        rule = cfg.get('kind_pool')
+        if not rule:
+            return out
+        if rule != 'strength':
+            raise ValueError(f"kind_pool {rule!r}: 'strength'")
+        ok = self.strength_ok(A, cfg)
+        return {k: m & ok for k, m in out.items()}
+
     def group_rank(self, A):
         """Per day (as of t-1): the percentile of the name's industry among industries with three or more ranked
         members, by the members' median RS; NaN for names without an industry (OpenD INDUSTRY plates, a current

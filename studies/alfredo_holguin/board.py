@@ -26,8 +26,8 @@ def run(system, market, mode=None, days=1, A=None):
         k = di.get(day, 0)
         return float(curve[k - 1]) if k > 0 else 1.0
 
-    def option(t):
-        return dict(strike=t['K'], expiry=t['expiry'], premium=t['prem'], spot=t['S0'])
+    def option(t, k=1.0):
+        return dict(strike=t['K'] * k, expiry=t['expiry'], premium=t['prem'] * k, spot=t['S0'] * k)
 
     buys, sells, holdings = [], [], []
     for t in tr:
@@ -43,11 +43,13 @@ def run(system, market, mode=None, days=1, A=None):
         j = col[t['code']]
         seen = np.flatnonzero(np.isfinite(A['close'][:T + 1, j]))
         close = float(A['close'][seen[-1], j]) if len(seen) else t['S0']
-        holdings.append(dict(code=t['code'], entry_day=t['entry'], setup='卖 Put', side=1, fill=t['prem'], close=close,
+        k = t.get('now', 1.0)                             # a split since the sale adjusts the contract
+        holdings.append(dict(code=t['code'], entry_day=t['entry'], setup='卖 Put', side=1, fill=t['prem'] * k, close=close,
                              close_day=str(dates[seen[-1]]) if len(seen) else t['entry'], ret=None,
                              tradable=bool(np.isfinite(A['close'][T, j])), weight=t['m'] * t['n'] / equity,
-                             days=int(T - int(np.searchsorted(dates, t['entry']))), option=option(t)))
+                             days=int(T - int(np.searchsorted(dates, t['entry']))), option=option(t, k)))
     closed = [t for t in tr if t['why'] != 'open']
+    H.release()                                          # the panel and its option arrays: not kept past the replay
     peak = np.maximum.accumulate(np.concatenate([[1.0], curve]))[1:]
     return dict(id=system.id, name=system.name, version=system.version, status=system.status, label=system.label,
                 style=system.style, market=market, data=A.get('digest'), last_day=str(dates[T]), days=days,

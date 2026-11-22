@@ -299,7 +299,7 @@ def main(argv=None):
         print(f"== {data.NAMES[args.market]} 数据：原有最后一天 {r['last_before']}，补 {len(r['missing'])} 个交易日"
               f"{'（' + r['method'] + '）' if r['method'] else '（已是最新）'}，{r['rows']} 根日 K，{r['actions']} 个复权")
         from studies.trader_replication import systems as SY
-        if (not only or 'alfredo_holguin' in only) and any(x.id == 'alfredo_holguin' for x in SY.board(args.market)):
+        if (not only or only & {'alfredo_holguin', 'alfredo_holguin_err7'}) and any(x.id == 'alfredo_holguin' for x in SY.board(args.market)):
             from studies.alfredo_holguin.replicate import STUDY as HO     # his names' IV and the earnings calendar
             from studies.trader_options import live as OL                 # (OpenD, on demand, no kline quota)
             names = {t['symbol'].upper() for t in HO.his_trades() if t['symbol']}

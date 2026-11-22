@@ -146,6 +146,7 @@ def rsi_bear(A):
 
 class Ryan(CF.Flanders):
     id, name = 'sean_ryan', 'Sean Ryan'
+    causal_kinds = CF.CAUSAL_KINDS + ('wave2_c', 'shake_c')     # v5: his two long points as resting buy-stops
     root = ROOT / 'studies' / 'sean_ryan'
     ledger = root / 'notes' / 'trades.csv'
     cutoff = '2024-01-01'           # PREREG_R0: every dated trade of his is 2023 (selection); no ledger validation
@@ -186,6 +187,26 @@ class Ryan(CF.Flanders):
 
     def wave(self, A, cfg):
         """Day-t readiness, all from bars up to t-1: (ready, pivot)."""
+        ready, top = self.wave_state(A, cfg)
+        return lag(ready), lag(top)
+
+    def causal_pattern(self, A, cfg, kind):
+        """v5 (cfg setups wave2_c / shake_c, entry causal_stop): (ready as of the row's close, pivot known the night
+        before).  wave2_c: the second wave's base top.  shake_c: a base that was ready two sessions earlier traded
+        under its low in the last two sessions and still closes at or under it; the buy-stop rests at that neck."""
+        if kind not in ('wave2_c', 'shake_c'):
+            return super().causal_pattern(A, cfg, kind)
+        F = A['F']
+        ready, top = self.wave_state(A, cfg)
+        if kind == 'wave2_c':
+            return ready, lag(top)
+        neck = lag(F.lo(dict(WAVE, **cfg.get('wave', {}))['base']), 2)
+        with np.errstate(invalid='ignore'):
+            under = lag(ready, 2) & (F.lo(2) < neck) & (F.c <= neck)
+        return under, lag(neck)
+
+    def wave_state(self, A, cfg):
+        """(ready, base top) as of each row's own close (bars up to that row)."""
         F = A['F']
         w = dict(WAVE, **cfg.get('wave', {}))
         n, b = w['look'], w['base']
@@ -202,13 +223,13 @@ class Ryan(CF.Flanders):
                 ready = gain & surge & held & tight & (hi_age >= w['rest'] - 1)
             return ready, F.hi(b)
         key = ('ryan_wave',) + tuple(sorted(w.items()))
-        ready, top = F.get(key, f)
-        return lag(ready), lag(top)
+        return F.get(key, f)
 
     def setups(self, A, cfg):
         F = A['F']
         out = super().setups(A, dict(cfg, setups=[s for s in cfg.get('setups', [])
-                                                  if s in ('ep', 'brk52', 'pp', 'vcp', 'pb')]))
+                                                  if s in ('ep', 'brk52', 'pp', 'vcp', 'pb', 'wave2_c',
+                                                           'shake_c')]))
         names = cfg.get('setups', ['wave2'])
         pool = lag(self.pool(A, cfg))
         if 'wave2' in names:

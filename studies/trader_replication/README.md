@@ -21,11 +21,15 @@
 | `success.py` | P1 的 G4/G5：已平仓≥30且胜率≤35%，每年实际开仓≥52且不亏；有出处的盈亏比、持有与笔数±20%，有出处的年度财富比对数差≤0.3。随机对照与 drop_top 只作诊断，旧报告不回改 |
 | `gate.py` | 工程门禁：数据版本与区间、不看未来（截面板前后决定一致）、成交价在当日区间内、胜率 ≤ 35%（交易员档案 `scoring.hard_lines.win_rate_max` 另有上限时按它，`max_win_for`，比对 `compare.one` 用它）；单测 `tests/test_gate.py` |
 | `twin_kit.py` | 共享引擎上的 v5 孪生（`CF.Flanders` 及其子类：Minervini、Qullamaggie、Kell、Clement、Marios）：截至选择期末的偏好拟合 `fit`、选择期回放与真票漏斗 `select`、选择期诊断 `diagnose`、冻结后只许一次的 2026 回放、L1 对照、安慰剂、同面板因果前缀与留出登记 `final`（可按 frozen / live / prefix 三段分开跑）、工程门禁与 R03 出池检查 `audit`；面板都按 `update=False` 读，不取数，派生特征缓存有上限并在每次决策算完后释放。共用单测 `tests/v5_shared.py` |
+| `twin_review.py` | 没有台账可拟合的共享引擎 v5 孪生（Wave B：Evan、Zanger、Emanuela、Sean Ryan 审计）：选择期回放、冻结后一次 2026 历史复核、1x 对照、同面板前缀、门禁、逐笔成交敞口审计 `exposure`（容差 1e-9，各代际一起）。Holguin 是期权引擎，入口在 `studies/alfredo_holguin/twin_v5.py` |
+| `replicability.py` | 全部 16 位交易员的可复刻性准入与 Master 差距矩阵（只读、离线）：档案全部通过校验、Tier C 不得登记、美股看板时点契约全部无问题、看板文档 ID 与登记一致。`python -m studies.trader_replication.replicability [--format md\|json\|both]` |
 | `compare.py` | 各交易员当前配置在统一数据层上的三市场横向比对与门禁，写 `reports/compare.json`、`reports/COMPARISON_CN.md`：`python -m studies.trader_replication.compare run [us,hk,cn] [交易员 ...]` |
 | `shorts.py` | 空头（多空一体，[TRADER_PROTOCOL_CN 第 5 节](../../docs/TRADER_PROTOCOL_CN.md)）：`LongShort` 包住各人的研究模块，配置没有 `short` 时原样调用其 build（`systems.py` 一律包上）；各人的 `short_setups` 给出收盘卖空掩码，或前一日决定的限价（反抽到线）/ 开盘 / 卖空止损单（跌破），止损在上方；同一天先开多再开空；`round <交易员> S1` 跑预登记轮次（只做多 / 多空合计 / 只做空 + 同池随机做空、下跌时段按月、小盘空单单列、门禁），`gate` 跑不看未来，`render` 写 `studies/<id>/reports/SHORTS_CN.md` |
 | `common.py` | 7 套登记系统的共同缺口（2026-10-20）：`funnel` 统一漏斗与第二层 R，`round C<n>` 共享机制在 7 人选择段上的横向表与接受规则，`validate V1` 落到个人后的一次性验证。配置里的 `common` 开关（`rank` / `stop` / `add` / `ep_slots` / `floor` / `small`）默认关闭，`shorts.LongShort` 才调用；结论在 `reports/COMMON_RESULTS_CN.md`（没有通过的共享机制） |
 | `shorts_robust.py` | 带入的多空版本的稳健性（借券 6%、空单风险减半、只在指数 < EMA50 做空、成本加倍），只报告 |
 | `system.py` | 多空日 K 组合：收盘确认入场、固定风险定仓、分批（按 R / 按信号）、EMA 跟踪（分批后或回撤 / 指定市场日换另一条）、保本、信号全卖、加码（一档或多档，止损提到成本价）、次日无延续离场、新仓反馈调风险、按日风险倍数、同时持仓上限、当天盘中止损；安慰剂（同一天同一名单随机换股、同样止损宽度）。新规则都在 `Rules` 里、默认关闭 |
+
+默认美股看板 ID（以 `systems.py` 为准）：`martin_luk`、`mark_minervini`、`christian_flanders`、`qullamaggie`、`oliver_kell`、`clement_ang`、`marios_stamatoudis`、`dan_zanger`、`evan_medeiros`、`alfredo_holguin`（后三者 2026-11-22 起是 v5；旧版 `dan_zanger_r13`、`evan_medeiros_err6`、`alfredo_holguin_err7` 与只登记的 `emanuela_elias`、`emanuela_elias_2025` 须显式选择）。
 
 `simulate` 可接收真实分钟 OHLC：`px['session']` 是交易日编号，`px['daily_close']` 标记每日最后一根，止损和分批逐根运行，日线跟踪/加码/持有期限在日末执行，融资费用每日一次。省略这些字段仍按原日线模式，R74 数值已精确复现。`px['mark']` 只用于以前一已知收盘估值，不能用作可成交 OHLC。调用者必须提供因果入场和当时可知的指标，不会自动消除输入中的未来信息。
 

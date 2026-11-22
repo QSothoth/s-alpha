@@ -1,0 +1,101 @@
+{
+ "version": "v5 MR-C (L1.5)",
+ "legacy_id": "evan_medeiros_err6",
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "chosen_config": {
+  "sides": [
+   "long",
+   "short"
+  ],
+  "long": {
+   "rsi": 5,
+   "down": 3,
+   "hv": 15,
+   "trend": true,
+   "limit": 0.01,
+   "drop": 0.1,
+   "either": true,
+   "hv_max": 35
+  },
+  "short": {
+   "rsi": 99,
+   "up": 3,
+   "hv": 15,
+   "trend": false,
+   "limit": 0.01,
+   "run": 0.1,
+   "hv_max": 35
+  },
+  "pool": {
+   "turnover": 50000000.0,
+   "price": 5.0
+  },
+  "regime": "sma200",
+  "exit_long": "xsma5",
+  "exit_short": "xsma5s",
+  "priority": "hv",
+  "rule_opts": {
+   "risk": 1.0,
+   "max_position": 0.15,
+   "max_gross": 1.5,
+   "max_open": 15,
+   "trail": "",
+   "trims": [],
+   "max_days": 10,
+   "short_max_days": 5,
+   "buy_cost": 0.0005,
+   "sell_cost": 0.0005,
+   "borrow_rate": 0.03,
+   "gross_cost": true,
+   "strict_batch_gross": true
+  },
+  "stop": 0.2,
+  "open_first": true,
+  "kind_pool": true
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "adopt": "no search: the only configuration",
+   "changes": [
+    "open_first: a limit already reached at the open is settled before one touched later in the day",
+    "kind_pool: HV band, trend and market gate as of the prior close are in each side’s random pool (R03)",
+    "every trading parameter of ERR6 unchanged"
+   ]
+  },
+  {
+   "id": "R1",
+   "at": "2026-11-22T09:37:41+00:00",
+   "kind": "defect fix",
+   "adopt": "adopted whatever the returns: fills passed the 1.5x ceiling (Wave BC audit, gate 3), found after the first 2026 review; the sizing was tried on the selection period only before this spec was written",
+   "changes": [
+    "gross_cost: the room of each order pays its own cost and the costs of the fills before it",
+    "strict_batch_gross: within the day, the earlier fills of the batch are marked at their fill (gross_cost alone left 51 of 642 selection-period fills above 1.5x)"
+   ],
+   "superseded": {
+    "why": "room was sized on the equity of the start of the batch, before its costs",
+    "v5": {
+     "config_digest": "db6136962cb9a6eca516f3448b1c15573f33cd854c731f518c95ab1cb44da2f3",
+     "by_year": {
+      "frozen": {
+       "2024": 0.2692235822967195,
+       "2025": 0.04020561390979149,
+       "2026": 0.12429919230265618
+      },
+      "live": {
+       "2024": 0.269223643394253,
+       "2025": 0.040205674786823575,
+       "2026": 0.08266238271844184
+      }
+     }
+    }
+   }
+  }
+ ],
+ "trader": "evan_medeiros",
+ "batch": "wave B",
+ "preregistered_at": "2026-11-22T06:33:42+00:00"
+}

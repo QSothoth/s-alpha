@@ -1,0 +1,137 @@
+{
+ "trader": "karl_domm",
+ "version": "P1-v5-tier-C",
+ "updated": "2026-11-22",
+ "replicability_tier": "C",
+ "note": "只说明“未公开的筛选 / 结构 / 入场规则 + 没有历史期权链”下不可复刻：他的仓位交给我们的定价也接近零。旧版收益像、执行价不像，是另一种策略。",
+ "instrument": {
+  "own": "option",
+  "replicated_as": "option"
+ },
+ "eras": [
+  {
+   "id": "2025",
+   "period": [
+    "2025-01-01",
+    "2025-12-31"
+   ],
+   "summary": "财报前 1:2 双对角 / 日历、一次一个、财报前离场",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/karl_domm/notes/trades_karl.csv",
+     "n": 208
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "quotes": "studies/karl_domm/notes/RULES_CN.md",
+  "ledger": {
+   "path": "studies/karl_domm/notes/trades_karl.csv",
+   "sha256": "733b921b11b532a8017de415f4fb9f365f0270bfdb8a1ebd36dec6f595b63997",
+   "rows": 208
+  },
+  "data": {
+   "tag": "trader-options-v1（旧研究）"
+  }
+ },
+ "versions": {
+  "board": null,
+  "research_baseline": "R6 CHD35 / R10 W07（证伪基线，不登记）",
+  "fast_control": null
+ },
+ "scoring": {
+  "standard": "Tier C：不评分、不上板",
+  "hard_lines": {
+   "board": false
+  }
+ },
+ "targets": {
+  "return_2025": {
+   "value": 3.2138,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/karl_domm/notes/RULES_CN.md 来源（12 份结单复算）",
+     "n": 12
+    }
+   ]
+  },
+  "positions_2025": {
+   "value": 25,
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/karl_domm/notes/PROGRESS.md 台账（完整仓位）",
+     "n": 25
+    }
+   ]
+  },
+  "win_rate": {
+   "value": 0.84,
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/karl_domm/notes/PROGRESS.md 台账（21 赢 4 亏）",
+     "n": 25
+    }
+   ]
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "private_selection",
+   "layer": "selection",
+   "rule": "官网：筛选、结构与入场的具体规则不公开",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/karl_domm/notes/RULES_CN.md 来源（官网声明）"
+    }
+   ],
+   "note": "私有规则"
+  },
+  {
+   "id": "double_diagonal",
+   "layer": "entry",
+   "rule": "卖近月宽跨、买 2 份同价远月",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/karl_domm/notes/RULES_CN.md 结构（结单显示的行为）"
+    }
+   ],
+   "note": "执行价与时点规则不公开"
+  },
+  {
+   "id": "term_structure",
+   "layer": "execution",
+   "rule": "财报前远月 IV 抬升 / IV crush",
+   "status": "exploration",
+   "evidence": [],
+   "note": "只有 30 天 IV，没有历史期权链"
+  },
+  {
+   "id": "wide_strike_proxy",
+   "layer": "entry",
+   "rule": "W07 宽执行价",
+   "status": "retired",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/karl_domm/notes/RULES_CN.md 执行价"
+    }
+   ],
+   "note": "执行价是他的 2–3 倍，交易不像"
+  }
+ ],
+ "unknowns": [
+  "筛选规则",
+  "执行价规则",
+  "入场时点规则",
+  "历史期权链"
+ ]
+}

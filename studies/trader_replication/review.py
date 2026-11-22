@@ -76,10 +76,11 @@ CARDS = {
 
 
 def card(id_):
-    if id_ == 'dan_zanger':
+    if id_ in ('dan_zanger', 'dan_zanger_r13'):
         from studies.dan_zanger.replicate import CARD
         return dict(CARD, per_year_by={}, note='"at least 200 trades" in 23 months of 1998-2000: a floor')
-    return CARDS['martin_luk' if id_ == 'martin_luk_r74' else id_]
+    return CARDS[{'martin_luk_r74': 'martin_luk', 'evan_medeiros_err6': 'evan_medeiros',
+                  'alfredo_holguin_err7': 'alfredo_holguin'}.get(id_, id_)]
 
 
 def _placebo(st, A, entries, rules, pool, seg):
@@ -152,7 +153,7 @@ def facts_holguin(system, c):
 def success(id_):
     system = SY.get(id_)
     c = card(id_)
-    ours, extra = (facts_holguin if id_ == 'alfredo_holguin' else facts_stock)(system, c)
+    ours, extra = (facts_holguin if system.instrument == 'option' else facts_stock)(system, c)
     rows = SU.judge({k: v for k, v in c.items() if k in ('per_year', 'counts', 'source', 'sources', 'behaviour', 'years')}, ours)
     out = dict(id=id_, version=system.version, status=system.status, card=c, ours=ours,
                rules=[dict(rule=r, ok=ok, why=why) for r, ok, why in rows], passed=SU.passed(rows),

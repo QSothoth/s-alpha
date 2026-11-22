@@ -24,8 +24,9 @@ from pathlib import Path
 
 import numpy as np
 
+from studies import trader_data as TD
 from studies.trader_options import pricing as P
-from studies.trader_replication import panels
+from studies.trader_replication import panels, preference as PR
 from studies.trader_screens import screens as S
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -79,6 +80,49 @@ def expiry_dates(days, expiry):
     return out
 
 
+# ----- v5: the exchange calendar an option seller knows in advance (cfg['calendar']) -----
+HORIZON = 100               # calendar days past the newest session: the next expiry and any report within 30 days
+QUOTE_TIE = 1e-6            # cfg['quoted']: the float32 panel gives a quote back to ~3e-7 of the price.  A price this
+                            # close under a strike step is on it: otherwise a dividend the next day, whose factor
+                            # holds this day's close, moved the opening strike through the rounding alone.
+TIE_IV = .05                # weight of the prior-close IV percentile (0..1) added to the preference score: it breaks
+                            # the coarse five-bin ties by premium richness, known the night before
+
+
+def nyse_holidays(year):
+    """The scheduled full-day NYSE closures of a year (unscheduled ones, e.g. a day of mourning, cannot be known
+    far ahead and are not modelled)."""
+    def nth(month, weekday, n):
+        first = dt.date(year, month, 1)
+        return first + dt.timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+
+    def observed(day):
+        return day + dt.timedelta(days={5: -1, 6: 1}.get(day.weekday(), 0))
+
+    a, b, c = year % 19, year // 100, year % 100                      # Easter (anonymous Gregorian algorithm)
+    h_ = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    l_ = (32 + 2 * (b % 4) + 2 * (c // 4) - h_ - c % 4) % 7
+    x = h_ + l_ - 7 * ((a + 11 * h_ + 22 * l_) // 451) + 114
+    easter = dt.date(year, x // 31, x % 31 + 1)
+    new_year = dt.date(year, 1, 1)
+    out = {nth(1, 0, 3), nth(2, 0, 3), easter - dt.timedelta(days=2),
+           nth(6, 0, 1) - dt.timedelta(days=7),                       # Memorial Day: May's last Monday
+           observed(dt.date(year, 7, 4)), nth(9, 0, 1), nth(11, 3, 4), observed(dt.date(year, 12, 25))}
+    if new_year.weekday() != 5:                                       # a Saturday New Year is not observed
+        out.add(observed(new_year))
+    if year >= 2022:
+        out.add(observed(dt.date(year, 6, 19)))
+    return out
+
+
+def scheduled_sessions(after, horizon=HORIZON):
+    """The scheduled sessions in (after, after + horizon days], as ISO days."""
+    d = dt.date.fromisoformat(str(after)[:10])
+    closed = nyse_holidays(d.year) | nyse_holidays(d.year + 1)
+    days = (d + dt.timedelta(days=k) for k in range(1, horizon + 1))
+    return [x.isoformat() for x in days if x.weekday() < 5 and x not in closed]
+
+
 def grid(S_):
     return .5 if S_ < 25 else 1.0 if S_ < 100 else 2.5 if S_ < 250 else 5.0
 
@@ -91,12 +135,24 @@ class Holguin:
     def __init__(self):
         self._A = None
         self.mode = None            # trader_data mode (frozen / live; None: TRADER_DATA_MODE); the board sets 'live'
+        self.upto = None            # an ISO day: the panel cut after it (selection fit, causal prefix)
+
+    def panel(self, mode, upto=None):
+        return panels.arrays('us', mode=mode, upto=upto) if upto else panels.arrays('us', mode=mode)
+
+    def dataset(self, mode):
+        return TD.dataset('us', mode)            # what panel() is built from
+
+    def release(self):
+        self._A = None
 
     def data(self):
-        mode = getattr(self, 'mode', None)
-        if self._A is None or self._A.get('mode') != mode:
-            A = panels.arrays('us', mode=mode)
-            A['mode'] = mode
+        mode, upto = getattr(self, 'mode', None), getattr(self, 'upto', None)
+        if self._A is None or self._A.get('mode') != mode or self._A.get('upto') != upto:
+            self._A = None
+            A = self.panel(mode, upto)
+            A['mode'], A['upto'] = mode, upto
+            A['actions'] = self.dataset(mode).actions           # read only for the quoted scale
             F = A['F']
             codes = [str(c) for c in A['codes']]
             A['iv'] = P.load_panel('iv', 'iv', A['days'], codes, .01)
@@ -142,10 +198,107 @@ class Holguin:
         past = [abs(c[i, j] / c[i - 1, j] - 1) for i in rx if 1 <= i <= ivd and np.isfinite(c[i, j])
                 and np.isfinite(c[i - 1, j])]
         E = P.implied_event_var(A['iv'], j, rx, ivd + 1, float(np.median(past)) ** 2 if len(past) >= 2 else .06 ** 2)
-        _, near, spans = P.event_context(A['days'], rx, ivd, ie)
+        _, near, spans = P.event_context(A.get('clock', A['days']), rx, ivd, ie)
         return P.bs(S, K, T, P.vol_v2(S, K, T, iv, True, E, near, spans, pc.get('k', .05), pc.get('strip', True)), True)
 
+    def scheduled(self, A):
+        """v5 (cfg['calendar']): A with expiries and earnings reactions on the exchange calendar, carried HORIZON
+        days past the newest session.  The legacy indexes end with the panel: on its last Thursday and Friday next
+        week's put did not exist and a report after the newest session was invisible, so those days changed once
+        later bars arrived."""
+        if '_scheduled' not in A:
+            days = [str(d) for d in A['days']]
+            clock = np.array(days + scheduled_sessions(days[-1]))
+            expiry = week_expiries(clock)
+            rx = {}
+            for j, code in enumerate(A['codes_s']):
+                got = P.reactions(clock, A['earn'].get(code, []))
+                if got:
+                    rx[j] = got
+            A['_scheduled'] = dict(A, clock=clock, expiry=expiry, exp_date=[str(clock[e]) for e in expiry],
+                                   earn_idx=rx)
+        return A['_scheduled']
+
+    def quote_scale(self, A):
+        """v5 (cfg['quoted']): [day, name] quoted / adjusted price as known before that day's open.
+
+        trend_breakout.panel.factors sets f[p] = f[d] * step[d] for p the name's traded bar before d, so
+        1 / f[d] = step[d] * raw[p] / c[p], and step[d] reads only raw[p] and the actions going ex by d.  The day's
+        own close is not read in either basis: their float32 rounding alone moved a strike by a whole grid step.
+        A bar is a finite open.  A day without one carries the last value; row 0 has no prior bar (1.0)."""
+        if '_quote_scale' not in A:
+            F, days = A['F'], np.asarray(A['days']).astype(str)
+            actions = A.get('actions', dict)()                  # none: a made-up panel, every step is 1
+            out = np.full(F.o.shape, np.nan)
+            for j, code in enumerate(A['codes_s']):
+                bars = np.flatnonzero(np.isfinite(F.o[:, j]))
+                if len(bars) < 2:
+                    continue
+                before, at = bars[:-1], bars[1:]
+                raw = F.raw[before, j].astype(float)
+                step = np.ones(len(at))
+                for ex_date, a, b in actions.get(code, ()):
+                    k = int(np.searchsorted(days[bars], ex_date)) - 1           # its first bar from the ex-date
+                    if 0 <= k < len(at):
+                        step[k] *= (a * raw[k] + b) / raw[k]
+                out[at, j] = step * (raw / F.c[before, j].astype(float))
+            seen = np.maximum.accumulate(np.where(np.isfinite(out), np.arange(len(out))[:, None], 0), axis=0)
+            out = np.take_along_axis(out, seen, axis=0)
+            out[0] = 1.0
+            A['_quote_scale'] = out
+        return A['_quote_scale']
+
+    # ----- v5 preference (studies/trader_replication/preference.py), as of each row's close -----
+    @staticmethod
+    def feature(A, name):
+        F = A['F']
+        if name == 'to20':
+            return F.to20
+        if name == 'optvol20':
+            return A['optvol20']
+        if name == 'iv':
+            return A['iv']
+        if name == 'trend':
+            return A['trend']
+        if name == 'adr20':
+            return F.adr
+        if name == 'raw_close':
+            return F.raw
+        raise KeyError(name)
+
+    def preference(self, A, cfg):
+        """(score, order): the interval score of each (row, name) -- NaN under the model's liquidity floor -- and
+        that score plus TIE_IV x the IV percentile among the liquid names priced that day."""
+        key = ('v5_pref', cfg['pref_model'])
+        if key not in A:
+            model = json.loads((self.reports / cfg['pref_model']).read_text(encoding='utf-8'))
+            cols = [self.feature(A, n) for n in model['columns']]
+            T, N = cols[0].shape
+            out = np.full((T, N), np.nan)
+            for a in range(0, T, 64):
+                X = np.stack([c[a:a + 64].reshape(-1) for c in cols], axis=1)
+                out[a:a + 64] = PR.score(X, model).reshape(-1, N)
+            order = out.copy()
+            for d in range(T):
+                js = np.flatnonzero(np.isfinite(out[d]) & np.isfinite(A['iv'][d]))
+                if len(js):
+                    order[d, js] += TIE_IV * (np.argsort(np.argsort(A['iv'][d, js])) + .5) / len(js)
+            A[key] = out, order
+        return A[key]
+
+    def screen(self, A, cfg):
+        """v5 (cfg['pref_model']): the names a put may be sold on at the next open, as of each close: his fitted
+        preference intervals, an option IV to price with and an ATR for the strike.  No ledger is read here."""
+        if cfg.get('his_roll') or cfg.get('names'):
+            raise ValueError('a preference twin cannot also take his names')
+        score, _ = self.preference(A, cfg)
+        with np.errstate(invalid='ignore'):
+            return ((score >= cfg['pref_min']) & np.isfinite(A['iv']) & (A['iv'] > 0)
+                    & np.isfinite(A['F'].atr14))
+
     def eligible(self, A, cfg):
+        if cfg.get('pref_model'):
+            return lag(self.screen(A, cfg))
         F = A['F']
         with np.errstate(invalid='ignore'):
             m = ((F.to20 >= cfg['turnover']) & (F.raw >= cfg['price']) & (A['optvol20'] >= cfg['optvol'])
@@ -180,14 +333,24 @@ class Holguin:
                 m[i, j] = k > 0 and (d64 - ds[k - 1]).astype(int) <= days_back
         return m
 
-    def simulate(self, cfg, start, end, placebo=None, audit=False):
+    def simulate(self, cfg, start, end, placebo=None, audit=False, track=None):
         """(equity curve, dates, trades).  placebo: a numpy Generator; each day's new puts go to random eligible
-        names instead (same count, same cushion rule)."""
+        names instead (same count, same cushion rule).  track (a dict): per session the collateral held at the close
+        / equity ('gross') and the largest one right after that day's sales / the equity they were sized on
+        ('entry_gross', 0 on a day without sales)."""
         A = self.data()
+        if cfg.get('calendar'):
+            A = self.scheduled(A)
         F = A['F']
         o, c, days = F.o, F.c, A['days']
         iv, atr = A['iv'], F.atr14
         elig = self.eligible(A, cfg)
+        order = lag(self.preference(A, cfg)[1]) if cfg['priority'] == 'pref' else None
+        # v5 (cfg['quoted']): an option is struck and priced on the share price quoted that day.  The panel is
+        # forward-adjusted by one factor a day, so a later split rescaled the strike grid, the two-cent tick and the
+        # commission of every earlier put; scale[d, j] takes that day's adjusted prices back to the quoted ones.
+        # Positions are kept in the panel's units, so a split while holding needs no booking.
+        scale = self.quote_scale(A) if cfg.get('quoted') else None
         d0, d1 = int(np.searchsorted(days, start)), int(np.searchsorted(days, end, side='right'))
         cash, eq_prev = 1.0, 1.0
         pos, trades, curve = [], [], []
@@ -203,15 +366,19 @@ class Holguin:
                     continue
                 e_, ed = exp[d], A['exp_date'][d]
                 if (dt.date.fromisoformat(ed) - dt.date.fromisoformat(str(days[d]))).days < cfg['min_dte']:
-                    if e_ + 1 >= len(days):
+                    if e_ + 1 >= len(exp):
                         continue
                     e_, ed = exp[e_ + 1], A['exp_date'][e_ + 1]
                 ev, has_e = self.earn_var(A, j, d, e_)
                 if has_e and not cfg.get('earnings'):
                     continue
-                S0 = float(o[d, j])
-                g = grid(S0)
-                K = math.floor((S0 - cfg['cushion'] * atr[d - 1, j]) / g) * g
+                q0 = 1.0 if scale is None else float(scale[d, j])
+                if not (np.isfinite(q0) and q0 > 0):
+                    continue
+                S0 = float(o[d, j]) * q0
+                at = S0 if scale is None else S0 * (1 + QUOTE_TIE)    # only to place the strike on the grid
+                g = grid(at)
+                K = math.floor((at - cfg['cushion'] * atr[d - 1, j] * q0) / g) * g
                 if K <= 0:
                     continue
                 T = P.years(days[d], ed)
@@ -224,7 +391,9 @@ class Holguin:
                     prem = q * (1 - P.half_spread(q) * cfg.get('spread_x', 1)) - P.COMMISSION / 100
                 if not prem > .01:                                   # also a missing v2 IV
                     continue
-                if cfg['priority'] == 'yield':
+                if order is not None:                 # v5: the night before's preference and IV, never the open's
+                    pr = -float(order[d, j])
+                elif cfg['priority'] == 'yield':
                     pr = -prem / K
                 elif cfg['priority'] == 'yield_iv':           # rank on the IV-only premium (observable), whatever
                     iv0 = float(iv[d - 1, j])                 # vol the price itself uses
@@ -255,8 +424,14 @@ class Holguin:
                     break
                 cash += n * prem
                 coll += m_ * n
-                pos.append(dict(j=j, K=K, n=n, e=e_, ed=ed, prem=prem, base=base, ev=ev, d0=d, S0=S0, m=m_))
+                held_put = dict(j=j, K=K, n=n, e=e_, ed=ed, prem=prem, base=base, ev=ev, d0=d, S0=S0, m=m_)
+                if scale is not None:                                # into the panel's units
+                    q0 = float(scale[d, j])
+                    held_put.update(K=K / q0, n=n * q0, prem=prem / q0, S0=S0 / q0, m=m_ / q0, scale=q0)
+                pos.append(held_put)
                 new += 1
+            if track is not None:
+                track.setdefault('entry_gross', []).append(coll / eq_prev if new else 0.0)
             # --- the close: expiries settle at intrinsic, take-profits, marks ---
             keep, liab = [], 0.0
             for p in pos:
@@ -306,14 +481,25 @@ class Holguin:
             eq = cash - liab
             curve.append(eq)
             eq_prev = eq
+            if track is not None:
+                track.setdefault('gross', []).append(sum(p['m'] * p['n'] for p in pos) / eq if eq > 0 else float('inf'))
         for p in pos:
-            trades.append(self.trade(A, p, d1 - 1, None, 'open'))
+            t = self.trade(A, p, d1 - 1, None, 'open')
+            if scale is not None:                                    # the contract in today's share terms
+                q1 = float(scale[d1 - 1, p['j']])
+                t['now'] = q1 / p['scale'] if np.isfinite(q1) else 1.0
+            trades.append(t)
         return np.array(curve), days[d0:d1], trades
 
     def trade(self, A, p, d, pay, why):
-        return dict(code=A['codes_s'][p['j']], entry=str(A['days'][p['d0']]), expiry=p['ed'],
-                    exit=str(A['days'][d]), K=p['K'], S0=p['S0'], prem=p['prem'], pay=pay, why=why,
-                    ret=None if pay is None else (p['prem'] - pay) / p['K'], n=p['n'], m=p['m'])
+        out = dict(code=A['codes_s'][p['j']], entry=str(A['days'][p['d0']]), expiry=p['ed'],
+                   exit=str(A['days'][d]), K=p['K'], S0=p['S0'], prem=p['prem'], pay=pay, why=why,
+                   ret=None if pay is None else (p['prem'] - pay) / p['K'], n=p['n'], m=p['m'])
+        q = p.get('scale')
+        if q:                                                        # v5: the contract as it was quoted when sold
+            out.update(K=p['K'] * q, S0=p['S0'] * q, prem=p['prem'] * q, pay=None if pay is None else pay * q,
+                       n=p['n'] / q, m=p['m'] * q)
+        return out
 
     # ----- his records -----
     @staticmethod

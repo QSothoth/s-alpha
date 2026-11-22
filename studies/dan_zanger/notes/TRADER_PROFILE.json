@@ -1,0 +1,419 @@
+{
+ "trader": "dan_zanger",
+ "version": "P5-v5",
+ "updated": "2026-11-22",
+ "replicability_tier": "B-rule",
+ "note": "按他公开原话搭的规则，没有他在数据期内的带日期交易：量不了“买到他的票”，也不拟合偏好。1998–2000 的成绩在数据期外，不当收益目标。",
+ "instrument": {
+  "own": "stock",
+  "replicated_as": "stock"
+ },
+ "eras": [
+  {
+   "id": "1998-2010",
+   "period": [
+    "1998-01-01",
+    "2010-12-31"
+   ],
+   "summary": "公开成绩与一手采访所在的代际：放量突破趋势线、2–4 只集中、走起来再重仓、约 2:1 融资。看板把这套规则原样用在 2024–26 年",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑥ 仓位与市况（traders-world-2010.pdf；tradermag.pdf 2003）"
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "quotes": "studies/dan_zanger/notes/RULES_CN.md",
+  "target_card": "studies/dan_zanger/notes/TARGET_CARD_CN.md",
+  "ledger": null,
+  "data": {
+   "tag": "trader-data-v1"
+  }
+ },
+ "versions": {
+  "board": "dan_zanger v5 CVB-P + RS (L2.0)（研究版，美 / 港 / A）",
+  "research_baseline": "dan_zanger_r13",
+  "fast_control": null
+ },
+ "scoring": {
+  "standard": "v5.2 五维差距卡（skills/trader-replication/references/PLAYBOOK_CN.md）",
+  "hard_lines": {
+   "win_rate_max": 0.35,
+   "entries_per_year_min": 104,
+   "max_open": 4,
+   "max_position": 0.5,
+   "max_gross": 2.0
+  },
+  "note": "104 笔 / 年是他“23 个月至少 200 笔”的下限；v5 约 58 笔，没达到，照报不改标准"
+ },
+ "targets": {
+  "trades_per_year": {
+   "value": 104,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑦ 与 TARGET_CARD_CN（tradermag.pdf：23 个月至少 200 笔）",
+     "n": 200
+    }
+   ],
+   "note": "下限"
+  },
+  "open_names": {
+   "value": [
+    2,
+    4
+   ],
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑥（traders-world-2010.pdf）"
+    }
+   ]
+  },
+  "hold_days": {
+   "value": [
+    6,
+    12
+   ],
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑦（tradermag.pdf）"
+    }
+   ]
+  },
+  "max_gross": {
+   "value": 2.0,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑥（约 2:1 融资，转述）"
+    }
+   ]
+  },
+  "win_rate": {
+   "value": null,
+   "unknown": true,
+   "note": "没有公开"
+  },
+  "year_returns": {
+   "value": null,
+   "unknown": true,
+   "note": "1998–2000 的纪录在数据期外"
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "chart_patterns",
+   "layer": "entry",
+   "rule": "五种形态的上沿，只用前一日及以前的 K 线",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ② 形态（11 种图形；3–5 周整理）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/dan_zanger/notes/PREREG_R10.md",
+     "proxy": "长度、深度取 25 日 / 25% 等",
+     "impact": "数字是研究者取值，形态质量他靠看图"
+    }
+   ],
+   "params": {
+    "setups": [
+     "zbase",
+     "zflag",
+     "ztri",
+     "zdtl",
+     "zlong"
+    ],
+    "base.days": 25,
+    "base.depth": 25.0
+   }
+  },
+  {
+   "id": "volume_breakout",
+   "layer": "entry",
+   "rule": "收盘越过上沿不超过 5%、全天量 ≥ 20 日均量 3 倍",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ③ 入场（黄金规则 2；相对量至少 300%；Never pay up by more than 5%）"
+    }
+   ],
+   "params": {
+    "base.vol": 3.0,
+    "base.chase": 0.05
+   }
+  },
+  {
+   "id": "preclose_fill",
+   "layer": "execution",
+   "rule": "收盘前 10–15 分钟快照确认量与突破，按收盘成交",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 一点五（只用日 K、不用未来函数）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "docs/TRADER_PROTOCOL_CN.md 第 9 节",
+     "proxy": "proxy=preclose：收盘价、全天量代替收盘前快照",
+     "impact": "临收盘的变化会产生假信号 / 漏单"
+    }
+   ],
+   "params": {
+    "entry": "close"
+   }
+  },
+  {
+   "id": "leaders_pool",
+   "layer": "pool",
+   "rule": "前一日成交额 ≥ 2000 万、50 日线上方",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ①（最强板块里的领涨股；跟机构）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ①",
+     "proxy": "成交额与 50 日线代替财报、流通股本",
+     "impact": "财报增速、流通盘是数据缺口"
+    }
+   ],
+   "params": {
+    "pool.turnover": 20000000.0,
+    "pool.above50": true
+   }
+  },
+  {
+   "id": "rs80",
+   "layer": "selection",
+   "rule": "前一日 RS ≥ 80；同一门槛进随机池",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ①（two to four stocks in the strongest groups）"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 一点五（只用日 K、不用未来函数）"
+    }
+   ],
+   "params": {
+    "strength": "rs80",
+    "kind_pool": "strength"
+   }
+  },
+  {
+   "id": "rs_order",
+   "layer": "ranking",
+   "rule": "名额不够时只按前一日 RS 排先后",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ①（strongest groups）"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 一点五（只用日 K、不用未来函数）"
+    }
+   ],
+   "params": {
+    "priority": "rs"
+   },
+   "note": "没有带日期交易，拟合不了偏好区间；原来按当天最终相对量排序属于未来信息"
+  },
+  {
+   "id": "stop_5pct",
+   "layer": "stop",
+   "rule": "成交价下方 5%",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ④（Some people employ a 5% stop loss rule）"
+    }
+   ],
+   "params": {
+    "stop": "fill",
+    "stop_pct": 0.05,
+    "stop_min": 0.01
+   }
+  },
+  {
+   "id": "first_day",
+   "layer": "exit",
+   "rule": "次日收盘仍低于成本就走",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ④（sell the stock promptly during that first day）"
+    }
+   ],
+   "params": {
+    "rule_opts.nft_days": 1
+   }
+  },
+  {
+   "id": "trim_15",
+   "layer": "exit",
+   "rule": "+15% 卖 1/4",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑤（涨了 15%–20% 后卖出 20%–30%）"
+    }
+   ],
+   "params": {
+    "rule_opts.trims": [
+     3
+    ],
+    "rule_opts.trim_frac": 0.25,
+    "rule_opts.unit_adr": "pct5"
+   }
+  },
+  {
+   "id": "asleep_trendline",
+   "layer": "exit",
+   "rule": "跌破 10 EMA（分批后 21 EMA）或 10 天不涨就走，最长 50 天",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑤（goes to sleep, I am out；When the break occurs, I am a seller）"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑦（最长 10 周）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/dan_zanger/notes/PREREG_R13.md",
+     "proxy": "均线代替他画的趋势线",
+     "impact": "他说不用跟踪止损；均线只是“趋势线破位”的日 K 代理"
+    }
+   ],
+   "params": {
+    "rule_opts.trail": "ema10",
+    "rule_opts.arm_trail_on_entry": true,
+    "rule_opts.trail_after_trim": "ema21",
+    "rule_opts.exit_signal": "zsleep10",
+    "rule_opts.max_days": 50
+   }
+  },
+  {
+   "id": "concentrated",
+   "layer": "sizing",
+   "rule": "最多 4 只、每天最多新开 4 只、约 25% 首仓",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑥（2–4 只，约 4 只 powerhouse）"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 一点五（每天开仓必须有上限；同时持仓 ≤ 15）"
+    }
+   ],
+   "params": {
+    "max_new": 4,
+    "rule_opts.max_open": 4,
+    "rule_opts.risk": 0.0125,
+    "rule_opts.max_position": 0.5
+   }
+  },
+  {
+   "id": "back_up_the_truck",
+   "layer": "add",
+   "rule": "收盘 ≥ +10% 加一次、翻倍，止损提到成本",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑥（step into the stock heavy；back up the truck）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/dan_zanger/notes/PREREG_R13.md",
+     "proxy": "+10% 当作“走起来”",
+     "impact": "触发幅度是研究者取值"
+    }
+   ],
+   "params": {
+    "rule_opts.add_r": 2.0,
+    "rule_opts.add_frac": 1.0
+   }
+  },
+  {
+   "id": "winner_margin",
+   "layer": "sizing",
+   "rule": "新仓后 ≤ 1.0x，只有给浮盈仓位加码可到 2.0x",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑥（领涨股突破时约 2:1 融资；走起来再重仓）"
+    }
+   ],
+   "params": {
+    "rule_opts.max_gross": 2.0,
+    "rule_opts.winner_only_leverage": true
+   }
+  },
+  {
+   "id": "market_gate",
+   "layer": "regime",
+   "rule": "前一日池等权指数在 50 EMA 上方才开新仓",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ⑥（If stocks start to fail on their breakouts, I'll pass；趋势破了就转现金）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/dan_zanger/notes/PREREG_R10.md",
+     "proxy": "指数 50 EMA 代替“突破开始失败”",
+     "impact": "他说不等指数确认，这是研究者代理"
+    }
+   ],
+   "params": {
+    "filter": "IDX50"
+   }
+  },
+  {
+   "id": "rvol_rank_r13",
+   "layer": "ranking",
+   "rule": "按当天最终相对量排序（R13）",
+   "status": "retired",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/dan_zanger/notes/RULES_CN.md ③（越高越好）"
+    }
+   ],
+   "params": {
+    "priority": "rvol"
+   },
+   "note": "排序读到收盘，时点不因果"
+  }
+ ],
+ "unknowns": [
+  "2024–26 年带日期交易",
+  "财报增速与流通股本",
+  "盘中量能读数"
+ ]
+}

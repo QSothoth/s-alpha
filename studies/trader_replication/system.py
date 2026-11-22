@@ -130,6 +130,8 @@ class Rules:
     max_new_year: int = 0           # > 0: successful new positions a calendar year, both sides
     no_rebuy_day: bool = False      # a name sold or stopped (any exit, partial or whole) is not opened again that session
     gross_cost: bool = False        # the gross room of an entry or add includes its buying cost (no margin is drawn)
+    strict_batch_gross: bool = False  # with gross_cost: an intraday entry's room also marks the batch's earlier fills
+                                    # at their fill, not at the open, so no fill passes max_gross when it is made
     cap_adds_entry: bool = False    # adds stay inside the entry's own max_position (the tuple's), not only the policy's
     intraday_kinds: tuple = ()      # entry kinds filled during the day (open, limit or stop level), never at the close
     rotate_min_days: int = 0        # rotation only sells a long held at least this many sessions
@@ -433,6 +435,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             rules.joint_confirm_r < 0 or rules.joint_add_spacing_r < 0 or
             not 0 <= rules.joint_confirm_position <= 1 or rules.joint_budget_mult <= 0):
         raise ValueError('invalid joint probe policy')
+    if rules.strict_batch_gross and not rules.gross_cost:
+        raise ValueError('strict batch gross requires gross_cost')
     if rules.deleverage not in ('weakest_first', 'pro_rata', 'largest_first'):
         raise ValueError('invalid deleverage method')
     if rules.maintenance is not None and not (np.isfinite(rules.maintenance) and 0 < rules.maintenance <= 1):
@@ -847,6 +851,24 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             return cash + sum(q.side * q.size * price for q, price in marks), sum(q.size * price for q, price in marks)
         return cash + value(d), gross(d)
 
+    def record_fill(action, j, price, d, early, ceiling):
+        """track['fill_gross']: gross / equity right after a fill, its fee paid.  During the day a holding is at
+        its fill when bought that day and at the open otherwise; at the close, at the close."""
+        if track is None or 'fill_gross' not in track:
+            return
+        longs = shorts = 0.0
+        for i, q in pos.items():
+            mark = (price if i == j else q.fill if early and q.d0 == d else
+                    at_open(i, d) if early else last(i, d))
+            if q.side > 0:
+                longs += q.size * float(mark)
+            else:
+                shorts += q.size * float(mark)
+        equity = float(cash + longs - shorts)
+        track['fill_gross'].append(dict(day=str(dates[d]), code=str(px['codes'][j]), action=action,
+            at=('open' if price == o[d, j] else 'intraday') if early else 'close',
+            gross=float((longs + shorts) / equity) if equity > 0 else float('inf'), ceiling=float(ceiling)))
+
     def open_pos(j, side, fill, stop, kind, d, equity, size_risk=None, max_pos=None, mult=None, add_mult=None,
                  early=False, fixed=None, priority=(), allow_yield=False, capital=None):
         nonlocal cash, new_risk
@@ -969,6 +991,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if rules.gross_cost or rules.winner_only_leverage or rules.winner_margin:
             current_value = sum(q.side * q.size * at_open(q.j, d) for q in pos.values()) if early else value(d)
             current_equity = cash + current_value
+            if rules.strict_batch_gross and early:
+                current_equity, marked_gross = trial_marks(d, True)
             if victim is not None:
                 current_equity -= victim.size * float(c[d, victim.j]) * rules.sell_cost
             cost = rules.buy_cost if side > 0 else rules.sell_cost
@@ -1122,6 +1146,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 pos[j].stop = max(pos[j].stop, level) if side > 0 else min(pos[j].stop, level)
         if audit:
             pos[j].executions.append(dict(time=str(dates[d]), action='entry', price=float(fill), shares=float(size)))
+        record_fill('entry', j, fill, d, early, entry_gross)
         return True
 
     def add_pos(q, price, d, frac=None, signal=False, early=False, fixed_shares=None, stop_price=None):
@@ -1187,6 +1212,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             lifecycle_recent[q.j] = d
         if audit:
             q.executions.append(dict(time=str(dates[d]), action='add', price=float(price), shares=float(val / price)))
+        record_fill('add', q.j, price, d, early, add_gross)
         if stop_price is not None:
             q.stop = max(q.stop, stop_price)
         elif not signal:

@@ -1,0 +1,223 @@
+{
+ "trader": "sean_ryan",
+ "version": "P2-v5-audit",
+ "updated": "2026-11-22",
+ "replicability_tier": "B-rule",
+ "note": "一手规则完整，所以是 B-rule 而不是 C。否定只针对“日 K、只有个股、C2 因果枢轴规则 × trader-data-v1”：不上板。",
+ "instrument": {
+  "own": "stock",
+  "replicated_as": "stock",
+  "mapping": "他的空头主要是三倍反向 ETF，数据里没有，不复刻"
+ },
+ "eras": [
+  {
+   "id": "2023",
+   "period": [
+    "2023-01-01",
+    "2023-12-31"
+   ],
+   "summary": "访谈讲的做法：第二波 / 洗盘、盘中穿枢轴买、不带亏损过夜、三倍反向 ETF 做空",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md 按环节（XOul-ECgHyA）"
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "quotes": "studies/sean_ryan/notes/RULES_CN.md",
+  "ledger": {
+   "path": "studies/sean_ryan/notes/trades.csv",
+   "sha256": "80588f36dd47ce8f8a08f66a60a829b36276fe2e85367b926c570f027f5e0bf6",
+   "rows": 6
+  },
+  "data": {
+   "tag": "trader-data-v1"
+  }
+ },
+ "versions": {
+  "board": null,
+  "research_baseline": "R8 W2（不登记）；v5 审计 C2（不登记）",
+  "fast_control": null
+ },
+ "scoring": {
+  "standard": "v5.2 五维差距卡（skills/trader-replication/references/PLAYBOOK_CN.md）",
+  "hard_lines": {
+   "win_rate_max": 0.35,
+   "entries_per_year_min": 52,
+   "max_position": 0.75,
+   "max_gross": 1.0
+  }
+ },
+ "targets": {
+  "win_rate": {
+   "value": 0.27,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md 2023 统计",
+     "n": 577
+    }
+   ]
+  },
+  "avg_win": {
+   "value": 0.057,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md 2023 统计",
+     "n": 577
+    }
+   ]
+  },
+  "avg_loss": {
+   "value": -0.0371,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md 2023 统计",
+     "n": 577
+    }
+   ]
+  },
+  "trades_per_year": {
+   "value": 577,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md 2023 统计",
+     "n": 577
+    }
+   ]
+  },
+  "return_2024": {
+   "value": 0.408,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md USIC",
+     "n": 1
+    }
+   ]
+  },
+  "return_2025": {
+   "value": 0.888,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md USIC",
+     "n": 1
+    }
+   ]
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "second_wave",
+   "layer": "entry",
+   "rule": "第二波小平台顶部的挂单突破",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md ②③（@01:07:40–01:09:30）"
+    }
+   ],
+   "params": {
+    "setups": [
+     "wave2_c",
+     "shake_c"
+    ]
+   }
+  },
+  {
+   "id": "pivot_stop_entry",
+   "layer": "entry",
+   "rule": "盘中穿过枢轴就买",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md ④（@01:21:00）"
+    }
+   ],
+   "params": {
+    "entry": "causal_stop"
+   }
+  },
+  {
+   "id": "prior_low_stop",
+   "layer": "stop",
+   "rule": "前一日低点，3%–6%",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md ⑤（@00:58:00）"
+    }
+   ],
+   "params": {
+    "max_stop": 0.06
+   }
+  },
+  {
+   "id": "no_losing_overnight",
+   "layer": "exit",
+   "rule": "入场当天收盘亏就卖",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md ⑤（@01:21:10–01:22:00）"
+    }
+   ],
+   "params": {
+    "rule_opts.nft_days": -1
+   }
+  },
+  {
+   "id": "leader_filter",
+   "layer": "selection",
+   "rule": "成交额 ≥ 2000 万、RS ≥ 80（C2）",
+   "status": "exploration",
+   "evidence": [],
+   "note": "任务书提出；只有两笔带日期交易在面板上，拟合不了偏好区间"
+  },
+  {
+   "id": "inverse_etf_short",
+   "layer": "short",
+   "rule": "三倍反向 ETF",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md ⑨（@01:36:10）"
+    }
+   ],
+   "note": "数据缺口"
+  },
+  {
+   "id": "r8_close_buy",
+   "layer": "entry",
+   "rule": "R8：收盘买",
+   "status": "retired",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sean_ryan/notes/RULES_CN.md ④"
+    }
+   ],
+   "params": {
+    "entry": "close"
+   },
+   "note": "与原话相反，且 2026 验证 −43.6%"
+  }
+ ],
+ "unknowns": [
+  "看图判断（每周翻全市场）",
+  "盘中先后",
+  "反向 ETF",
+  "2024–25 带日期交易"
+ ]
+}

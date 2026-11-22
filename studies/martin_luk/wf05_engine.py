@@ -112,6 +112,8 @@ class Rules:
     max_new_year: int = 0           # > 0: successful new positions a calendar year, both sides
     no_rebuy_day: bool = False      # a name sold or stopped (any exit, partial or whole) is not opened again that session
     gross_cost: bool = False        # the gross room of an entry or add includes its buying cost (no margin is drawn)
+    strict_batch_gross: bool = False  # with gross_cost: an intraday entry's room also marks the batch's earlier fills
+                                    # at their fill, not at the open, so no fill passes max_gross when it is made
     cap_adds_entry: bool = False    # adds stay inside the entry's own max_position (the tuple's), not only the policy's
     intraday_kinds: tuple = ()      # entry kinds filled during the day (open, limit or stop level), never at the close
     pdh_entry: bool = False        # PDH entries close below their fill on the entry session

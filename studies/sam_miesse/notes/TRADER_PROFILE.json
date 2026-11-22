@@ -1,0 +1,132 @@
+{
+ "trader": "sam_miesse",
+ "version": "P1-v5-tier-C",
+ "updated": "2026-11-22",
+ "replicability_tier": "C",
+ "note": "只说明“日 K + 现有数据”下不可复刻：精确到分钟的触发、入场与高点先后、券源和 locate 费都看不到。旧日 K 版本是另一种策略，不上板。",
+ "instrument": {
+  "own": "stock",
+  "replicated_as": "stock"
+ },
+ "eras": [
+  {
+   "id": "2019-24",
+   "period": [
+    "2019-01-01",
+    "2024-10-15"
+   ],
+   "summary": "小盘跳空过度延伸、只做日内空头",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sam_miesse/notes/RULES_CN.md （Chat With Traders 291，00:27–00:34）"
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "quotes": "studies/sam_miesse/notes/RULES_CN.md",
+  "ledger": null,
+  "data": {
+   "tag": "trader-data-v2（旧研究）"
+  }
+ },
+ "versions": {
+  "board": null,
+  "research_baseline": "R9 G25S5 / R12 PRUN（证伪基线，不登记）",
+  "fast_control": null
+ },
+ "scoring": {
+  "standard": "Tier C：不评分、不上板",
+  "hard_lines": {
+   "board": false
+  }
+ },
+ "targets": {
+  "return_2024": {
+   "value": 1.0,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/sam_miesse/notes/RULES_CN.md 成绩（up like 100%）",
+     "n": 1
+    }
+   ]
+  },
+  "trades_2019": {
+   "value": 400,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/sam_miesse/notes/RULES_CN.md 成绩（第一年 400 round trip）",
+     "n": 400
+    }
+   ],
+   "note": "是 2019 年，不是 2024 年的笔数"
+  },
+  "trades_2024": {
+   "value": null,
+   "unknown": true,
+   "note": "没有公开；旧研究把 400 当成 2024 年的目标是误读"
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "intraday_trigger",
+   "layer": "entry",
+   "rule": "等精确到一分钟内的时点做空",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sam_miesse/notes/RULES_CN.md 入场时点（00:31–00:33）"
+    }
+   ],
+   "note": "日 K 不可观测"
+  },
+  {
+   "id": "intraday_only",
+   "layer": "exit",
+   "rule": "只持有日内",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sam_miesse/notes/RULES_CN.md 持有（00:28）"
+    }
+   ],
+   "note": "日 K 不知道最低价在入场前还是后"
+  },
+  {
+   "id": "locate",
+   "layer": "execution",
+   "rule": "借券 locate",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sam_miesse/notes/RULES_CN.md 费用（00:29）"
+    }
+   ],
+   "note": "没有券源和费用数据"
+  },
+  {
+   "id": "gap_fade_proxy",
+   "layer": "short",
+   "rule": "跳空 25% + 开盘上方 5% 限价、收盘回补",
+   "status": "retired",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/sam_miesse/notes/RULES_CN.md 第一层筛选"
+    }
+   ],
+   "note": "R9 代理：邻近配置差异巨大"
+  }
+ ],
+ "unknowns": [
+  "分钟触发规则",
+  "券源",
+  "2024 年笔数"
+ ]
+}

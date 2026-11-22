@@ -1,0 +1,74 @@
+{
+ "version": "v5 CVB-P + RS (L2.0)",
+ "legacy_id": "dan_zanger_r13",
+ "wrap": true,
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "chosen_config": {
+  "setups": [
+   "zbase",
+   "zflag",
+   "ztri",
+   "zdtl",
+   "zlong"
+  ],
+  "entry": "close",
+  "base": {
+   "days": 25,
+   "depth": 25.0,
+   "vol": 3.0,
+   "chase": 0.05
+  },
+  "stop": "fill",
+  "stop_pct": 0.05,
+  "stop_min": 0.01,
+  "stop_cap": 0.0,
+  "priority": "rs",
+  "max_new": 4,
+  "strength": "rs80",
+  "filter": "IDX50",
+  "pool": {
+   "turnover": 20000000.0,
+   "adr": 0.0,
+   "above50": true
+  },
+  "rule_opts": {
+   "risk": 0.0125,
+   "max_position": 0.5,
+   "max_gross": 2.0,
+   "max_open": 4,
+   "trail": "ema10",
+   "arm_trail_on_entry": true,
+   "exit_signal": "zsleep10",
+   "nft_days": 1,
+   "trims": [
+    3
+   ],
+   "trim_frac": 0.25,
+   "unit_adr": "pct5",
+   "add_r": 2.0,
+   "add_frac": 1.0,
+   "max_days": 50,
+   "trail_after_trim": "ema21",
+   "winner_only_leverage": true
+  },
+  "kind_pool": "strength"
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "adopt": "no search: the only configuration",
+   "changes": [
+    "priority rvol (the day’s final volume) -> RS of the prior close: no preference is fitted, he has no trade inside the data",
+    "winner_only_leverage: new positions inside 1.0x, only adds to profitable positions may reach 2.0x",
+    "max_new 4: the daily cap made explicit, equal to max_open",
+    "kind_pool strength: RS >= 80 (prior close) is part of the random-entry pool (R03)"
+   ]
+  }
+ ],
+ "trader": "dan_zanger",
+ "batch": "wave B",
+ "preregistered_at": "2026-11-22T06:33:42+00:00"
+}

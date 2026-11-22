@@ -104,6 +104,7 @@ EP_OPEN = dict(signal_inputs='open', rank_inputs='prior_close', fill='open')   #
 # v5.2: a gap read at the open, bought through a resting buy-stop above the open (the opening-range buffer): filled
 # intraday, after the open
 EP_ORH = dict(signal_inputs='open', rank_inputs='prior_close', fill='intraday')
+PUT_OPEN = dict(EP_OPEN)        # a put whose strike and price are read at the open and sold there, ranked the night before
 
 
 def with_short(*short_paths):
@@ -128,9 +129,16 @@ REGISTERED_TIMING = {
     'mark_minervini_r0b': CLOSE,
     'marios_stamatoudis': dict(paths=(RESTING, EP_ORH, OPEN)),
     'marios_stamatoudis_r1': CLOSE,
-    'dan_zanger': dict(CLOSE, rank_inputs='close'),
+    'dan_zanger': CLOSE,                                # v5: the breakout's volume under the pre-close proxy, RS of t-1
+    'dan_zanger_r13': dict(CLOSE, rank_inputs='close'),  # ranked by the day's final relative volume: not causal
     'evan_medeiros': dict(paths=(OPEN, RESTING)),
-    'alfredo_holguin': dict(signal_inputs='open', rank_inputs='open', fill='open'),
+    # ERR6 let a limit reached later in the day compete with one filled at the open: the touched ones' ranking reads
+    # what is known at the touch, so the declared phases hold, but its open batch is not settled first (v5 fixes it)
+    'evan_medeiros_err6': dict(paths=(OPEN, RESTING)),
+    'alfredo_holguin': PUT_OPEN,
+    'alfredo_holguin_err7': dict(signal_inputs='open', rank_inputs='open', fill='open'),    # not causal
+    'emanuela_elias': CLOSE,
+    'emanuela_elias_2025': CLOSE,
 }
 
 
@@ -140,7 +148,8 @@ def stock_costs(buy, sell, margin, borrow, gross=None):
 
 
 def registered_costs(system, market):
-    if system.id == 'alfredo_holguin':
+    trader = system.trader or system.id
+    if trader == 'alfredo_holguin':
         return 'regt;v2_model_half_spread;usd_0.65_open_per_contract;expiry_settlement'
     from .study import COSTS
     if market not in COSTS:
@@ -149,7 +158,7 @@ def registered_costs(system, market):
     config = system.config
     short = config.get('short')
     borrow = (short or {}).get('borrow', .03) if market == 'us' and short else 0.
-    if system.id == 'evan_medeiros':
+    if trader == 'evan_medeiros':
         borrow = .03
     options = config.get('rule_opts', {})
     return stock_costs(options.get('buy_cost', buy), options.get('sell_cost', sell),
@@ -215,12 +224,18 @@ def _martin_ie47():
 def all_(versions=False):
     """Carried systems; versions=True also lists the separate, US-only IE47 research version."""
     result = [
-            # 2026-10-30: put on the board by the user as a research version (no dated trades of his inside the data;
-            # passes success rules 1, 3, 5, 7 of seven, not 2 (61 a year vs his "at least 200" in 23 months) or 6
-            # (2026 already used)), studies/dan_zanger/notes/PROGRESS.md
-            System('dan_zanger', 'R13 NOCAP_SLEEP10', 'research', _carried('dan_zanger', 'r13.json', 'NOCAP_SLEEP10'),
-                   registered='2026-10-30')]
+            # 2026-11-22 Wave B (research): volume-confirmed close breakouts under the pre-close proxy, ranked by the
+            # prior close's RS, winner-only margin up to 2.0x; on the three markets R13 ran on
+            # (studies/dan_zanger/reports/V5_TWIN_CN.md)
+            System('dan_zanger', 'v5 CVB-P + RS (L2.0)', 'research', _twin('dan_zanger'), registered='2026-11-22',
+                   timing=CLOSE, replicability_tier='B-rule', era='1998-2010')]
     if versions:
+        # 2026-10-30: put on the board by the user as a research version (no dated trades of his inside the data;
+        # passes success rules 1, 3, 5, 7 of seven, not 2 (61 a year vs his "at least 200" in 23 months) or 6
+        # (2026 already used)), studies/dan_zanger/notes/PROGRESS.md
+        result.append(System('dan_zanger_r13', 'R13 NOCAP_SLEEP10', 'research',
+                             _carried('dan_zanger', 'r13.json', 'NOCAP_SLEEP10'), registered='2026-10-30',
+                             trader='dan_zanger'))
         # 2026-11-21 Batch A2: the earlier board versions of three more v5 twins (primary_us), kept under their own
         # ids.  Two were long-short versions the user froze 2026-10-19 (gate v2,
         # studies/<id>/notes/SHORTS_CONCLUSION_CN.md); the v5 twins are research versions, not approved to replace them
@@ -268,7 +283,7 @@ def all_(versions=False):
     return result
 
 
-def _holguin():
+def _holguin_err7():
     def load():
         from studies.alfredo_holguin.replicate import STUDY
         return STUDY, json.loads((STUDY.reports / 'err7.json').read_text(encoding='utf-8'))['configs']['OWN180Y']
@@ -297,14 +312,14 @@ def _martin_v5_run(system, market, mode=None, days=1, A=None):
     return run(system, market, mode, days, A)
 
 
-def _twin(module):
-    """A v5 twin on the shared stock engine: the study and the frozen configuration of studies/<module>/reports/
-    v5_chosen.json (studies/trader_replication/twin_kit.py)."""
+def _twin(module, era=None, study='replicate'):
+    """A v5 twin: the study and the frozen configuration of studies/<module>/reports/v5_chosen.json (twin_kit.py,
+    twin_review.py), or the configuration that spec carries for another era of the trader."""
     def load():
         import importlib
-        st = importlib.import_module(f'studies.{module}.replicate').STUDY
+        st = importlib.import_module(f'studies.{module}.{study}').STUDY
         spec = json.loads((st.reports / 'v5_chosen.json').read_text(encoding='utf-8'))
-        return st, spec['chosen_config']
+        return st, spec['eras'][era] if era else spec['chosen_config']
     return load
 
 
@@ -342,28 +357,50 @@ def primary_us():
                    era='2023-26', replicability_tier='A')]
 
 
-def new_styles():
+def new_styles(versions=False):
     """2026-10-27 (user approved): the other styles' research versions, US only, on the board -- not in the
     comparison (all_()), whose loops assume the stock engine on three markets.  studies/trader_replication/reports/
-    ERR_ROUNDS_20261027_CN.md, ERR7_20261027_CN.md, ERR8_20261027_CN.md."""
-    return [System('evan_medeiros', 'ERR6 XS5TO50L1', 'research', _carried('evan_medeiros', 'err6.json', 'XS5TO50L1'),
-                   registered='2026-10-27', markets=('us',), wrap=False),
-            System('alfredo_holguin', 'ERR7 OWN180Y', 'research', _holguin(), registered='2026-10-27',
-                   markets=('us',), wrap=False, board_run=_holguin_run, instrument='option',
-                   skip_provisional=True)]
+    ERR_ROUNDS_20261027_CN.md, ERR7_20261027_CN.md, ERR8_20261027_CN.md.  2026-11-22 Wave B: their v5 versions take
+    the board ids; versions=True adds the replaced versions and Emanuela Elias' stock proxies (research, off the
+    default board: her 2026 edge is not established, studies/emanuela_elias/reports/V5_TWIN_CN.md)."""
+    result = [System('evan_medeiros', 'v5 MR-C (L1.5)', 'research', _twin('evan_medeiros'), registered='2026-11-22',
+                     markets=('us',), wrap=False, timing=dict(paths=(OPEN, RESTING)), era='2021-26',
+                     replicability_tier='B-rule'),
+              System('alfredo_holguin', 'v5 PUT-PREF (option)', 'research', _twin('alfredo_holguin'),
+                     registered='2026-11-22', markets=('us',), wrap=False, board_run=_holguin_run, instrument='option',
+                     skip_provisional=True, timing=PUT_OPEN, era='2025-26', replicability_tier='B-proxy')]
+    if versions:
+        result += [System('evan_medeiros_err6', 'ERR6 XS5TO50L1', 'research',
+                          _carried('evan_medeiros', 'err6.json', 'XS5TO50L1'), registered='2026-10-27',
+                          markets=('us',), wrap=False, trader='evan_medeiros'),
+                   System('alfredo_holguin_err7', 'ERR7 OWN180Y', 'research', _holguin_err7(),
+                          registered='2026-10-27', markets=('us',), wrap=False, board_run=_holguin_run,
+                          instrument='option', skip_provisional=True, trader='alfredo_holguin'),
+                   # emanuela_elias@<era> resolves either of her two eras (get)
+                   System('emanuela_elias', 'v5 SWING stock proxy @2026', 'research',
+                          _twin('emanuela_elias', study='swing'), registered='2026-11-22', markets=('us',),
+                          wrap=False, instrument='stock_proxy', timing=CLOSE, era='2026_active_trim_risk_reset',
+                          replicability_tier='B-proxy'),
+                   System('emanuela_elias_2025', 'v5 SWING stock proxy @2025', 'research',
+                          _twin('emanuela_elias', '2025_swing_key_level', 'swing'), registered='2026-11-22',
+                          markets=('us',), wrap=False, instrument='stock_proxy', timing=CLOSE,
+                          trader='emanuela_elias', era='2025_swing_key_level', replicability_tier='B-proxy')]
+    return result
 
 
 def board(market=None, versions=False):
     """The board's carried systems; explicit version selection additionally exposes independent research versions."""
-    return [x for x in primary_us() + all_(versions) + new_styles()
+    return [x for x in primary_us() + all_(versions) + new_styles(versions)
             if market is None or market in getattr(x, 'markets', ('us', 'hk', 'cn'))]
 
 
 def get(id_):
     """A registered version by id, or 'id@era' (e.g. 'martin_luk@2025-26'): the version of that id replicating the
-    era, as registered (System.era) or listed in the trader's profile eras when the version names none."""
+    era, as registered (System.era) or listed in the trader's profile eras when the version names none; else the
+    trader's own version registered for that era ('emanuela_elias@2025_swing_key_level')."""
     base, _, era = id_.partition('@')
-    for x in board(versions=True):
+    known = board(versions=True)
+    for x in known:
         if x.id != base:
             continue
         if not era or x.era == era:
@@ -371,6 +408,10 @@ def get(id_):
         if not x.era:
             p = x.profile
             if p and era in {e.get('id') for e in p.get('eras', [])}:
+                return x
+    if era:
+        for x in known:
+            if x.trader == base and x.era == era:
                 return x
     raise KeyError(f'no registered system {id_!r}')
 
@@ -380,7 +421,9 @@ STYLE = {'martin_luk': '动量波段', 'martin_luk_r74': '动量波段', 'martin
          'oliver_kell': '动量波段', 'marios_stamatoudis': '动量波段', 'dan_zanger': '动量波段',
          'oliver_kell_r6': '动量波段', 'clement_ang_r15': '动量波段', 'marios_stamatoudis_r1': '动量波段',
          'mark_minervini': '成长股趋势', 'mark_minervini_r0b': '成长股趋势',
-         'evan_medeiros': '均值回归', 'alfredo_holguin': '卖 Put 收租'}
+         'dan_zanger_r13': '动量波段', 'evan_medeiros': '均值回归', 'evan_medeiros_err6': '均值回归',
+         'alfredo_holguin': '卖 Put 收租', 'alfredo_holguin_err7': '卖 Put 收租',
+         'emanuela_elias': '期权波段（正股代理）', 'emanuela_elias_2025': '期权波段（正股代理）'}
 
 
 STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, 仓位与市况); hand-written from each configuration
@@ -517,19 +560,57 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                            '+3R 卖 1/4 并把止损移到成本（R 是入场到止损的距离；他说的 2.5–3 ADR 只在止损约 1 ADR 时相当），余下收盘跌破 10 日线',
                            '每笔风险 0.3%，单只 ≤ 25%，总敞口 ≤ 100%，最多 15 只，每天突破 ≤ 3 笔、EP 另计 ≤ 2 笔（C4B）；无市况过滤。'
                            '空头 S1：抛物线（连涨 ≥ 3 天，20 日涨 ≥ 300%，大票 ≥ 50%）收阴且收在昨收下方，收盘卖空，止损当日高点；指数 < 50 EMA 才开、每天 1 笔；沿用多头的 +3R 回补 1/4 与 +3R 移到成本，最多 5 天'),
-    'dan_zanger': ('R13 NOCAP_SLEEP10（研究版，无台账）',
+    'dan_zanger': ('v5 CVB-P + RS (L2.0)（研究版，无台账）',
+                   '五种形态的收盘突破：25 日底部（深 ≤ 25%）、50 日长底部（≤ 35%）、旗形（10 日旗面 ≤ 15%、之前旗杆 ≥ 30%）、'
+                   '上升三角（40 日平顶 + 低点抬高）、下降趋势线，形态与上沿只用前一日及以前；收盘越过上沿不超过 5%、全天成交量 ≥ 20 日均量 3 倍'
+                   '（量与收盘按收盘前快照近似）；前一日 RS ≥ 80。池：前一日成交额 ≥ 2000 万、50 日线上方。只按前一日 RS 排先后，没有偏好拟合',
+                   '收盘买（盘中模式按收盘前 10–15 分钟快照下单），止损成交价下方 5%；次日收盘仍低于成本就走',
+                   '+15% 卖 1/4；余下收盘跌破 10 EMA（卖出 1/4 后改 21 EMA），或收盘不高于 10 天前（“睡着了”）离场；最长 50 个交易日',
+                   '每笔风险 1.25%（约 25% 首仓），收盘 ≥ +10% 加一次、最多翻倍到单只 50%；最多 4 只、每天最多新开 4 只；新开仓后总仓位 ≤ 1.0x，'
+                   '只有给浮盈仓位加码可到 2.0x；池等权指数前一日收在 50 EMA 上方才开新仓。研究版：未经用户批准替代 R13'),
+    'dan_zanger_r13': ('R13 NOCAP_SLEEP10（研究版，原看板版，按当日相对量排序，时点不因果）',
                    '五种形态的收盘突破：25 日底部（深 ≤ 25%）、50 日长底部（≤ 35%）、旗形（10 日旗面 ≤ 15%、之前旗杆 ≥ 30%）、上升三角（40 日平顶 + 低点抬高）、下降趋势线；收盘越过形态上沿不超过 5%、成交量 ≥ 20 日均量 3 倍；个股 RS ≥ 80。池：成交额 ≥ 2000 万、50 日线上方',
                    '收盘买，止损成交价下方 5%；次日收盘仍低于成本就走',
                    '+15% 卖 1/4；余下收盘跌破 10 EMA（卖出 1/4 后改 21 EMA），或收盘不高于 10 天前（“睡着了”）离场；最长 50 个交易日',
                    '每笔风险 1.25%，+10% 加仓一倍，单只 ≤ 50%，总敞口 ≤ 200%，最多 4 只，每天不限只数；池等权指数前一日收在 50 EMA 上方才开新仓'),
-    'evan_medeiros': ('ERR6 XS5TO50L1（研究版，只美股）',
+    'evan_medeiros': ('v5 MR-C (L1.5)（研究版，只美股多空）',
+                      '都按前一日收盘判断。多：200 日线向上且在其上方、RSI2 首日跌破 5 或 3 日跌 10%（首日）、连跌 ≥ 3 天；'
+                      '空：RSI2 首日升破 99、连涨 ≥ 3 天、3 日涨 ≥ 10%。HV100 15–35（按他基金的单笔赚亏倒推的取值；他文章原话是 ≥ 40）；'
+                      '池：成交额 ≥ 5000 万、价格 ≥ 5，同批按前一日 HV100 高的先',
+                      '前夜挂限价：多在前收 −1%、空在前收 +1%；开盘已达限价按开盘成交并先结算，其余盘中触及（含恰好等于）按限价成交；20% 灾难止损',
+                      '多收盘站上 5 日线卖、最多 10 天；空收盘跌破 5 日线回补、最多 5 天',
+                      '每只 15%，最多 15 只，开仓后总敞口 ≤ 1.5x（持仓涨跌可让收盘敞口略偏离）；前一日池等权指数在 200 日线上方才开多、下方才开空；'
+                      '没有信号就回到现金。研究版：未经用户批准替代 ERR6'),
+    'evan_medeiros_err6': ('ERR6 XS5TO50L1（研究版，原看板版，开盘成交未优先于盘中触价）',
                       '200 日线向上且在其上方、RSI2 首日跌破 5 或 3 日跌 10%、连跌 ≥ 3 天；HV100 15–35（按他基金的单笔赚亏倒推，原话是 ≥ 40）；池：成交额 ≥ 5000 万、价格 ≥ 5，同日波动高的先',
                       '次日限价前收 −1%（开盘已低于限价按开盘成交），20% 灾难止损',
                       '收盘站上 5 日线卖，最多持有 10 天',
                       '每只 15%，最多 15 只、总敞口 150%；池等权指数在 200 日线上方才开多'),
-    'alfredo_holguin': ('ERR7 OWN180Y（研究版，只美股，期权）',
+    'alfredo_holguin': ('v5 PUT-PREF（研究版，只美股，期权估价）',
+                        '前一日 20 日成交额 ≥ 2 亿美元、有期权 IV 可定价，且只用他 2025 年底以前的交易拟合的偏好区间分过门槛'
+                        '（成交额、期权量、IV、离 200 日线、ADR、股价）；不读他的名单，不跨财报；同日按前一日偏好分 + IV 分位 × 0.05 排序。'
+                        '注意：2026-10-23 以后期权数据只刷新他台账里出现过的约 141 只，实际候选因此只在这些票里',
+                        '开盘卖当周 Put（离到期不到 2 天卖下周，按交易所日历），执行价 = 开盘 − 2 × 前一日 ATR14；权利金是 v2 模型估算，不是成交价',
+                        '持有到到期：收在执行价上方作废、权利金全收；下方按差价赔付（被行权）',
+                        '每笔占用 5% 净值（Reg-T 保证金），同一只票最多 2 笔、每天最多新开 4 只，开仓后总占用 ≤ 100%。'
+                        '研究版：你 2026-11-18 要求期权交易员按正股复刻，正股对照见报告，期权账户的盈亏只作模型估值'),
+    'alfredo_holguin_err7': ('ERR7 OWN180Y（研究版，原看板版，按开盘权利金排序，时点不因果）',
                         '只在他近 180 天卖过 Put 的票里选（他公开台账，按当时已入场的交易；名单固定在台账公开的 2026-05-28，刷新要手动），不跨财报，同日按权利金 / 执行价排序',
                         '开盘卖当周 Put（剩不到 2 天卖下周），执行价 = 开盘 − 2 × ATR14；期权价格是 v2 模型估算',
                         '持有到周五到期：收在执行价上方作废、权利金全收；下方按差价赔付（被行权）',
                         '每笔占用 5% 净值（Reg-T 保证金），同一只票最多 2 笔、每天最多新开 4 只，总占用 ≤ 100%'),
+    'emanuela_elias': ('v5 SWING 正股代理 @2026（研究版，不上默认看板）',
+                       '前一日成交额 ≥ 2 亿、价格 ≥ 10；回调：收在 200 / 250 日线上方、近 3 天踩到 20 EMA 附近、ATR5 ≤ 0.85 ATR20、'
+                       '收回或踩住 10 EMA；筑底：60 日高点回落 ≥ 20% 后 10 日平台（宽 ≤ 15%）收盘突破',
+                       '收盘买（按收盘前快照近似）；止损：回调用 5 日低点、筑底用平台低点下方，至少 2%',
+                       '两个目标、不留尾仓：2R 卖一半、4R 卖其余；或收盘高出 10 EMA 2.5 ATR、跌破 20 EMA 离场',
+                       '每笔风险 2%，单只 ≤ 25%，最多 6 只、每天 ≤ 3 笔，开仓时总敞口 ≤ 1.5x（持仓涨跌可让收盘略偏离）；'
+                       '她实际买期权，这里是正股代理'),
+    'emanuela_elias_2025': ('v5 SWING 正股代理 @2025（研究版，不上默认看板）',
+                            '前一日成交额 ≥ 2 亿、价格 ≥ 10；回调：收在 200 / 250 日线上方、近 3 天踩到 20 EMA 附近、ATR5 ≤ 0.85 ATR20、'
+                            '收回或踩住 10 EMA；筑底：60 日高点回落 ≥ 20% 后 10 日平台（宽 ≤ 15%）收盘突破',
+                            '收盘买（按收盘前快照近似）；止损：回调用 5 日低点、筑底用平台低点下方，至少 2%',
+                            '2R 卖一半、留尾仓；收盘高出 10 EMA 2.5 ATR 或跌破 20 EMA 离场',
+                            '每笔风险 2%，单只 ≤ 25%，最多 6 只、每天 ≤ 3 笔，开仓时总敞口 ≤ 1.5x（持仓涨跌可让收盘略偏离）；'
+                            '她实际买期权，这里是正股代理'),
 }

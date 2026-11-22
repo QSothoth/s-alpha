@@ -1,0 +1,44 @@
+{
+ "config_digest": "aeb61c49bd1e5a3cb8b4f184b0fbc593a7f20cc8a0dbc18b726068e17f9df379",
+ "tolerance": 1e-09,
+ "basis": "every fill: gross / equity right after it, the fee paid; closes apart (passive drift)",
+ "eras": {},
+ "frozen": {
+  "max_gross": 2.0,
+  "fills": 189,
+  "sessions_with_fills": 154,
+  "max_at_fill": {
+   "day": "2025-12-22",
+   "code": "US.FIVE",
+   "action": "add",
+   "at": "close",
+   "gross": 1.2450161634751538,
+   "ceiling": 2.0
+  },
+  "fills_above": [],
+  "closes_above": {
+   "n": 0,
+   "max": null,
+   "days": []
+  }
+ },
+ "live": {
+  "max_gross": 2.0,
+  "fills": 195,
+  "sessions_with_fills": 158,
+  "max_at_fill": {
+   "day": "2025-12-22",
+   "code": "US.FIVE",
+   "action": "add",
+   "at": "close",
+   "gross": 1.2450161634751538,
+   "ceiling": 2.0
+  },
+  "fills_above": [],
+  "closes_above": {
+   "n": 0,
+   "max": null,
+   "days": []
+  }
+ }
+}
