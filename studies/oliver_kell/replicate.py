@@ -34,8 +34,14 @@ DRAFT = dict(
 )
 
 
+# ----- v5 (reports/v5_chosen.json): his price cycle as resting buy-stops, every pattern read on the prior close
+POP_C = dict(tight=2.5, reach=1.0)  # contracted (10-day range <= tight ADRs, the board's value) and closed at or
+                                    # under the higher of the 10 / 20 EMA, within `reach` ADRs of it
+
+
 class Kell(CF.Flanders):
     id, name = 'oliver_kell', 'Oliver Kell'
+    causal_kinds = CF.CAUSAL_KINDS + ('pop_c', 'cross_c', 'ib2_c')
     root = ROOT / 'studies' / 'oliver_kell'
     ledger = root / 'notes' / 'trades.csv'
     cutoff = '2024-07-01'           # PREREG_R1 (ledger v2): selection = trades whose window starts before this day
@@ -46,9 +52,6 @@ class Kell(CF.Flanders):
     base = DRAFT
 
     def named(self, A, pool, name):
-        if name.startswith('idxhalf'):                   # risk x0.5 while the pool index closed below its EMA n
-            from studies.trader_screens.scan import index_above
-            return np.where(lag(index_above(A['F'], int(name[7:]))), 1.0, .5)
         F = A['F']
         if name.startswith('below_ema'):                 # close below the EMA n (his half-off-at-the-10 stop)
             with np.errstate(invalid='ignore'):
@@ -58,11 +61,53 @@ class Kell(CF.Flanders):
                 return F.c >= (1 + int(name[6:]) / 100) * F.sma(10)
         return super().named(A, pool, name)
 
+    def feature(self, A, name):
+        """His preference features (bars <= the row): the distance from the 10 / 20 EMA in percent and the two-day
+        return against the pool's equal-weight index ("two days of relative strength before they launch")."""
+        F = A['F']
+        if name == 'adr20':
+            return super().feature(A, 'adr')
+        if name in ('dist_ema10_pct', 'dist_ema20_pct'):
+            n = int(name[8:10])
+            return F.get(('v5_feature', name), lambda: (F.c / F.ema(n) - 1) * 100)
+        if name == 'ret2_vs_mkt':
+            def f():
+                from studies.trader_screens.scan import pool_index
+                idx = pool_index(F)[:, None]
+                return F.ret(2) - (idx / lag(idx, 2) - 1)
+            return F.get(('v5_feature', name), f)
+        return super().feature(A, name)
+
+    def causal_pattern(self, A, cfg, kind):
+        """pop_c    Wedge Pop: after a contraction the close is still under the higher of the 10 / 20 EMA, within
+                 reach; the buy-stop rests at that line (the reclaim, bought when it happens)
+        cross_c  EMA Crossback: the board's first pullback to the 10 EMA after a pop that holds the 20 (that day's
+                 close), the buy-stop over the pullback day's high
+        ib2_c    two inside days in a row that close over the 20 EMA, the buy-stop over the mother bar's high"""
+        F = A['F']
+        with np.errstate(invalid='ignore', divide='ignore'):
+            if kind == 'pop_c':
+                o = dict(POP_C, **cfg.get('pop_c', {}))
+                adr, top = F.adr, np.fmax(F.ema(10), F.ema(20))
+                ready = ((F.c <= top) & (F.c >= top * (1 - o['reach'] * adr / 100))
+                         & (F.range(10) <= o['tight'] * adr))
+                return ready, lag(top)
+            if kind == 'cross_c':
+                st = S.OliverKell().run(F, cfg.get('pool', {}).get('adr', 3))['setups']
+                ready = [s for s in st if s.name == 'EMA Crossback' and s.kind == 'ready'][0].mask
+                return ready, lag(F.h)
+            if kind == 'ib2_c':
+                inside = (F.h <= lag(F.h)) & (F.l >= lag(F.l))
+                return inside & lag(inside) & (F.c > F.ema(20)), lag(F.h, 3)
+        return super().causal_pattern(A, cfg, kind)
+
     def setups(self, A, cfg):
         F = A['F']
         out = super().setups(A, dict(cfg, setups=[s for s in cfg.get('setups', [])
-                                                  if s in ('ep', 'brk52', 'pp', 'vcp', 'pb')]))
+                                                  if s in ('ep', 'brk52', 'pp', 'vcp', 'pb') + self.causal_kinds]))
         names = cfg.get('setups', ['pop', 'cross'])
+        if all(n in self.causal_kinds for n in names):  # v5 causal kinds only: the board's screen is not read
+            return out
         st = S.OliverKell().run(F, cfg.get('screen', {}).get('adr', 3))['setups']
         if 'pop' in names:                               # bought at the close that reclaims the higher EMA
             x = [s for s in st if s.name == 'Wedge Pop'][0]

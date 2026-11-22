@@ -34,8 +34,13 @@ DRAFT = dict(
 FINE = dict(adr=4.0, near=.10, atr50=4.0, tight=2.0)   # the board's fine screen (CA1 + researcher values)
 
 
+FINE_C = dict(tight=2.0)     # v5: the fine list's contraction, 5-day range <= tight ADRs (the list's other
+                             # conditions are the pool's screens: cfg['pool'] above200 / near / atr50_max)
+
+
 class Clement(CF.Flanders):
     id, name = 'clement_ang', 'Clement Ang'
+    causal_kinds = CF.CAUSAL_KINDS + ('fine_c',)
     root = ROOT / 'studies' / 'clement_ang'
     ledger = root / 'notes' / 'trades.csv'
     cutoff = '2026-01-01'           # PREREG_R1: selection = trades whose window starts before this day
@@ -45,10 +50,38 @@ class Clement(CF.Flanders):
            '2025': dict(ret=1.404, win=.30, avg_win=.054, avg_loss=-.021, days_win=3, days_loss=.8, per_year=1294)}
     base = DRAFT
 
+    def feature(self, A, name):
+        """His preference features (bars <= the row).  rs_phase: how far the relative-strength line is over its own
+        21-day EMA (the continuous form of his "RS phase": a yes / no cannot be cut into fifths)."""
+        F = A['F']
+        if name == 'adr20':
+            return super().feature(A, 'adr')
+        if name == 'atr50_dist':
+            return F.get(('v5_feature', name), lambda: (F.c - F.sma(50)) / F.atr14)
+        if name == 'range5_adr':
+            return F.get(('v5_feature', name), lambda: F.range(5) / F.adr)
+        if name == 'rs_phase':
+            def f():
+                from studies.trader_screens.scan import pool_index
+                line = F.c / pool_index(F)[:, None]
+                return line / S.ema(line, 21) - 1
+            return F.get(('v5_feature', name), f)
+        return super().feature(A, name)
+
+    def causal_pattern(self, A, cfg, kind):
+        """fine_c: his fine list's low cheat / VCP: a tight 5 days as of the prior close (the list's trend, ADR,
+        near-high and extension screens are the pool's), the buy-stop over the prior day's high."""
+        F = A['F']
+        if kind == 'fine_c':
+            o = dict(FINE_C, **cfg.get('fine_c', {}))
+            with np.errstate(invalid='ignore'):
+                return F.range(5) <= o['tight'] * F.adr, lag(F.h)
+        return super().causal_pattern(A, cfg, kind)
+
     def setups(self, A, cfg):
         F = A['F']
-        out = {k: v for k, v in super().setups(A, dict(cfg, setups=[s for s in cfg.get('setups', [])
-                                                                     if s in ('ep', 'brk52', 'pp', 'vcp')])).items()}
+        out = {k: v for k, v in super().setups(A, dict(cfg, setups=[
+            s for s in cfg.get('setups', []) if s in ('ep', 'brk52', 'pp', 'vcp') + self.causal_kinds])).items()}
         names = cfg.get('setups', ['fine'])
         if 'fine' in names and not cfg.get('fine'):
             st = [x for x in S.ClementAng().run(F)['setups'] if x.kind == 'triggered'][0]

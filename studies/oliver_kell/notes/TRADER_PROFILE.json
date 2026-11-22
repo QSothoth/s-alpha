@@ -1,0 +1,625 @@
+{
+ "trader": "oliver_kell",
+ "version": "v5-A2",
+ "updated": "2026-11-21",
+ "note": "Batch A2 v5 孪生：配置在这套配置的任何回放之前写定，R1 一轮修正只看选择期（reports/v5_chosen.json rounds）；2026 只在冻结后跑一次并登记为历史复核（HOLDOUT_LEDGER.jsonl）",
+ "instrument": {
+  "own": "stock",
+  "replicated_as": "stock"
+ },
+ "replicability_tier": "A",
+ "eras": [
+  {
+   "id": "2020",
+   "period": [
+    "2020-01-01",
+    "2020-12-31"
+   ],
+   "summary": "USIC 冠军年 +941.1%：在数据期外，不复刻",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 他公布的成绩 C20"
+    }
+   ]
+  },
+  {
+   "id": "2023-26",
+   "period": [
+    "2023-01-03",
+    "2026-11-20"
+   ],
+   "summary": "价格循环：Wedge Pop → EMA Crossback → 底部突破；核心仓 15%，证实后加倍到 30%，差环境收缩",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md ② 周期 OK1、OK4、OK5、OK7"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 仓位与风险 OK2；加仓 CMR"
+    },
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/oliver_kell/notes/trades.csv 2023-10..2025-12 带日期美股多头",
+     "n": 35
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "ledger": {
+   "path": "studies/oliver_kell/notes/trades.csv",
+   "sha256": "d033ba6a5663bd20576b57243c5443b972a386d20a87df1448ea36c24a07ce1f",
+   "rows": 66
+  },
+  "quotes": "studies/oliver_kell/notes/RULES_CN.md",
+  "data": {
+   "tag": "trader-data-v1",
+   "pin": "studies/trader_replication/DATA_PIN.json"
+  },
+  "user_directives": "/root/.gemini/antigravity-cli/brain/0f7c3f15-3318-4269-a5db-5832e948978f/scratch/waveA_t5_kell_brief.md"
+ },
+ "versions": {
+  "board": "v5 CYC-C + S5 (L1.5)（systems.py oliver_kell，研究版，只美股，2023-26 代际）",
+  "legacy_board": "R6 A5 + S5 + RV1（systems.py oliver_kell_r6，2026-10-20 用户冻结的看板版，v5 未获批准替代它）"
+ },
+ "scoring": {
+  "standard": "v5.2 五维差距卡（skills/trader-replication/references/PLAYBOOK_CN.md 第 3 节）",
+  "hard_lines": {
+   "win_rate_max": 0.35,
+   "entries_per_year_min": 52,
+   "annual_return_min": 0.0,
+   "max_open": 15,
+   "max_position": 0.3
+  }
+ },
+ "targets": {
+  "core_position": {
+   "value": 0.15,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 仓位与风险：核心 15%、次级 8–9%"
+    }
+   ]
+  },
+  "confirmed_position": {
+   "value": 0.3,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 加仓 CMR：twice as big of a position"
+    }
+   ]
+  },
+  "risk_per_trade_max": {
+   "value": 0.005,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 止损 CMR：no more than 50 bips"
+    }
+   ]
+  },
+  "core_names_good_environment": {
+   "value": [
+    6,
+    7
+   ],
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 仓位与风险 OK2"
+    }
+   ]
+  },
+  "gross_bad_environment_max": {
+   "value": 0.3,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 仓位与风险 OK2"
+    }
+   ]
+  },
+  "max_drawdown_2022": {
+   "value": 0.25,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 仓位与风险 CMR：Like 25%"
+    }
+   ]
+  },
+  "return_2024": {
+   "value": null,
+   "unknown": true
+  },
+  "return_2025": {
+   "value": null,
+   "unknown": true
+  },
+  "win_rate": {
+   "value": null,
+   "unknown": true
+  },
+  "entries_per_year": {
+   "value": null,
+   "unknown": true
+  },
+  "hold_days": {
+   "value": null,
+   "unknown": true
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "pool_liquidity",
+   "layer": "pool",
+   "status": "active",
+   "rule": "只做流动性好的票；不买离均线过远的票",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 股票池 RAY 1:16:43；入场 RAY 2:09:18、\"20% above the 10-day\""
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t5_kell_brief.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/oliver_kell/reports/v5_chosen.json pool",
+     "proxy": "前一日：20 日成交额 ≥ 2000 万、价格 ≥ 5、ADR ≥ 3%、收盘不高于 10 EMA 15%",
+     "impact": "旧版 1 亿成交额门槛挡掉他 13/36 的票；ADR 3% 仍会挡掉低波幅大票（NVDA、MU、CRWD 的个别日子）"
+    }
+   ],
+   "params": {
+    "pool.turnover": 20000000.0,
+    "pool.adr": 3.0,
+    "pool.ext10_max": 0.15
+   }
+  },
+  {
+   "id": "preference_interval",
+   "layer": "ranking",
+   "status": "active",
+   "rule": "流动、领涨、启动前两天强于大盘、贴着 10 / 20 EMA",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 强度 / 形态 RAY 1:16:43：two days of relative strength before they launch"
+    },
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/oliver_kell/notes/trades.csv 2023-04-03..2025-12-31 带日期美股多头，入场前一日特征",
+     "n": 35
+    }
+   ],
+   "implementation": "截至 2025-12-31 的面板上拟合 to20、adr20、rs、dist_ema10_pct、dist_ema20_pct、range10_adr、ret2_vs_mkt 七项五档单峰分；入池要求分 ≥ pref_min；预留与先后按分排，同分按前一日 RS 百分位 × 0.05 连续破平局。只有起止窗口、没有具体日期的台账行无法取前一日特征，不进拟合",
+   "params": {
+    "pref_model": "v5_preference.json",
+    "pref_min": 0.0,
+    "priority": "pref",
+    "tiebreak": "rs"
+   }
+  },
+  {
+   "id": "wedge_pop",
+   "layer": "entry",
+   "status": "active",
+   "rule": "Wedge Pop：收缩之后重新站上 10 / 20 EMA",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md ③ Wedge Pop OK4；入场 RAY 2:09:18"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/oliver_kell/replicate.py causal_pattern pop_c",
+     "proxy": "前一日 10 日振幅 ≤ 2.5 ADR（看板取值）、收在 10 / 20 EMA 较高者下方 1 ADR 内；次日在那条均线挂买入止损",
+     "impact": "旧版等收盘确认；改成触线即买，会买到当天收不回均线上方的假突破"
+    }
+   ],
+   "params": {
+    "pop_c.tight": 2.5,
+    "pop_c.reach": 1.0
+   }
+  },
+  {
+   "id": "price_cycle_setups",
+   "layer": "entry",
+   "status": "active",
+   "rule": "价格循环里的买点：EMA Crossback、均线回踩守住、底部 / 枢轴突破、两根内包",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md ② 周期、③ EMA Crossback OK5、Base breakout OK8–OK11；强度 / 形态 CMR：five- to ten-day tight range"
+    },
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/oliver_kell/notes/trades.csv 触发原文含 10 / 20 EMA 回踩、内包、底部突破的行",
+     "n": 35
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t5_kell_brief.md"
+    }
+   ],
+   "implementation": "都按前一日收盘判断：cross_c（Wedge Pop 后第一次回踩 10 EMA 且守住 20）、pb_c（碰 10 EMA、收在 20 EMA 与 50 日线上方；R1 按台账补入）、vcp_c 收缩、ib2_c 两根内包、brk_c 离 52 周高 25% 内且 10 日振幅 ≤ 15%；分别在前一日高点、10 日高点或母线高点挂买入止损",
+   "params": {
+    "setups": [
+     "pop_c",
+     "cross_c",
+     "pb_c",
+     "vcp_c",
+     "ib2_c",
+     "brk_c"
+    ],
+    "vcp_c.tight": 10.0,
+    "brk_c.near": 0.25,
+    "brk_c.tight": 15.0
+   }
+  },
+  {
+   "id": "causal_buy_stop",
+   "layer": "execution",
+   "status": "active",
+   "rule": "突破买入，止损用枢轴或日低",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 止损 OK2：breakout pivot or day's low"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "skills/trader-replication/SKILL.md v5.2 铁律 ①",
+     "proxy": "前一晚挂买入止损：开盘或最高 ≥ 枢轴时按 max(开盘, 枢轴) 成交；入场时当日低点还不知道，改用前一日低点",
+     "impact": "比他 65 分钟图的 higher low 入场宽；无未来信息"
+    }
+   ],
+   "params": {
+    "entry": "causal_stop",
+    "stop_ref": "l1"
+   }
+  },
+  {
+   "id": "stop_width",
+   "layer": "stop",
+   "status": "active",
+   "rule": "止损窄：15% 仓位配 1–2% 止损",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 仓位与风险 OK2：15% position with a 1-2% stop"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t5_kell_brief.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "任务书第 3 节",
+     "proxy": "前一日低点，夹在成交价下方 1%–5%",
+     "impact": "日 K 上比他的分时止损宽，按风险反算的仓位相应变小"
+    }
+   ],
+   "params": {
+    "max_stop": 0.05,
+    "stop_min": 0.01
+   }
+  },
+  {
+   "id": "resting_reservation",
+   "layer": "execution",
+   "status": "active",
+   "rule": "每晚只为排名前 N 的挂单预留资金",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/replicate.py Flanders.reserve",
+     "proxy": "每晚按前一日偏好分取前 10 只已武装的票，只有它们次日能成交",
+     "impact": "N 取常见值 10，未调参"
+    }
+   ],
+   "params": {
+    "orders": 10
+   }
+  },
+  {
+   "id": "daily_and_slot_caps",
+   "layer": "execution",
+   "status": "active",
+   "rule": "集中：好环境 6–7 个核心仓外加次级仓；每天开仓有上限",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 仓位与风险 OK2、核心与次级仓"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "R6 A5 的账户上限",
+     "proxy": "每天新开 ≤ 4 笔、同时 ≤ 12 只",
+     "impact": "核心与次级仓不分档，持仓数高于他说的核心仓数"
+    }
+   ],
+   "params": {
+    "max_new": 4,
+    "rule_opts.max_open": 12
+   }
+  },
+  {
+   "id": "progressive_risk",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "每笔风险不超过 50bp（常见 15–30bp）；连亏越做越小",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 止损 CMR；仓位与风险 OK2、CMR：trade smaller and smaller"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t5_kell_brief.md"
+    }
+   ],
+   "implementation": "每笔风险 0.4%；最近 5 笔平仓合计为负时 0.2%",
+   "params": {
+    "rule_opts.risk": 0.004,
+    "rule_opts.feedback": 5,
+    "rule_opts.risk_low": 0.002
+   }
+  },
+  {
+   "id": "index20_half_risk",
+   "layer": "regime",
+   "status": "active",
+   "rule": "指数在 20 EMA 下方时更谨慎",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md ⑧ 市况；市况 X 1927459866378924452：20EMA all that matters to me"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t5_kell_brief.md"
+    }
+   ],
+   "implementation": "流动池等权指数前一日收在 20 EMA 下方时，新仓风险减半（连续收缩，不硬关停；多空都乘）",
+   "params": {
+    "rule_opts.risk_scale": "idxhalf20"
+   }
+  },
+  {
+   "id": "position_and_margin",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "核心仓 15%；好环境且持仓盈利时用保证金",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 仓位与风险：核心 15%；OK2：好环境用保证金"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t5_kell_brief.md"
+    }
+   ],
+   "implementation": "新开仓后总仓位 ≤ 1.0x；只有给浮盈仓位加码可到 1.5x。1.5x 上限来自任务书：RULES ⑦ 记载第三方常说的 120–150% 没有原始出处",
+   "params": {
+    "rule_opts.max_position": 0.15,
+    "rule_opts.max_gross": 1.5,
+    "rule_opts.winner_only_leverage": true
+   }
+  },
+  {
+   "id": "proof_add",
+   "layer": "add",
+   "status": "active",
+   "rule": "涨一点就加并上移止损：仓位翻倍而原仓没有风险",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 加仓 CMR、OK2：Never average down"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t5_kell_brief.md"
+    }
+   ],
+   "implementation": "收盘 ≥ 1.5R 时按收盘加一次（一倍首仓，单只 ≤ 30%），整仓止损移到首仓成交价：首仓不再有本金风险，加的那部分仍有",
+   "params": {
+    "rule_opts.add_r": 1.5,
+    "rule_opts.add_frac": 1.0,
+    "rule_opts.add_cap_mult": 2.0,
+    "rule_opts.add_cap_limit": 0.3,
+    "rule_opts.add_stop": "fill"
+   }
+  },
+  {
+   "id": "extension_trim",
+   "layer": "exit",
+   "status": "active",
+   "rule": "高出 10 日线 30% 卖 1/3",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 离场 CMR：30% above the 10-day；RAY 2:11:20：took like a third off"
+    }
+   ],
+   "implementation": "收盘高出 10 日简单均线 30% 时卖原始仓位 1/3，每笔一次",
+   "params": {
+    "rule_opts.trim_signal": "ext10_30",
+    "rule_opts.trim_signal_frac": 0.3333333333333333,
+    "rule_opts.trim_signal_max": 1
+   }
+  },
+  {
+   "id": "split_trail",
+   "layer": "exit",
+   "status": "active",
+   "rule": "一半破 10 EMA、一半破 20 EMA",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 止损：分档止损（TraderLion CAVA / COIN / MU 回顾）；⑥ 离场"
+    }
+   ],
+   "implementation": "第一次收盘跌破 10 EMA 卖原始仓位一半（每笔一次），余下收盘跌破 20 EMA 离场",
+   "params": {
+    "rule_opts.trim_signal2": "below_ema10",
+    "rule_opts.trim_signal2_frac": 0.5,
+    "rule_opts.trail": "ema20",
+    "rule_opts.arm_trail_on_entry": true
+   }
+  },
+  {
+   "id": "short_wedge_drop",
+   "layer": "short",
+   "status": "active",
+   "rule": "Wedge Drop 之后反抽到下行 10 / 20 EMA 做空",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md ⑨ 空头 OK6、OK7"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "studies/oliver_kell/notes/SHORTS_CONCLUSION_CN.md S5 K5B（2026-10-19 用户冻结的空头）"
+    }
+   ],
+   "implementation": "S5 K5B 的形态与管理原样（前一日 1 亿成交额、ADR ≥ 3% 的自有空头池；站上 10 EMA 回补，最多 10 天），另加 open_first：开盘已 ≥ 限价且低于止损时按开盘价成交，并先于盘中触价结算",
+   "params": {
+    "short": {
+     "setups": [
+      "lim20",
+      "lim10"
+     ],
+     "gate": "below50",
+     "max_new": 2,
+     "stop_w": "cap",
+     "trail": "ema10",
+     "trims": [],
+     "max_days": 10,
+     "open_first": true
+    }
+   }
+  },
+  {
+   "id": "close_confirmed_management",
+   "layer": "execution",
+   "status": "active",
+   "rule": "收盘确认的跟踪离场、信号分批与加码按确认它的那个收盘价成交",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py（trail_next_open、add_next_open 关）",
+     "proxy": "收盘确认的离场、分批和加码都按当天收盘价成交；看板在收盘前 10–15 分钟用临时日 K 出信号（preclose 代理）",
+     "impact": "比次日开盘执行略好；入场时点合约（RESTING / OPEN）不覆盖这一步"
+    }
+   ]
+  },
+  {
+   "id": "reservation_held_names",
+   "layer": "execution",
+   "status": "active",
+   "rule": "前夜预留的名额也会给已经持有的票",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/replicate.py Flanders.reserve",
+     "proxy": "按前一日偏好分取前 10 只已武装的票，不排除已持有的",
+     "impact": "持有的票占掉名额时，当晚能新开的挂单少于名额数"
+    }
+   ]
+  },
+  {
+   "id": "same_day_score_order",
+   "layer": "execution",
+   "status": "active",
+   "rule": "开盘成交先于盘中触价；盘中触价之间按前一日分数先后",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py take()；OPEN_FIRST 前缀（christian_flanders/replicate.py、shorts.py）",
+     "proxy": "开盘价已不低于枢轴的订单、开盘空单先结算；盘中才触价的订单再按前一日偏好分依次占用剩余名额、席位和资金",
+     "impact": "盘中触价之间的先后与真实不同；开盘成交不受当天高点影响"
+    }
+   ]
+  },
+  {
+   "id": "same_bar_stop",
+   "layer": "execution",
+   "status": "active",
+   "rule": "入场当天最低触及止损按止损卖出",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py day_exit",
+     "proxy": "日 K 不知道当天最低在入场之前还是之后，一律按入场后触及处理",
+     "impact": "偏保守：买入前出现的低点也会被算成止损"
+    }
+   ]
+  },
+  {
+   "id": "secondary_positions",
+   "layer": "sizing",
+   "status": "exploration",
+   "rule": "次级仓 8–9%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 仓位与风险"
+    }
+   ],
+   "note": "日 K 上没有区分核心与次级的原话规则，未启用"
+  },
+  {
+   "id": "bad_environment_cap",
+   "layer": "regime",
+   "status": "exploration",
+   "rule": "差环境只拿 1–2 只、敞口 ≤ 30%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md 仓位与风险 OK2"
+    }
+   ],
+   "note": "只用风险减半、连亏降险和止损自然收缩近似；没有硬性 30% 敞口上限"
+  },
+  {
+   "id": "close_entry_r6",
+   "layer": "execution",
+   "status": "retired",
+   "rule": "R6 A5：收盘买、当日低点止损、只做 RS 前 10%、1 亿成交额",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/oliver_kell/reports/r6.json",
+     "proxy": "收盘确认、当日最低价止损",
+     "impact": "已由前夜买入止损、偏好区间与统一池取代"
+    }
+   ]
+  },
+  {
+   "id": "index20_shutoff",
+   "layer": "regime",
+   "status": "retired",
+   "rule": "R6：指数在 20 EMA 下方不开新仓",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/oliver_kell/notes/RULES_CN.md ⑧ 市况"
+    }
+   ],
+   "note": "改成风险减半（filter 空）"
+  }
+ ],
+ "unknowns": [
+  "2020 年以外没有审计年度成绩",
+  "胜率、笔数、持有天数未公开",
+  "65 分钟图入场与止损在日 K 之外",
+  "财报前减到 earnings size 需要财报日历，未接"
+ ]
+}

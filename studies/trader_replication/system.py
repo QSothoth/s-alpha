@@ -52,6 +52,8 @@ class Rules:
     max_days: int = 0               # > 0: exit at the close after this many days
     max_days_next_open: bool = False  # confirm one session before max_days; exit at the deadline's open
     nft_days: int = 0               # > 0: exit at that day's close if the trade is still on the wrong side of its fill
+                                    # -1: at the entry session's own close, for a position filled before that close
+                                    # (no losing position is carried through its first night)
     feedback: int = 0               # > 0: risk_low per trade while the last `feedback` closed trades sum to < 0 R
     feedback_opened: bool = False   # use latest opened positions, marked at the previous session close
     feedback_prior_close: bool = False  # freeze closed-trade feedback before today's opening exits for early entries
@@ -2035,6 +2037,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 if signal is not None and signal[d, j] \
                         and (daily_close is None or daily_close[d]):
                     close_part(q, q.size, c[d, j], d, 'signal')
+                continue
+            if q.d0 == d and rules.nft_days < 0 and q.entry_phase != 'close':
+                if (c[d, j] - q.fill) * s < 0:          # a loser is not held overnight (preclose proxy, like the trail)
+                    close_part(q, q.size, c[d, j], d, 'no_follow')
                 continue
             if ((q.d0 == d and q.kind not in DAILY_SIGNAL_OPEN_KINDS)
                     or q.trail_pending or q.add_pending is not None or np.isnan(o[d, j])):

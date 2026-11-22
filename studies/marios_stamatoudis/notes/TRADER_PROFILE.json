@@ -1,0 +1,649 @@
+{
+ "trader": "marios_stamatoudis",
+ "version": "v5-A2",
+ "updated": "2026-11-21",
+ "note": "Batch A2 v5 孪生：配置在这套配置的任何回放之前写定（含 PRE），R1 一轮修正只看选择期（reports/v5_chosen.json rounds）；2026 只在冻结后跑一次并登记为历史复核（HOLDOUT_LEDGER.jsonl）",
+ "instrument": {
+  "own": "stock",
+  "replicated_as": "stock"
+ },
+ "replicability_tier": "A",
+ "eras": [
+  {
+   "id": "2023-26",
+   "period": [
+    "2023-01-03",
+    "2026-11-20"
+   ],
+   "summary": "动量突破 + EP + 抛物线做空；不带亏损过夜；基本不用隔夜融资。一手材料讲的是 2023 年，2024 年以后没有公开成绩",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md 按环节 ①–⑨ 7UfHg8PpDZk"
+    },
+    {
+     "kind": "aggregate",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md 他公布的成绩与统计 2023",
+     "n": 500
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "ledger": {
+   "path": "studies/marios_stamatoudis/notes/trades.csv",
+   "sha256": "f5048a2b75758ce1e7aceb3b517228b863d51a712c52bc04234f7e09dac6da28",
+   "rows": 59
+  },
+  "quotes": "studies/marios_stamatoudis/notes/RULES_CN.md",
+  "data": {
+   "tag": "trader-data-v1",
+   "pin": "studies/trader_replication/DATA_PIN.json"
+  },
+  "user_directives": "/root/.gemini/antigravity-cli/brain/0f7c3f15-3318-4269-a5db-5832e948978f/scratch/waveA_t7_marios_brief.md"
+ },
+ "versions": {
+  "board": "v5 FEP-C + S1 (L1.15)（systems.py marios_stamatoudis，研究版，只美股，2023-26 代际）",
+  "legacy_board": "R1 L4 + C4B + S1 P4（systems.py marios_stamatoudis_r1，2026-10-20 用户同意上看板的研究版，v5 未获批准替代它）"
+ },
+ "scoring": {
+  "standard": "v5.2 五维差距卡（skills/trader-replication/references/PLAYBOOK_CN.md 第 3 节）",
+  "hard_lines": {
+   "win_rate_max": 0.35,
+   "entries_per_year_min": 52,
+   "annual_return_min": 0.0,
+   "max_open": 15,
+   "max_position": 0.3
+  }
+ },
+ "targets": {
+  "return_2023": {
+   "value": 2.912,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md 他公布的成绩与统计 USIC 2023",
+     "n": 500
+    }
+   ]
+  },
+  "win_2023": {
+   "value": 0.33,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md 他公布的成绩与统计 @01:20:10–01:20:40",
+     "n": 500
+    }
+   ]
+  },
+  "payoff_2023": {
+   "value": 5.0,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md 他公布的成绩与统计 @01:20:40–01:21:00",
+     "n": 500
+    }
+   ]
+  },
+  "trades_2023": {
+   "value": 500,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md 他公布的成绩与统计 @02:07:10–02:07:40",
+     "n": 500
+    }
+   ]
+  },
+  "avg_position": {
+   "value": [
+    0.13,
+    0.16
+   ],
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑦ 仓位 @01:21:20–01:25:10"
+    }
+   ]
+  },
+  "open_positions": {
+   "value": [
+    7,
+    8
+   ],
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑦ 仓位 @01:51:40–01:52:30"
+    }
+   ]
+  },
+  "peak_gross": {
+   "value": 1.15,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑦ 仓位：不用隔夜融资（偶尔 110–120%）@02:00:00"
+    }
+   ]
+  },
+  "return_2024": {
+   "value": null,
+   "unknown": true
+  },
+  "return_2025": {
+   "value": null,
+   "unknown": true
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "pool_scan",
+   "layer": "pool",
+   "status": "active",
+   "rule": "他的扫描：价格 > 1、ADR > 5%、日成交额 ≥ 100 万美元，偏好流动性好的",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ① 股票池 @00:48:40–00:49:30、01:04:20–01:06:30"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/marios_stamatoudis/reports/v5_chosen.json pool、ep_pool",
+     "proxy": "前一日：20 日成交额 ≥ 200 万（数据集下限）、价格 ≥ 1、ADR ≥ 5%；EP 通道只要成交额与价格两条",
+     "impact": "ADR 5% 会把低波幅的突破（ARM 2023-11）挡在主池外"
+    }
+   ],
+   "params": {
+    "pool.turnover": 2000000.0,
+    "pool.price": 1.0,
+    "pool.adr": 5.0,
+    "ep_pool.turnover": 2000000.0,
+    "ep_pool.price": 1.0
+   }
+  },
+  {
+   "id": "preference_interval",
+   "layer": "ranking",
+   "status": "active",
+   "rule": "动量领涨、放量、右侧收紧、偏好流动性好的",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ① 扫描 @01:04:20–01:06:30；② 什么算强 @00:37:00–00:37:50"
+    },
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/marios_stamatoudis/notes/trades.csv 2023-02-01..2025-12-31 带日期美股多头，入场前一日特征",
+     "n": 18
+    }
+   ],
+   "implementation": "截至 2025-12-31 的面板上拟合 to20、adr20、vol40_rank252、ret21、ret63、ret126、range10_adr 七项五档单峰分；面板 2023-01-03 才开始，2023 上半年 ret126 与量的一年分位大多缺失（记 0 分）；突破入池要求分 ≥ pref_min，EP 只按分排序；同分按前一日 RS 百分位 × 0.05 连续破平局",
+   "params": {
+    "pref_model": "v5_preference.json",
+    "pref_min": 0.0,
+    "priority": "pref",
+    "tiebreak": "rs"
+   }
+  },
+  {
+   "id": "flag_breakout",
+   "layer": "entry",
+   "status": "active",
+   "rule": "动量领涨股大涨后右侧收紧，内包日或趋势线突破",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ③ 突破 @00:37:00、01:29:10–01:30:10"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/marios_stamatoudis/replicate.py causal_pattern flag_c",
+     "proxy": "前一日：1 / 3 / 6 月强度前 2%（看板取值，写进随机池）、10 日振幅 ≤ 3 ADR、收在 10 日高 1 ADR 内，且收窄抬低或是内包日；买入止损挂在 10 日高点（任务书）",
+     "impact": "他画在内包日高点或趋势线，比 10 日高点早；强度前 2% 是研究者取值"
+    }
+   ],
+   "params": {
+    "setups": [
+     "flag_c",
+     "ep_c"
+    ],
+    "flag_c.tight": 3.0,
+    "strength_by_kind.flag_c": [
+     "st98"
+    ]
+   }
+  },
+  {
+   "id": "ep_range_escape",
+   "layer": "entry",
+   "status": "active",
+   "rule": "EP：高开 > 5%、跳出几个月的区间，当天买",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ③ EP @00:59:40–01:00:10、01:49:30–01:50:50"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "skills/trader-replication/SKILL.md v5.2 铁律 ②",
+     "proxy": "开盘跳空 ≥ 5% 且高于前 63 个收盘的最高（区间按收盘量，R1）；在开盘价上方 0.15 倍前一日 ADR 挂买入止损，当日最高 ≥ 该价才按该价盘中成交；止损在开盘价下方 min(10%, 1.05 ADR)，即离成交价不超过 1.2 ADR",
+     "impact": "不看催化与当天成交量；生物股第二天买、200 日线支撑后的跳空不在这条里"
+    }
+   ],
+   "params": {
+    "ep_c.gap": 0.05,
+    "ep_c.escape": 63,
+    "ep_c.escape_on": "close",
+    "entry_by_kind.ep_c": "open_causal",
+    "ep_orh_adr": 0.15,
+    "ep_stop_cap": 0.1,
+    "ep_adr_mult": 1.05
+   }
+  },
+  {
+   "id": "causal_buy_stop",
+   "layer": "execution",
+   "status": "active",
+   "rule": "开盘区间突破买入，止损当日低点",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ④ 入场执行 @01:40:20–01:41:40；⑤ 止损 @01:30:10"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "skills/trader-replication/SKILL.md v5.2 铁律 ①",
+     "proxy": "前一晚在 10 日高点挂买入止损：开盘或最高 ≥ 枢轴时按 max(开盘, 枢轴) 成交；入场时当日低点还不知道，改用前一日低点",
+     "impact": "无未来信息；不做跌破当日低点后的再试（最多三次）"
+    }
+   ],
+   "params": {
+    "entry": "causal_stop",
+    "stop_ref": "l1"
+   }
+  },
+  {
+   "id": "not_far_from_day_low",
+   "layer": "entry",
+   "status": "active",
+   "rule": "成交价离当日低点超过 1 个 ATR 就不算紧、不做",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑤ 止损 @01:39:30–01:40:00"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/replicate.py lod_atr",
+     "proxy": "只读开盘价和前一日 ATR14：开盘低于枢轴 1 ATR 以上时不接当天的触价单（当日低点不高于开盘价）",
+     "impact": "是这句原话的必要条件：开盘后先跌深再拉上来的单子仍会接"
+    }
+   ],
+   "params": {
+    "lod_atr": 1.0
+   }
+  },
+  {
+   "id": "stop_width",
+   "layer": "stop",
+   "status": "active",
+   "rule": "止损不超过 1 个 ATR",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑤ 止损 @01:30:10、01:39:30–01:40:00"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "任务书第 3 节",
+     "proxy": "突破：前一日低点与 1 ADR（前一日）取较紧者，且在 1%–10% 内",
+     "impact": "ADR 代替 ATR"
+    }
+   ],
+   "params": {
+    "max_stop": 0.1,
+    "max_stop_adr.flag_c": 1.0,
+    "stop_min": 0.01
+   }
+  },
+  {
+   "id": "resting_reservation",
+   "layer": "execution",
+   "status": "active",
+   "rule": "每晚只为排名前 N 的突破挂单预留资金",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/replicate.py Flanders.reserve",
+     "proxy": "每晚按前一日偏好分取前 10 只已武装的突破，只有它们次日能成交；EP 开盘才知道，不占预留",
+     "impact": "N 取常见值 10，未调参"
+    }
+   ],
+   "params": {
+    "orders": 10
+   }
+  },
+  {
+   "id": "daily_and_slot_caps",
+   "layer": "execution",
+   "status": "active",
+   "rule": "约每天两笔、同时 7–8 只、最多不超过 15 只",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑦ 仓位 @01:51:40–01:52:30；笔数 @02:07:10–02:07:40"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "R1 L4 + C4B 的每日上限",
+     "proxy": "突破每天 ≤ 3 笔、EP 另计 ≤ 2 笔、同时 ≤ 15 只",
+     "impact": "与旧版相同"
+    }
+   ],
+   "params": {
+    "max_new": 3,
+    "rule_opts.max_new_by_kind.ep_c": 2,
+    "rule_opts.max_open": 15
+   }
+  },
+  {
+   "id": "progressive_risk",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "每笔风险 0.25–0.4%（顺时 0.5–0.6%）；不顺时渐进试水",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑦ 仓位 @01:21:20–01:25:10；⑧ 市况 @01:52:40–01:53:00"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    }
+   ],
+   "implementation": "每笔风险 0.35%；最近 5 笔平仓合计为负时 0.2%、为正时 0.5%；不设指数开关",
+   "params": {
+    "rule_opts.risk": 0.0035,
+    "rule_opts.feedback": 5,
+    "rule_opts.risk_low": 0.002,
+    "rule_opts.risk_high": 0.005
+   }
+  },
+  {
+   "id": "position_and_margin",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "单只最多 25–30%；不用隔夜融资（偶尔 110–120%）",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑦ 仓位 @01:55:00–01:56:30、02:00:00"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    }
+   ],
+   "implementation": "单只 ≤ 25%；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 1.15x",
+   "params": {
+    "rule_opts.max_position": 0.25,
+    "rule_opts.max_gross": 1.15,
+    "rule_opts.winner_only_leverage": true
+   }
+  },
+  {
+   "id": "free_roll_add",
+   "layer": "add",
+   "status": "active",
+   "rule": "free-roll：加完后整仓止损在平均成本上方，总仓位仍 ≤ 30%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑦ 加仓 @01:57:20–01:58:20"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    }
+   ],
+   "implementation": "收盘 ≥ 2R 时按收盘加一次（一倍首仓，单只 ≤ 25%），整仓止损移到平均成本",
+   "params": {
+    "rule_opts.add_r": 2.0,
+    "rule_opts.add_frac": 1.0,
+    "rule_opts.add_stop": "cost"
+   }
+  },
+  {
+   "id": "adr_partials",
+   "layer": "exit",
+   "status": "active",
+   "rule": "2.5–3 个 ADR 卖 1/4 并保本；7–10 个 ADR 再卖一部分",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑥ 离场 @01:31:00–01:34:40、02:01:00"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    }
+   ],
+   "implementation": "2.75、8 倍入场前一日 ADR 各卖原始仓位 1/4；到 2.75 ADR 整仓止损移到成交价（他第一天只把一半移到成本）；修正旧版按 3R 分批的 M02",
+   "params": {
+    "rule_opts.unit_adr": "adr",
+    "rule_opts.trims": [
+     2.75,
+     8.0
+    ],
+    "rule_opts.trim_frac": 0.25,
+    "rule_opts.breakeven_r": 2.75
+   }
+  },
+  {
+   "id": "no_losing_overnight",
+   "layer": "exit",
+   "status": "active",
+   "rule": "不带亏损的持仓过夜",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑤ 隔夜 @00:22:20、02:45:20"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    }
+   ],
+   "implementation": "nft_days=-1：入场当天收盘仍比成交价差就按该收盘离场（多空相同，随机对照同样执行）；过了第一夜之后再转亏的仓位只按止损和均线走",
+   "params": {
+    "rule_opts.nft_days": -1
+   }
+  },
+  {
+   "id": "trail_10_then_20",
+   "layer": "exit",
+   "status": "active",
+   "rule": "分批之后跟均线：先 10 日，利润垫够时等 20 日",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑥ 离场 @01:29:20–01:29:40、01:31:00–01:34:40"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    }
+   ],
+   "implementation": "收盘跌破 10 日线离场；第一次分批后改为跌破 20 EMA",
+   "params": {
+    "rule_opts.trail": "sma10",
+    "rule_opts.trail_after_trim": "ema20",
+    "rule_opts.arm_trail_on_entry": true
+   }
+  },
+  {
+   "id": "short_parabolic",
+   "layer": "short",
+   "status": "active",
+   "rule": "抛物线衰竭日做空，止损在顶部上方，一两天内了结",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ③ 抛物线做空 @00:38:30–00:39:10、02:12:10–02:14:30"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "studies/marios_stamatoudis/reports/s1.json P4（2026-10-20 用户同意上看板的研究版空头）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/qullamaggie/replicate.py short_setups ptop、pvwap",
+     "proxy": "P4 的抛物线条件（连涨 ≥ 3 天；20 日涨 ≥ 300%，成交额 ≥ 5 亿的 ≥ 50%）次日因果执行：开盘卖空、止损在顶部上方（ptop，任务书 popen 的同一开盘路径，止损换成 P4 的当日高点），止损宽于 1.5 ADR 时才轮到反弹到 VWAP 近似价的限价（pvwap）",
+     "impact": "比衰竭日当天晚一天"
+    }
+   ],
+   "implementation": "指数前一日 < 50 EMA 才开、每天 1 笔、最多 5 天；开盘单先于盘中触价、同票只留先成交的一张（open_first）；沿用多头的分批、保本、均线与不带亏损过夜",
+   "params": {
+    "short": {
+     "setups": [
+      "ptop",
+      "pvwap"
+     ],
+     "streak": 3,
+     "large": 0.5,
+     "small": 3.0,
+     "max_width_adr": 1.5,
+     "gate": "below50",
+     "max_new": 1,
+     "max_days": 5,
+     "open_first": true
+    }
+   }
+  },
+  {
+   "id": "close_confirmed_management",
+   "layer": "execution",
+   "status": "active",
+   "rule": "收盘确认的跟踪离场、信号分批与加码按确认它的那个收盘价成交",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py（trail_next_open、add_next_open 关）",
+     "proxy": "收盘确认的离场、分批和加码都按当天收盘价成交；看板在收盘前 10–15 分钟用临时日 K 出信号（preclose 代理）",
+     "impact": "比次日开盘执行略好；入场时点合约（RESTING / OPEN）不覆盖这一步"
+    }
+   ]
+  },
+  {
+   "id": "reservation_held_names",
+   "layer": "execution",
+   "status": "active",
+   "rule": "前夜预留的名额也会给已经持有的票",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/replicate.py Flanders.reserve",
+     "proxy": "按前一日偏好分取前 10 只已武装的票，不排除已持有的",
+     "impact": "持有的票占掉名额时，当晚能新开的挂单少于名额数"
+    }
+   ]
+  },
+  {
+   "id": "same_day_score_order",
+   "layer": "execution",
+   "status": "active",
+   "rule": "开盘成交先于盘中触价；盘中触价之间按前一日分数先后",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py take()；OPEN_FIRST 前缀（christian_flanders/replicate.py、shorts.py）",
+     "proxy": "开盘价已不低于枢轴的订单、开盘空单先结算；盘中才触价的订单再按前一日偏好分依次占用剩余名额、席位和资金",
+     "impact": "盘中触价之间的先后与真实不同；开盘成交不受当天高点影响"
+    }
+   ]
+  },
+  {
+   "id": "same_bar_stop",
+   "layer": "execution",
+   "status": "active",
+   "rule": "入场当天最低触及止损按止损卖出",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py day_exit",
+     "proxy": "日 K 不知道当天最低在入场之前还是之后，一律按入场后触及处理",
+     "impact": "偏保守：买入前出现的低点也会被算成止损"
+    }
+   ]
+  },
+  {
+   "id": "biotech_day_two",
+   "layer": "entry",
+   "status": "exploration",
+   "rule": "生物股 EP 常收阴，改在第二天买；生物股单只 10%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ③ EP @01:59:20–02:00:00；⑦ 仓位"
+    }
+   ],
+   "note": "没有行业数据接入，未启用"
+  },
+  {
+   "id": "reentry_three_tries",
+   "layer": "entry",
+   "status": "exploration",
+   "rule": "跌破当日低点后重回 VWAP 再试，最多三次",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ④ 入场执行 @01:49:30–01:50:20"
+    }
+   ],
+   "note": "要分时数据，未启用"
+  },
+  {
+   "id": "close_entry_l4",
+   "layer": "execution",
+   "status": "retired",
+   "rule": "R1 L4：收盘买、当日低点止损、当天 3 倍量 EP、EP 不要求跳出区间、3R 分批",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/marios_stamatoudis/reports/r1.json",
+     "proxy": "收盘确认、当日最低价止损、当日成交量",
+     "impact": "已由前夜买入止损、缓冲 EP、收盘口径区间与 ADR 分批取代"
+    }
+   ]
+  }
+ ],
+ "unknowns": [
+  "2024 年以后没有公开成绩与带日期台账（只有 2024-01 一笔）",
+  "催化、行业（生物股）与分时开盘区间在日 K 之外",
+  "面板 2023-01-03 开始：2023 年 4 月以前算不出 63 日区间，那几笔 EP 一定不会武装"
+ ]
+}

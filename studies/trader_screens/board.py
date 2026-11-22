@@ -7,7 +7,9 @@ NAMES = {'us': '美股', 'hk': '港股', 'cn': 'A 股'}
 STATUS = {'frozen': '已冻结', 'research': '研究中', 'baseline': 'B 级基线'}
 KIND = {'n1': '收盘买入', 'hi52': '52 周新高', 'brk52': '52 周突破', 'ep': 'EP', 'fine': '精选突破', 'pb': '均线回踩',
         'pop': 'Wedge Pop', 'cross': 'EMA Crossback', 'vcp': 'VCP', 'vcp_mm': 'VCP', 'ib2': '内包突破',
-        'ur': '收回 20 EMA', 'brk': '收紧突破', 'pp': 'Power Play', '加码': '加码'}
+        'ur': '收回 20 EMA', 'brk': '收紧突破', 'pp': 'Power Play', '加码': '加码',
+       'vcp_c': 'VCP', 'pp_c': 'Power Play', 'brk_c': '窄幅突破', 'pb_c': '均线回踩', 'ep_c': 'EP',
+       'pop_c': 'Wedge Pop', 'cross_c': 'EMA Crossback', 'ib2_c': '内包突破', 'fine_c': '精选突破', 'flag_c': '旗形突破'}
 LINE = {'e9': 'EMA9', 'e21': 'EMA21', 'e50': 'EMA50', 'w9': '周 EMA9'}
 WHY = {'跌破止损': '止损', '跳空跌破止损': '跳空止损', '收盘跌破跟踪线': '破跟踪线', '按 R 分批': '分批',
        '到期分批': '到期分批', '信号分批': '分批', '当天止损': '当天止损', '涨破止损回补': '止损',
@@ -15,7 +17,7 @@ WHY = {'跌破止损': '止损', '跳空跌破止损': '跳空止损', '收盘�
        '当天止损回补': '当天止损', '持有到期回补': '到期', '到达目标线回补': '到目标线',
        'day_trim': '第 N 天盈利平空'}
 STAGE = {'open': '开盘', 'intraday': '盘中', 'close': '收盘'}
-SIGNAL = {'atr50x8': '高出 50 日线 8 ATR', 'ext10_30': '高出 10 日线 30%'}
+SIGNAL = {'atr50x8': '高出 50 日线 8 ATR', 'ext10_30': '高出 10 日线 30%', 'below_ema10': '跌破 10 EMA'}
 SHORT_KIND = {'Z1': '首次反抽 50 EMA', 'Z2': '反抽下行均线', 'Z5': '收紧后跌破前低', 'Z6': '前领涨股反抽 9 EMA',
               'Z8': '高开到 21 EMA 被拒'}
 
@@ -109,6 +111,8 @@ def exit_text(h):
         parts.append(f"到 {px(h['breakeven'])} 止损移到成本")
     if h.get('trim_signal'):
         parts.append(f"收盘{SIGNAL.get(h['trim_signal'], h['trim_signal'])}卖{h['trim_signal_frac']:.0%}")
+    if h.get('trim_signal2'):
+        parts.append(f"收盘{SIGNAL.get(h['trim_signal2'], h['trim_signal2'])}卖{h['trim_signal2_frac']:.0%}")
     if h.get('day_trim_pending'):
         left = h['trim_day'] - h['days']
         parts.append(f"第{h['trim_day']}天{'盈利' if h.get('trim_day_profit') else ''}卖{h['trim_day_frac']:.0%}"

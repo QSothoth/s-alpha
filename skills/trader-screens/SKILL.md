@@ -1,6 +1,6 @@
 ---
 name: trader-screens
-description: 交易员看板：假设研究过的交易员此刻在美股 / 港股 / A 股里交易，每人用研究里登记的同一套系统（systems.py），今天买了什么（只有他按自己的节奏真会下单的几笔）、卖了什么、手里拿着什么、持仓的离场线在哪，以及几个人之间的交集（同一天都买、同时持有、持仓集中的行业）。目前有 Clement Ang、Oliver Kell（多空一体，已冻结）、Martin Luk、Christian Flanders、Qullamaggie、Mark Minervini（v5 研究版，只美股）、Marios Stamatoudis、Dan Zanger（研究版），以及只在美股的研究版 Evan Medeiros（均值回归）和 Alfredo Holguin（每周卖 Put）；概览表按流派标注。用于“看看这些交易员今天在做什么”“更新看板”“这周他们买了什么”“几个人都在拿哪些票”；研究、逼近和冻结新交易员用 trader-replication；不做单股技术判断、不下单、不接 custody。
+description: 交易员看板：假设研究过的交易员此刻在美股 / 港股 / A 股里交易，每人用研究里登记的同一套系统（systems.py），今天买了什么（只有他按自己的节奏真会下单的几笔）、卖了什么、手里拿着什么、持仓的离场线在哪，以及几个人之间的交集（同一天都买、同时持有、持仓集中的行业）。目前有 Martin Luk、Christian Flanders、Qullamaggie、Mark Minervini、Oliver Kell、Clement Ang、Marios Stamatoudis（v5 研究版，只美股，未冻结）、Dan Zanger（研究版），以及只在美股的研究版 Evan Medeiros（均值回归）和 Alfredo Holguin（每周卖 Put）；概览表按流派标注。用于“看看这些交易员今天在做什么”“更新看板”“这周他们买了什么”“几个人都在拿哪些票”；研究、逼近和冻结新交易员用 trader-replication；不做单股技术判断、不下单、不接 custody。
 ---
 
 # 交易员看板（trader-screens）
@@ -19,11 +19,11 @@ description: 交易员看板：假设研究过的交易员此刻在美股 / 港�
 
 | 状态 | 现在有谁 | 能信到什么程度 |
 |---|---|---|
-| 已冻结（多空一体，2026-10-20 用户认可） | Clement Ang（R15 AA3 + C4A + S5）、Oliver Kell（R6 A5 + S5） | 到冻结日 2026-10-16 为止全是样本内，之后是唯一的样本外；空头只在美股（港股、A 股不适用，只跑多头），按 [TRADER_PROTOCOL_CN 第 5 节](../../docs/TRADER_PROTOCOL_CN.md) 的门禁 v2 选出。原冻结的 Christian Flanders R15 C4 + C1C + S4、Qullamaggie R11 N3 + S7 + P1B + RB1 自 2026-11-21 起改为研究版 `christian_flanders_r15`、`qullamaggie_r11`（`--traders` 单独查看），港股、A 股看板不再有这两人。各人结论在 `studies/<id>/notes/SHORTS_CONCLUSION_CN.md`；2026-10-20 起 Flanders 加 C1C（当天 EP 先买）、Clement 加 C4A（EP 另计每天 1 笔），见 `studies/trader_replication/reports/COMMON_RESULTS_CN.md`（2026 段是看过结果后放宽门槛才通过的，不再是独立检验） |
+| 已冻结 | 默认看板上目前没有冻结版 | 用户 2026-10-20 认可冻结的多空一体版本（Christian Flanders R15 C4 + C1C + S4、Qullamaggie R11 N3 + S7 + P1B + RB1、Clement Ang R15 AA3 + C4A + S5 + RV1 + ADR、Oliver Kell R6 A5 + S5 + RV1）自 2026-11-21 起都改登记为研究版 `christian_flanders_r15`、`qullamaggie_r11`、`clement_ang_r15`、`oliver_kell_r6`（`--traders` 单独查看），用户还没批准 v5 替代它们；港股、A 股默认看板不再有这四人和 Marios，只剩 Dan Zanger。那些版本到冻结日 2026-10-16 为止全是样本内；空头只在美股（港股、A 股不适用，只跑多头），按 [TRADER_PROTOCOL_CN 第 5 节](../../docs/TRADER_PROTOCOL_CN.md) 的门禁 v2 选出。各人结论在 `studies/<id>/notes/SHORTS_CONCLUSION_CN.md`；2026-10-20 起 Flanders 加 C1C（当天 EP 先买）、Clement 加 C4A（EP 另计每天 1 笔），见 `studies/trader_replication/reports/COMMON_RESULTS_CN.md`（2026 段是看过结果后放宽门槛才通过的，不再是独立检验） |
 | 研究版（2026-11-21 登记，未冻结，只美股多头） | Martin Luk（v5 MW-b+SKWC (L2.8)，独立引擎 `studies/martin_luk/twin_v5.py`；原冻结版 R74 + S7 改为研究版 `martin_luk_r74`，港股、A 股看板不再有 Martin） | 2024–25 是拟合期（样本内），SK+WC 是看过 2026 年至 11-20 的结果后选的，前向记录从 2026-11-20 起算；不做 EP、没有空头；用户还没批准它替代冻结版。逐位复现与差距见 [V5_TWIN_CN](../../studies/martin_luk/reports/V5_TWIN_CN.md) |
 | v5 研究版（2026-11-21 Batch A1 登记，未冻结，只美股） | Mark Minervini（v5 VCP-C (L1.25)，只做多）、Christian Flanders（v5 VPE-C + S4 (L2.2)，2025-26 代际）、Qullamaggie（v5 EPB-C + S7 (L1.5)，2023-26 代际）；都在共享引擎上，前夜挂买入止损单（开盘或最高 ≥ 枢轴即触发）、EP 在开盘价上方 0.2 ADR 挂买入止损盘中成交，偏好区间分只用 2025 年底以前拟合 | 初版配置在任何回放前写定，v5.2 与 A1c 修正只用选择期核对，2026 的各次回放都记为历史复核。买到他本人的票：Minervini 1/18（R0b 0/18）、Flanders 3/54（R15 8/54）、Qullamaggie 13/28（R11 5/28）。2026 至 10-16 收益：Minervini −7.8%（R0b +19.8%）、Flanders +20.9%（R15 −6.4%）、Qullamaggie −39.6%（R11 −4.2%）；但 Flanders 选择期 +105.8% 落后 R15 的 +160.0%，且对单次加码极敏感，Qullamaggie 跑输全部同池随机入场。用户还没批准它们替代旧版；旧版 R0b 改为 `mark_minervini_r0b`。报告见各人 `studies/<id>/reports/V5_TWIN_CN.md` |
+| v5 研究版（2026-11-21 Batch A2 登记，未冻结，只美股多空） | Oliver Kell（v5 CYC-C + S5 (L1.5)，2023-26 代际）、Clement Ang（v5 FPE-C + S5 (L2.0)，2025-26 代际）、Marios Stamatoudis（v5 FEP-C + S1 (L1.15)，2023-26 代际）；前夜挂买入止损单（开盘或最高 ≥ 枢轴即触发，开盘成交先结算），Clement 与 Marios 的 EP 在开盘价上方 0.15 ADR 挂买入止损盘中成交，Kell 不做 EP；空头开盘已 ≥ 限价的按开盘价先成交 | 配置在各自任何回放前写定，各一轮修正只看选择期，2026 只在冻结后登记一次历史复核。**三人都没有复刻成功，不建议替代旧版**：买到他本人的票 Kell 2/35（R6 5/35）、Clement 3/12（R15 4/12）、Marios 3/18（R1 6/18）；2024 至 2026-10-16 收益 Kell +173.2%（R6 +123.6%）、Clement −3.7%（R15 +430.8%）、Marios +3.5%（R1 +462.1%）；2026 至 10-16 Kell +10.5%（R6 +44.1%）、Clement −15.0%（R15 +100.5%）、Marios −35.8%（R1 +1.6%），至 11-20 分别 −2.1%、−17.9%、−43.2%；同池随机排位 0.98、0.16、0.48。旧版改登记为 `oliver_kell_r6`、`clement_ang_r15`、`marios_stamatoudis_r1`（Marios 旧版是 B 级台账、选择段利润约九成来自 ABVX 与 INBX 两笔）。报告见各人 `studies/<id>/reports/V5_TWIN_CN.md` |
 | 研究版·其他流派（2026-10-27 用户同意，未冻结，只美股） | Evan Medeiros（ERR6 XS5TO50L1，均值回归）、Alfredo Holguin（ERR7 OWN180Y，卖 Put 收租） | 选择段 2024–2025 上所有有出处的误差 ≤ 15%（笔数是硬门槛）；Evan 2026 +15.5%、跑赢随机，但邻域检查显示参数位置是样本内挑的；Holguin 用他自己的滚动名单（台账公开到 2026-05-28，名单固定，刷新要手动），2026 1–5 月 +39.5%（他 +44.5%），权利金是 v2 模型估价。不在横向比对里（`systems.new_styles()`，看板用 `systems.board(market)`）；Holguin 在开盘卖、持有到周五，盘中临时模式不跑他。报告 `studies/trader_replication/reports/ERR_ROUNDS_20261027_CN.md`、`ERR7_20261027_CN.md`、`ERR8_20261027_CN.md` |
-| 研究版（2026-10-20 用户同意放进看板，未冻结） | Marios Stamatoudis（R1 L4 + C4B + S1 P4） | B 级台账（有日期 19 笔）；只在选择段 2024–2025 逐轮选择，2026 验证段 R1 L4 + P4 −4.3%、未跑赢同池随机入场（排位 0.33），2026-10-20 加 C4B（EP 另计每天 2 笔）后 −0.4%（排位 0.52）；选择段利润约九成来自 ABVX、INBX 两笔；结论在 `studies/marios_stamatoudis/reports/FINAL_CN.md` |
 | 研究版（2026-10-30 用户同意放进看板，未冻结，只做多） | Dan Zanger（R13 NOCAP_SLEEP10） | 没有他在数据期内的交易台账，只能叫“按原话的规则”；复刻成功标准 7 条过 1、3、5、7，不过 2（61 笔 / 年，他说 1998–2000 年 23 个月“至少 200 笔”）和 6（2026 已在研究里用过，美股 −17%）；选择段 2024–2025 美股 +85%，全段美股 +53%、港股 +42%、A 股 +88%；对放量门槛敏感（2.5 / 3.5 倍差很多）；结论在 `studies/dan_zanger/notes/PROGRESS.md` |
 
 空单在看板上写成“开空 X 价格，涨破 Y 平空”，持仓表的方向列标“空头”，离场线写成“涨破 X 平空 · 收盘站上某线平空”。平空就是买回股票以结束或减少空头仓位。live 数据遇到除权会把冻结日以前的价格重新复权，回放核对可能出现 1e-9 量级的浮点差，被标成“不一致”，这不是行为变化（冻结数据上回放完全一致）。
@@ -50,7 +50,8 @@ $PY -m studies.trader_screens.scan diff us 2026-10-21        # 收盘后：盘�
 **盘中模式**（`studies/trader_screens/intraday.py`，报告 [INTRADAY_CN](../../studies/trader_screens/reports/INTRADAY_CN.md)）
 
 2026-10-23 收尾：代码与检查完成；按用户要求停止新增取数和广泛重放。第 5 节只汇总已完成的美股 6 日、港股 8 日选择段，A 股 1 日仅作工程试跑，未做后半验证、未选放大方案。当前使用 V0 原始快照。下面 I1–I3 数字是旧研究记录，不能当作修复后的验证。
-- 为什么：多头都在 T 日收盘确认、按收盘价成交、止损在 T 日低点；改成次日开盘买，收益大幅退化（X1 轮）。所以要在收盘前跑、尾盘执行。卖空（开盘或反抽到价位）、跳空止损、盘中止损和按 R 分批在盘中发生，回放里已经成交，不是尾盘要下的单。
+- 适用范围：下面的收盘买入口径与一致率来自旧版系统。v5 研究版的入场是前夜或开盘挂单、盘中成交（盘中模式里列在“已成交”一表），尾盘要下的只有收盘确认的离场、分批与加码（Marios 另有“入场当天仍亏就卖”）。
+- 为什么：旧版多头都在 T 日收盘确认、按收盘价成交、止损在 T 日低点；改成次日开盘买，收益大幅退化（X1 轮）。所以要在收盘前跑、尾盘执行。卖空（开盘或反抽到价位）、跳空止损、盘中止损和按 R 分批在盘中发生，回放里已经成交，不是尾盘要下的单。
 - 怎么跑：先在开盘前用 `refresh` 把数据补到上一交易日，收盘前约 10 分钟运行 `run <市场> --provisional`。它只取一次快照，7 个系统共用；把快照当作今天的临时日 K 接在已存数据后面，不写数据，也不进面板缓存。结果单独存成 `out/<市场>_<日期>_provisional_<HHMM>.json` 和 `board_<市场>_<日期>_provisional_<HHMM>.md`，看板顶部标“盘中临时”，展开后列出尾盘单子：收盘价的开多、开空、加仓、平多、平空，平仓包括破跟踪线；当天在开盘或盘中价位已经模拟成交的另列一表。
 - 拒绝运行的情况：
   - 非交易日、开盘前、已收盘（半日市按提前收盘算）；
@@ -62,7 +63,7 @@ $PY -m studies.trader_screens.scan diff us 2026-10-21        # 收盘后：盘�
 - 盘中可在不同时间运行；建议开始时点为美股 15:45 ET、港股 15:50 HKT、A 股 14:50 CST，留出计算与操作时间。小样本一致率见报告第 5 节，不按验证结果优化时点。
 - 实测合计耗时：美股约 51 秒、港股约 10 秒、A 股约 148 秒（新浪快照占 2 分钟）。建议开始运行的时点：美股 15:45 ET（收盘竞价单的收单截止：NYSE 约 15:50）、港股 15:50、A 股 14:50（不晚于 14:52）。
 - 价格、成交量、成交额均用快照原值。修复后的已完成选择段，15:50 美股买入 / 卖出一致率为 88% / 92%，港股为 86% / 89%；无后半验证，不据此选放大配置。完整的假信号、漏信号、分人与分形态计数见报告第 5 节。
-- 开盘后 1 小时 / 3 小时跑，只适合当观察名单：美股买入一致只有 31% / 45%，A 股 61% / 84%；早盘看到、收盘不成立的买单尾部风险重。成交量只影响 EP 类信号（Flanders、Marios）。详见 INTRADAY_CN。
+- 开盘后 1 小时 / 3 小时跑，只适合当观察名单：美股买入一致只有 31% / 45%，A 股 61% / 84%；早盘看到、收盘不成立的买单尾部风险重。成交量只影响旧版的 EP 类信号（Flanders、Marios）；v5 不读当天成交量。详见 INTRADAY_CN。
 - 盘中置信度（I3，`confidence.py`，报告 INTRADAY_CN 第 4 节）：这是一套通用方法，在任意时刻 t 估计每笔盘中单子到收盘还成立的概率 p，分“下单 / 观察”两栏。具体做法是把当天临时 K 线换成几种可能的收盘、重跑 7 个系统，再配一个以时间为输入的全天量模型。
   - **按预登记判定没有启用**：收盘前 10 分钟与直接跑一样；开盘后召回率更高，但精确率比直接跑低。美股 10:30 精确率 69% 对 80%、召回率 69% 对 55%。
   - 模型文件 `reports/confidence_model.json` 记为 `integrate: false`，`run --provisional` 只出直接跑的单子。

@@ -4,6 +4,20 @@
 
 2026-11-21 起看板的 `martin_luk` 是 v5 孪生系统（`v5 MW-b+SKWC (L2.8)`，研究版，美股多头，`board_run` 调 `studies/martin_luk/twin_v5.py`，盘中临时面板也运行；结果与核对见 [V5_TWIN_CN](../martin_luk/reports/V5_TWIN_CN.md)），原 R74 + S7 改登记为研究版 `martin_luk_r74`（`--traders martin_luk_r74`）。下文“原 R74 + S7”指该研究版。
 
+2026-11-21 起默认看板上没有冻结版（登记以 `systems.py` 为准）：
+
+| 看板 ID（v5 研究版，只美股） | 旧版 ID（`--traders` 单独查看） | 旧版原状态 |
+|---|---|---|
+| `martin_luk` | `martin_luk_r74` | 已冻结 |
+| `christian_flanders` | `christian_flanders_r15` | 已冻结 |
+| `qullamaggie` | `qullamaggie_r11` | 已冻结 |
+| `mark_minervini` | `mark_minervini_r0b` | B 级基线 |
+| `oliver_kell` | `oliver_kell_r6` | 已冻结 |
+| `clement_ang` | `clement_ang_r15` | 已冻结 |
+| `marios_stamatoudis` | `marios_stamatoudis_r1` | 研究版 |
+
+另有研究版 `dan_zanger`（三个市场）、`evan_medeiros` 与 `alfredo_holguin`（只美股）。v5 都没有获批替代旧版。
+
 Martin 的 IE47 研究版另登记为 `martin_luk_ie47`（`IE47 + E5`，未冻结），用 `scan run us --traders martin_luk_ie47` 或加 `--provisional` 单独运行；`scan list` 同时列出它和原 R74 + S7。E5 在三日观察内首次收盘高于昨高时收盘买入，从次日起管理；盘中模式沿用收盘前 10–15 分钟的临时日 K 信号约定。冻结期回放直接核对独立 `martin_luk/reports/e5_compare.json`，保留 E3 的旧比较结果。默认整板继续使用原版本，避免同一人的两个版本被计作两位交易员的共同买入。选股移植记录见 [E1 报告](../martin_luk/reports/E1_CN.md)，E5 结果、门禁及 live 数据缺口见 [E5 报告](../martin_luk/reports/E5_CN.md)。
 
 当前七套策略的方法论、执行及证据审查见 [2026-10-25 审查报告](reports/STRATEGY_REVIEW_20261025_CN.md)，附可复跑的微型用例与冻结美股候选核查；报告记录问题，不代表已修复。

@@ -118,13 +118,16 @@ REGISTERED_TIMING = {
     'christian_flanders': dict(paths=(RESTING, EP_ORH)),
     'christian_flanders_r15': lambda market: dict(paths=(dict(CLOSE, rank_inputs='close'), RESTING))
     if market == 'us' else dict(CLOSE, rank_inputs='close'),
-    'clement_ang': with_short(RESTING),
+    'clement_ang': dict(paths=(RESTING, EP_ORH, OPEN)),
+    'clement_ang_r15': with_short(RESTING),
     'qullamaggie': dict(paths=(RESTING, EP_ORH, OPEN)),
     'qullamaggie_r11': with_short(OPEN, RESTING),
-    'oliver_kell': with_short(RESTING),
+    'oliver_kell': dict(paths=(RESTING, OPEN)),
+    'oliver_kell_r6': with_short(RESTING),
     'mark_minervini': RESTING,
     'mark_minervini_r0b': CLOSE,
-    'marios_stamatoudis': CLOSE,
+    'marios_stamatoudis': dict(paths=(RESTING, EP_ORH, OPEN)),
+    'marios_stamatoudis_r1': CLOSE,
     'dan_zanger': dict(CLOSE, rank_inputs='close'),
     'evan_medeiros': dict(paths=(OPEN, RESTING)),
     'alfredo_holguin': dict(signal_inputs='open', rank_inputs='open', fill='open'),
@@ -211,34 +214,37 @@ def _martin_ie47():
 
 def all_(versions=False):
     """Carried systems; versions=True also lists the separate, US-only IE47 research version."""
-    # 2026-10-19: long-short versions frozen by the user (gate v2, studies/<id>/notes/SHORTS_CONCLUSION_CN.md)
     result = [
-            # RV1 (2026-10-25 review R04): the extension trim is taken once a position, as the rule card says ("sell a
-            # third, trail the rest"); before, every close the extension held sold another third.  ADR (review M02,
-            # user approved 2026-10-25): his "2 ADR" partial and breakeven in ADRs of the session before entry, not R
-            # (chosen on the same window, no independent validation: trader_screens/reports/
-            # STRATEGY_REVIEW_20261025_FIXES_CN.md)
-            System('clement_ang', 'R15 AA3 + C4A + S5 + RV1 + ADR', 'frozen',
-                   _study('clement_ang', 'r15.json', ('s5.json', 'C5A'), {'ep_slots': 1},
-                          {'trim_signal_max': 1, 'unit_adr': 'adr'}), registered='2026-10-25'),
-            # 2026-10-21: + his risk per trade, half size after losses and in a weak market, kept because his
-            # published win rate came closer (user approved; trader_replication/notes/SHARED_ROUNDS_CN.md, P1)
-            # RB1 (2026-10-25, user approved; qullamaggie/notes/PREREG_RB1.md): on the fixed engine the third-day half
-            # sale keeps the initial stop (no breakeven move), B2; same window, not a new validation
-            System('oliver_kell', 'R6 A5 + S5 + RV1', 'frozen',
-                   _study('oliver_kell', 'r6.json', ('s5.json', 'K5B'), fix={'trim_signal_max': 1}),
-                   registered='2026-10-25'),
-            # 2026-10-20: put on the board by the user as a research version (B ledger; the 2026 validation segment
-            # did not beat same-pool random entry), studies/marios_stamatoudis/reports/FINAL_CN.md
-            System('marios_stamatoudis', 'R1 L4 + C4B + S1 P4', 'research',
-                   _study('marios_stamatoudis', 'r1.json', ('s1.json', 'P4'), {'ep_slots': 2}),
-                   registered='2026-10-20'),
             # 2026-10-30: put on the board by the user as a research version (no dated trades of his inside the data;
             # passes success rules 1, 3, 5, 7 of seven, not 2 (61 a year vs his "at least 200" in 23 months) or 6
             # (2026 already used)), studies/dan_zanger/notes/PROGRESS.md
             System('dan_zanger', 'R13 NOCAP_SLEEP10', 'research', _carried('dan_zanger', 'r13.json', 'NOCAP_SLEEP10'),
                    registered='2026-10-30')]
     if versions:
+        # 2026-11-21 Batch A2: the earlier board versions of three more v5 twins (primary_us), kept under their own
+        # ids.  Two were long-short versions the user froze 2026-10-19 (gate v2,
+        # studies/<id>/notes/SHORTS_CONCLUSION_CN.md); the v5 twins are research versions, not approved to replace them
+        result += [
+            # RV1 (2026-10-25 review R04): the extension trim is taken once a position, as the rule card says ("sell a
+            # third, trail the rest"); before, every close the extension held sold another third.  ADR (review M02,
+            # user approved 2026-10-25): his "2 ADR" partial and breakeven in ADRs of the session before entry, not R
+            # (chosen on the same window, no independent validation: trader_screens/reports/
+            # STRATEGY_REVIEW_20261025_FIXES_CN.md)
+            System('clement_ang_r15', 'R15 AA3 + C4A + S5 + RV1 + ADR', 'research',
+                   _study('clement_ang', 'r15.json', ('s5.json', 'C5A'), {'ep_slots': 1},
+                          {'trim_signal_max': 1, 'unit_adr': 'adr'}), registered='2026-10-25', trader='clement_ang'),
+            # 2026-10-21: + his risk per trade, half size after losses and in a weak market, kept because his
+            # published win rate came closer (user approved; trader_replication/notes/SHARED_ROUNDS_CN.md, P1)
+            # RB1 (2026-10-25, user approved; qullamaggie/notes/PREREG_RB1.md): on the fixed engine the third-day half
+            # sale keeps the initial stop (no breakeven move), B2; same window, not a new validation
+            System('oliver_kell_r6', 'R6 A5 + S5 + RV1', 'research',
+                   _study('oliver_kell', 'r6.json', ('s5.json', 'K5B'), fix={'trim_signal_max': 1}),
+                   registered='2026-10-25', trader='oliver_kell'),
+            # 2026-10-20: put on the board by the user as a research version (B ledger; the 2026 validation segment
+            # did not beat same-pool random entry), studies/marios_stamatoudis/reports/FINAL_CN.md
+            System('marios_stamatoudis_r1', 'R1 L4 + C4B + S1 P4', 'research',
+                   _study('marios_stamatoudis', 'r1.json', ('s1.json', 'P4'), {'ep_slots': 2}),
+                   registered='2026-10-20', trader='marios_stamatoudis')]
         # 2026-11-21: the 2026-10-19 frozen board version, kept for its research tools and historical comparisons;
         # the board's martin_luk is the v5 twin (primary_us)
         result.append(System('martin_luk_r74', 'R74 + S7', 'research', _martin(('s7.json', 'S7C')),
@@ -323,7 +329,17 @@ def primary_us():
             # above it: OPEN) or the open after a red day (OPEN)
             System('qullamaggie', 'v5 EPB-C + S7 (L1.5)', 'research', _twin('qullamaggie'), registered='2026-11-21',
                    markets=('us',), timing=dict(paths=(RESTING, EP_ORH, OPEN)), era='2023-26',
-                   replicability_tier='A')]
+                   replicability_tier='A'),
+            # 2026-11-21 Batch A2 (research, studies/<id>/reports/V5_TWIN_CN.md).  Their shorts carry open_first: a
+            # limit the day opens through, or a parabolic short, sells at the open (OPEN); the rest are RESTING
+            System('oliver_kell', 'v5 CYC-C + S5 (L1.5)', 'research', _twin('oliver_kell'), registered='2026-11-21',
+                   markets=('us',), timing=dict(paths=(RESTING, OPEN)), era='2023-26', replicability_tier='A'),
+            System('clement_ang', 'v5 FPE-C + S5 (L2.0)', 'research', _twin('clement_ang'), registered='2026-11-21',
+                   markets=('us',), timing=dict(paths=(RESTING, EP_ORH, OPEN)), era='2025-26',
+                   replicability_tier='A'),
+            System('marios_stamatoudis', 'v5 FEP-C + S1 (L1.15)', 'research', _twin('marios_stamatoudis'),
+                   registered='2026-11-21', markets=('us',), timing=dict(paths=(RESTING, EP_ORH, OPEN)),
+                   era='2023-26', replicability_tier='A')]
 
 
 def new_styles():
@@ -362,6 +378,7 @@ def get(id_):
 STYLE = {'martin_luk': '动量波段', 'martin_luk_r74': '动量波段', 'martin_luk_ie47': '动量波段',
          'christian_flanders': '动量波段', 'christian_flanders_r15': '动量波段', 'clement_ang': '动量波段', 'qullamaggie': '动量波段', 'qullamaggie_r11': '动量波段',
          'oliver_kell': '动量波段', 'marios_stamatoudis': '动量波段', 'dan_zanger': '动量波段',
+         'oliver_kell_r6': '动量波段', 'clement_ang_r15': '动量波段', 'marios_stamatoudis_r1': '动量波段',
          'mark_minervini': '成长股趋势', 'mark_minervini_r0b': '成长股趋势',
          'evan_medeiros': '均值回归', 'alfredo_holguin': '卖 Put 收租'}
 
@@ -413,7 +430,20 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                            '第 3 天卖一半，余下收盘跌破 10 日线',
                            '每笔风险 0.5%，单只 ≤ 30%，总敞口 ≤ 100%，最多 8 只，每天 ≤ 2 笔，当天 EP 先买（C1C）；无市况过滤。'
                            '空头 S4：前一日收在下行 200 日线下方、该线 60 天内压回过反抽，次日反抽到它限价卖空，止损 min(5%, 半个 ADR)；指数 < 50 EMA 才开、每天 1 笔；第 1 天盈利全部回补，最多 3 天'),
-    'clement_ang': ('R15 AA3 + C4A + S5 + RV1 + ADR（已冻结）',
+    'clement_ang': ('v5 FPE-C + S5 (L2.0)（研究版，只美股，2025-26 代际）',
+                    '精选池：前一日 20 日成交额 ≥ 3000 万、价格 ≥ 5、ADR ≥ 4%、50 / 200 日线上方、离 52 周高 25% 内、高出 50 日线不到 4 ATR，'
+                    '2024–25 拟合的偏好区间分 ≥ 0（成交额、ADR、RS、RS phase、离 52 周高、离 50 日线、5 日振幅 / ADR）；形态按前一日收盘判断：'
+                    '5 日窄幅的 low cheat、10 / 20 EMA 回踩；EP：开盘跳空 ≥ 8%（只要前一日成交额 ≥ 3000 万、价格 ≥ 5），不看当天成交量',
+                    '每晚按偏好分（同分按 RS）取前 20 只挂买入止损单在前一日高点：当日最高 ≥ 枢轴按枢轴盘中成交，开盘已 ≥ 枢轴按开盘价并先结算；'
+                    '开盘高于枢轴 0.6 ATR 以上不追，开盘低于枢轴 0.6 ATR 以上当天不接触价单；EP 在开盘价上方 0.15 ADR 挂买入止损盘中成交（当日最高 ≥ 该价才成交）；'
+                    '止损离成交价 1% 到 min(4%, 0.6 ADR)（突破用前一日低点）；当天最低触及就当天止损',
+                    '浮盈到 2 倍 ADR（入场前一日的 ADR）卖 1/3 并保本；高出 50 日线 8 ATR 再卖 1/3（每笔一次）；余下收盘跌破 10 EMA 离场',
+                    '每笔风险 0.4%（最近 3 笔合计亏时 0.2%；池等权指数在 20 EMA 下方再减半；离净值高点回撤超过 15% 再减半），单只 ≤ 25%，'
+                    '每天突破 ≤ 10 笔、EP 另计 ≤ 1 笔，最多 15 只；当月亏过 5%（亏损月之后 2.5%）就停开新仓，不强平；赢家再出买点时收盘加半个首仓（每笔一次）；'
+                    '新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 2.0x。'
+                    '空头 S5：晚期失败底部的前领涨股缩量反抽到 20 EMA 限价卖空（开盘已 ≥ 限价且低于止损时按开盘价并先结算）；'
+                    '指数连续 5 个收盘 < 50 EMA 才开、每天 1 笔；2 ADR 回补 1/3 并保本，站上 10 EMA 回补，最多 5 天。研究版：未经用户批准替代 R15 冻结版'),
+    'clement_ang_r15': ('R15 AA3 + C4A + S5 + RV1 + ADR（研究版，原冻结看板版）',
                     '精选清单（ADR ≥ 4%、离 52 周高 25% 内、高出 50 日线不到 4 ATR、5 日窄幅）越过昨高；清单内的 10 / 20 EMA 回踩；EP。池：成交额 ≥ 5000 万、ADR ≥ 3%、50 日线上方，按成交额排序',
                     '收盘买，当日低点止损（≥ 1%，不封顶）',
                     '浮盈到 2 倍 ADR（入场前一日的 ADR）卖 1/3 并保本，高出 50 日线 8 ATR 再卖 1/3（每笔一次，RV1），余下收盘跌破 20 EMA',
@@ -436,7 +466,18 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                     '第 3 天赚钱时卖一半，止损不移到成本（RB1，偏离“卖后立刻保本”：原话版胜率超过门禁 35%），余下收盘跌破 20 EMA',
                     '每笔风险 0.5%（最近 5 笔合计亏时 0.25%；池等权指数在 20 日线下方时再减半，P1B），单只 ≤ 30%，总敞口 ≤ 100%，最多 15 只，每天 ≤ 5 笔；池等权指数 10 日线在 20 日线上方且都向上（他的“绿灯”）。'
                     '空头 S7：小盘抛物线（20 日涨 ≥ 300%、连涨 ≥ 3 天）收红后，次日开盘或反弹到 VWAP 近似价卖空，止损在顶部上方且 ≤ 1.5 ADR；10 日线回补，最多 10 天'),
-    'oliver_kell': ('R6 A5 + S5 + RV1（已冻结）',
+    'oliver_kell': ('v5 CYC-C + S5 (L1.5)（研究版，只美股，2023-26 代际）',
+                    '池子：前一日 20 日成交额 ≥ 2000 万、价格 ≥ 5、ADR ≥ 3%、收盘不高于 10 EMA 15%，2023–25 拟合的偏好区间分 ≥ 0'
+                    '（成交额、ADR、RS、离 10 / 20 EMA、10 日振幅 / ADR、两日相对大盘强度）；形态都按前一日收盘判断：Wedge Pop'
+                    '（收缩后还在 10 / 20 EMA 下方 1 ADR 内）、EMA Crossback、10 / 20 EMA 回踩、VCP、两根内包、离 52 周高 25% 内的窄幅底部；不做 EP',
+                    '每晚按偏好分（同分按 RS）取前 10 只挂买入止损单（Wedge Pop 挂在均线，其余挂在回踩日、10 日或母线高点）：当日最高 ≥ 枢轴'
+                    '按枢轴盘中成交，开盘已 ≥ 枢轴按开盘价并先结算；止损在前一日低点，夹在成交价下方 1%–5%；当天最低触及就当天止损',
+                    '高出 10 日线 30% 卖原始仓位 1/3（每笔一次）；第一次收盘跌破 10 EMA 卖原始仓位一半；余下收盘跌破 20 EMA 离场',
+                    '每笔风险 0.4%（最近 5 笔合计亏时 0.2%；池等权指数在 20 EMA 下方时再减半，不停止开仓），首仓 ≤ 15%，每天 ≤ 4 笔、最多 12 只；'
+                    '收盘 ≥ 1.5R 加一次、单只 ≤ 30%、止损移到首仓成交价；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 1.5x。'
+                    '空头 S5：Wedge Drop 后反抽到下行 10 / 20 EMA 限价卖空（开盘已 ≥ 限价且低于止损时按开盘价并先结算），止损 min(5%, 半个 ADR)；'
+                    '指数 < 50 EMA 才开、每天 ≤ 2 笔；站上 10 EMA 回补，最多 10 天。研究版：未经用户批准替代 R6 冻结版'),
+    'oliver_kell_r6': ('R6 A5 + S5 + RV1（研究版，原冻结看板版）',
                     'Wedge Pop、EMA Crossback、10 / 20 EMA 回踩、VCP、52 周突破、两根内包、跌破又收回 20 EMA；只做相对强度前 10%。池：成交额 ≥ 1 亿、ADR ≥ 3%（Wedge Pop / EMA Crossback 用看板筛选写死的 2000 万、ADR ≥ 3%），按成交额排序',
                     '收盘买，当日低点止损（≥ 1%，不封顶）',
                     '高出 10 日线 30% 卖 1/3（每笔一次，RV1），余下收盘跌破 20 EMA',
@@ -457,7 +498,20 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                        '收盘买，当日低点止损（≥ 1%）',
                        '收盘跌破 50 日线',
                        '每笔风险 0.5%，单只 ≤ 30%，总敞口 ≤ 100%，最多 8 只，每天 ≤ 2 笔；无市况过滤'),
-    'marios_stamatoudis': ('R1 L4 + C4B + S1 P4（研究版，B 级）',
+    'marios_stamatoudis': ('v5 FEP-C + S1 (L1.15)（研究版，只美股，2023-26 代际）',
+                           '突破：前一日成交额 ≥ 200 万、价格 ≥ 1、ADR ≥ 5%、1 / 3 / 6 月强度前 2%，2023–25 拟合的偏好区间分 ≥ 0（成交额、ADR、'
+                           '40 日均量一年分位、1 / 3 / 6 月涨幅、10 日振幅 / ADR），右侧 3 ADR 内收紧或内包日；EP：开盘跳空 ≥ 5% 且高于前 63 个收盘的最高'
+                           '（只要前一日成交额 ≥ 200 万、价格 ≥ 1），不看当天成交量',
+                           '突破每晚按偏好分（同分按 RS）取前 10 只挂买入止损单在 10 日高点：当日最高 ≥ 枢轴按枢轴盘中成交，开盘已 ≥ 枢轴按开盘价并先结算，'
+                           '开盘低于枢轴 1 ATR 以上当天不接触价单，止损在前一日低点、不超过 1 ADR；EP 在开盘价上方 0.15 ADR 挂买入止损盘中成交'
+                           '（当日最高 ≥ 该价才成交），止损离成交价不超过 1.2 ADR 与 10%；当天最低触及就当天止损',
+                           '入场当天收盘仍亏就按该收盘卖（不带亏损过夜，多空相同）；2.75、8 倍 ADR（入场前一日）各卖 1/4，到 2.75 ADR 止损移到成本；'
+                           '收盘跌破 10 日线离场，分批后改跌破 20 EMA',
+                           '每笔风险 0.35%（最近 5 笔合计亏时 0.2%、赚时 0.5%），单只 ≤ 25%，每天突破 ≤ 3 笔、EP 另计 ≤ 2 笔，最多 15 只；'
+                           '收盘 ≥ 2R 加一次、止损移到平均成本（free-roll）；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 1.15x；无市况过滤。'
+                           '空头 S1：抛物线（连涨 ≥ 3 天，20 日涨 ≥ 300%，大票 ≥ 50%）收阴的次日开盘卖空、止损在顶部上方；止损宽于 1.5 ADR 时改在反弹到'
+                           ' VWAP 近似价限价卖空；指数 < 50 EMA 才开、每天 1 笔、最多 5 天。研究版：未经用户批准替代 R1 研究版'),
+    'marios_stamatoudis_r1': ('R1 L4 + C4B + S1 P4（研究版，B 级，原看板版）',
                            '10 天收紧底部的突破（1 / 3 / 6 月强度前 2%）；EP（高开 ≥ 5%、3 倍量）。池：20 日成交额 ≥ 200 万、价格 ≥ 1 美元、突破另要 ADR ≥ 4%',
                            '收盘买，当日低点止损（≥ 1%）；突破单止损宽于 1 ADR、EP 宽于 3 ADR 就不做',
                            '+3R 卖 1/4 并把止损移到成本（R 是入场到止损的距离；他说的 2.5–3 ADR 只在止损约 1 ADR 时相当），余下收盘跌破 10 日线',

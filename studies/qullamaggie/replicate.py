@@ -49,7 +49,7 @@ class Qullamaggie(CF.Flanders):
     def setups(self, A, cfg):
         F = A['F']
         out = super().setups(A, dict(cfg, setups=[s for s in cfg.get('setups', [])
-                                                  if s in ('brk52', 'pp', 'vcp') + CF.CAUSAL_KINDS]))
+                                                  if s in ('brk52', 'pp', 'vcp') + self.causal_kinds]))
         names = cfg.get('setups', ['brk', 'ep'])
         if 'brk' not in names and 'ep' not in names:    # v5 causal kinds only: the board's screen is not read
             return out

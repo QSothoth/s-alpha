@@ -1,0 +1,4546 @@
+{
+ "trader": "oliver_kell",
+ "version": "v5 CYC-C + S5 (L1.5)",
+ "config_digest": "c2a0d987bd89d1a1da114ed143114816df3d03a0c854e8d42bc136ffee129c99",
+ "spec_rounds": [
+  {
+   "id": "R0",
+   "change": "预登记配置（任务书骨架）",
+   "selection_result": "2024–25：+56.9%（2024 +35.7%，2025 +15.6%），552 笔，胜率 16.7%，盈亏比 6.9，赢家持有 27.9 天、亏损持有 3.8 天；他 2024–25 的 30 笔带日期多头：入池 24、武装 12、送到引擎 4、买到 1（随机期望 0.25）；旧版 R6 同口径买到 5；收盘总敞口中位 0.77x、P90 1.07x、最高 1.50x",
+   "diagnosis": "最大缺口在买点层：从 2023-04 起 35 笔里 16 笔在池里但前一晚没有任何形态（多是回踩 10 / 20 EMA 守住后再买），另 7 笔不在池里、6 笔已武装但没进前 10 预留"
+  },
+  {
+   "id": "R1",
+   "change": "加均线回踩买点 pb_c（前一日低点碰到 10 EMA、收在 20 EMA 与 50 日线上方，买入止损挂在前一日高点）：RULES ③ EMA Crossback、④ OK1 65 分钟图买 higher low；台账 K23、K28、K36、K40、K43、K54 等的触发原文是回踩 10 / 20 EMA。cross_c 只认 Wedge Pop 之后的第一次回踩，覆盖不到这些",
+   "acceptance": "跑之前写定：他的票送到引擎数增加且买到数不减少、胜率 ≤ 35%、两年不亏才采用；不按收益高低取舍",
+   "selection_result": "2024–25：+147.1%（2024 +102.7%，2025 +21.9%），649 笔，胜率 17.1%，盈亏比 7.8，赢家持有 26.1 天、亏损持有 3.2 天；他的 30 笔带日期多头：入池 24、武装 18、送到引擎 6、买到 2（随机期望 0.33）；收盘总敞口中位 0.79x、P90 1.06x、最高 1.32x；前 10% 的交易贡献 97% 的利润，去掉最大两笔仍有 +87.8 个百分点的账面盈利",
+   "decision": "采用：送到引擎 4→6、买到 1→2、胜率 17.1%、两年为正，符合预先写定的条件。冻结 R1，不做第二轮：剩下最大的是已武装未进前 10 预留与持仓 / 每日名额，扩大名额没有他的原话。买到他的票仍少于旧版 R6 的 5 笔"
+  }
+ ],
+ "preference": {
+  "below_liquidity": 0,
+  "data": "920f88c4c039149473552f095c24052261d7e74d2d12e363490746d3ea745158",
+  "end": "2025-12-31",
+  "panel_last_day": "2025-12-31",
+  "pass_rate": {
+   "market": 0.1422242370541326,
+   "n_market": 48529,
+   "n_positives": 35,
+   "positives": 0.9428571428571428,
+   "threshold": 0.0
+  },
+  "pass_rate_at_0": 0.9428571428571428,
+  "pref_min": 0.0,
+  "sessions": 32,
+  "start": "2023-04-03",
+  "threshold_rule": "0 if >= 75% of positives score >= 0, else floor(P25 / 0.25) * 0.25",
+  "trades": [
+   "K08",
+   "K11",
+   "K12",
+   "K14",
+   "K15",
+   "K17",
+   "K21",
+   "K23",
+   "K24",
+   "K26",
+   "K27",
+   "K28",
+   "K31",
+   "K32",
+   "K34",
+   "K35",
+   "K36",
+   "K37",
+   "K38",
+   "K39",
+   "K40",
+   "K41",
+   "K43",
+   "K44",
+   "K46",
+   "K47",
+   "K48",
+   "K49",
+   "K50",
+   "K52",
+   "K53",
+   "K54",
+   "K56",
+   "K60",
+   "K62"
+  ]
+ },
+ "frozen": {
+  "last_day": "2026-10-16",
+  "data": "920f88c4c039149473552f095c24052261d7e74d2d12e363490746d3ea745158",
+  "v5": {
+   "seconds": 28.81,
+   "panel_load_seconds": 3.59,
+   "capture_selection": {
+    "n": 30,
+    "pool": 24,
+    "armed": 18,
+    "offered": 6,
+    "bought": 2,
+    "random_expect": 0.33
+   },
+   "capture_selection_rows": [
+    {
+     "id": "K17",
+     "ticker": "NVDA",
+     "day": "2024-01-05",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K21",
+     "ticker": "CAVA",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K23",
+     "ticker": "CAVA",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K24",
+     "ticker": "CRWD",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K26",
+     "ticker": "MU",
+     "day": "2024-05-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K27",
+     "ticker": "STX",
+     "day": "2024-05-08",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K28",
+     "ticker": "CELH",
+     "day": "2024-05-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K31",
+     "ticker": "COIN",
+     "day": "2024-05-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K32",
+     "ticker": "ARM",
+     "day": "2024-06-03",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K34",
+     "ticker": "MU",
+     "day": "2024-06-03",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K35",
+     "ticker": "MSTR",
+     "day": "2024-06-04",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K36",
+     "ticker": "CRWD",
+     "day": "2024-06-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K37",
+     "ticker": "ANF",
+     "day": "2024-06-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K38",
+     "ticker": "CEG",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K39",
+     "ticker": "ANF",
+     "day": "2024-06-28",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K40",
+     "ticker": "NVDA",
+     "day": "2024-07-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K41",
+     "ticker": "VST",
+     "day": "2024-07-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K43",
+     "ticker": "CAVA",
+     "day": "2024-07-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K44",
+     "ticker": "RDDT",
+     "day": "2024-08-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K46",
+     "ticker": "TSLA",
+     "day": "2024-09-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K47",
+     "ticker": "CAVA",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K48",
+     "ticker": "TSLA",
+     "day": "2024-10-24",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K49",
+     "ticker": "ZS",
+     "day": "2024-10-28",
+     "precision": "chart",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K50",
+     "ticker": "MSTR",
+     "day": "2024-11-21",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K52",
+     "ticker": "TSLA",
+     "day": "2024-12-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K53",
+     "ticker": "TSLA",
+     "day": "2025-01-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K54",
+     "ticker": "COIN",
+     "day": "2025-01-15",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K56",
+     "ticker": "PLTR",
+     "day": "2025-03-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K60",
+     "ticker": "SBUX",
+     "day": "2025-04-25",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K62",
+     "ticker": "HIMS",
+     "day": "2025-05-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 27,
+    "pool": 22,
+    "armed": 16,
+    "offered": 5,
+    "bought": 1,
+    "random_expect": 0.26
+   },
+   "capture_holdout": {
+    "n": 1,
+    "pool": 0,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "K66",
+     "ticker": "DDOG",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 1,
+    "pool": 0,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 1.7321400077270526,
+    "by_year": {
+     "2024": 1.0268917949099476,
+     "2025": 0.2193251820985136,
+     "2026": 0.10548497191001105
+    },
+    "maxdd": 0.26043852337843665,
+    "trades": 950,
+    "per_year": 340.85216110019644,
+    "win": 0.15578947368421053,
+    "payoff": 7.43008002620262,
+    "avg_win": 0.38240737290043125,
+    "avg_loss": -0.05146746354707471,
+    "days_win": 25.2972972972973,
+    "days_loss": 3.369077306733167,
+    "pnl_top10": 0.9722573528218112,
+    "stop_width": 0.05,
+    "entry_weight": 0.04703051327767049,
+    "open_mean": 9.430813124108417
+   },
+   "years": {
+    "2024": {
+     "ret": 1.0268917949099476,
+     "trades": 308,
+     "win": 0.18181818181818182,
+     "payoff": 8.576100483388396,
+     "avg_win": 0.41601824713903934,
+     "avg_loss": -0.0485090220135424,
+     "days_win": 27.232142857142858,
+     "days_loss": 3.3333333333333335
+    },
+    "2025": {
+     "ret": 0.2193251820985136,
+     "trades": 349,
+     "win": 0.17191977077363896,
+     "payoff": 7.174746705823345,
+     "avg_win": 0.3722381655717635,
+     "avg_loss": -0.05188171524851718,
+     "days_win": 25.05,
+     "days_loss": 3.179930795847751
+    },
+    "2026": {
+     "ret": 0.10548497191001105,
+     "trades": 293,
+     "win": 0.10921501706484642,
+     "payoff": 6.361354335059084,
+     "avg_win": 0.3426556067241195,
+     "avg_loss": -0.053865197358313306,
+     "days_win": 22.375,
+     "days_loss": 3.6130268199233715
+    }
+   },
+   "sides": {
+    "long": {
+     "trades": 913,
+     "open_at_end": 10,
+     "pnl": 1.688224828310226
+    },
+    "short": {
+     "trades": 37,
+     "open_at_end": 1,
+     "pnl": 0.050426499306515965
+    }
+   },
+   "exposure": {
+    "n": 701,
+    "max_gross": 1.5,
+    "min": 0.0,
+    "p25": 0.5164854413784663,
+    "median": 0.7885037510557718,
+    "p75": 0.979742527753286,
+    "p90": 1.0517463700226066,
+    "max": 1.3249064357820255,
+    "mean": 0.7333841292379976,
+    "zero_days_frac": 0.005706134094151213,
+    "above_1x_frac": 0.1825962910128388,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "exposure_2026": {
+    "n": 199,
+    "max_gross": 1.5,
+    "min": 0.1005941788639842,
+    "p25": 0.5785817380008678,
+    "median": 0.7885037510557718,
+    "p75": 0.9371958085775429,
+    "p90": 1.0166204921369928,
+    "max": 1.2557203122470209,
+    "mean": 0.7491030812119411,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.12562814070351758,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 0.7594455958696787,
+     "p90": 1.0826784480851088,
+     "max": 1.2933081583430475
+    },
+    "2025": {
+     "median": 0.8095545237834472,
+     "p90": 1.0381507711901712,
+     "max": 1.3249064357820255
+    },
+    "2026": {
+     "median": 0.7885037510557718,
+     "p90": 1.0166204921369928,
+     "max": 1.2557203122470209
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.5,
+    "max_close": 1.3249064357820255,
+    "days_above": 0,
+    "share_above": 0.0,
+    "drift_allowed": 0.05,
+    "ok": true
+   },
+   "placebo": {
+    "real": 1.7321400077270526,
+    "median": 0.18782808202011536,
+    "p90": 0.7094053344371114,
+    "rank": 0.98,
+    "draws": 50,
+    "seconds": 31.8
+   },
+   "capture_diagnostic": {
+    "start": "2023-04-03",
+    "end": "2025-12-31",
+    "n": 35,
+    "pool": 28,
+    "armed": 19,
+    "offered": 6,
+    "bought": 2,
+    "random_expect": 0.37
+   },
+   "capture_diagnostic_rows": [
+    {
+     "id": "K08",
+     "ticker": "CRWD",
+     "day": "2023-10-06",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K11",
+     "ticker": "COIN",
+     "day": "2023-10-31",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K12",
+     "ticker": "AMD",
+     "day": "2023-11-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K14",
+     "ticker": "AMD",
+     "day": "2023-12-21",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K15",
+     "ticker": "COIN",
+     "day": "2023-12-21",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K17",
+     "ticker": "NVDA",
+     "day": "2024-01-05",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K21",
+     "ticker": "CAVA",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K23",
+     "ticker": "CAVA",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K24",
+     "ticker": "CRWD",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K26",
+     "ticker": "MU",
+     "day": "2024-05-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K27",
+     "ticker": "STX",
+     "day": "2024-05-08",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K28",
+     "ticker": "CELH",
+     "day": "2024-05-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K31",
+     "ticker": "COIN",
+     "day": "2024-05-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K32",
+     "ticker": "ARM",
+     "day": "2024-06-03",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K34",
+     "ticker": "MU",
+     "day": "2024-06-03",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K35",
+     "ticker": "MSTR",
+     "day": "2024-06-04",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K36",
+     "ticker": "CRWD",
+     "day": "2024-06-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K37",
+     "ticker": "ANF",
+     "day": "2024-06-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K38",
+     "ticker": "CEG",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K39",
+     "ticker": "ANF",
+     "day": "2024-06-28",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K40",
+     "ticker": "NVDA",
+     "day": "2024-07-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K41",
+     "ticker": "VST",
+     "day": "2024-07-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K43",
+     "ticker": "CAVA",
+     "day": "2024-07-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K44",
+     "ticker": "RDDT",
+     "day": "2024-08-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K46",
+     "ticker": "TSLA",
+     "day": "2024-09-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K47",
+     "ticker": "CAVA",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K48",
+     "ticker": "TSLA",
+     "day": "2024-10-24",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K49",
+     "ticker": "ZS",
+     "day": "2024-10-28",
+     "precision": "chart",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K50",
+     "ticker": "MSTR",
+     "day": "2024-11-21",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K52",
+     "ticker": "TSLA",
+     "day": "2024-12-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K53",
+     "ticker": "TSLA",
+     "day": "2025-01-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K54",
+     "ticker": "COIN",
+     "day": "2025-01-15",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K56",
+     "ticker": "PLTR",
+     "day": "2025-03-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K60",
+     "ticker": "SBUX",
+     "day": "2025-04-25",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K62",
+     "ticker": "HIMS",
+     "day": "2025-05-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "diagnostic_years": {
+    "2023": {
+     "ret": 0.29062862357629293,
+     "trades": 214,
+     "win": 0.17289719626168223,
+     "payoff": 8.653608284160073,
+     "avg_win": 0.3958128834172856,
+     "avg_loss": -0.045739634892163775,
+     "days_win": 30.135135135135137,
+     "days_loss": 3.175141242937853
+    },
+    "2024": {
+     "ret": 1.1488496040519838,
+     "trades": 288,
+     "win": 0.19791666666666666,
+     "payoff": 8.471289423749045,
+     "avg_win": 0.4092408527182262,
+     "avg_loss": -0.04830915723064895,
+     "days_win": 27.05263157894737,
+     "days_loss": 3.341991341991342
+    },
+    "2025": {
+     "ret": 0.21932518209851337,
+     "trades": 341,
+     "win": 0.16129032258064516,
+     "payoff": 7.1695257985801515,
+     "avg_win": 0.3732770998126077,
+     "avg_loss": -0.05206440569424149,
+     "days_win": 24.90909090909091,
+     "days_loss": 3.0
+    }
+   }
+  },
+  "legacy": {
+   "seconds": 15.41,
+   "panel_load_seconds": 1.18,
+   "capture_selection": {
+    "n": 30,
+    "pool": 27,
+    "armed": 0,
+    "offered": 7,
+    "bought": 5,
+    "random_expect": 0.09
+   },
+   "capture_selection_rows": [
+    {
+     "id": "K17",
+     "ticker": "NVDA",
+     "day": "2024-01-05",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K21",
+     "ticker": "CAVA",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K23",
+     "ticker": "CAVA",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K24",
+     "ticker": "CRWD",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K26",
+     "ticker": "MU",
+     "day": "2024-05-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K27",
+     "ticker": "STX",
+     "day": "2024-05-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K28",
+     "ticker": "CELH",
+     "day": "2024-05-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K31",
+     "ticker": "COIN",
+     "day": "2024-05-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K32",
+     "ticker": "ARM",
+     "day": "2024-06-03",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K34",
+     "ticker": "MU",
+     "day": "2024-06-03",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K35",
+     "ticker": "MSTR",
+     "day": "2024-06-04",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K36",
+     "ticker": "CRWD",
+     "day": "2024-06-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K37",
+     "ticker": "ANF",
+     "day": "2024-06-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K38",
+     "ticker": "CEG",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K39",
+     "ticker": "ANF",
+     "day": "2024-06-28",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K40",
+     "ticker": "NVDA",
+     "day": "2024-07-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K41",
+     "ticker": "VST",
+     "day": "2024-07-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K43",
+     "ticker": "CAVA",
+     "day": "2024-07-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K44",
+     "ticker": "RDDT",
+     "day": "2024-08-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K46",
+     "ticker": "TSLA",
+     "day": "2024-09-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K47",
+     "ticker": "CAVA",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K48",
+     "ticker": "TSLA",
+     "day": "2024-10-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K49",
+     "ticker": "ZS",
+     "day": "2024-10-28",
+     "precision": "chart",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K50",
+     "ticker": "MSTR",
+     "day": "2024-11-21",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K52",
+     "ticker": "TSLA",
+     "day": "2024-12-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K53",
+     "ticker": "TSLA",
+     "day": "2025-01-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K54",
+     "ticker": "COIN",
+     "day": "2025-01-15",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K56",
+     "ticker": "PLTR",
+     "day": "2025-03-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K60",
+     "ticker": "SBUX",
+     "day": "2025-04-25",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K62",
+     "ticker": "HIMS",
+     "day": "2025-05-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 27,
+    "pool": 25,
+    "armed": 0,
+    "offered": 7,
+    "bought": 5,
+    "random_expect": 0.07
+   },
+   "capture_holdout": {
+    "n": 1,
+    "pool": 1,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "K66",
+     "ticker": "DDOG",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 1,
+    "pool": 1,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 1.23608608950763,
+    "by_year": {
+     "2024": 0.1323394885414535,
+     "2025": 0.3706222225109934,
+     "2026": 0.44076814589899094
+    },
+    "maxdd": 0.32457199280307303,
+    "trades": 905,
+    "per_year": 324.7065324165029,
+    "win": 0.20662983425414364,
+    "payoff": 5.4225711901359315,
+    "avg_win": 0.19893389574160472,
+    "avg_loss": -0.03668626722752494,
+    "days_win": 22.13903743315508,
+    "days_loss": 3.1086350974930363,
+    "pnl_top10": 0.8887430639529066,
+    "stop_width": 0.028510734482765875,
+    "entry_weight": 0.08471111535713663,
+    "open_mean": 9.149786019971469
+   },
+   "years": {
+    "2024": {
+     "ret": 0.1323394885414535,
+     "trades": 343,
+     "win": 0.1924198250728863,
+     "payoff": 4.835524448775467,
+     "avg_win": 0.15893890956479276,
+     "avg_loss": -0.03286901167567087,
+     "days_win": 21.96969696969697,
+     "days_loss": 2.9386281588447654
+    },
+    "2025": {
+     "ret": 0.3706222225109934,
+     "trades": 316,
+     "win": 0.23417721518987342,
+     "payoff": 5.035443661077247,
+     "avg_win": 0.20356712122207182,
+     "avg_loss": -0.04042684913657084,
+     "days_win": 22.68918918918919,
+     "days_loss": 3.355371900826446
+    },
+    "2026": {
+     "ret": 0.44076814589899094,
+     "trades": 246,
+     "win": 0.1910569105691057,
+     "payoff": 6.616724843759656,
+     "avg_win": 0.24780220216958396,
+     "avg_loss": -0.03745088514649213,
+     "days_win": 21.51063829787234,
+     "days_loss": 3.0452261306532664
+    }
+   },
+   "sides": {
+    "long": {
+     "trades": 862,
+     "open_at_end": 1,
+     "pnl": 1.087293742125232
+    },
+    "short": {
+     "trades": 43,
+     "open_at_end": 0,
+     "pnl": 0.16080977768358345
+    }
+   },
+   "exposure": {
+    "n": 701,
+    "max_gross": 1.5,
+    "min": 0.0,
+    "p25": 0.5932369693341416,
+    "median": 1.0042283314737213,
+    "p75": 1.0772797020741112,
+    "p90": 1.1262169917983578,
+    "max": 1.2077359195308768,
+    "mean": 0.8112016293112421,
+    "zero_days_frac": 0.0442225392296719,
+    "above_1x_frac": 0.514978601997147,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "exposure_2026": {
+    "n": 199,
+    "max_gross": 1.5,
+    "min": 0.0,
+    "p25": 0.5483840518639015,
+    "median": 1.0028927028010501,
+    "p75": 1.052667725032888,
+    "p90": 1.121098802655677,
+    "max": 1.1763094160925935,
+    "mean": 0.7887040534734155,
+    "zero_days_frac": 0.035175879396984924,
+    "above_1x_frac": 0.507537688442211,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 0.9875082475785857,
+     "p90": 1.1037944764119747,
+     "max": 1.2077359195308768
+    },
+    "2025": {
+     "median": 1.0253755176743131,
+     "p90": 1.1420340684494281,
+     "max": 1.1845628884709631
+    },
+    "2026": {
+     "median": 1.0028927028010501,
+     "p90": 1.121098802655677,
+     "max": 1.1763094160925935
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.5,
+    "max_close": 1.2077359195308768,
+    "days_above": 0,
+    "share_above": 0.0,
+    "drift_allowed": 0.05,
+    "ok": true
+   },
+   "placebo": {
+    "real": 1.23608608950763,
+    "median": 0.10687738865827312,
+    "p90": 0.5206950451427466,
+    "rank": 1.0,
+    "draws": 50,
+    "seconds": 45.6
+   },
+   "capture_diagnostic": {
+    "start": "2023-04-03",
+    "end": "2025-12-31",
+    "n": 35,
+    "pool": 31,
+    "armed": 0,
+    "offered": 7,
+    "bought": 5,
+    "random_expect": 0.09
+   },
+   "capture_diagnostic_rows": [
+    {
+     "id": "K08",
+     "ticker": "CRWD",
+     "day": "2023-10-06",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K11",
+     "ticker": "COIN",
+     "day": "2023-10-31",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K12",
+     "ticker": "AMD",
+     "day": "2023-11-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K14",
+     "ticker": "AMD",
+     "day": "2023-12-21",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K15",
+     "ticker": "COIN",
+     "day": "2023-12-21",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K17",
+     "ticker": "NVDA",
+     "day": "2024-01-05",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K21",
+     "ticker": "CAVA",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K23",
+     "ticker": "CAVA",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K24",
+     "ticker": "CRWD",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K26",
+     "ticker": "MU",
+     "day": "2024-05-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K27",
+     "ticker": "STX",
+     "day": "2024-05-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K28",
+     "ticker": "CELH",
+     "day": "2024-05-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K31",
+     "ticker": "COIN",
+     "day": "2024-05-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K32",
+     "ticker": "ARM",
+     "day": "2024-06-03",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K34",
+     "ticker": "MU",
+     "day": "2024-06-03",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K35",
+     "ticker": "MSTR",
+     "day": "2024-06-04",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K36",
+     "ticker": "CRWD",
+     "day": "2024-06-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K37",
+     "ticker": "ANF",
+     "day": "2024-06-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K38",
+     "ticker": "CEG",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K39",
+     "ticker": "ANF",
+     "day": "2024-06-28",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K40",
+     "ticker": "NVDA",
+     "day": "2024-07-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K41",
+     "ticker": "VST",
+     "day": "2024-07-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K43",
+     "ticker": "CAVA",
+     "day": "2024-07-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K44",
+     "ticker": "RDDT",
+     "day": "2024-08-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K46",
+     "ticker": "TSLA",
+     "day": "2024-09-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K47",
+     "ticker": "CAVA",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K48",
+     "ticker": "TSLA",
+     "day": "2024-10-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K49",
+     "ticker": "ZS",
+     "day": "2024-10-28",
+     "precision": "chart",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K50",
+     "ticker": "MSTR",
+     "day": "2024-11-21",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K52",
+     "ticker": "TSLA",
+     "day": "2024-12-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K53",
+     "ticker": "TSLA",
+     "day": "2025-01-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K54",
+     "ticker": "COIN",
+     "day": "2025-01-15",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K56",
+     "ticker": "PLTR",
+     "day": "2025-03-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K60",
+     "ticker": "SBUX",
+     "day": "2025-04-25",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K62",
+     "ticker": "HIMS",
+     "day": "2025-05-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    }
+   ],
+   "diagnostic_years": {
+    "2023": {
+     "ret": 0.022122382166377186,
+     "trades": 2,
+     "win": 0.5,
+     "payoff": 7.4918520995533235,
+     "avg_win": 0.2847921706408551,
+     "avg_loss": -0.0380135868749778,
+     "days_win": 10.0,
+     "days_loss": 4.0
+    },
+    "2024": {
+     "ret": 0.13233948854145372,
+     "trades": 343,
+     "win": 0.1924198250728863,
+     "payoff": 4.835524448775467,
+     "avg_win": 0.15893890956479276,
+     "avg_loss": -0.03286901167567087,
+     "days_win": 21.96969696969697,
+     "days_loss": 2.9386281588447654
+    },
+    "2025": {
+     "ret": 0.37062222251099297,
+     "trades": 304,
+     "win": 0.2138157894736842,
+     "payoff": 4.970568738899269,
+     "avg_win": 0.20216114792672846,
+     "avg_loss": -0.0406716330758353,
+     "days_win": 22.184615384615384,
+     "days_loss": 3.3347280334728033
+    }
+   }
+  },
+  "L1": {
+   "seconds": 33.27,
+   "panel_load_seconds": 2.35,
+   "capture_selection": {
+    "n": 30,
+    "pool": 24,
+    "armed": 18,
+    "offered": 6,
+    "bought": 2,
+    "random_expect": 0.36
+   },
+   "capture_selection_rows": [
+    {
+     "id": "K17",
+     "ticker": "NVDA",
+     "day": "2024-01-05",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K21",
+     "ticker": "CAVA",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K23",
+     "ticker": "CAVA",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K24",
+     "ticker": "CRWD",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K26",
+     "ticker": "MU",
+     "day": "2024-05-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K27",
+     "ticker": "STX",
+     "day": "2024-05-08",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K28",
+     "ticker": "CELH",
+     "day": "2024-05-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K31",
+     "ticker": "COIN",
+     "day": "2024-05-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K32",
+     "ticker": "ARM",
+     "day": "2024-06-03",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K34",
+     "ticker": "MU",
+     "day": "2024-06-03",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K35",
+     "ticker": "MSTR",
+     "day": "2024-06-04",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K36",
+     "ticker": "CRWD",
+     "day": "2024-06-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K37",
+     "ticker": "ANF",
+     "day": "2024-06-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K38",
+     "ticker": "CEG",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K39",
+     "ticker": "ANF",
+     "day": "2024-06-28",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K40",
+     "ticker": "NVDA",
+     "day": "2024-07-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K41",
+     "ticker": "VST",
+     "day": "2024-07-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K43",
+     "ticker": "CAVA",
+     "day": "2024-07-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K44",
+     "ticker": "RDDT",
+     "day": "2024-08-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K46",
+     "ticker": "TSLA",
+     "day": "2024-09-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K47",
+     "ticker": "CAVA",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K48",
+     "ticker": "TSLA",
+     "day": "2024-10-24",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K49",
+     "ticker": "ZS",
+     "day": "2024-10-28",
+     "precision": "chart",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K50",
+     "ticker": "MSTR",
+     "day": "2024-11-21",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K52",
+     "ticker": "TSLA",
+     "day": "2024-12-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K53",
+     "ticker": "TSLA",
+     "day": "2025-01-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K54",
+     "ticker": "COIN",
+     "day": "2025-01-15",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K56",
+     "ticker": "PLTR",
+     "day": "2025-03-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K60",
+     "ticker": "SBUX",
+     "day": "2025-04-25",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K62",
+     "ticker": "HIMS",
+     "day": "2025-05-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 27,
+    "pool": 22,
+    "armed": 16,
+    "offered": 5,
+    "bought": 1,
+    "random_expect": 0.3
+   },
+   "capture_holdout": {
+    "n": 1,
+    "pool": 0,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "K66",
+     "ticker": "DDOG",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 1,
+    "pool": 0,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 1.2687704124922101,
+    "by_year": {
+     "2024": 0.7540338193341662,
+     "2025": 0.24034531511617807,
+     "2026": 0.042821499991727574
+    },
+    "maxdd": 0.28072676219662973,
+    "trades": 1013,
+    "per_year": 363.45604125736736,
+    "win": 0.1648568608094768,
+    "payoff": 6.662585247307588,
+    "avg_win": 0.3335523694387788,
+    "avg_loss": -0.05006350493955337,
+    "days_win": 24.437125748502993,
+    "days_loss": 3.1359338061465722,
+    "pnl_top10": 0.9618375823958641,
+    "stop_width": 0.05,
+    "entry_weight": 0.047364880702809926,
+    "open_mean": 9.833095577746077
+   },
+   "years": {
+    "2024": {
+     "ret": 0.7540338193341662,
+     "trades": 316,
+     "win": 0.18670886075949367,
+     "payoff": 8.29784362393183,
+     "avg_win": 0.38391193918540883,
+     "avg_loss": -0.04626647073441678,
+     "days_win": 27.508474576271187,
+     "days_loss": 3.252918287937743
+    },
+    "2025": {
+     "ret": 0.24034531511617807,
+     "trades": 381,
+     "win": 0.17585301837270342,
+     "payoff": 6.50242706780357,
+     "avg_win": 0.3271874059357248,
+     "avg_loss": -0.05031773559687832,
+     "days_win": 23.82089552238806,
+     "days_loss": 2.9968152866242037
+    },
+    "2026": {
+     "ret": 0.042821499991727574,
+     "trades": 316,
+     "win": 0.12974683544303797,
+     "payoff": 5.091452376070269,
+     "avg_win": 0.27148500211325327,
+     "avg_loss": -0.05332172080980817,
+     "days_win": 21.024390243902438,
+     "days_loss": 3.1854545454545455
+    }
+   },
+   "sides": {
+    "long": {
+     "trades": 975,
+     "open_at_end": 10,
+     "pnl": 1.2464886663900085
+    },
+    "short": {
+     "trades": 38,
+     "open_at_end": 0,
+     "pnl": 0.02169292406773911
+    }
+   },
+   "exposure": {
+    "n": 701,
+    "max_gross": 1.0,
+    "min": 0.0,
+    "p25": 0.5035311407169423,
+    "median": 0.7498756237568084,
+    "p75": 0.9214385033897172,
+    "p90": 1.0000032984835545,
+    "max": 1.0021646615493625,
+    "mean": 0.6906908377036554,
+    "zero_days_frac": 0.005706134094151213,
+    "above_1x_frac": 0.10699001426533523,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.19400855920114124
+   },
+   "exposure_2026": {
+    "n": 199,
+    "max_gross": 1.0,
+    "min": 0.06800045168916499,
+    "p25": 0.5275761996634687,
+    "median": 0.7077309977675887,
+    "p75": 0.8796410408278661,
+    "p90": 0.9732353049468432,
+    "max": 1.0000449240370375,
+    "mean": 0.6924027000128573,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.07537688442211055,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.1457286432160804
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 0.7406844636212893,
+     "p90": 1.000006995716483,
+     "max": 1.0021646615493625
+    },
+    "2025": {
+     "median": 0.7909149234531158,
+     "p90": 1.0000039707648687,
+     "max": 1.0000378702914243
+    },
+    "2026": {
+     "median": 0.7077309977675887,
+     "p90": 0.9732353049468432,
+     "max": 1.0000449240370375
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.0,
+    "max_close": 1.0021646615493625,
+    "days_above": 75,
+    "share_above": 0.10699001426533523,
+    "drift_allowed": 0.05,
+    "ok": true
+   },
+   "capture_diagnostic": {
+    "start": "2023-04-03",
+    "end": "2025-12-31",
+    "n": 35,
+    "pool": 28,
+    "armed": 19,
+    "offered": 6,
+    "bought": 2,
+    "random_expect": 0.42
+   },
+   "capture_diagnostic_rows": [
+    {
+     "id": "K08",
+     "ticker": "CRWD",
+     "day": "2023-10-06",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K11",
+     "ticker": "COIN",
+     "day": "2023-10-31",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K12",
+     "ticker": "AMD",
+     "day": "2023-11-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K14",
+     "ticker": "AMD",
+     "day": "2023-12-21",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K15",
+     "ticker": "COIN",
+     "day": "2023-12-21",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K17",
+     "ticker": "NVDA",
+     "day": "2024-01-05",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K21",
+     "ticker": "CAVA",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K23",
+     "ticker": "CAVA",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K24",
+     "ticker": "CRWD",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K26",
+     "ticker": "MU",
+     "day": "2024-05-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K27",
+     "ticker": "STX",
+     "day": "2024-05-08",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K28",
+     "ticker": "CELH",
+     "day": "2024-05-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K31",
+     "ticker": "COIN",
+     "day": "2024-05-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K32",
+     "ticker": "ARM",
+     "day": "2024-06-03",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K34",
+     "ticker": "MU",
+     "day": "2024-06-03",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K35",
+     "ticker": "MSTR",
+     "day": "2024-06-04",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K36",
+     "ticker": "CRWD",
+     "day": "2024-06-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K37",
+     "ticker": "ANF",
+     "day": "2024-06-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K38",
+     "ticker": "CEG",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K39",
+     "ticker": "ANF",
+     "day": "2024-06-28",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K40",
+     "ticker": "NVDA",
+     "day": "2024-07-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K41",
+     "ticker": "VST",
+     "day": "2024-07-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K43",
+     "ticker": "CAVA",
+     "day": "2024-07-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K44",
+     "ticker": "RDDT",
+     "day": "2024-08-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K46",
+     "ticker": "TSLA",
+     "day": "2024-09-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K47",
+     "ticker": "CAVA",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K48",
+     "ticker": "TSLA",
+     "day": "2024-10-24",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K49",
+     "ticker": "ZS",
+     "day": "2024-10-28",
+     "precision": "chart",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K50",
+     "ticker": "MSTR",
+     "day": "2024-11-21",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K52",
+     "ticker": "TSLA",
+     "day": "2024-12-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K53",
+     "ticker": "TSLA",
+     "day": "2025-01-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K54",
+     "ticker": "COIN",
+     "day": "2025-01-15",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K56",
+     "ticker": "PLTR",
+     "day": "2025-03-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K60",
+     "ticker": "SBUX",
+     "day": "2025-04-25",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K62",
+     "ticker": "HIMS",
+     "day": "2025-05-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "diagnostic_years": {
+    "2023": {
+     "ret": 0.3789845471926494,
+     "trades": 216,
+     "win": 0.2037037037037037,
+     "payoff": 7.678519387264174,
+     "avg_win": 0.34495635771190125,
+     "avg_loss": -0.04492485338827904,
+     "days_win": 28.454545454545453,
+     "days_loss": 2.936046511627907
+    },
+    "2024": {
+     "ret": 0.7234201994050962,
+     "trades": 307,
+     "win": 0.19218241042345277,
+     "payoff": 8.218030022123315,
+     "avg_win": 0.38053092365998686,
+     "avg_loss": -0.04630439687316548,
+     "days_win": 27.389830508474578,
+     "days_loss": 3.314516129032258
+    },
+    "2025": {
+     "ret": 0.24034531511617607,
+     "trades": 371,
+     "win": 0.16442048517520216,
+     "payoff": 6.641123366838923,
+     "avg_win": 0.3349907129217959,
+     "avg_loss": -0.05044187472777614,
+     "days_win": 23.83606557377049,
+     "days_loss": 2.838709677419355
+    }
+   }
+  }
+ },
+ "rss_mib": 955.35546875,
+ "live": {
+  "last_day": "2026-11-20",
+  "data": "2235a07c81e8c0577a0cb48c4c3014e7c504705f3244761d7bc3cd610a60f511",
+  "v5": {
+   "seconds": 31.48,
+   "panel_load_seconds": 2.12,
+   "capture_selection": {
+    "n": 30,
+    "pool": 24,
+    "armed": 18,
+    "offered": 6,
+    "bought": 2,
+    "random_expect": 0.33
+   },
+   "capture_selection_rows": [
+    {
+     "id": "K17",
+     "ticker": "NVDA",
+     "day": "2024-01-05",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K21",
+     "ticker": "CAVA",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K23",
+     "ticker": "CAVA",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K24",
+     "ticker": "CRWD",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K26",
+     "ticker": "MU",
+     "day": "2024-05-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K27",
+     "ticker": "STX",
+     "day": "2024-05-08",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K28",
+     "ticker": "CELH",
+     "day": "2024-05-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K31",
+     "ticker": "COIN",
+     "day": "2024-05-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K32",
+     "ticker": "ARM",
+     "day": "2024-06-03",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K34",
+     "ticker": "MU",
+     "day": "2024-06-03",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K35",
+     "ticker": "MSTR",
+     "day": "2024-06-04",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K36",
+     "ticker": "CRWD",
+     "day": "2024-06-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K37",
+     "ticker": "ANF",
+     "day": "2024-06-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K38",
+     "ticker": "CEG",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K39",
+     "ticker": "ANF",
+     "day": "2024-06-28",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K40",
+     "ticker": "NVDA",
+     "day": "2024-07-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K41",
+     "ticker": "VST",
+     "day": "2024-07-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K43",
+     "ticker": "CAVA",
+     "day": "2024-07-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K44",
+     "ticker": "RDDT",
+     "day": "2024-08-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K46",
+     "ticker": "TSLA",
+     "day": "2024-09-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K47",
+     "ticker": "CAVA",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K48",
+     "ticker": "TSLA",
+     "day": "2024-10-24",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K49",
+     "ticker": "ZS",
+     "day": "2024-10-28",
+     "precision": "chart",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K50",
+     "ticker": "MSTR",
+     "day": "2024-11-21",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K52",
+     "ticker": "TSLA",
+     "day": "2024-12-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K53",
+     "ticker": "TSLA",
+     "day": "2025-01-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K54",
+     "ticker": "COIN",
+     "day": "2025-01-15",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K56",
+     "ticker": "PLTR",
+     "day": "2025-03-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K60",
+     "ticker": "SBUX",
+     "day": "2025-04-25",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K62",
+     "ticker": "HIMS",
+     "day": "2025-05-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 27,
+    "pool": 22,
+    "armed": 16,
+    "offered": 5,
+    "bought": 1,
+    "random_expect": 0.26
+   },
+   "capture_holdout": {
+    "n": 1,
+    "pool": 0,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "K66",
+     "ticker": "DDOG",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 1,
+    "pool": 0,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 1.420213115920956,
+    "by_year": {
+     "2024": 1.0268917434159572,
+     "2025": 0.21932517280337827,
+     "2026": -0.020727594753016554
+    },
+    "maxdd": 0.28168206606138557,
+    "trades": 999,
+    "per_year": 346.5192307692308,
+    "win": 0.15315315315315314,
+    "payoff": 7.532633706520248,
+    "avg_win": 0.3894070312187972,
+    "avg_loss": -0.051695999884041416,
+    "days_win": 25.751633986928105,
+    "days_loss": 3.395981087470449,
+    "pnl_top10": 0.9773705508037903,
+    "stop_width": 0.05,
+    "entry_weight": 0.04666042749427293,
+    "open_mean": 9.424242424242424
+   },
+   "years": {
+    "2024": {
+     "ret": 1.0268917434159572,
+     "trades": 308,
+     "win": 0.18181818181818182,
+     "payoff": 8.576100285380328,
+     "avg_win": 0.4160182460345971,
+     "avg_loss": -0.04850902300475463,
+     "days_win": 27.232142857142858,
+     "days_loss": 3.3333333333333335
+    },
+    "2025": {
+     "ret": 0.21932517280337827,
+     "trades": 349,
+     "win": 0.17191977077363896,
+     "payoff": 7.174746887078199,
+     "avg_win": 0.3722381651590877,
+     "avg_loss": -0.05188171388031721,
+     "days_win": 25.05,
+     "days_loss": 3.179930795847751
+    },
+    "2026": {
+     "ret": -0.020727594753016554,
+     "trades": 342,
+     "win": 0.10818713450292397,
+     "payoff": 6.961213451826818,
+     "avg_win": 0.37697200240522366,
+     "avg_loss": -0.054153202600948205,
+     "days_win": 24.64864864864865,
+     "days_loss": 3.6524590163934425
+    }
+   },
+   "sides": {
+    "long": {
+     "trades": 961,
+     "open_at_end": 5,
+     "pnl": 1.3686394699140811
+    },
+    "short": {
+     "trades": 38,
+     "open_at_end": 0,
+     "pnl": 0.058705411441358546
+    }
+   },
+   "exposure": {
+    "n": 726,
+    "max_gross": 1.5,
+    "min": 0.0,
+    "p25": 0.5041764535274568,
+    "median": 0.7653559161390753,
+    "p75": 0.9754278188876495,
+    "p90": 1.0446076551427592,
+    "max": 1.3249062873991668,
+    "mean": 0.7249064436290866,
+    "zero_days_frac": 0.005509641873278237,
+    "above_1x_frac": 0.1763085399449036,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "exposure_2026": {
+    "n": 224,
+    "max_gross": 1.5,
+    "min": 0.10059418468467089,
+    "p25": 0.5540794280940258,
+    "median": 0.7359665803100175,
+    "p75": 0.9176477497805346,
+    "p90": 1.0027209795733047,
+    "max": 1.2557202645490613,
+    "mean": 0.7198719781879203,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.11160714285714286,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 0.7594455952621879,
+     "p90": 1.0826784512012644,
+     "max": 1.2933081583346122
+    },
+    "2025": {
+     "median": 0.8095545239422883,
+     "p90": 1.0381507710530957,
+     "max": 1.3249062873991668
+    },
+    "2026": {
+     "median": 0.7359665803100175,
+     "p90": 1.0027209795733047,
+     "max": 1.2557202645490613
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.5,
+    "max_close": 1.3249062873991668,
+    "days_above": 0,
+    "share_above": 0.0,
+    "drift_allowed": 0.05,
+    "ok": true
+   }
+  },
+  "legacy": {
+   "seconds": 9.53,
+   "panel_load_seconds": 2.05,
+   "capture_selection": {
+    "n": 30,
+    "pool": 27,
+    "armed": 0,
+    "offered": 7,
+    "bought": 5,
+    "random_expect": 0.09
+   },
+   "capture_selection_rows": [
+    {
+     "id": "K17",
+     "ticker": "NVDA",
+     "day": "2024-01-05",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K21",
+     "ticker": "CAVA",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K23",
+     "ticker": "CAVA",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K24",
+     "ticker": "CRWD",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K26",
+     "ticker": "MU",
+     "day": "2024-05-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K27",
+     "ticker": "STX",
+     "day": "2024-05-08",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K28",
+     "ticker": "CELH",
+     "day": "2024-05-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K31",
+     "ticker": "COIN",
+     "day": "2024-05-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K32",
+     "ticker": "ARM",
+     "day": "2024-06-03",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K34",
+     "ticker": "MU",
+     "day": "2024-06-03",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K35",
+     "ticker": "MSTR",
+     "day": "2024-06-04",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K36",
+     "ticker": "CRWD",
+     "day": "2024-06-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K37",
+     "ticker": "ANF",
+     "day": "2024-06-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K38",
+     "ticker": "CEG",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K39",
+     "ticker": "ANF",
+     "day": "2024-06-28",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K40",
+     "ticker": "NVDA",
+     "day": "2024-07-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K41",
+     "ticker": "VST",
+     "day": "2024-07-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K43",
+     "ticker": "CAVA",
+     "day": "2024-07-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K44",
+     "ticker": "RDDT",
+     "day": "2024-08-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K46",
+     "ticker": "TSLA",
+     "day": "2024-09-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K47",
+     "ticker": "CAVA",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K48",
+     "ticker": "TSLA",
+     "day": "2024-10-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K49",
+     "ticker": "ZS",
+     "day": "2024-10-28",
+     "precision": "chart",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K50",
+     "ticker": "MSTR",
+     "day": "2024-11-21",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K52",
+     "ticker": "TSLA",
+     "day": "2024-12-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K53",
+     "ticker": "TSLA",
+     "day": "2025-01-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K54",
+     "ticker": "COIN",
+     "day": "2025-01-15",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K56",
+     "ticker": "PLTR",
+     "day": "2025-03-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K60",
+     "ticker": "SBUX",
+     "day": "2025-04-25",
+     "precision": "chart",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K62",
+     "ticker": "HIMS",
+     "day": "2025-05-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": true,
+     "bought": true
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 27,
+    "pool": 25,
+    "armed": 0,
+    "offered": 7,
+    "bought": 5,
+    "random_expect": 0.07
+   },
+   "capture_holdout": {
+    "n": 1,
+    "pool": 1,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "K66",
+     "ticker": "DDOG",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 1,
+    "pool": 1,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 1.1838367372002265,
+    "by_year": {
+     "2024": 0.13233948589132005,
+     "2025": 0.37062223415744144,
+     "2026": 0.40710252713174455
+    },
+    "maxdd": 0.3356133794524433,
+    "trades": 934,
+    "per_year": 323.97293447293447,
+    "win": 0.2044967880085653,
+    "payoff": 5.422282965297717,
+    "avg_win": 0.19724618990343834,
+    "avg_loss": -0.03637696357158083,
+    "days_win": 22.104712041884817,
+    "days_loss": 3.0686406460296096,
+    "pnl_top10": 0.8932647832461929,
+    "stop_width": 0.02807227828400851,
+    "entry_weight": 0.08485722021284195,
+    "open_mean": 8.955922865013774
+   },
+   "years": {
+    "2024": {
+     "ret": 0.13233948589132005,
+     "trades": 343,
+     "win": 0.1924198250728863,
+     "payoff": 4.8355243794013605,
+     "avg_win": 0.1589389072865068,
+     "avg_loss": -0.03286901167607876,
+     "days_win": 21.96969696969697,
+     "days_loss": 2.9386281588447654
+    },
+    "2025": {
+     "ret": 0.37062223415744144,
+     "trades": 316,
+     "win": 0.23417721518987342,
+     "payoff": 5.0354436992295035,
+     "avg_win": 0.2035671229307993,
+     "avg_loss": -0.040426849169607044,
+     "days_win": 22.68918918918919,
+     "days_loss": 3.355371900826446
+    },
+    "2026": {
+     "ret": 0.40710252713174455,
+     "trades": 275,
+     "win": 0.18545454545454546,
+     "payoff": 6.539664066042196,
+     "avg_win": 0.2376487704660418,
+     "avg_loss": -0.03633959910877606,
+     "days_win": 21.431372549019606,
+     "days_loss": 2.919642857142857
+    }
+   },
+   "sides": {
+    "long": {
+     "trades": 890,
+     "open_at_end": 0,
+     "pnl": 0.964620060608541
+    },
+    "short": {
+     "trades": 44,
+     "open_at_end": 0,
+     "pnl": 0.2312483393931997
+    }
+   },
+   "exposure": {
+    "n": 726,
+    "max_gross": 1.5,
+    "min": 0.0,
+    "p25": 0.5282107557031175,
+    "median": 0.9990193649603487,
+    "p75": 1.0741827307051275,
+    "p90": 1.1235632821467418,
+    "max": 1.207735917994262,
+    "mean": 0.7940023552852996,
+    "zero_days_frac": 0.0440771349862259,
+    "above_1x_frac": 0.4972451790633609,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "exposure_2026": {
+    "n": 224,
+    "max_gross": 1.5,
+    "min": 0.0,
+    "p25": 0.388913429141584,
+    "median": 0.9565649990118217,
+    "p75": 1.0453990080017452,
+    "p90": 1.120481276590908,
+    "max": 1.1763094256982523,
+    "mean": 0.7354708717326025,
+    "zero_days_frac": 0.03571428571428571,
+    "above_1x_frac": 0.45089285714285715,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.0
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 0.9875082463433267,
+     "p90": 1.1037944767106933,
+     "max": 1.207735917994262
+    },
+    "2025": {
+     "median": 1.0253755171820793,
+     "p90": 1.1420340685905443,
+     "max": 1.184562890211589
+    },
+    "2026": {
+     "median": 0.9565649990118217,
+     "p90": 1.120481276590908,
+     "max": 1.1763094256982523
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.5,
+    "max_close": 1.207735917994262,
+    "days_above": 0,
+    "share_above": 0.0,
+    "drift_allowed": 0.05,
+    "ok": true
+   }
+  },
+  "L1": {
+   "seconds": 13.53,
+   "panel_load_seconds": 1.05,
+   "capture_selection": {
+    "n": 30,
+    "pool": 24,
+    "armed": 18,
+    "offered": 6,
+    "bought": 2,
+    "random_expect": 0.36
+   },
+   "capture_selection_rows": [
+    {
+     "id": "K17",
+     "ticker": "NVDA",
+     "day": "2024-01-05",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K21",
+     "ticker": "CAVA",
+     "day": "2024-04-26",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K23",
+     "ticker": "CAVA",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K24",
+     "ticker": "CRWD",
+     "day": "2024-05-02",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K26",
+     "ticker": "MU",
+     "day": "2024-05-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K27",
+     "ticker": "STX",
+     "day": "2024-05-08",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K28",
+     "ticker": "CELH",
+     "day": "2024-05-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K31",
+     "ticker": "COIN",
+     "day": "2024-05-24",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K32",
+     "ticker": "ARM",
+     "day": "2024-06-03",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K34",
+     "ticker": "MU",
+     "day": "2024-06-03",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K35",
+     "ticker": "MSTR",
+     "day": "2024-06-04",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": true
+    },
+    {
+     "id": "K36",
+     "ticker": "CRWD",
+     "day": "2024-06-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K37",
+     "ticker": "ANF",
+     "day": "2024-06-10",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K38",
+     "ticker": "CEG",
+     "day": "2024-06-14",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K39",
+     "ticker": "ANF",
+     "day": "2024-06-28",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K40",
+     "ticker": "NVDA",
+     "day": "2024-07-01",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K41",
+     "ticker": "VST",
+     "day": "2024-07-09",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": true,
+     "bought": false
+    },
+    {
+     "id": "K43",
+     "ticker": "CAVA",
+     "day": "2024-07-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K44",
+     "ticker": "RDDT",
+     "day": "2024-08-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K46",
+     "ticker": "TSLA",
+     "day": "2024-09-19",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K47",
+     "ticker": "CAVA",
+     "day": "2024-10-03",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K48",
+     "ticker": "TSLA",
+     "day": "2024-10-24",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K49",
+     "ticker": "ZS",
+     "day": "2024-10-28",
+     "precision": "chart",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K50",
+     "ticker": "MSTR",
+     "day": "2024-11-21",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K52",
+     "ticker": "TSLA",
+     "day": "2024-12-23",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K53",
+     "ticker": "TSLA",
+     "day": "2025-01-13",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K54",
+     "ticker": "COIN",
+     "day": "2025-01-15",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K56",
+     "ticker": "PLTR",
+     "day": "2025-03-06",
+     "precision": "exact",
+     "pool": true,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K60",
+     "ticker": "SBUX",
+     "day": "2025-04-25",
+     "precision": "chart",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    },
+    {
+     "id": "K62",
+     "ticker": "HIMS",
+     "day": "2025-05-29",
+     "precision": "exact",
+     "pool": true,
+     "armed": true,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_selection_exact": {
+    "n": 27,
+    "pool": 22,
+    "armed": 16,
+    "offered": 5,
+    "bought": 1,
+    "random_expect": 0.3
+   },
+   "capture_holdout": {
+    "n": 1,
+    "pool": 0,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "capture_holdout_rows": [
+    {
+     "id": "K66",
+     "ticker": "DDOG",
+     "day": "2026-05-13",
+     "precision": "exact",
+     "pool": false,
+     "armed": false,
+     "offered": false,
+     "bought": false
+    }
+   ],
+   "capture_holdout_exact": {
+    "n": 1,
+    "pool": 0,
+    "armed": 0,
+    "offered": 0,
+    "bought": 0,
+    "random_expect": 0.0
+   },
+   "metrics": {
+    "total": 1.0011094351098029,
+    "by_year": {
+     "2024": 0.7540337997843998,
+     "2025": 0.24034525354580794,
+     "2026": -0.08020659202653213
+    },
+    "maxdd": 0.28072676003480235,
+    "trades": 1062,
+    "per_year": 368.37179487179486,
+    "win": 0.16101694915254236,
+    "payoff": 6.780132794174839,
+    "avg_win": 0.34159807533652753,
+    "avg_loss": -0.05038221015818629,
+    "days_win": 24.953216374269005,
+    "days_loss": 3.170594837261504,
+    "pnl_top10": 0.9675468736054214,
+    "stop_width": 0.05,
+    "entry_weight": 0.046936089656673514,
+    "open_mean": 9.80853994490358
+   },
+   "years": {
+    "2024": {
+     "ret": 0.7540337997843998,
+     "trades": 316,
+     "win": 0.18670886075949367,
+     "payoff": 8.29784332757072,
+     "avg_win": 0.3839119367563872,
+     "avg_loss": -0.046266472094114774,
+     "days_win": 27.508474576271187,
+     "days_loss": 3.252918287937743
+    },
+    "2025": {
+     "ret": 0.24034525354580794,
+     "trades": 381,
+     "win": 0.17585301837270342,
+     "payoff": 6.50242746877484,
+     "avg_win": 0.3271874122414192,
+     "avg_loss": -0.050317733463786936,
+     "days_win": 23.82089552238806,
+     "days_loss": 2.9968152866242037
+    },
+    "2026": {
+     "ret": -0.08020659202653213,
+     "trades": 365,
+     "win": 0.1232876712328767,
+     "payoff": 5.722241035983072,
+     "avg_win": 0.3075757776387616,
+     "avg_loss": -0.05375093004727309,
+     "days_win": 23.288888888888888,
+     "days_loss": 3.275
+    }
+   },
+   "sides": {
+    "long": {
+     "trades": 1024,
+     "open_at_end": 5,
+     "pnl": 0.9793056381573069
+    },
+    "short": {
+     "trades": 38,
+     "open_at_end": 0,
+     "pnl": 0.021692923220106644
+    }
+   },
+   "exposure": {
+    "n": 726,
+    "max_gross": 1.0,
+    "min": 0.0,
+    "p25": 0.494011645930559,
+    "median": 0.7315604104716318,
+    "p75": 0.9156756453789681,
+    "p90": 1.0000009731391035,
+    "max": 1.0021646615384436,
+    "mean": 0.6826070555929761,
+    "zero_days_frac": 0.005509641873278237,
+    "above_1x_frac": 0.10330578512396695,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.18732782369146006
+   },
+   "exposure_2026": {
+    "n": 224,
+    "max_gross": 1.0,
+    "min": 0.06800045484640185,
+    "p25": 0.5058461724997482,
+    "median": 0.6695171214344378,
+    "p75": 0.8664608362197637,
+    "p90": 0.9660172972551101,
+    "max": 1.0000449240191915,
+    "mean": 0.666011518820923,
+    "zero_days_frac": 0.0,
+    "above_1x_frac": 0.06696428571428571,
+    "above_2x_frac": 0.0,
+    "at_ceiling_frac": 0.12946428571428573
+   },
+   "gross_by_year": {
+    "2024": {
+     "median": 0.740684505224192,
+     "p90": 1.0000069957171378,
+     "max": 1.0021646615384436
+    },
+    "2025": {
+     "median": 0.7909149233701132,
+     "p90": 1.0000039708048476,
+     "max": 1.0000378702913764
+    },
+    "2026": {
+     "median": 0.6695171214344378,
+     "p90": 0.9660172972551101,
+     "max": 1.0000449240191915
+    }
+   },
+   "gross_ceiling": {
+    "max_gross": 1.0,
+    "max_close": 1.0021646615384436,
+    "days_above": 75,
+    "share_above": 0.10330578512396695,
+    "drift_allowed": 0.05,
+    "ok": true
+   }
+  }
+ },
+ "prefix": [
+  {
+   "mode": "live",
+   "cut": "2026-08-14",
+   "full_last": "2026-11-20",
+   "max_equity_diff": 0.0,
+   "closed_trades": 900,
+   "closed_equal": true,
+   "ok": true
+  },
+  {
+   "mode": "live",
+   "cut": "2026-10-16",
+   "full_last": "2026-11-20",
+   "max_equity_diff": 0.0,
+   "closed_trades": 950,
+   "closed_equal": true,
+   "ok": true
+  }
+ ],
+ "timing_problems": [],
+ "gate": {
+  "fills": {
+   "ok": true,
+   "executions": 2472,
+   "n_bad": 0,
+   "bad": []
+  },
+  "win_rate": {
+   "ok": true,
+   "status": "checked",
+   "win": 0.15578947368421053,
+   "trades": 950,
+   "max_win": 0.35,
+   "note": ""
+  },
+  "pools": {
+   "ok": true,
+   "entries": {
+    "ib2_c": 36,
+    "brk_c": 1692,
+    "pop_c": 170,
+    "s_lim20": 79,
+    "s_lim10": 21,
+    "pb_c": 3464,
+    "vcp_c": 594,
+    "cross_c": 37
+   },
+   "outside_kind_pool": {
+    "ib2_c": 0,
+    "brk_c": 0,
+    "pop_c": 0,
+    "s_lim20": 0,
+    "s_lim10": 0,
+    "pb_c": 0,
+    "vcp_c": 0,
+    "cross_c": 0
+   },
+   "outside_placebo_pool": {
+    "ib2_c": 0,
+    "brk_c": 0,
+    "pop_c": 0,
+    "s_lim20": 0,
+    "s_lim10": 0,
+    "pb_c": 0,
+    "vcp_c": 0,
+    "cross_c": 0
+   },
+   "armed_outside_kind_pool": {
+    "pop_c": 0,
+    "cross_c": 0,
+    "pb_c": 0,
+    "vcp_c": 0,
+    "ib2_c": 0,
+    "brk_c": 0
+   }
+  },
+  "adds": {
+   "n": 274,
+   "max_per_position": 1,
+   "on_days_closing_above_cap": 0,
+   "examples": []
+  },
+  "lookahead": {
+   "ok": true,
+   "cuts": [
+    {
+     "cut": "2024-09-30",
+     "ok": true,
+     "diff": []
+    },
+    {
+     "cut": "2025-09-30",
+     "ok": true,
+     "diff": []
+    }
+   ]
+  }
+ },
+ "diagnosis": {
+  "start": "2023-04-03",
+  "end": "2025-12-31",
+  "n": 35,
+  "stages": {
+   "out_of_pool": 7,
+   "pool_no_pattern": 9,
+   "armed_not_reserved": 9,
+   "engine:daily_long": 1,
+   "engine:max_open": 2,
+   "bought": 2,
+   "already_held": 2,
+   "reserved_not_triggered": 3
+  },
+  "reserved_per_night_max": 10,
+  "armed_per_night": {
+   "median": 80.0,
+   "p90": 158.10000000000002
+  },
+  "engine_reasons": {
+   "filled": 851,
+   "same_code": 1349,
+   "daily_long": 200,
+   "max_open": 1115,
+   "risk_or_gross": 967
+  },
+  "rows": [
+   {
+    "id": "K08",
+    "ticker": "CRWD",
+    "day": "2023-10-06",
+    "stage": "out_of_pool:adr",
+    "best_rank": null,
+    "main_pool": false,
+    "ep_pool": false
+   },
+   {
+    "id": "K11",
+    "ticker": "COIN",
+    "day": "2023-10-31",
+    "stage": "pool_no_pattern",
+    "best_rank": null,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K12",
+    "ticker": "AMD",
+    "day": "2023-11-01",
+    "stage": "pool_no_pattern",
+    "best_rank": null,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K14",
+    "ticker": "AMD",
+    "day": "2023-12-21",
+    "stage": "armed_not_reserved",
+    "best_rank": 18,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K15",
+    "ticker": "COIN",
+    "day": "2023-12-21",
+    "stage": "pool_no_pattern",
+    "best_rank": null,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K17",
+    "ticker": "NVDA",
+    "day": "2024-01-05",
+    "stage": "out_of_pool:adr",
+    "best_rank": null,
+    "main_pool": false,
+    "ep_pool": false
+   },
+   {
+    "id": "K21",
+    "ticker": "CAVA",
+    "day": "2024-04-26",
+    "stage": "armed_not_reserved",
+    "best_rank": 35,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K23",
+    "ticker": "CAVA",
+    "day": "2024-05-02",
+    "stage": "armed_not_reserved",
+    "best_rank": 39,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K24",
+    "ticker": "CRWD",
+    "day": "2024-05-02",
+    "stage": "armed_not_reserved",
+    "best_rank": 19,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K26",
+    "ticker": "MU",
+    "day": "2024-05-03",
+    "stage": "engine:daily_long",
+    "best_rank": 8,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K27",
+    "ticker": "STX",
+    "day": "2024-05-08",
+    "stage": "out_of_pool:pref",
+    "best_rank": null,
+    "main_pool": false,
+    "ep_pool": false
+   },
+   {
+    "id": "K28",
+    "ticker": "CELH",
+    "day": "2024-05-09",
+    "stage": "engine:max_open",
+    "best_rank": 4,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K31",
+    "ticker": "COIN",
+    "day": "2024-05-24",
+    "stage": "pool_no_pattern",
+    "best_rank": null,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K32",
+    "ticker": "ARM",
+    "day": "2024-06-03",
+    "stage": "bought",
+    "best_rank": 9,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K34",
+    "ticker": "MU",
+    "day": "2024-06-03",
+    "stage": "out_of_pool:adr",
+    "best_rank": null,
+    "main_pool": false,
+    "ep_pool": false
+   },
+   {
+    "id": "K35",
+    "ticker": "MSTR",
+    "day": "2024-06-04",
+    "stage": "already_held",
+    "best_rank": 1,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K36",
+    "ticker": "CRWD",
+    "day": "2024-06-06",
+    "stage": "bought",
+    "best_rank": 8,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K37",
+    "ticker": "ANF",
+    "day": "2024-06-10",
+    "stage": "pool_no_pattern",
+    "best_rank": null,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K38",
+    "ticker": "CEG",
+    "day": "2024-06-14",
+    "stage": "reserved_not_triggered",
+    "best_rank": 1,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K39",
+    "ticker": "ANF",
+    "day": "2024-06-28",
+    "stage": "reserved_not_triggered",
+    "best_rank": 10,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K40",
+    "ticker": "NVDA",
+    "day": "2024-07-01",
+    "stage": "reserved_not_triggered",
+    "best_rank": 10,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K41",
+    "ticker": "VST",
+    "day": "2024-07-09",
+    "stage": "engine:max_open",
+    "best_rank": 4,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K43",
+    "ticker": "CAVA",
+    "day": "2024-07-29",
+    "stage": "pool_no_pattern",
+    "best_rank": null,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K44",
+    "ticker": "RDDT",
+    "day": "2024-08-23",
+    "stage": "armed_not_reserved",
+    "best_rank": 74,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K46",
+    "ticker": "TSLA",
+    "day": "2024-09-19",
+    "stage": "armed_not_reserved",
+    "best_rank": 16,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K47",
+    "ticker": "CAVA",
+    "day": "2024-10-03",
+    "stage": "already_held",
+    "best_rank": 15,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K48",
+    "ticker": "TSLA",
+    "day": "2024-10-24",
+    "stage": "out_of_pool:pref",
+    "best_rank": null,
+    "main_pool": false,
+    "ep_pool": false
+   },
+   {
+    "id": "K49",
+    "ticker": "ZS",
+    "day": "2024-10-28",
+    "stage": "out_of_pool:adr/pref",
+    "best_rank": null,
+    "main_pool": false,
+    "ep_pool": false
+   },
+   {
+    "id": "K50",
+    "ticker": "MSTR",
+    "day": "2024-11-21",
+    "stage": "out_of_pool:ext10_max",
+    "best_rank": null,
+    "main_pool": false,
+    "ep_pool": false
+   },
+   {
+    "id": "K52",
+    "ticker": "TSLA",
+    "day": "2024-12-23",
+    "stage": "armed_not_reserved",
+    "best_rank": 16,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K53",
+    "ticker": "TSLA",
+    "day": "2025-01-13",
+    "stage": "pool_no_pattern",
+    "best_rank": null,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K54",
+    "ticker": "COIN",
+    "day": "2025-01-15",
+    "stage": "pool_no_pattern",
+    "best_rank": null,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K56",
+    "ticker": "PLTR",
+    "day": "2025-03-06",
+    "stage": "pool_no_pattern",
+    "best_rank": null,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K60",
+    "ticker": "SBUX",
+    "day": "2025-04-25",
+    "stage": "armed_not_reserved",
+    "best_rank": 200,
+    "main_pool": true,
+    "ep_pool": false
+   },
+   {
+    "id": "K62",
+    "ticker": "HIMS",
+    "day": "2025-05-29",
+    "stage": "armed_not_reserved",
+    "best_rank": 15,
+    "main_pool": true,
+    "ep_pool": false
+   }
+  ]
+ },
+ "audit_rss_mib": 932.52734375
+}

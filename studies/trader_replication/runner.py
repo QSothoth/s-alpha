@@ -148,12 +148,15 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
     holdings = []
     for t in (t for t in tr if t['why'] == 'end'):
         s, j = t['state'], col[t['code']]
+        sd = t['side']
+        sig2 = (dict(trim_signal2=rules.trim_signal2, trim_signal2_frac=rules.trim_signal2_frac)
+                if sd > 0 and rules.trim_signal2 and not s.get('sig2_done') else {})
         seen = np.flatnonzero(np.isfinite(A['close'][:T + 1, j]))   # the engine's valuation: the last close it has
         close = float(A['close'][seen[-1], j]) if len(seen) else t['fill']
-        trail_name = '' if s.get('stop_ema_only') else s['trail']
+        trail_name = '' if s.get('stop_ema_only') else (
+            rules.trail_after_trim if rules.trail_after_trim and s.get('trims') else s['trail'])    # as the engine
         line = ema.get(trail_name) if trail_name else None
         R = abs(t['fill'] - t['stop'])
-        sd = t['side']
         holdings.append(dict(code=t['code'], entry_day=t['entry'], setup=t['kind'], side=sd, fill=t['fill'],
                              close=close, close_day=str(dates[seen[-1]]) if len(seen) else t['entry'],
                              tradable=bool(np.isfinite(A['close'][T, j])), ret=sd * (close / t['fill'] - 1),
@@ -169,7 +172,7 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None):
                              short_trim_day=s.get('short_trim_day', 0), short_trim_day_frac=s.get('short_trim_day_frac', 0),
                              trim_signal=s.get('trim_signal', ''), trim_signal_frac=s.get('trim_signal_frac', 0),
                              breakeven=s.get('breakeven'),
-                             weight=s['shares'] * close / equity, days=int(T - int(np.searchsorted(dates, t['entry'])))))
+                             **sig2, weight=s['shares'] * close / equity, days=int(T - int(np.searchsorted(dates, t['entry'])))))
     gate = st.market_gate(A, cfg)
     closed = [t for t in tr if t['why'] != 'end']
     wins = [t for t in closed if t['ret'] > 0]

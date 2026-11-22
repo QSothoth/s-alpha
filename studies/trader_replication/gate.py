@@ -122,6 +122,24 @@ def decisions(study, A, cfg, k):
     return ent, _norm(dataclasses.asdict(rules)), {n: v[:k + 1] for n, v in ema.items()}, mask[:k + 1], pool[:k + 1]
 
 
+def differences(days, first, second):
+    """What differs between two decisions() results of the same rows, [] when nothing does."""
+    (e1, r1, x1, m1, p1), (e2, r2, x2, m2, p2) = first, second
+    diff = []
+    at = next((d for d in range(len(e1)) if e1[d] != e2[d]), None)
+    if at is not None:
+        diff.append(f'entries differ from {days[at]}')
+    if r1 != r2:
+        diff.append('rules differ')
+    diff += [f'array {n} differs' for n in x1 if n not in x2 or not _same(x1[n], x2[n])]
+    diff += [f'array {n} only with the cut panel' for n in x2 if n not in x1]
+    if not _same(m1, m2):
+        diff.append('signal mask differs')
+    if not _same(p1, p2):
+        diff.append('placebo pool differs')
+    return diff
+
+
 def check_lookahead(study, cfg, market, full=None, cuts=CUTS):
     """Compare decisions with the full panel and the study's `upto` panel.
 
@@ -136,18 +154,7 @@ def check_lookahead(study, cfg, market, full=None, cuts=CUTS):
         B = study.arrays(market, upto=cut)
         e2, r2, x2, m2, p2 = decisions(study, B, cfg, k)
         del B
-        diff = []
-        first = next((d for d in range(k + 1) if e1[d] != e2[d]), None)
-        if first is not None:
-            diff.append(f'entries differ from {A["days"][first]}')
-        if r1 != r2:
-            diff.append('rules differ')
-        diff += [f'array {n} differs' for n in x1 if n not in x2 or not _same(x1[n], x2[n])]
-        diff += [f'array {n} only with the cut panel' for n in x2 if n not in x1]
-        if not _same(m1, m2):
-            diff.append('signal mask differs')
-        if not _same(p1, p2):
-            diff.append('placebo pool differs')
+        diff = differences(A['days'], (e1, r1, x1, m1, p1), (e2, r2, x2, m2, p2))
         out.append(dict(cut=cut, ok=not diff, diff=diff))
     return dict(ok=all(x['ok'] for x in out), cuts=out)
 
