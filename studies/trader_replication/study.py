@@ -385,7 +385,10 @@ class Study:
 
     # ----- shared pieces -----
     def trades(self):
-        return L.load(self.ledger)
+        from . import preference as P
+        path = Path(self.ledger)
+        P.resolve_pref_path(path.parent, path.name)
+        return L.load(path)
 
     def located(self, A, trades, dated=True):
         """His longs on the panel (dated ones only by default)."""

@@ -291,11 +291,17 @@ def _all_profile_traders(root: Path = ROOT) -> list[str]:
 
 def grade_trader(trader_id: str, *, root: Path = ROOT) -> dict:
     """Step-0 replicability grade, schema validation, and ledger/instrument diagnostics."""
-    base = root / 'studies' / trader_id
-    prof_path = base / 'notes' / 'TRADER_PROFILE.json'
+    studies_dir = root / 'studies'
+    base = studies_dir / trader_id
+    notes_dir = base / 'notes'
+    reports_dir = base / 'reports'
+    prof_path = notes_dir / 'TRADER_PROFILE.json'
     problems, warnings = [], []
     p = None
-    if base.is_symlink() or (base / 'notes').is_symlink() or prof_path.is_symlink():
+    top_symlinked = studies_dir.is_symlink() or base.is_symlink()
+    if top_symlinked:
+        problems.append(f'studies or trader directory must not be a symlink: {base}')
+    elif notes_dir.is_symlink() or prof_path.is_symlink():
         problems.append(f'notes directory or TRADER_PROFILE.json must not be a symlink: {prof_path}')
     elif not prof_path.exists():
         problems.append('missing notes/TRADER_PROFILE.json')
@@ -324,32 +330,34 @@ def grade_trader(trader_id: str, *, root: Path = ROOT) -> dict:
             for bad in REP.hardcoded(m.get('params', {})):
                 problems.append(f'active mechanism {m["id"]}: {bad}')
 
-    ledger_path = base / 'notes' / 'trades.csv'
-    reports_dir = base / 'reports'
+    ledger_path = notes_dir / 'trades.csv'
     chosen_path = reports_dir / 'v5_chosen.json'
     fit_start, fit_end = '2023-01-01', '2025-12-31'
-    if base.is_symlink() or reports_dir.is_symlink() or chosen_path.is_symlink():
-        problems.append(f'reports directory or v5_chosen.json must not be a symlink: {chosen_path}')
-    elif chosen_path.is_file():
-        fit_cfg = json.loads(chosen_path.read_text(encoding='utf-8')).get('fit', {})
-        fit_start = fit_cfg.get('start', fit_start)
-        fit_end = fit_cfg.get('end', fit_end)
-    ledger_info = dict(exists=ledger_path.exists(), total=0, dated_longs_fit=0, fit_window=[fit_start, fit_end])
-    if base.is_symlink() or (base / 'notes').is_symlink() or ledger_path.is_symlink():
-        problems.append(f'notes directory or trades.csv must not be a symlink: {ledger_path}')
-    elif ledger_path.exists():
-        try:
-            trades = L.load(ledger_path)
-            dated_fit = [t for t in trades if t.side == 'long' and t.dated
-                         and fit_start <= t.entry_date <= fit_end]
-            ledger_info.update(total=len(trades), dated_longs_fit=len(dated_fit))
-            if tier == 'A' and len(dated_fit) < MIN_FIT_POSITIVES_WARN:
-                warnings.append(
-                    f'only {len(dated_fit)} dated longs in {fit_start}..{fit_end} (< {MIN_FIT_POSITIVES_WARN}): '
-                    'high variance for empirical preference fit; require single-variable ablation'
-                )
-        except Exception as exc:
-            problems.append(f'trades.csv invalid: {exc}')
+    if not top_symlinked:
+        if reports_dir.is_symlink() or chosen_path.is_symlink():
+            problems.append(f'reports directory or v5_chosen.json must not be a symlink: {chosen_path}')
+        elif chosen_path.is_file():
+            fit_cfg = json.loads(chosen_path.read_text(encoding='utf-8')).get('fit', {})
+            fit_start = fit_cfg.get('start', fit_start)
+            fit_end = fit_cfg.get('end', fit_end)
+    ledger_info = dict(exists=False if top_symlinked else ledger_path.exists(), total=0, dated_longs_fit=0,
+                       fit_window=[fit_start, fit_end])
+    if not top_symlinked:
+        if notes_dir.is_symlink() or ledger_path.is_symlink():
+            problems.append(f'notes directory or trades.csv must not be a symlink: {ledger_path}')
+        elif ledger_path.exists():
+            try:
+                trades = L.load(ledger_path)
+                dated_fit = [t for t in trades if t.side == 'long' and t.dated
+                             and fit_start <= t.entry_date <= fit_end]
+                ledger_info.update(total=len(trades), dated_longs_fit=len(dated_fit))
+                if tier == 'A' and len(dated_fit) < MIN_FIT_POSITIVES_WARN:
+                    warnings.append(
+                        f'only {len(dated_fit)} dated longs in {fit_start}..{fit_end} (< {MIN_FIT_POSITIVES_WARN}): '
+                        'high variance for empirical preference fit; require single-variable ablation'
+                    )
+            except Exception as exc:
+                problems.append(f'trades.csv invalid: {exc}')
 
     board_eligible = (
         not problems
@@ -524,8 +532,8 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
     """
     for var in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
         os.environ[var] = '1'
-    reports_dir = root / 'studies' / trader_id / 'reports'
-    spec_path = P.resolve_pref_path(reports_dir, 'v5_chosen.json')
+    spec_path = P.safe_subpath(root, 'studies', trader_id, 'reports', 'v5_chosen.json')
+    reports_dir = spec_path.parent
     if not spec_path.exists():
         raise FileNotFoundError(f'missing {spec_path}')
     spec = json.loads(spec_path.read_text(encoding='utf-8'))
@@ -562,7 +570,12 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
         if window_bad:
             raise ValueError(f'{trader_id}: ablation window leak: {"; ".join(window_bad)}')
 
+    # Guard notes/trades.csv against symlinks before loading or fitting any empirical preference model.
+    P.safe_subpath(root, 'studies', trader_id, 'notes', 'trades.csv')
     st = SY.load_study(trader_id)
+    if getattr(st, 'ledger', None) is not None:
+        led_p = Path(st.ledger)
+        P.resolve_pref_path(led_p.parent, led_p.name)
     target = P.resolve_pref_path(st.reports, pref_name if isinstance(pref_name, str) and pref_name else 'v5_preference.json')
     if hasattr(st, 'fit') and callable(st.fit):
         model = st.fit(write=False)
@@ -733,12 +746,17 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
     if not checks['pure_stock']:
         problems.append(f'instrument must be stock/stock, got {g["instrument"]}')
 
-    base = root / 'studies' / trader_id
+    studies_dir = root / 'studies'
+    base = studies_dir / trader_id
+    notes_dir = base / 'notes'
     reports_dir = base / 'reports'
-    dir_symlinked = base.is_symlink() or reports_dir.is_symlink()
+    dir_symlinked = (
+        studies_dir.is_symlink() or base.is_symlink()
+        or notes_dir.is_symlink() or reports_dir.is_symlink()
+    )
     if dir_symlinked:
         checks['reports_not_symlink'] = False
-        problems.append(f'trader or reports directory must not be a symlink: {reports_dir}')
+        problems.append(f'studies, trader, notes, or reports directory must not be a symlink: {reports_dir}')
     chosen_path = reports_dir / 'v5_chosen.json'
     report_path = reports_dir / 'V5_TWIN_CN.md'
     rep_path = base / 'replicate.py'
@@ -824,30 +842,39 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
             checks['pref_model_ok'] = True
 
     registered = {x.id: x for x in SY.board(versions=True)}
+    any_symlink = (
+        dir_symlinked or rep_path.is_symlink() or chosen_path.is_symlink() or report_path.is_symlink()
+        or (notes_dir / 'TRADER_PROFILE.json').is_symlink() or (notes_dir / 'trades.csv').is_symlink()
+    )
     if trader_id in registered:
-        x = registered[trader_id]
-        t_bad = REP.timing_problems(x, 'frozen')
-        checks['timing_clean'] = not t_bad
-        for item in t_bad:
-            problems.append(f'timing: {item}')
         checks['registered_on_board'] = trader_id in {s.id for s in SY.board()}
-        if run_invariants:
-            from . import invariants as INV
-            import io
-            from contextlib import redirect_stdout
-            buf = io.StringIO()
-            with redirect_stdout(buf):
-                INV.main(['--traders', trader_id, '--json'])
-            inv = json.loads(buf.getvalue())
-            all_arch = [i for i in inv['issues'] if i['category'] == 'arch_red']
-            all_causal = [i for i in inv['issues'] if i['category'] == 'causal_red']
-            checks['invariants_arch_zero'] = not all_arch
-            checks['invariants_causal_zero'] = not all_causal
-            checks['invariants_ok'] = bool(inv['ok'])
-            for item in all_arch + all_causal:
-                problems.append(f'invariants {item["category"]} ({item["subject"]} {item["check"]}): {item["detail"]}')
-            if not inv['ok'] and not (all_arch or all_causal):
-                problems.append('invariants returned ok=False')
+        if any_symlink:
+            checks['timing_clean'] = False
+            if run_invariants:
+                checks['invariants_ok'] = False
+        else:
+            x = registered[trader_id]
+            t_bad = REP.timing_problems(x, 'frozen')
+            checks['timing_clean'] = not t_bad
+            for item in t_bad:
+                problems.append(f'timing: {item}')
+            if run_invariants:
+                from . import invariants as INV
+                import io
+                from contextlib import redirect_stdout
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    INV.main(['--traders', trader_id, '--json'])
+                inv = json.loads(buf.getvalue())
+                all_arch = [i for i in inv['issues'] if i['category'] == 'arch_red']
+                all_causal = [i for i in inv['issues'] if i['category'] == 'causal_red']
+                checks['invariants_arch_zero'] = not all_arch
+                checks['invariants_causal_zero'] = not all_causal
+                checks['invariants_ok'] = bool(inv['ok'])
+                for item in all_arch + all_causal:
+                    problems.append(f'invariants {item["category"]} ({item["subject"]} {item["check"]}): {item["detail"]}')
+                if not inv['ok'] and not (all_arch or all_causal):
+                    problems.append('invariants returned ok=False')
     else:
         checks['registered_on_board'] = False
         if run_invariants:

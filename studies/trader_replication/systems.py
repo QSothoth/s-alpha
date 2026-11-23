@@ -280,8 +280,10 @@ def _twin(module, era=None, study='replicate'):
     """A v5 twin: the study and the frozen configuration of studies/<module>/reports/v5_chosen.json (twin_kit.py,
     twin_review.py), or the configuration that spec carries for another era of the trader."""
     def load():
+        from . import preference as P
         st = load_study(module, study)
-        spec = json.loads((st.reports / 'v5_chosen.json').read_text(encoding='utf-8'))
+        spec_path = P.resolve_pref_path(st.reports, 'v5_chosen.json')
+        spec = json.loads(spec_path.read_text(encoding='utf-8'))
         return st, spec['eras'][era] if era else spec['chosen_config']
     return load
 

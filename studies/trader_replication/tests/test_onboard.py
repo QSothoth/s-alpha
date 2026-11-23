@@ -441,6 +441,60 @@ class OnboardScaffoldTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 R.final('stage_bot', 'live', record=False)
 
+    def test_symlinked_studies_root_trades_csv_and_registered_admit_are_blocked_without_reading(self):
+        import shutil
+        from unittest import mock
+        from types import SimpleNamespace
+        # 1) Registered trader with symlinked reports/ + broken external v5_chosen.json:
+        #    admit MUST NOT call REP.timing_problems / x.manifest() or read external JSON.
+        OB.init_trader('mark_minervini', name='Minervini Copy', tier='A', root=self.root)
+        mbase = self.root / 'studies/mark_minervini'
+        mext = self.root / 'ext_min_reports'
+        shutil.move(str(mbase / 'reports'), str(mext))
+        (mbase / 'reports').symlink_to(mext)
+        (mext / 'v5_chosen.json').write_text('{corrupt', encoding='utf-8')
+        with mock.patch.object(OB.REP, 'timing_problems', side_effect=AssertionError('must not touch manifest')) as m_tp:
+            res = OB.admit_trader('mark_minervini', root=self.root)
+        self.assertFalse(res['admissible'])
+        self.assertFalse(res['checks']['reports_not_symlink'])
+        self.assertFalse(res['checks']['timing_clean'])
+        m_tp.assert_not_called()
+
+        # 2) Symlinked notes/trades.csv pointing outside checkout: fit_trader(--dry-run) and Study.trades() MUST refuse.
+        OB.init_trader('sym_ledger', name='Sym Ledger', tier='A', root=self.root)
+        lbase = self.root / 'studies/sym_ledger'
+        ext_csv = self.root / 'ext_trades.csv'
+        ext_csv.write_text('id,ticker,side,entry_date\nEXTERNAL_ONLY,NVDA,long,2024-06-03\n', encoding='utf-8')
+        (lbase / 'notes/trades.csv').symlink_to(ext_csv)
+        lspec = json.loads((lbase / 'reports/v5_chosen.json').read_text(encoding='utf-8'))
+        lspec['fit'] = {'start': '2024-01-02', 'end': '2025-12-31'}
+        lspec['chosen_config']['pref_model'] = 'v5_preference.json'
+        (lbase / 'reports/v5_chosen.json').write_text(json.dumps(lspec), encoding='utf-8')
+        with self.assertRaises(ValueError):
+            OB.fit_trader('sym_ledger', dry_run=True, root=self.root)
+        minervini = SY.load_study('mark_minervini')
+        with mock.patch.object(minervini, 'ledger', lbase / 'notes/trades.csv'):
+            with self.assertRaises(ValueError):
+                minervini.trades()
+
+        # 3) Whole studies/ directory symlinked outside checkout: zero-model B-rule MUST fail both grade and admit.
+        alt_root = self.root / 'symlink_checkout'
+        real_studies = self.root / 'outside_studies'
+        OB.init_trader('b_zero', name='B Zero', tier='B-rule', root=self.root / 'real_holder')
+        shutil.move(str(self.root / 'real_holder/studies'), str(real_studies))
+        (real_studies / 'b_zero/replicate.py').write_text(
+            "from studies.trader_replication import study\nclass S(study.Study):\n    id = 'b_zero'\nSTUDY = S()\n",
+            encoding='utf-8',
+        )
+        (real_studies / 'b_zero/reports/V5_TWIN_CN.md').write_text('# report\n', encoding='utf-8')
+        alt_root.mkdir()
+        (alt_root / 'studies').symlink_to(real_studies)
+        g_sym = OB.grade_trader('b_zero', root=alt_root)
+        a_sym = OB.admit_trader('b_zero', root=alt_root)
+        self.assertFalse(g_sym['ok'])
+        self.assertFalse(a_sym['admissible'])
+        self.assertFalse(a_sym['checks']['reports_not_symlink'])
+
     def test_fit_validates_before_writing_and_ablation_rejects_unwired_pref_model(self):
         from unittest import mock
         from types import SimpleNamespace

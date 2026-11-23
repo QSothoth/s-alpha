@@ -230,6 +230,30 @@ class QuotePreference:
         return out
 
 
+def safe_subpath(root, *parts):
+    """Resolve root / *parts rejecting any symlink at any component inside root, `..`, absolute parts, or escape."""
+    from pathlib import Path
+    root_path = Path(root)
+    root_real = root_path.resolve()
+    cur = root_path
+    for raw in parts:
+        if not isinstance(raw, str) or not raw.strip() or raw != raw.strip():
+            raise ValueError(f'path component must be a clean relative string, got {raw!r}')
+        if '\\' in raw or '\x00' in raw:
+            raise ValueError(f'path component contains forbidden characters: {raw!r}')
+        rel = Path(raw)
+        if rel.is_absolute() or '..' in rel.parts or not rel.parts:
+            raise ValueError(f'path component must stay inside {root}: {raw!r}')
+        for part in rel.parts:
+            cur = cur / part
+            if cur.is_symlink():
+                raise ValueError(f'symlink forbidden along path: {cur}')
+    target = cur.resolve()
+    if target == root_real or not target.is_relative_to(root_real):
+        raise ValueError(f'path escapes {root}: {parts!r}')
+    return target
+
+
 def resolve_pref_path(reports_dir, pref_model):
     """Resolve a preference JSON path strictly inside a non-symlinked `reports_dir`.
 

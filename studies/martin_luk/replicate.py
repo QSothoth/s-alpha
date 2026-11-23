@@ -248,7 +248,8 @@ class Martin(study.Study):
             raise AssertionError('the fit panel reaches past FIT end')
         b = self.bars(A)
         days = [str(x) for x in A['days']]
-        trades = [t for t in L.load(self.ledger) if t.side == 'long' and t.dated
+        ledger_path = P.resolve_pref_path(self.ledger.parent, self.ledger.name)
+        trades = [t for t in L.load(ledger_path) if t.side == 'long' and t.dated
                   and FIT['start'] <= t.entry_date <= FIT['end']]
         col = {str(c): j for j, c in enumerate(A['codes'])}
         o = dict(UNIVERSE, **cfg.get('universe', {}))

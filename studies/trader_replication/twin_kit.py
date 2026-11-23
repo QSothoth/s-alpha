@@ -127,7 +127,7 @@ def study_of(trader):
 
 
 def spec_path(trader):
-    return ROOT / 'studies' / trader / 'reports' / 'v5_chosen.json'
+    return P.safe_subpath(ROOT, 'studies', trader, 'reports', 'v5_chosen.json')
 
 
 def spec(trader):
