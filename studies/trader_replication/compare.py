@@ -81,7 +81,8 @@ def code_digest(trader=None, *, pref_model=None, entry_module=None, root=None):
     import hashlib
     default_root = ROOT.resolve()
     trader_root = default_root if root is None else Path(root).resolve()
-    shared_root = trader_root if (trader_root / 'studies/trader_replication/system.py').is_file() else default_root
+    # Shared engine code is ALWAYS executed from the active process's default_root, never an unexecuted checkout copy.
+    shared_root = default_root
     h = hashlib.sha256()
     seen = set()
 
@@ -111,6 +112,8 @@ def code_digest(trader=None, *, pref_model=None, entry_module=None, root=None):
             else:
                 shared_files.append(shared_root / pat)
         _feed(shared_root, shared_files)
+        if trader_root != default_root:
+            h.update(b'alt_checkout:' + trader_root.as_posix().encode())
         trader_files = list(P.trader_module_closure(trader_root, base_id, entry_mods))
         trader_files.append(P.resolve_pref_path(reports_dir, 'v5_preference.json'))
         if isinstance(pref_model, str) and pref_model:
@@ -264,12 +267,13 @@ def _one_impl(name, st, cfg, market, src, draws=DRAWS, seed=1):
     out['by_code'] = {c: [n, round(p, 9)] for c, (n, p) in sorted(by_code.items())}   # trades, pnl (equity units)
     pin = panels.pinned()
     span = [str(days[0]), str(days[-1])] if len(curve) == len(days) else ['?', '?']
+    from . import systems as SY
+    full_tagged = dict(A, _study_load_key=SY.study_load_key(st)) if isinstance(A, dict) else A
     checks = dict(data=G.check_data(panels.TAG, A.get('digest'), span, pin['tag'], pin['markets'].get(market),
                                     panels.WINDOW, A['days']),
                   win_rate=G.check_win(tr, G.max_win_for(getattr(st, 'id', name), name)), fills=G.check_fills(A, tr),
-                  lookahead=G.check_lookahead(st, cfg, market, full=A))
+                  lookahead=G.check_lookahead(st, cfg, market, full=full_tagged))
     out['gate'] = G.verdict(checks)
-    from . import systems as SY
     trader_key = getattr(st, 'id', name)
     pref_model = cfg.get('pref_model') if isinstance(cfg, dict) else None
     _, orig_mod, orig_root = SY.study_origin(st)
