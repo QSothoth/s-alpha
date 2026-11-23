@@ -31,7 +31,9 @@ CST = ZoneInfo('Asia/Shanghai')
 ET = ZoneInfo('America/New_York')
 
 TENCENT_KLINE_URL = 'https://ifzq.gtimg.cn/appstock/app/kline/mkline?param=%s,%s,,%d'
-TENCENT_DAY_URL = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=%s,day,,,%d,qfq'
+# Unadjusted daily bars ('day', no qfq) so D1 levels share the exact same
+# unadjusted price basis as Tencent intraday mkline bars.
+TENCENT_DAY_URL = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=%s,day,,,%d'
 
 # Frozen default HK low timeframe: H2 (D1 + 30m + 15m), selected strictly from
 # dev-set H1 (5m) vs H2 (15m) comparison (see studies/watch_signal/notes/W36_DEV_FREEZE.md).
@@ -92,12 +94,10 @@ DAILY_MIN_BARS = 20
 MID_SWING_K = 2
 LOW_SWING_K = 2
 FVG_MIN_ATR = 0.25
-FVG_MAX_AGE = 60
 VOL_LOOKBACK = 20
 BOS_VOL_MULT = 1.5
 BOS_HIGH_LOOKBACK = 6
 ALERT_COOLDOWN_BARS = 4
-SWEEP_ARM_MAX_BARS = 3
 AVWAP_DAYS = 5
 
 
@@ -178,8 +178,9 @@ def get_profile(market: str, hk_low_tf: int | None = None) -> MarketProfile:
             market='HK',
             # Exclude 09:30 opening auction (570) and 16:00 closing auction (960) on 1m stream.
             sessions=((571, 720), (781, 959)),
-            # For pre-aggregated OpenD K_5M/K_15M/K_30M feeds whose last PM bar is end-labelled 16:00.
-            sessions_coarse=((571, 720), (781, 960)),
+            # For pre-aggregated OpenD K_5M/K_15M feeds, drop the 16:00 bar because it contains
+            # the 16:00 closing auction print; live today uses K_1M (15:59) for exact 1m parity.
+            sessions_coarse=((571, 720), (781, 955)),
             mid_tf=30,
             aux_mid_tf=None,
             low_tf=ltf,
@@ -282,13 +283,32 @@ def coerce_bars(rows) -> list[Bar]:
     return out
 
 
-def _minute_of_day(time_key: str) -> int | None:
-    if len(time_key) < 16:
+def _parse_intraday_minute(time_key: str) -> int | None:
+    """Parse 'YYYY-MM-DD HH:MM:00' into minute-of-day; reject off-grid seconds."""
+    if len(time_key) != 19 or time_key[10] != ' ' or time_key[13] != ':' or time_key[16] != ':':
+        return None
+    if time_key[17:19] != '00':
         return None
     try:
-        return int(time_key[11:13]) * 60 + int(time_key[14:16])
+        hh = int(time_key[11:13])
+        mm = int(time_key[14:16])
     except ValueError:
         return None
+    if not (0 <= hh <= 23 and 0 <= mm <= 59):
+        return None
+    return hh * 60 + mm
+
+
+def validate_timeframe_pair(source_tf: int, target_tf: int) -> None:
+    """Raise ValueError if target_tf cannot be losslessly resampled from source_tf."""
+    if source_tf <= 0:
+        raise ValueError(f'source_tf must be positive, got {source_tf}')
+    if target_tf <= 0:
+        raise ValueError(f'target_tf must be positive, got {target_tf}')
+    if target_tf < source_tf or (target_tf % source_tf) != 0:
+        raise ValueError(
+            f'Incompatible timeframe pair: cannot resample {source_tf}m into {target_tf}m'
+        )
 
 
 def resample_bars(
@@ -302,18 +322,24 @@ def resample_bars(
 ) -> list[Bar]:
     """Strictly causal market-aware bar resampler.
 
-    Supports 1m -> 5/15/30/60/65m, 5m -> 15/30/65m, 15m -> 60/120m, 60m -> 120m.
-    Never merges across trading days or lunch breaks. For HK 1m input, strictly
-    excludes the 09:30 opening auction and 16:00 closing auction prints.
+    Supports lossless integer-multiple pairs (e.g. 1m -> 5/15/30/60/65m,
+    5m -> 15/30/65m, 15m -> 60/120m, 60m -> 120m) and rejects incompatible
+    pairs (e.g. 15m -> 65m) with ValueError. Never merges across trading days
+    or lunch breaks.
 
-    Prefix-invariance guarantee: when include_incomplete=False, a bucket is
-    emitted iff its scheduled close timestamp <= cutoff (as_of or latest input
-    bar timestamp). Every constituent bar of an emitted bucket has timestamp
-    <= bucket scheduled close <= cutoff, so truncating future bars never alters
-    any earlier bucket.
+    Strict grid & completion guarantees:
+    - Off-grid seconds (e.g. '10:00:30') and off-step minutes (where
+      `(m - anchor) % source_tf != 0`) are rejected/dropped rather than
+      silently mutating a bucket.
+    - For HK 1m input, strictly excludes 09:30 opening auction and 16:00 closing
+      auction (last PM bucket ends at 15:59). For HK coarse input (e.g. 5m),
+      drops 16:00 auction-contaminated bar (last PM bucket ends at 15:55).
+    - When include_incomplete=False, a bucket is emitted ONLY when BOTH its
+      scheduled close timestamp <= cutoff AND all expected constituent source
+      bars for that bucket are present (preventing partial outages or US 13:00
+      half-day trailing 15m from being stamped as a completed 65m bar).
     """
-    if target_tf <= 0:
-        raise ValueError(f'target_tf must be positive, got {target_tf}')
+    validate_timeframe_pair(source_tf, target_tf)
     profile = get_profile(market)
     sessions = profile.sessions_for(source_tf)
     parsed = coerce_bars(bars)
@@ -322,28 +348,42 @@ def resample_bars(
 
     cutoff = normalize_time_key(as_of) if as_of is not None else max(b.time_key for b in parsed)
 
-    # Accumulate by scheduled bucket close key (preserving chronological order).
-    buckets: dict[str, list[float]] = {}
+    # Deduplicate by time_key (keep last) and sort chronologically for deterministic OHLC.
+    dedup: dict[str, Bar] = {}
     for b in parsed:
-        if b.time_key > cutoff:
-            continue
-        m = _minute_of_day(b.time_key)
+        if b.time_key <= cutoff:
+            dedup[b.time_key] = b
+    ordered = [dedup[k] for k in sorted(dedup)]
+
+    # bucket_key -> [open, high, low, close, volume, expected_count, seen_count]
+    buckets: dict[str, list] = {}
+    for b in ordered:
+        m = _parse_intraday_minute(b.time_key)
         if m is None:
             continue
         day = b.day
         matched_close = None
+        expected_count = 0
         for s_start, s_end in sessions:
             if s_start <= m <= s_end:
                 anchor = s_start - 1
+                if (m - anchor) % source_tf != 0:
+                    break
                 slot = (m - s_start) // target_tf
-                close_min = min(s_end, anchor + (slot + 1) * target_tf)
-                matched_close = f'{day} {close_min // 60:02d}:{close_min % 60:02d}:00'
+                b_start = s_start + slot * target_tf
+                b_end = min(s_end, anchor + (slot + 1) * target_tf)
+                first_m = anchor + slot * target_tf + source_tf
+                last_m = anchor + ((b_end - anchor) // source_tf) * source_tf
+                if last_m < first_m or m > last_m:
+                    break
+                expected_count = ((last_m - first_m) // source_tf) + 1
+                matched_close = f'{day} {last_m // 60:02d}:{last_m % 60:02d}:00'
                 break
-        if matched_close is None:
+        if matched_close is None or expected_count <= 0:
             continue
         acc = buckets.get(matched_close)
         if acc is None:
-            buckets[matched_close] = [b.open, b.high, b.low, b.close, b.volume]
+            buckets[matched_close] = [b.open, b.high, b.low, b.close, b.volume, expected_count, 1]
         else:
             if b.high > acc[1]:
                 acc[1] = b.high
@@ -351,27 +391,37 @@ def resample_bars(
                 acc[2] = b.low
             acc[3] = b.close
             acc[4] += b.volume
+            acc[6] += 1
 
     out: list[Bar] = []
     for close_key in sorted(buckets):
-        if not include_incomplete and close_key > cutoff:
-            continue
-        o, h, l, c, v = buckets[close_key]
+        o, h, l, c, v, exp_cnt, seen_cnt = buckets[close_key]
+        if not include_incomplete:
+            if close_key > cutoff or seen_cnt < exp_cnt:
+                continue
         out.append(Bar(close_key, o, h, l, c, v))
     return out
 
 
 def aggregate_daily_from_intraday(bars, market: str, *, source_tf: int = 1) -> list[Bar]:
     """Aggregate intraday bars into daily OHLCV bars (one bar per trading day)."""
+    if source_tf <= 0:
+        raise ValueError(f'source_tf must be positive, got {source_tf}')
     profile = get_profile(market)
     sessions = profile.sessions_for(source_tf)
     parsed = coerce_bars(bars)
+    dedup = {b.time_key: b for b in parsed}
     by_day: dict[str, list[float]] = {}
-    for b in parsed:
-        m = _minute_of_day(b.time_key)
+    for tk in sorted(dedup):
+        b = dedup[tk]
+        m = _parse_intraday_minute(b.time_key)
         if m is None:
             continue
-        if not any(s_start <= m <= s_end for s_start, s_end in sessions):
+        valid = any(
+            s_start <= m <= s_end and ((m - (s_start - 1)) % source_tf == 0)
+            for s_start, s_end in sessions
+        )
+        if not valid:
             continue
         acc = by_day.get(b.day)
         if acc is None:
@@ -617,11 +667,9 @@ class _MidLayerTracker:
 
         self.last4_ranges.append(bar.high - bar.low)
 
-        # Update existing unfilled FVGs before appending new one.
+        # Update existing unfilled FVGs (standard mitigation only, per prereg Section 4.2).
         next_fvgs: list[dict] = []
         for g in self.live_fvgs:
-            if idx - g['index'] > FVG_MAX_AGE:
-                continue
             if g['direction'] == 'up':
                 if bar.low <= g['lower']:
                     continue
@@ -720,20 +768,22 @@ class MTFRadarEngine:
         self.vwap_pv = 0.0
         self.vwap_vol = 0.0
 
-        # 5-day-low Anchored VWAP (strictly causal O(1) amortized)
+        # 5-day-low Anchored VWAP (strictly causal, memory-bounded to trailing 5 trading days)
         self.avwap_days: deque[str] = deque()
         self.avwap_day_start_idx: dict[str, int] = {}
-        self.avwap_cum_pv: list[float] = [0.0]
-        self.avwap_cum_vol: list[float] = [0.0]
+        self.avwap_base_idx = 0
+        self.avwap_cum_pv: deque[float] = deque([0.0])
+        self.avwap_cum_vol: deque[float] = deque([0.0])
         # Monotonic increasing deque of (low_price, bar_idx) within trailing 5 days
         self.avwap_min_deque: deque[tuple[float, int]] = deque()
 
         # Low-TF SMC structure & sweep arms
         self.ltf_high: tuple[float, int, str] | None = None
         self.ltf_low: tuple[float, int, str] | None = None
+        self.recent_ltf_lows: deque[float] = deque(maxlen=12)
         self.ltf_struct_bias = 'unknown'
-        self.broken_high_pivots: set[int] = set()
-        self.broken_low_pivots: set[int] = set()
+        self.last_broken_high_idx = -1
+        self.last_broken_low_idx = -1
         self.bull_sweep_arm: tuple[float, float, int] | None = None  # (sweep_low, rebound_high, armed_idx)
         self.bear_sweep_arm: tuple[float, float, int] | None = None  # (sweep_high, rebound_low, armed_idx)
 
@@ -761,17 +811,32 @@ class MTFRadarEngine:
         self.vwap_vol += bar.volume
         vwap_day = (self.vwap_pv / self.vwap_vol) if self.vwap_vol > 0 else None
 
-        # 5-day-low Anchored VWAP
+        # 5-day-low Anchored VWAP (bounded rolling prefix sums over trailing AVWAP_DAYS)
+        evicted = False
         if bar.day not in self.avwap_day_start_idx:
             self.avwap_days.append(bar.day)
             self.avwap_day_start_idx[bar.day] = idx
             while len(self.avwap_days) > AVWAP_DAYS:
                 old_day = self.avwap_days.popleft()
                 self.avwap_day_start_idx.pop(old_day, None)
+                evicted = True
         win_start = self.avwap_day_start_idx[self.avwap_days[0]]
 
         self.avwap_cum_pv.append(self.avwap_cum_pv[-1] + pv)
         self.avwap_cum_vol.append(self.avwap_cum_vol[-1] + bar.volume)
+
+        if win_start > self.avwap_base_idx:
+            drop = win_start - self.avwap_base_idx
+            for _ in range(drop):
+                self.avwap_cum_pv.popleft()
+                self.avwap_cum_vol.popleft()
+            self.avwap_base_idx = win_start
+            if evicted:
+                # Re-base prefix sums once per evicted day to prevent float64 drift.
+                pv0 = self.avwap_cum_pv[0]
+                v0 = self.avwap_cum_vol[0]
+                self.avwap_cum_pv = deque(x - pv0 for x in self.avwap_cum_pv)
+                self.avwap_cum_vol = deque(x - v0 for x in self.avwap_cum_vol)
 
         while self.avwap_min_deque and self.avwap_min_deque[0][1] < win_start:
             self.avwap_min_deque.popleft()
@@ -781,9 +846,10 @@ class MTFRadarEngine:
         self.avwap_min_deque.append((bar.low, idx))
 
         anchor_idx = self.avwap_min_deque[0][1]
-        a_vol = self.avwap_cum_vol[idx + 1] - self.avwap_cum_vol[anchor_idx]
+        rel_anchor = anchor_idx - self.avwap_base_idx
+        a_vol = self.avwap_cum_vol[-1] - self.avwap_cum_vol[rel_anchor]
         avwap_5d = (
-            (self.avwap_cum_pv[idx + 1] - self.avwap_cum_pv[anchor_idx]) / a_vol
+            (self.avwap_cum_pv[-1] - self.avwap_cum_pv[rel_anchor]) / a_vol
             if a_vol > 0
             else None
         )
@@ -829,15 +895,19 @@ class MTFRadarEngine:
             else None
         )
 
-        # Support zone check (Section 4.2)
+        # Support zone check (Section 4.2): check ONLY the most recent unfilled bullish mid-TF FVG.
         in_support_zone = False
         if ext_atr is not None and atr14_mid is not None and atr14_mid > 0:
             struct_intact = (htf_low is None) or (close >= htf_low)
             near_ema = -0.8 <= ext_atr <= 0.9
             near_sma5d = (sma_5d is not None) and (abs(close - sma_5d) <= 0.5 * atr14_mid)
-            near_bull_fvg = any(
-                g['direction'] == 'up' and _fvg_distance(close, g['lower'], g['upper']) <= 0.5 * atr14_mid
-                for g in self.mid.live_fvgs
+            latest_bull_fvg = next(
+                (g for g in reversed(self.mid.live_fvgs) if g['direction'] == 'up'),
+                None,
+            )
+            near_bull_fvg = (
+                latest_bull_fvg is not None
+                and _fvg_distance(close, latest_bull_fvg['lower'], latest_bull_fvg['upper']) <= 0.5 * atr14_mid
             )
             near_htf_low = (htf_low is not None) and (0.0 <= (close - htf_low) <= 0.5 * atr14_mid)
             in_support_zone = struct_intact and (near_ema or near_sma5d or near_bull_fvg or near_htf_low)
@@ -892,6 +962,7 @@ class MTFRadarEngine:
                 self.ltf_high = (piv.high, idx - 2, piv.time_key)
             if piv.low == min(lo_vals) and piv.low < max(lo_vals):
                 self.ltf_low = (piv.low, idx - 2, piv.time_key)
+                self.recent_ltf_lows.append(piv.low)
 
         ltf_high_price = self.ltf_high[0] if self.ltf_high is not None else None
         ltf_low_price = self.ltf_low[0] if self.ltf_low is not None else None
@@ -904,10 +975,11 @@ class MTFRadarEngine:
         bull_sweep_stop: float | None = None
         bear_sweep_stop: float | None = None
 
-        # 6a. Armed sweep evaluation (from prior sweep bar)
+        # 6a. Armed sweep evaluation (cancelled only when a new extreme invalidates it,
+        # matching W34/W35 TURN; no unregistered arbitrary bar timeout).
         if self.bull_sweep_arm is not None:
-            sw_low, reb_high, armed_idx = self.bull_sweep_arm
-            if bar.low < sw_low or (idx - armed_idx) > SWEEP_ARM_MAX_BARS:
+            sw_low, reb_high, _armed_idx = self.bull_sweep_arm
+            if bar.low < sw_low:
                 self.bull_sweep_arm = None
             elif close > reb_high:
                 bull_triggers.append('SWEEP_TURN')
@@ -915,15 +987,15 @@ class MTFRadarEngine:
                 self.bull_sweep_arm = None
 
         if self.bear_sweep_arm is not None:
-            sw_high, reb_low, armed_idx = self.bear_sweep_arm
-            if bar.high > sw_high or (idx - armed_idx) > SWEEP_ARM_MAX_BARS:
+            sw_high, reb_low, _armed_idx = self.bear_sweep_arm
+            if bar.high > sw_high:
                 self.bear_sweep_arm = None
             elif close < reb_low:
                 bear_triggers.append('SWEEP_TURN_DOWN')
                 bear_sweep_stop = sw_high
                 self.bear_sweep_arm = None
 
-        # 6b. Current bar sweep detection (same-bar turn OR arm for next 3 bars)
+        # 6b. Current bar sweep detection (same-bar turn OR arm until invalidated/triggered)
         bar_range = bar.high - bar.low
         bull_ref_lows = [x for x in (ltf_low_price, htf_low) if x is not None]
         if bull_ref_lows:
@@ -971,7 +1043,7 @@ class MTFRadarEngine:
             and prev_close >= ltf_low_price > close
         )
 
-        if crossed_ltf_high and ltf_high_idx not in self.broken_high_pivots:
+        if crossed_ltf_high and ltf_high_idx > self.last_broken_high_idx:
             was_pullback_or_bear = (
                 self.ltf_struct_bias == 'down'
                 or (prev_ema9 is not None and prev_close < prev_ema9)
@@ -980,9 +1052,9 @@ class MTFRadarEngine:
             if was_pullback_or_bear:
                 bull_triggers.append('CHOCH_UP')
             self.ltf_struct_bias = 'up'
-            self.broken_high_pivots.add(ltf_high_idx)
+            self.last_broken_high_idx = ltf_high_idx
 
-        if crossed_ltf_low and ltf_low_idx not in self.broken_low_pivots:
+        if crossed_ltf_low and ltf_low_idx > self.last_broken_low_idx:
             was_rally_or_bull = (
                 self.ltf_struct_bias == 'up'
                 or (prev_ema9 is not None and prev_close > prev_ema9)
@@ -991,7 +1063,7 @@ class MTFRadarEngine:
             if was_rally_or_bull:
                 bear_triggers.append('CHOCH_DOWN')
             self.ltf_struct_bias = 'down'
-            self.broken_low_pivots.add(ltf_low_idx)
+            self.last_broken_low_idx = ltf_low_idx
 
         # BOS_VOL / BOS_VOL_DOWN
         prior6_high_break = (
@@ -1042,9 +1114,11 @@ class MTFRadarEngine:
             and prev_close < prev_ema9
         )
 
+        # Section 4.4 rule 1: ltf_close < htf_low directly satisfies BREAKDOWN_RISK
+        # (persists on successive bars below unchanged htf_low without falling back to RANGE_CHOP).
         if (
-            ((below_htf_low or below_mid_mas) and bool(bear_triggers))
-            or htf_low_broken_now
+            below_htf_low
+            or (below_mid_mas and bool(bear_triggers))
             or (mid_trend == 'DOWN' and crossed_ltf_low)
         ):
             state = 'BREAKDOWN_RISK'
@@ -1101,6 +1175,8 @@ class MTFRadarEngine:
                 trigger = 'EMA9_STALL'
             elif state == 'BREAKDOWN_RISK' and htf_low_broken_now:
                 trigger = 'HTF_LOW_BREAK'
+            elif state == 'BREAKDOWN_RISK' and below_htf_low:
+                trigger = 'BELOW_HTF_LOW'
             elif state == 'BREAKDOWN_RISK' and crossed_ltf_low:
                 trigger = 'LTF_LOW_BREAK'
             else:
@@ -1111,10 +1187,11 @@ class MTFRadarEngine:
                 else ('+'.join(bear_triggers) if bear_triggers else None)
             )
 
-        # 9. Reference stop & nearest support/resistance levels.
+        # 9. Reference stops (including direction-independent long_ref_stop) & nearest levels.
+        long_ref_stop = self._pick_long_ref_stop(close, ltf_low_price, htf_low, bull_sweep_stop)
         ref_stop = self._pick_ref_stop(
-            state, close, ltf_low_price, ltf_high_price, htf_low, htf_high,
-            bull_sweep_stop, bear_sweep_stop,
+            state, close, long_ref_stop, ltf_low_price, ltf_high_price, htf_low, htf_high,
+            bear_sweep_stop,
         )
         nearest_support, nearest_support_label, nearest_resistance, nearest_resistance_label = (
             self._nearest_levels(
@@ -1157,6 +1234,7 @@ class MTFRadarEngine:
             'bull_triggers': list(bull_triggers),
             'bear_triggers': list(bear_triggers),
             'ref_stop': _round_opt(ref_stop, 4),
+            'long_ref_stop': _round_opt(long_ref_stop, 4),
             'nearest_support': _round_opt(nearest_support, 4),
             'nearest_support_label': nearest_support_label,
             'nearest_resistance': _round_opt(nearest_resistance, 4),
@@ -1213,15 +1291,39 @@ class MTFRadarEngine:
         self.low_prev6_lows.append(bar.low)
         return snap
 
+    def _pick_long_ref_stop(
+        self,
+        close: float,
+        ltf_low: float | None,
+        htf_low: float | None,
+        bull_sweep_stop: float | None,
+    ) -> float | None:
+        """Direction-independent nearest valid long structural low strictly below close."""
+        if bull_sweep_stop is not None and math.isfinite(bull_sweep_stop) and bull_sweep_stop < close:
+            return bull_sweep_stop
+        primary = [
+            c for c in (ltf_low, htf_low)
+            if c is not None and math.isfinite(c) and c < close
+        ]
+        if primary:
+            return max(primary)
+        fallback = [
+            c for c in (*self.recent_ltf_lows, *self.mid.recent_lows)
+            if math.isfinite(c) and c < close
+        ]
+        if fallback:
+            return max(fallback)
+        return None
+
     def _pick_ref_stop(
         self,
         state: str,
         close: float,
+        long_ref_stop: float | None,
         ltf_low: float | None,
         ltf_high: float | None,
         htf_low: float | None,
         htf_high: float | None,
-        bull_sweep_stop: float | None,
         bear_sweep_stop: float | None,
     ) -> float | None:
         if state in WARN_ACTION_STATES:
@@ -1229,9 +1331,8 @@ class MTFRadarEngine:
                 if cand is not None and cand > close:
                     return cand
             return ltf_high if ltf_high is not None else htf_high
-        for cand in (bull_sweep_stop, ltf_low, htf_low):
-            if cand is not None and cand < close:
-                return cand
+        if long_ref_stop is not None:
+            return long_ref_stop
         return ltf_low if ltf_low is not None else htf_low
 
     def _nearest_levels(
@@ -1307,10 +1408,11 @@ def build_summary_cn(snap: dict) -> str:
     res = f"{snap['nearest_resistance']:.2f}" if snap['nearest_resistance'] is not None else '-'
     stp = f"{snap['ref_stop']:.2f}" if snap['ref_stop'] is not None else '-'
     flag = '!' if snap['alert'] else ''
-    return f"[{st_cn}{flag}] {d_part} / {m_part} / {l_part} | 支撑{sup} 阻力{res} 参考位{stp}"
+    warn_tag = f" [WARN:{','.join(snap['warnings'])}]" if snap.get('warnings') else ''
+    return f"[{st_cn}{flag}] {d_part} / {m_part} / {l_part} | 支撑{sup} 阻力{res} 参考位{stp}{warn_tag}"
 
 
-def replay_series(
+def iter_replay_series(
     low_bars=None,
     *,
     mid_bars=None,
@@ -1323,12 +1425,8 @@ def replay_series(
     source_tf: int = 1,
     hk_low_tf: int | None = None,
     as_of: str | None = None,
-) -> list[dict]:
-    """Strictly causal full-series replay returning one snapshot per completed low-TF bar.
-
-    Either pass `raw_bars` (resampled causally to mid_tf, low_tf, and aux_mid_tf)
-    or pass pre-aligned `low_bars` and `mid_bars` directly.
-    """
+):
+    """Strictly causal streaming replay yielding one snapshot per completed low-TF bar."""
     prof = profile or get_profile(market, hk_low_tf=hk_low_tf)
     if raw_bars is not None:
         mid_list = resample_bars(
@@ -1357,7 +1455,7 @@ def replay_series(
             )
 
     if not low_list:
-        return []
+        return
 
     daily_parsed = sorted(coerce_bars(daily_bars), key=lambda b: b.time_key) if daily_bars else []
     engine = MTFRadarEngine(prof, code=code)
@@ -1369,7 +1467,6 @@ def replay_series(
     daily_cache_day: str | None = None
     daily_ctx: dict = compute_daily_context([], '')
 
-    snapshots: list[dict] = []
     for lb in low_list:
         t = lb.time_key
         while mid_idx < n_mid and mid_list[mid_idx].time_key <= t:
@@ -1381,8 +1478,39 @@ def replay_series(
         if lb.day != daily_cache_day:
             daily_cache_day = lb.day
             daily_ctx = compute_daily_context(daily_parsed, lb.day)
-        snapshots.append(engine.push_low(lb, daily_ctx))
-    return snapshots
+        yield engine.push_low(lb, daily_ctx)
+
+
+def replay_series(
+    low_bars=None,
+    *,
+    mid_bars=None,
+    daily_bars=None,
+    aux_mid_bars=None,
+    market: str = 'HK',
+    profile: MarketProfile | None = None,
+    code: str = '',
+    raw_bars=None,
+    source_tf: int = 1,
+    hk_low_tf: int | None = None,
+    as_of: str | None = None,
+) -> list[dict]:
+    """Strictly causal full-series replay returning one snapshot per completed low-TF bar."""
+    return list(
+        iter_replay_series(
+            low_bars=low_bars,
+            mid_bars=mid_bars,
+            daily_bars=daily_bars,
+            aux_mid_bars=aux_mid_bars,
+            market=market,
+            profile=profile,
+            code=code,
+            raw_bars=raw_bars,
+            source_tf=source_tf,
+            hk_low_tf=hk_low_tf,
+            as_of=as_of,
+        )
+    )
 
 
 def evaluate_snapshot(
@@ -1399,8 +1527,9 @@ def evaluate_snapshot(
     hk_low_tf: int | None = None,
     as_of: str | None = None,
 ) -> dict | None:
-    """Evaluate latest radar snapshot strictly causally up to `as_of` (or latest bar)."""
-    snaps = replay_series(
+    """Evaluate latest radar snapshot strictly causally up to `as_of` (O(1) snapshot memory)."""
+    last: dict | None = None
+    for snap in iter_replay_series(
         low_bars=low_bars,
         mid_bars=mid_bars,
         daily_bars=daily_bars,
@@ -1412,8 +1541,9 @@ def evaluate_snapshot(
         source_tf=source_tf,
         hk_low_tf=hk_low_tf,
         as_of=as_of,
-    )
-    return snaps[-1] if snaps else None
+    ):
+        last = snap
+    return last
 
 
 # ---------------------------------------------------------------------------
@@ -1457,9 +1587,13 @@ def parse_tencent_kline(payload: dict, symbol: str, freq: str) -> list[Bar]:
 
 
 def parse_tencent_day(payload: dict, symbol: str) -> list[Bar]:
-    """Parse Tencent qfqday/day payload ([YYYY-MM-DD, open, close, high, low, volume])."""
+    """Parse Tencent daily payload ([YYYY-MM-DD, open, close, high, low, volume]).
+
+    Prefers unadjusted `day` over `qfqday` so D1 levels share the exact same
+    price basis as Tencent intraday `mkline` bars.
+    """
     node = (payload.get('data') or {}).get(symbol) or {}
-    rows = node.get('qfqday') or node.get('day') or []
+    rows = node.get('day') or node.get('qfqday') or []
     out: list[Bar] = []
     for row in rows:
         if not row or len(row) < 6:
@@ -1475,8 +1609,57 @@ def parse_tencent_day(payload: dict, symbol: str) -> list[Bar]:
     return out
 
 
-def fetch_tencent_inputs(code: str, now_local: datetime | None = None) -> tuple[list[Bar], list[Bar], list[Bar]]:
-    """Fetch CN (day, m60, m15) bars from Tencent public endpoints."""
+def align_daily_price_basis(
+    daily_bars: list[Bar],
+    intraday_bars: list[Bar],
+    *,
+    current_day: str | None = None,
+) -> list[Bar]:
+    """Ensure daily OHLC shares the same price basis as intraday bars.
+
+    Uses the latest completed overlapping prior session (`< current_day` if set)
+    whose intraday stream reached regular close; if a price-basis ratio differs
+    by >1bp (e.g., adjusted vs unadjusted feed), scales daily OHLC cleanly.
+    """
+    if not daily_bars or not intraday_bars:
+        return list(daily_bars)
+    intra_last: dict[str, Bar] = {}
+    for b in sorted(intraday_bars, key=lambda x: x.time_key):
+        if current_day is not None and b.day >= current_day:
+            continue
+        intra_last[b.day] = b
+    if not intra_last:
+        return list(daily_bars)
+    day_by_date = {b.day: b for b in daily_bars if current_day is None or b.day < current_day}
+    overlap = sorted(set(intra_last) & set(day_by_date))
+    if not overlap:
+        return list(daily_bars)
+    ref_day = overlap[-1]
+    d_close = day_by_date[ref_day].close
+    i_close = intra_last[ref_day].close
+    if d_close <= 0 or i_close <= 0:
+        return list(daily_bars)
+    ratio = i_close / d_close
+    if abs(ratio - 1.0) <= 1e-4:
+        return list(daily_bars)
+    return [
+        Bar(b.time_key, b.open * ratio, b.high * ratio, b.low * ratio, b.close * ratio, b.volume)
+        for b in daily_bars
+    ]
+
+
+def fetch_tencent_inputs(
+    code: str,
+    now_local: datetime | None = None,
+    *,
+    warnings: list[str] | None = None,
+) -> tuple[list[Bar], list[Bar], list[Bar]]:
+    """Fetch CN (unadjusted day, m60, m15) bars from Tencent public endpoints.
+
+    D1 fetch is non-blocking: any timeout/network/parse error degrades gracefully
+    to `day_bars=[]` (`daily_ready=False`) and appends a warning tag instead of
+    blocking intraday radar output.
+    """
     sym = tencent_symbol(code)
     if not sym:
         raise ValueError(f'Not an A-share code: {code!r}')
@@ -1487,9 +1670,16 @@ def fetch_tencent_inputs(code: str, now_local: datetime | None = None) -> tuple[
         with urllib.request.urlopen(req, timeout=12) as resp:
             return json.loads(resp.read(2_000_000).decode('utf-8'))
 
-    day_bars = parse_tencent_day(_get_json(TENCENT_DAY_URL % (sym, 120)), sym)
     m60_bars = parse_tencent_kline(_get_json(TENCENT_KLINE_URL % (sym, 'm60', 320)), sym, 'm60')
     m15_bars = parse_tencent_kline(_get_json(TENCENT_KLINE_URL % (sym, 'm15', 320)), sym, 'm15')
+
+    day_bars: list[Bar] = []
+    try:
+        day_bars = parse_tencent_day(_get_json(TENCENT_DAY_URL % (sym, 120)), sym)
+    except Exception as exc:
+        day_bars = []
+        if warnings is not None:
+            warnings.append(f'd1_fetch_failed:{type(exc).__name__}')
 
     prof = get_profile('CN')
     now_dt = now_local or _now_in(prof)
@@ -1497,6 +1687,9 @@ def fetch_tencent_inputs(code: str, now_local: datetime | None = None) -> tuple[
     cutoff_m60 = _settled_cutoff(now_dt, 1)
     m15_bars = [b for b in m15_bars if b.time_key <= cutoff_m15]
     m60_bars = [b for b in m60_bars if b.time_key <= cutoff_m60]
+    if day_bars:
+        cur_day = m15_bars[-1].day if m15_bars else now_dt.strftime('%Y-%m-%d')
+        day_bars = align_daily_price_basis(day_bars, m60_bars or m15_bars, current_day=cur_day)
     return day_bars, m60_bars, m15_bars
 
 
@@ -1509,22 +1702,90 @@ def _frame_to_bars(frame) -> list[Bar]:
 
 
 def _open_opend_context(codes: list[str], host: str, port: int):
-    """Lazily import futu and subscribe to K_5M + K_DAY (subscription quota only)."""
+    """Lazily import futu and subscribe to K_5M (+ K_1M for HK) + K_DAY (subscription quota only)."""
     import logging
     logging.getLogger('futu').setLevel(logging.ERROR)
-    logging.getLogger('FTConsoleLog').setLevel(logging.ERROR)
     import futu as ft
+    # futu configures FTConsoleLog during import and prints connection notices to stdout;
+    # silence it AFTER import so --json stdout remains valid JSON lines (see watch/smc_watch.py).
+    logging.getLogger('FTConsoleLog').setLevel(logging.ERROR)
 
     ctx = ft.OpenQuoteContext(host=host, port=port)
     ret, err = ctx.subscribe(codes, [ft.SubType.K_5M], subscribe_push=False)
     if ret != ft.RET_OK:
         ctx.close()
         raise RuntimeError(f'OpenD K_5M subscribe failed: {err}')
+    hk_codes = [c for c in codes if infer_market(c) == 'HK']
+    if hk_codes:
+        # Subscribe K_1M for HK so today's live session has exact 1m closing-bar parity
+        # (excluding 09:30 & 16:00 auctions -> 15:59 close) with offline 1m evaluation.
+        try:
+            ctx.subscribe(hk_codes, [ft.SubType.K_1M], subscribe_push=False)
+        except Exception:
+            pass
     try:
         ctx.subscribe(codes, [ft.SubType.K_DAY], subscribe_push=False)
     except Exception:
         pass
     return ctx, ft
+
+
+def build_hk_live_bars(
+    k5m_bars: list[Bar],
+    k1m_bars: list[Bar],
+    profile: MarketProfile,
+    *,
+    cutoff_1m: str | None = None,
+    cutoff_5m: str | None = None,
+) -> tuple[list[Bar], list[Bar]]:
+    """Build HK (mid_bars, low_bars) with exact auction exclusion & 1m parity.
+
+    - Days covered from the session open (`<= 09:31:00`) by `k1m_bars` (typically
+      today's live session) are resampled from `k1m_bars` (`source_tf=1`), which
+      strictly excludes `09:30` opening auction and `16:00` closing auction and
+      labels the final PM bucket `15:59:00` (100% parity with offline 1m eval).
+    - Prior days (or fallback when `k1m_bars` is unavailable) are resampled from
+      `k5m_bars` (`source_tf=5`), which drops the `16:00:00` closing-auction bar
+      via `sessions_coarse=((571, 720), (781, 955))` so auction prints never leak
+      into prior days' OHLCV either.
+    """
+    k1m_clean = sorted(coerce_bars(k1m_bars), key=lambda b: b.time_key)
+    k5m_clean = sorted(coerce_bars(k5m_bars), key=lambda b: b.time_key)
+
+    k1m_by_day: dict[str, list[Bar]] = {}
+    for b in k1m_clean:
+        if cutoff_1m is not None and b.time_key > cutoff_1m:
+            continue
+        k1m_by_day.setdefault(b.day, []).append(b)
+
+    # Use K_1M for any day covered from regular open (<= 09:31:00) so we never drop AM bars.
+    full_1m_days = {
+        d for d, seq in k1m_by_day.items()
+        if seq and seq[0].time_key <= f'{d} 09:31:00'
+    }
+
+    prior_5m = [b for b in k5m_clean if b.day not in full_1m_days]
+    live_1m = [b for d in sorted(full_1m_days) for b in k1m_by_day[d]]
+
+    mid_5m = (
+        resample_bars(prior_5m, 'HK', profile.mid_tf, source_tf=5, as_of=cutoff_5m)
+        if prior_5m else []
+    )
+    low_5m = (
+        resample_bars(prior_5m, 'HK', profile.low_tf, source_tf=5, as_of=cutoff_5m)
+        if prior_5m else []
+    )
+    mid_1m = (
+        resample_bars(live_1m, 'HK', profile.mid_tf, source_tf=1, as_of=cutoff_1m)
+        if live_1m else []
+    )
+    low_1m = (
+        resample_bars(live_1m, 'HK', profile.low_tf, source_tf=1, as_of=cutoff_1m)
+        if live_1m else []
+    )
+    mid_all = sorted(mid_5m + mid_1m, key=lambda b: b.time_key)
+    low_all = sorted(low_5m + low_1m, key=lambda b: b.time_key)
+    return mid_all, low_all
 
 
 def fetch_opend_inputs(
@@ -1533,24 +1794,49 @@ def fetch_opend_inputs(
     code: str,
     profile: MarketProfile,
     now_local: datetime | None = None,
-) -> tuple[list[Bar], list[Bar]]:
-    """Fetch (daily_bars, k5m_bars) via subscription-only get_cur_kline."""
+    *,
+    warnings: list[str] | None = None,
+) -> tuple[list[Bar], list[Bar], list[Bar]]:
+    """Fetch (daily_bars, k5m_bars, k1m_bars) via subscription-only get_cur_kline.
+
+    - D1 fetch is wrapped in try/except so a D1 timeout/error never blocks intraday fetch.
+    - For HK, fetches K_1M (400 bars) for today's session alongside K_5M (1000 bars)
+      for prior days, falling back cleanly to K_5M (with 16:00 dropped) if K_1M fails.
+    """
     now_dt = now_local or _now_in(profile)
-    cutoff = _settled_cutoff(now_dt, 5)
+    cutoff_5m = _settled_cutoff(now_dt, 5)
 
     ret5, frame5 = ctx.get_cur_kline(code, 1000, ft_mod.KLType.K_5M, ft_mod.AuType.QFQ)
     if ret5 != ft_mod.RET_OK:
         raise RuntimeError(f'get_cur_kline K_5M failed for {code}: {frame5}')
-    k5m = [b for b in _frame_to_bars(frame5) if b.time_key <= cutoff]
+    k5m = [b for b in _frame_to_bars(frame5) if b.time_key <= cutoff_5m]
+
+    k1m: list[Bar] = []
+    if profile.market == 'HK':
+        cutoff_1m = _settled_cutoff(now_dt, 1)
+        try:
+            ret1, frame1 = ctx.get_cur_kline(code, 400, ft_mod.KLType.K_1M, ft_mod.AuType.QFQ)
+            if ret1 == ft_mod.RET_OK:
+                k1m = [b for b in _frame_to_bars(frame1) if b.time_key <= cutoff_1m]
+            elif warnings is not None:
+                warnings.append('hk_k1m_fallback_to_k5m')
+        except Exception:
+            k1m = []
+            if warnings is not None:
+                warnings.append('hk_k1m_fallback_to_k5m')
 
     daily: list[Bar] = []
     try:
         retd, framed = ctx.get_cur_kline(code, 120, ft_mod.KLType.K_DAY, ft_mod.AuType.QFQ)
         if retd == ft_mod.RET_OK:
             daily = [Bar(b.day, b.open, b.high, b.low, b.close, b.volume) for b in _frame_to_bars(framed)]
-    except Exception:
+        elif warnings is not None:
+            warnings.append('d1_fetch_failed:non_ok')
+    except Exception as exc:
         daily = []
-    return daily, k5m
+        if warnings is not None:
+            warnings.append(f'd1_fetch_failed:{type(exc).__name__}')
+    return daily, k5m, k1m
 
 
 # ---------------------------------------------------------------------------
@@ -1575,32 +1861,52 @@ def save_state_file(path: Path | str | None, state: dict) -> None:
         return
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(p.suffix + '.tmp')
+    tmp = p.parent / f'{p.name}.{os.getpid()}.{time.time_ns()}.tmp'
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True), encoding='utf-8')
     os.replace(tmp, p)
 
 
 def apply_state_file(snap: dict, prior_map: dict) -> tuple[dict, dict]:
-    """Apply cross-invocation state transitions and same-bar alert dedup."""
+    """Apply cross-invocation state transitions and same-bar alert dedup.
+
+    Guarantees:
+    - Never moves state backward: timestamps strictly older than saved `time_key`
+      are marked `deduped=True, stale=True, alert=False, transition=False` and
+      preserve the prior saved entry unchanged.
+    - Never forces `alert=True`: preserves the engine's 4-bar same-direction
+      cooldown suppression when `snap['alert']` is already False.
+    """
     code = snap['code']
     prev_entry = prior_map.get(code)
     out = dict(snap)
     out['deduped'] = False
+    out['stale'] = False
 
     if isinstance(prev_entry, dict) and prev_entry.get('state'):
         saved_state = prev_entry['state']
         saved_tk = prev_entry.get('time_key')
         out['prev_state'] = saved_state
-        if saved_tk == snap['time_key'] and saved_state == snap['state']:
+
+        if saved_tk and snap['time_key'] < saved_tk:
             out['transition'] = False
             out['alert'] = False
             out['deduped'] = True
-        else:
-            out['transition'] = saved_state != snap['state']
-            if out['state'] in ACTION_STATES and saved_state == out['state']:
-                out['alert'] = False
-            elif out['state'] in ACTION_STATES and out['transition']:
-                out['alert'] = True
+            out['stale'] = True
+            out['summary_cn'] = build_summary_cn(out)
+            return out, dict(prev_entry)
+
+        if saved_tk == snap['time_key']:
+            out['transition'] = False
+            out['alert'] = False
+            out['deduped'] = True
+            out['summary_cn'] = build_summary_cn(out)
+            return out, dict(prev_entry)
+
+        out['transition'] = saved_state != snap['state']
+        if out['state'] in ACTION_STATES and saved_state == out['state']:
+            out['alert'] = False
+        # Do NOT force out['alert'] = True here: preserve engine's 4-bar cooldown decision.
+
     out['summary_cn'] = build_summary_cn(out)
     new_entry = {
         'state': out['state'],
@@ -1682,15 +1988,21 @@ def _poll_once(
     fetch_cn=None,
     fetch_opend=None,
 ) -> list[dict]:
+    use_default_cn = fetch_cn is None
+    use_default_opend = fetch_opend is None
     fetch_cn = fetch_cn or fetch_tencent_inputs
     fetch_opend = fetch_opend or fetch_opend_inputs
     snaps: list[dict] = []
     for code in codes:
+        poll_warnings: list[str] = []
         try:
             mkt = infer_market(code)
             prof = get_profile(mkt, hk_low_tf=hk_low_tf)
             if mkt == 'CN':
-                daily_bars, m60_bars, m15_bars = fetch_cn(code)
+                if use_default_cn:
+                    daily_bars, m60_bars, m15_bars = fetch_cn(code, warnings=poll_warnings)
+                else:
+                    daily_bars, m60_bars, m15_bars = fetch_cn(code)
                 snap = evaluate_snapshot(
                     low_bars=m15_bars,
                     mid_bars=m60_bars,
@@ -1699,19 +2011,45 @@ def _poll_once(
                     code=code,
                 )
             else:
-                if ctx is None:
+                if ctx is None and use_default_opend:
                     raise RuntimeError('OpenD context not initialized')
-                daily_bars, k5m_bars = fetch_opend(ctx, ft_mod, code, prof)
-                snap = evaluate_snapshot(
-                    raw_bars=k5m_bars,
-                    daily_bars=daily_bars,
-                    profile=prof,
-                    code=code,
-                    source_tf=5,
-                )
+                if use_default_opend:
+                    res = fetch_opend(ctx, ft_mod, code, prof, warnings=poll_warnings)
+                else:
+                    res = fetch_opend(ctx, ft_mod, code, prof)
+                if len(res) == 3:
+                    daily_bars, k5m_bars, k1m_bars = res
+                else:
+                    daily_bars, k5m_bars = res
+                    k1m_bars = []
+                if mkt == 'HK' and k1m_bars:
+                    mid_bars, low_bars = build_hk_live_bars(k5m_bars, k1m_bars, prof)
+                    snap = evaluate_snapshot(
+                        low_bars=low_bars,
+                        mid_bars=mid_bars,
+                        daily_bars=daily_bars,
+                        profile=prof,
+                        code=code,
+                    )
+                else:
+                    snap = evaluate_snapshot(
+                        raw_bars=k5m_bars,
+                        daily_bars=daily_bars,
+                        profile=prof,
+                        code=code,
+                        source_tf=5,
+                    )
             if snap is None:
                 snaps.append({'code': code, 'market': mkt, 'error': 'no completed bars'})
             else:
+                if not snap['daily']['daily_ready'] and not any(
+                    w.startswith('d1_fetch_failed') for w in poll_warnings
+                ):
+                    poll_warnings.append('daily_not_ready')
+                if poll_warnings:
+                    snap = dict(snap)
+                    snap['warnings'] = list(poll_warnings)
+                    snap['summary_cn'] = build_summary_cn(snap)
                 snaps.append(snap)
         except Exception as exc:
             snaps.append({'code': code, 'error': str(exc)})
@@ -1761,7 +2099,7 @@ def main(argv: list[str] | None = None, *, fetch_cn=None, fetch_opend=None, open
     ctx = None
     ft_mod = None
     try:
-        if opend_codes:
+        if opend_codes and (open_ctx is not None or fetch_opend is None):
             opener = open_ctx or _open_opend_context
             ctx, ft_mod = opener(sorted(set(opend_codes)), args.host, args.port)
 
