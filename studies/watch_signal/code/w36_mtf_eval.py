@@ -327,6 +327,24 @@ def _iter_multi_symbol_cn_files(
     """
     if max_symbols is not None and max_symbols <= 0:
         return
+    # Lightweight symbol-only pass on bars_15m_path so max_symbols counts only
+    # symbols present in BOTH 15m and 60m without buffering 15m bars in RAM.
+    avail_15m: set[str] = set()
+    with _open_text(bars_15m_path) as fh15:
+        r15 = csv.DictReader(fh15)
+        for row in r15:
+            raw_c = row.get('code') or row.get('symbol') or ''
+            if not raw_c:
+                continue
+            c = _canonical_for_market(raw_c, 'CN')
+            if c == index_code:
+                continue
+            if sym_filter is not None and c not in sym_filter:
+                continue
+            avail_15m.add(c)
+    if not avail_15m:
+        return
+
     m60_map: dict[str, list[Bar]] = {}
     seen_60: set[str] = set()
     with _open_text(bars_60m_path) as fh:
@@ -338,9 +356,7 @@ def _iter_multi_symbol_cn_files(
             if code in seen_60:
                 raise ValueError(f'Non-contiguous symbol {code} in {bars_60m_path}; sort by code first')
             seen_60.add(code)
-            if code == index_code:
-                continue
-            if sym_filter is not None and code not in sym_filter:
+            if code not in avail_15m:
                 continue
             if max_symbols is not None and len(m60_map) >= max_symbols:
                 break
@@ -739,6 +755,7 @@ def _simulate_2r_1r(
     market: str = 'US',
     path_tf: int = 1,
     path_source_tf: int | None = None,
+    calendar_is_official: bool = True,
 ) -> tuple[float | None, bool]:
     """Honest long 2R/1R barrier simulation walking forward on `path_bars`.
 
@@ -762,8 +779,6 @@ def _simulate_2r_1r(
     if path_entry_idx is None or path_entry_idx < 0 or path_entry_idx >= len(path_bars):
         return None, True
     entry_day_idx = calendar_day_to_idx.get(entry_day)
-    if entry_day_idx is None:
-        return None, True
 
     sched_mins = _scheduled_bar_minutes(market, path_tf, source_tf=path_source_tf, half_day=False)
     min_to_slot = {m: i for i, m in enumerate(sched_mins)}
@@ -776,7 +791,7 @@ def _simulate_2r_1r(
 
     target = entry_price + 2.0 * risk
     cost_r = (cost_dec * entry_price) / risk
-    end_day_idx = entry_day_idx + max_hold_days
+    end_day_idx = (entry_day_idx + max_hold_days) if entry_day_idx is not None else None
 
     post_bars_seen = 0
     last_close = entry_price
@@ -789,6 +804,11 @@ def _simulate_2r_1r(
         d_idx = calendar_day_to_idx.get(b.day)
 
         if b.day != prev_day:
+            # If entry day was not on the multi-day calendar (e.g. intraday-only US
+            # half-day ending 13:00), same-day hits already resolved above; crossing
+            # overnight without a valid calendar day must censor cleanly.
+            if prev_day_idx is None or end_day_idx is None:
+                return None, True
             # First check if the trade ALREADY completed at the close of `end_day_idx`
             # (e.g. half-day close on day +5) BEFORE inspecting any gap on later days.
             if prev_day_idx == end_day_idx:
@@ -796,8 +816,11 @@ def _simulate_2r_1r(
                     return ((last_close - entry_price) / risk) - cost_r, False
                 return None, True
             # Still open across an overnight boundary: require exact next market session,
-            # complete prior session close, and first scheduled bar of next session.
+            # no missing weekday in intraday-only mode, complete prior session close,
+            # and first scheduled bar of next session.
             if d_idx is None or d_idx != prev_day_idx + 1:
+                return None, True
+            if not calendar_is_official and _has_missing_weekday(prev_day, b.day):
                 return None, True
             if prev_min not in valid_close_mins or prev_day not in complete_path_days:
                 return None, True
@@ -827,12 +850,22 @@ def _simulate_2r_1r(
 
         # Immediately resolve once regular close of `end_day_idx` completes so any
         # gaps after `end_day_idx` are never inspected.
-        if prev_day_idx == end_day_idx and prev_min == reg_close_min and prev_day in complete_path_days:
+        if (
+            end_day_idx is not None
+            and prev_day_idx == end_day_idx
+            and prev_min == reg_close_min
+            and prev_day in complete_path_days
+        ):
             return ((last_close - entry_price) / risk) - cost_r, False
 
     if post_bars_seen == 0:
         return None, True
-    if prev_day_idx == end_day_idx and prev_min in valid_close_mins and prev_day in complete_path_days:
+    if (
+        end_day_idx is not None
+        and prev_day_idx == end_day_idx
+        and prev_min in valid_close_mins
+        and prev_day in complete_path_days
+    ):
         return ((last_close - entry_price) / risk) - cost_r, False
     return None, True
 
@@ -844,6 +877,7 @@ def _resolve_swing_entry(
     calendar_day_to_idx: dict[str, int],
     first_bar_min: int,
     reg_close_min: int | None = None,
+    calendar_is_official: bool = True,
 ) -> tuple[int, Bar, str, bool] | None:
     """Resolve next-completed-bar entry for same-day intraday vs close-of-session swing.
 
@@ -876,6 +910,8 @@ def _resolve_swing_entry(
         next_day = bars_seq[e_idx].day
         nd_idx = calendar_day_to_idx.get(next_day)
         if nd_idx != d_idx + 1:
+            return None
+        if not calendar_is_official and _has_missing_weekday(day, next_day):
             return None
         # Skip opening-auction rows (e.g. HK 1m 09:30) on next_day to land on first continuous bar.
         scan = e_idx
@@ -926,7 +962,7 @@ def _measure_event(
 
     resolved = _resolve_swing_entry(
         bars_seq, sig_idx, day_end_idx, calendar_day_to_idx, first_bar_min,
-        reg_close_min=reg_close_min,
+        reg_close_min=reg_close_min, calendar_is_official=calendar_is_official,
     )
     if resolved is None:
         return EvalEvent(
@@ -996,6 +1032,7 @@ def _measure_event(
             path_bars, path_e_idx, entry_day, entry_px, stop_price, cost_dec,
             calendar_day_to_idx, complete_path_days,
             market=market, path_tf=path_tf, path_source_tf=source_tf,
+            calendar_is_official=calendar_is_official,
         )
     else:
         sim_r, sim_r_censored = None, False
@@ -1552,7 +1589,7 @@ def evaluate_symbol(
         for idx in idxs:
             res_sw = _resolve_swing_entry(
                 low_list, idx, day_end_idx, calendar_day_to_idx, first_low_min,
-                reg_close_min=reg_low_close_min,
+                reg_close_min=reg_low_close_min, calendar_is_official=calendar_is_official,
             )
             if res_sw is not None:
                 _e_idx, sw_bar, sw_day, _is_same = res_sw
@@ -1604,6 +1641,7 @@ def evaluate_symbol(
                         path_bars, p_path_idx, sw_day, ep, p_stop, cost_dec,
                         calendar_day_to_idx, complete_path_days,
                         market=profile.market, path_tf=path_tf, path_source_tf=low_source_tf,
+                        calendar_is_official=calendar_is_official,
                     )
                     if r_val is not None and not r_cens:
                         elig_2r.append((idx, r_val))

@@ -1685,32 +1685,48 @@ def align_daily_price_basis(
     current_day: str | None = None,
     required_close_hhmmss: str = '15:00:00',
     min_session_bars: int = 4,
+    required_session_minutes: set[int] | None = None,
     fail_closed: bool = False,
 ) -> list[Bar]:
     """Ensure daily OHLC shares the same price basis as intraday bars.
 
     Causality & completeness guard: ONLY computes an adjustment ratio from a
-    complete prior session (`< current_day` if set) that has at least
-    `min_session_bars` distinct intraday bars (e.g. >= 4 for CN 60m or >= 16
-    for CN 15m) AND whose closing intraday bar timestamp is exactly
-    `required_close_hhmmss` (default `'15:00:00'` for CN). A partial session or
-    a lone `15:00:00` bar NEVER rescales D1 closes. When `fail_closed=True` and
-    no complete prior session overlaps `daily_bars`, returns `[]` so unaligned
-    `qfqday` is never marked `daily_ready=True`.
+    complete prior session (`< current_day` if set) whose on-grid intraday bars
+    cover every expected session timestamp (e.g. CN 60m `{10:30, 11:30, 14:00,
+    15:00}` or CN 15m all 16 regular bars) AND whose closing intraday bar
+    timestamp is exactly `required_close_hhmmss` (default `'15:00:00'` for CN).
+    Off-grid rows (such as an extra `09:30` print) can never mask a missing
+    scheduled bar. When `fail_closed=True` and no complete prior session
+    overlaps `daily_bars`, returns `[]` so unaligned `qfqday` is never marked
+    `daily_ready=True`.
     """
     if not daily_bars or not intraday_bars:
         return [] if fail_closed else list(daily_bars)
-    intra_by_day: dict[str, dict[str, Bar]] = {}
+    expected_mins = required_session_minutes
+    if expected_mins is None and required_close_hhmmss == '15:00:00':
+        if min_session_bars == 4:
+            expected_mins = {630, 690, 840, 900}
+        elif min_session_bars == 16:
+            expected_mins = set(range(585, 691, 15)) | set(range(795, 901, 15))
+    intra_by_day: dict[str, dict[int, Bar]] = {}
     for b in intraday_bars:
         if current_day is not None and b.day >= current_day:
             continue
-        intra_by_day.setdefault(b.day, {})[b.time_key] = b
+        m = _parse_intraday_minute(b.time_key)
+        if m is None:
+            continue
+        if expected_mins is not None and m not in expected_mins:
+            continue
+        intra_by_day.setdefault(b.day, {})[m] = b
     suffix = f' {required_close_hhmmss}'
     complete_intra: dict[str, Bar] = {}
-    for d, by_tk in intra_by_day.items():
-        if len(by_tk) < min_session_bars:
+    for d, by_min in intra_by_day.items():
+        if expected_mins is not None:
+            if not expected_mins.issubset(by_min):
+                continue
+        elif len(by_min) < min_session_bars:
             continue
-        last_bar = by_tk[max(by_tk)]
+        last_bar = by_min[max(by_min)]
         if last_bar.time_key.endswith(suffix):
             complete_intra[d] = last_bar
     if not complete_intra:
