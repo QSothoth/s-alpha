@@ -41,6 +41,7 @@ def ew_bench(A, seg):
 
 
 SHARED_SOURCES = (
+    'studies/trader_replication/__init__.py',
     'studies/trader_replication/allocation.py', 'studies/trader_replication/common.py',
     'studies/trader_replication/compare.py', 'studies/trader_replication/config.py',
     'studies/trader_replication/execution.py', 'studies/trader_replication/exposure.py',
@@ -57,6 +58,7 @@ SHARED_SOURCES = (
     'studies/trader_data/live.py', 'studies/trader_data/panel.py',
     'studies/trader_data/provider.py', 'studies/trader_data/providers.py',
     'studies/trader_data/sources.py', 'studies/trader_data/symbols.py',
+    'studies/trader_screens/__init__.py',
     'studies/trader_screens/screens.py', 'studies/trader_screens/data.py',
     'studies/trader_screens/scan.py', 'studies/trader_screens/intraday.py',
     'studies/trend_breakout/panel.py',
@@ -226,6 +228,7 @@ _CONST_UNSET = object()
 
 def _val_sig(val):
     import math
+    from collections.abc import Mapping
 
     if isinstance(val, bool):
         return ('bool', val)
@@ -238,15 +241,26 @@ def _val_sig(val):
     if isinstance(val, (str, bytes, type(None))):
         return (type(val).__name__, val)
     if isinstance(val, tuple):
-        return ('tuple', tuple(_val_sig(x) for x in val))
+        items = [_val_sig(x) for x in val]
+        return None if any(x is None for x in items) else ('tuple', tuple(items))
     if isinstance(val, frozenset):
-        return ('frozenset', tuple(sorted((_val_sig(x) for x in val), key=repr)))
+        items = [_val_sig(x) for x in val]
+        return None if any(x is None for x in items) else ('frozenset', tuple(sorted(items, key=repr)))
+    if isinstance(val, Mapping):
+        pairs = []
+        for k, v in val.items():
+            ks, vs = _val_sig(k), _val_sig(v)
+            if ks is None or vs is None:
+                return None
+            pairs.append((ks, vs))
+        return ('mapping', tuple(sorted(pairs, key=repr)))
     return None
 
 
 def _eval_const_expr(node):
-    """Evaluate a pure immutable AST constant expression, returning _CONST_UNSET if non-constant or mutable."""
+    """Evaluate a pure AST constant expression (including dict / MappingProxyType), else _CONST_UNSET."""
     import ast
+    from types import MappingProxyType
 
     if isinstance(node, ast.Constant):
         return node.value if isinstance(node.value, (int, float, str, bytes, bool, type(None))) else _CONST_UNSET
@@ -280,17 +294,46 @@ def _eval_const_expr(node):
     if isinstance(node, ast.Tuple):
         items = [_eval_const_expr(e) for e in node.elts]
         return _CONST_UNSET if any(x is _CONST_UNSET for x in items) else tuple(items)
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ('tuple', 'frozenset'):
-        if node.keywords or len(node.args) > 1:
-            return _CONST_UNSET
-        if not node.args:
-            return tuple() if node.func.id == 'tuple' else frozenset()
-        arg = node.args[0]
-        if isinstance(arg, (ast.Tuple, ast.List, ast.Set)):
-            items = [_eval_const_expr(e) for e in arg.elts]
-            if any(x is _CONST_UNSET for x in items):
+    if isinstance(node, ast.Dict):
+        out = {}
+        for k_node, v_node in zip(node.keys, node.values):
+            if k_node is None:
                 return _CONST_UNSET
-            return tuple(items) if node.func.id == 'tuple' else frozenset(items)
+            kv, vv = _eval_const_expr(k_node), _eval_const_expr(v_node)
+            if kv is _CONST_UNSET or vv is _CONST_UNSET:
+                return _CONST_UNSET
+            out[kv] = vv
+        return out
+    if isinstance(node, ast.Call):
+        fn = node.func
+        cname = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else '')
+        if cname in ('tuple', 'frozenset'):
+            if node.keywords or len(node.args) > 1:
+                return _CONST_UNSET
+            if not node.args:
+                return tuple() if cname == 'tuple' else frozenset()
+            arg = node.args[0]
+            if isinstance(arg, (ast.Tuple, ast.List, ast.Set)):
+                items = [_eval_const_expr(e) for e in arg.elts]
+                if any(x is _CONST_UNSET for x in items):
+                    return _CONST_UNSET
+                return tuple(items) if cname == 'tuple' else frozenset(items)
+        elif cname == 'dict':
+            if node.args:
+                return _CONST_UNSET
+            out = {}
+            for kw in node.keywords:
+                if kw.arg is None:
+                    return _CONST_UNSET
+                vv = _eval_const_expr(kw.value)
+                if vv is _CONST_UNSET:
+                    return _CONST_UNSET
+                out[kw.arg] = vv
+            return out
+        elif cname == 'MappingProxyType' and len(node.args) == 1 and not node.keywords:
+            inner = _eval_const_expr(node.args[0])
+            if isinstance(inner, dict):
+                return MappingProxyType(inner)
     return _CONST_UNSET
 
 
@@ -436,6 +479,24 @@ def _verify_loaded_shared_constants(base_dir, snapshot):
                                 )
 
 
+_SHARED_PKG_NAMES = ('studies.trader_replication', 'studies.trader_data', 'studies.trader_screens')
+
+
+def _verify_package_import_snapshots(base_dir, current):
+    """Compare package-import-time SHA-256 snapshots (taken before any submodule executed) against `current`."""
+    for pkg_name in _SHARED_PKG_NAMES:
+        pkg = sys.modules.get(pkg_name)
+        pkg_snap = getattr(pkg, '_IMPORT_SOURCE_SNAPSHOT', None)
+        if not isinstance(pkg_snap, dict):
+            continue
+        for p, expected in pkg_snap.items():
+            if p in current and current[p] != expected:
+                rel = p.relative_to(base_dir).as_posix()
+                raise RuntimeError(
+                    f'shared engine source {rel} changed on disk since {pkg_name} was imported; restart process'
+                )
+
+
 def _snapshot_shared(base_dir):
     import hashlib
     snap = {}
@@ -450,6 +511,7 @@ def _snapshot_shared(base_dir):
 
 _LOADED_SHARED_SNAPSHOT = _snapshot_shared(_IMPORT_ROOT)
 try:
+    _verify_package_import_snapshots(_IMPORT_ROOT, _LOADED_SHARED_SNAPSHOT)
     _verify_shared_bytecode(_IMPORT_ROOT, _LOADED_SHARED_SNAPSHOT)
     _verify_loaded_shared_constants(_IMPORT_ROOT, _LOADED_SHARED_SNAPSHOT)
     _IMPORT_BYTECODE_ERROR = None
@@ -468,6 +530,7 @@ def _verify_loaded_shared():
         if current.get(p) != expected:
             rel = p.relative_to(_IMPORT_ROOT).as_posix()
             raise RuntimeError(f'shared engine source {rel} changed on disk since process import; restart process')
+    _verify_package_import_snapshots(_IMPORT_ROOT, current)
     _verify_shared_bytecode(_IMPORT_ROOT, current)
 
 

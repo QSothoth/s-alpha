@@ -1284,7 +1284,40 @@ class OnboardScaffoldTests(unittest.TestCase):
                                  capture_output=True, text=True)
         self.assertNotEqual(proc_dc.returncode, 0, proc_dc.stdout + proc_dc.stderr)
         self.assertIn('RuntimeError', proc_dc.stderr)
-        self.assertIn('buy_cost', proc_dc.stderr)
+        # Round-24 regressions: mutating dict (study.COSTS) or MappingProxyType (hard_lines.WIN_RATE_EXCEPTIONS)
+        # on disk AFTER importing those modules and BEFORE importing compare MUST be rejected by code_digest().
+        sys_py.write_text(orig_txt + marker_v2, encoding='utf-8')
+        probe_costs = (
+            "from pathlib import Path; "
+            "from studies.trader_replication import study; "
+            "p = Path('studies/trader_replication/study.py'); "
+            "txt = p.read_text(encoding='utf-8'); "
+            "assert '.0005' in txt; "
+            "p.write_text(txt.replace('.0005', '.0015', 1), encoding='utf-8'); "
+            "from studies.trader_replication import compare; "
+            "compare.code_digest()"
+        )
+        proc_costs = subprocess.run([sys.executable, '-B', '-c', probe_costs], cwd=str(iso), env=env,
+                                    capture_output=True, text=True)
+        self.assertNotEqual(proc_costs.returncode, 0, proc_costs.stdout + proc_costs.stderr)
+        self.assertIn('RuntimeError', proc_costs.stderr)
+        # Restore study.py and test MappingProxyType in contract/hard_lines.py
+        shutil.copy2(repo_root / 'studies/trader_replication/study.py', iso / 'studies/trader_replication/study.py')
+        probe_hl = (
+            "from pathlib import Path; "
+            "from studies.trader_replication.contract import hard_lines; "
+            "assert hard_lines.win_rate_limit('mark_minervini') == 0.55; "
+            "p = Path('studies/trader_replication/contract/hard_lines.py'); "
+            "txt = p.read_text(encoding='utf-8'); "
+            "assert '.55' in txt; "
+            "p.write_text(txt.replace('.55', '.35', 1), encoding='utf-8'); "
+            "from studies.trader_replication import compare; "
+            "compare.code_digest()"
+        )
+        proc_hl = subprocess.run([sys.executable, '-B', '-c', probe_hl], cwd=str(iso), env=env,
+                                 capture_output=True, text=True)
+        self.assertNotEqual(proc_hl.returncode, 0, proc_hl.stdout + proc_hl.stderr)
+        self.assertIn('RuntimeError', proc_hl.stderr)
 
     def test_batch_manifest_initializes_grades_and_admits_clean_b_rule_trader(self):
         manifest = self.root / 'batch.json'

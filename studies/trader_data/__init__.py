@@ -16,8 +16,21 @@ session, or a history re-read when several sessions are missing.  Dataset and Pr
 """
 from __future__ import annotations
 
+import hashlib as _hashlib
 import os
 from pathlib import Path
+
+
+def _snapshot_package_sources(pkg_dir: Path) -> dict:
+    snap = {}
+    for p in sorted(pkg_dir.glob('*.py')):
+        if p.is_file():
+            r = p.resolve()
+            snap[r] = _hashlib.sha256(r.read_bytes()).hexdigest()
+    return snap
+
+
+_IMPORT_SOURCE_SNAPSHOT = _snapshot_package_sources(Path(__file__).resolve().parent)
 
 from .dataset import Dataset, FolderDataset
 from .live import LiveDataset, Provisional
