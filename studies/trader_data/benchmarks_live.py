@@ -48,23 +48,24 @@ def sync_metadata(meta, folder):
 
 
 def stored_actions(path):
-    """Existing corporate actions as a set of `(code, ex_date, factor_a, factor_b)` tuples."""
+    """Existing corporate actions keyed by `(code, ex_date) -> (factor_a, factor_b)` (one action per symbol & ex_date)."""
     if not path.is_file():
-        return set()
-    out = set()
+        return {}
+    out = {}
     with path.open(encoding='utf-8') as stream:
         for row in csv.DictReader(stream):
-            out.add((row['code'].strip().upper(), row['ex_date'][:10],
-                     float(row['factor_a']), float(row['factor_b'])))
+            key = (row['code'].strip().upper(), row['ex_date'][:10])
+            out[key] = (float(row['factor_a']), float(row['factor_b']))
     return out
 
 
 def write_actions(path, actions):
     pending = path.with_suffix('.tmp')
+    items = [(c, d, fa, fb) for (c, d), (fa, fb) in actions.items()] if isinstance(actions, dict) else list(actions)
     with pending.open('w', encoding='utf-8', newline='') as stream:
         w = csv.writer(stream, lineterminator='\n')
         w.writerow(('code', 'ex_date', 'factor_a', 'factor_b'))
-        for code, ex_date, fa, fb in sorted(actions):
+        for code, ex_date, fa, fb in sorted(items):
             w.writerow((code, ex_date, f'{float(fa):.10f}', f'{float(fb):.10f}' if float(fb) else '0.0'))
     os.replace(pending, path)
 
@@ -144,24 +145,32 @@ def refresh(source=None, now=None):
             path = LIVE_BENCHMARKS / name
             add = {d: r for d, r in splice(stored(path), fetched, float(info.get('splice_ratio', 1.))).items()
                    if d <= end}
-            if add:
-                with path.open('a', encoding='utf-8', newline='') as stream:
-                    w = csv.writer(stream, lineterminator='\n')
-                    for d, r in add.items():
-                        w.writerow((d, *(r[f] for f in FIELDS)))
+            # Fetch & commit finished corporate actions BEFORE publishing new raw bars so a get_rehab failure
+            # never exposes an unadjusted post-split bar to readers, and canonical actions replace inferred ones.
             if kind == 'raw':
                 anchor = str(info.get('anchor') or meta.get('anchor') or '')
                 if hasattr(source, 'actions'):
                     got_acts = source.actions(code, raw, qfq)
                 else:
                     got_acts = infer_actions_from_bars(code, raw, qfq)
+                sym_dirty = False
                 for a_code, ex_date, fa, fb in got_acts:
                     ex = str(ex_date)[:10]
                     if (not anchor or ex > anchor) and ex <= end:
-                        item = (str(a_code).strip().upper(), ex, float(fa), float(fb))
-                        if item not in acts:
-                            acts.add(item)
+                        key = (str(a_code).strip().upper(), ex)
+                        val = (float(fa), float(fb))
+                        if acts.get(key) != val:
+                            acts[key] = val
+                            sym_dirty = True
                             acts_dirty = True
+                if sym_dirty:
+                    write_actions(act_path, acts)
+                    acts_dirty = False
+            if add:
+                with path.open('a', encoding='utf-8', newline='') as stream:
+                    w = csv.writer(stream, lineterminator='\n')
+                    for d, r in add.items():
+                        w.writerow((d, *(r[f] for f in FIELDS)))
             done[name] = len(add)
     finally:
         if acts_dirty:

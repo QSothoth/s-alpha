@@ -242,6 +242,11 @@ class CausalityTests(unittest.TestCase):
             self.assertEqual(A.get('benchmarks_missing'), str(missing_dir))
             with self.assertRaises(FileNotFoundError):
                 M.STUDY.build(A, CFG)
+            # fit(write=False/True) on registered index_source='benchmark' MUST ALSO raise FileNotFoundError!
+            with mock.patch.object(panels, 'load', return_value=I.board_panel()), \
+                    mock.patch.object(TD.benchmarks, 'BENCHMARKS', missing_dir):
+                with self.assertRaises(FileNotFoundError):
+                    M.STUDY.fit(write=False)
 
     def test_no_file_outside_the_panel_is_read(self):
         import subprocess

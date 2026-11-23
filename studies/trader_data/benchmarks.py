@@ -88,8 +88,8 @@ def available(mode='frozen') -> tuple[str, ...]:
 
 
 def _load_actions(roots, code: str, cutoff: str | None):
-    """Load corporate actions `(ex_date, factor_a, factor_b)` strictly <= `cutoff`, deduplicated."""
-    acts = set()
+    """Load corporate actions `(ex_date, factor_a, factor_b)` strictly <= `cutoff`, one per `ex_date` (frozen precedence)."""
+    acts = {}
     sources = {}
     for root in roots:
         path = root / 'actions.csv'
@@ -104,15 +104,15 @@ def _load_actions(roots, code: str, cutoff: str | None):
                 ex_date = row['ex_date'][:10]
                 if cutoff is not None and ex_date > cutoff:
                     continue
-                item = (ex_date, float(row['factor_a']), float(row['factor_b']))
-                if item not in acts:
-                    acts.add(item)
+                val = (float(row['factor_a']), float(row['factor_b']))
+                if ex_date not in acts:
+                    acts[ex_date] = val
                     used += 1
-                    act_hash.update(f'{ex_date}:{item[1]!r}:{item[2]!r}\n'.encode('ascii'))
+                    act_hash.update(f'{ex_date}:{val[0]!r}:{val[1]!r}\n'.encode('ascii'))
         if used > 0:
             rel = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
             sources[rel] = act_hash.hexdigest()
-    return sorted(acts), sources
+    return [(ex_date, fa, fb) for ex_date, (fa, fb) in sorted(acts.items())], sources
 
 
 def _load_rows(code: str, mode, fields: tuple[str, ...], *, end=None):

@@ -697,6 +697,63 @@ class UnifiedBenchmarksTests(unittest.TestCase):
         self.assertEqual(inferred[0][:2], ('US.QQQ', '2026-11-23'))
         self.assertAlmostEqual(inferred[0][2], 0.5, places=9)
 
+    def test_live_refresh_aborts_before_publishing_bar_on_action_error_and_replaces_inferred_dividend(self):
+        from datetime import datetime
+        from studies.trader_data import benchmarks_live as BL
+        (self.root / 'frozen' / 'US.QQQ.csv').write_text(
+            'time_key,open,high,low,close,volume,turnover\n'
+            '2026-11-19,97,99,96,98,1000,1e5\n'
+            '2026-11-20,99,101,98,100,1000,1e5\n', encoding='utf-8')
+        (self.root / 'frozen' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        live_csv = self.root / 'live' / 'US.QQQ.csv'
+        live_csv.write_text('time_key,open,high,low,close\n2026-11-20,99,101,98,100\n', encoding='utf-8')
+        (self.root / 'live' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        (self.root / 'live' / 'metadata.json').write_text(json.dumps({
+            'anchor': '2026-11-20',
+            'basis': 'raw_plus_actions',
+            'files': {'US.QQQ.csv': {'rows': 1, 'first': '2026-11-20', 'last': '2026-11-20',
+                                     'anchor': '2026-11-20', 'kind': 'raw', 'sha256': BL.sha(live_csv)}},
+        }), encoding='utf-8')
+        after_close_23 = datetime(2026, 11, 23, 17, 0, tzinfo=BL.NEW_YORK)
+
+        # 1) Transient get_rehab failure MUST NOT append the split bar or advance metadata.last!
+        class FailingActionsSource:
+            def bars(self, codes, start, end):
+                yield 'US.QQQ', [('US.QQQ', '2026-11-20', 99, 101, 98, 100),
+                                 ('US.QQQ', '2026-11-23', 50, 51, 49, 50)], None
+
+            def actions(self, code, raw=None, qfq=None):
+                raise RuntimeError('transient get_rehab error')
+
+        with mock.patch.object(BL, 'LIVE_BENCHMARKS', self.root / 'live'):
+            with self.assertRaises(RuntimeError):
+                BL.refresh(FailingActionsSource(), now=after_close_23)
+            self.assertEqual(BL.status()['US.QQQ.csv'], '2026-11-20')
+            closes, _ = self.B.benchmark('US.QQQ', ['2026-11-19', '2026-11-20', '2026-11-23'], mode='live')
+            np.testing.assert_allclose(closes[:2], [98.0, 100.0])
+            self.assertTrue(np.isnan(closes[2]))
+
+        # 2) Fallback ratio inference for $0.75 dividend followed by official additive factor_b=-0.75
+        # MUST replace (not stack) the same (code, ex_date) so prior close is 99.25, never double-adjusted 98.505625!
+        class FallbackDivSource:
+            def bars(self, codes, start, end):
+                raw = [('US.QQQ', '2026-11-20', 99, 101, 98, 100.0), ('US.QQQ', '2026-11-23', 99, 100, 98.5, 99.25)]
+                qfq = [('US.QQQ', '2026-11-20', 98.2575, 100.2425, 97.265, 99.25),
+                       ('US.QQQ', '2026-11-23', 99, 100, 98.5, 99.25)]
+                yield 'US.QQQ', raw, qfq
+
+        class OfficialDivSource(FallbackDivSource):
+            def actions(self, code, raw=None, qfq=None):
+                return [('US.QQQ', '2026-11-23', 1.0, -0.75)]
+
+        with mock.patch.object(BL, 'LIVE_BENCHMARKS', self.root / 'live'):
+            BL.refresh(FallbackDivSource(), now=after_close_23)
+            BL.refresh(OfficialDivSource(), now=after_close_23)
+            meta = json.loads((self.root / 'live' / 'metadata.json').read_text(encoding='utf-8'))
+            self.assertEqual(meta['actions_rows'], 1)
+            closes2, _ = self.B.benchmark('US.QQQ', ['2026-11-20', '2026-11-23'], mode='live')
+            np.testing.assert_allclose(closes2, [99.25, 99.25], rtol=1e-12)
+
 
 if __name__ == '__main__':
     unittest.main()

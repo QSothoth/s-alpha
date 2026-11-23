@@ -432,6 +432,12 @@ class Martin(study.Study):
         A = self.arrays('us', upto=FIT['end'], mode='frozen', bounded=True)
         if str(A['days'][-1]) > FIT['end']:
             raise AssertionError('the fit panel reaches past FIT end')
+        if cfg.get('index_source', 'benchmark') != 'panel':
+            self.index_tier(A, cfg)
+            if not A.get('benchmarks_digest'):
+                raise FileNotFoundError(
+                    'martin_luk.fit requires official benchmarks_digest when index_source="benchmark"'
+                )
         b = self.bars(A)
         days = [str(x) for x in A['days']]
         anchor = self.root.parent.parent if self.root.parent.name == 'studies' else self.root
