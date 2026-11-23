@@ -351,6 +351,23 @@ def trader_module_closure(root, trader, entry_modules=('replicate',)):
                     for alias in node.names:
                         if alias.name != '*':
                             targets.append(f'{base}.{alias.name}')
+            elif isinstance(node, ast.Call):
+                fn = node.func
+                call_name = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else '')
+                if call_name in ('import_module', '__import__') and node.args:
+                    arg0 = node.args[0]
+                    if isinstance(arg0, ast.Constant) and isinstance(arg0.value, str) and arg0.value:
+                        mod_str = arg0.value
+                        if mod_str.startswith('.'):
+                            dots = len(mod_str) - len(mod_str.lstrip('.'))
+                            pkg_parts = cur_pkg.split('.')
+                            base_parts = pkg_parts[:max(0, len(pkg_parts) - dots + 1)]
+                            tail = mod_str[dots:]
+                            resolved = '.'.join(base_parts + ([tail] if tail else []))
+                        else:
+                            resolved = mod_str
+                        if resolved:
+                            targets.append(resolved)
             for t in targets:
                 if t == pkg_prefix or t.startswith(pkg_prefix + '.'):
                     if t not in visited:

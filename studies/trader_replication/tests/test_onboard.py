@@ -726,6 +726,111 @@ class OnboardScaffoldTests(unittest.TestCase):
             with mock.patch.object(compare, 'ROOT', self.root):
                 dig_v3 = compare.code_digest('pyc_bot')
             self.assertNotEqual(dig_v2, dig_v3)
+
+            # Case F: Sourceless nested .pyc (no .py on disk!) MUST raise ModuleNotFoundError under source_only_trader.
+            nested_pkg = pbase / 'helpers'
+            nested_pkg.mkdir()
+            (nested_pkg / '__init__.py').write_text('', encoding='utf-8')
+            nested_py = nested_pkg / 'secret.py'
+            nested_py.write_text("INPUT = 'CACHE_ONLY'\n", encoding='utf-8')
+            py_compile.compile(str(nested_py), cfile=str(nested_pkg / 'secret.pyc'), doraise=True)
+            nested_py.unlink()
+            rep.write_text(
+                "from pathlib import Path\n"
+                "from studies.trader_replication import study\n"
+                "class S(study.Study):\n"
+                "    id = 'pyc_bot'\n"
+                "    root = Path(__file__).resolve().parent\n"
+                "    def fit(self, write=False):\n"
+                "        from .helpers.secret import INPUT\n"
+                "        return {'columns': ['adr'], 'unimodal': True,\n"
+                "                'features': {'adr': {'cuts': [4.0], 'weights': [-0.5, 0.5]}},\n"
+                "                'fit': {'start': '2024-01-02', 'end': '2025-12-31', 'panel_last_day': '2025-12-31',\n"
+                "                        'bounded': True, 'data': 'a' * 32, 'trades': [INPUT]}}\n"
+                "STUDY = S()\n",
+                encoding='utf-8',
+            )
+            for k in list(sys.modules):
+                if k.startswith('studies.pyc_bot'):
+                    sys.modules.pop(k, None)
+            with self.assertRaises(ModuleNotFoundError):
+                OB.fit_trader('pyc_bot', dry_run=True, root=self.root)
+
+            # Case G: Literal importlib.import_module('studies.pyc_bot.signals') is tracked by trader_module_closure
+            #         & compare.code_digest AND blocked by admit_trader.
+            sig.write_text("INPUT = 'OLD_INPUT'\n", encoding='utf-8')
+            rep.write_text(
+                "import importlib\n"
+                "from studies.trader_replication import study\n"
+                "class S(study.Study):\n"
+                "    id = 'pyc_bot'\n"
+                "    def fit(self, write=False):\n"
+                "        m = importlib.import_module('studies.pyc_bot.signals')\n"
+                "        return {'trades': [m.INPUT]}\n"
+                "STUDY = S()\n",
+                encoding='utf-8',
+            )
+            with mock.patch.object(compare, 'ROOT', self.root):
+                d_im1 = compare.code_digest('pyc_bot')
+                sig.write_text("INPUT = 'NEW_INPUT'\n", encoding='utf-8')
+                d_im2 = compare.code_digest('pyc_bot')
+            self.assertNotEqual(d_im1, d_im2)
+            a_im = OB.admit_trader('pyc_bot', root=self.root)
+            self.assertFalse(a_im['admissible'])
+            self.assertTrue(any('import_module' in p for p in a_im['problems']))
+
+            # Case H: runner.run() protects lazy build() imports against external symlinked stale .pyc
+            #         AND same-process onboard fit_trader afterwards does NOT reuse stale modules!
+            from studies.trader_replication import runner, system as Y
+            import numpy as np
+            sig.write_text("PICK = 0\n", encoding='utf-8')
+            st_r = sig.stat()
+            py_compile.compile(str(sig), doraise=True)
+            ext_rcache = self.root / 'ext_runner_pycache'
+            (pbase / '__pycache__').rename(ext_rcache)
+            (pbase / '__pycache__').symlink_to(ext_rcache)
+            sig.write_text("PICK = 1\n", encoding='utf-8')
+            os.utime(sig, ns=(st_r.st_atime_ns, st_r.st_mtime_ns))
+            rep.write_text(
+                "from pathlib import Path\n"
+                "import numpy as np\n"
+                "from studies.trader_replication import study, system as Y\n"
+                "class S(study.Study):\n"
+                "    id = 'pyc_bot'\n"
+                "    name = 'Pyc Bot'\n"
+                "    root = Path(__file__).resolve().parent\n"
+                "    def build(self, A, cfg, trace=None):\n"
+                "        from .signals import PICK\n"
+                "        entries = [[], [(0, PICK, 1, 10.0, 9.0, 't')], []]\n"
+                "        return entries, Y.Rules(max_position=0.25, max_open=5, max_gross=1.0), np.ones((3, 2), bool), np.ones((3, 2), bool)\n"
+                "    def ema_inputs(self, A, pool, rules):\n"
+                "        return {}\n"
+                "    def market_gate(self, A, cfg):\n"
+                "        return np.ones(len(A['days']), bool)\n"
+                "    def fit(self, write=False):\n"
+                "        from .signals import PICK\n"
+                "        return {'columns': ['adr'], 'unimodal': True,\n"
+                "                'features': {'adr': {'cuts': [4.0], 'weights': [-0.5, 0.5]}},\n"
+                "                'fit': {'start': '2024-01-02', 'end': '2025-12-31', 'panel_last_day': '2025-12-31',\n"
+                "                        'bounded': True, 'data': 'a' * 32, 'trades': [f'PICK_{PICK}']}}\n"
+                "STUDY = S()\n",
+                encoding='utf-8',
+            )
+            for k in list(sys.modules):
+                if k.startswith('studies.pyc_bot'):
+                    sys.modules.pop(k, None)
+            days3 = np.array(['2024-01-02', '2024-01-03', '2024-01-04'])
+            px3 = np.full((3, 2), 10.0)
+            A_tiny = dict(days=days3, codes=np.array(['US.A', 'US.B']), open=px3, high=px3 * 1.02,
+                          low=px3 * 0.98, close=px3, digest='d' * 32)
+            with mock.patch.object(SY, 'ROOT', self.root), \
+                    mock.patch.dict(SY.STRATEGY, {'pyc_bot': ('p', 'a', 'b', 'c', 'd')}):
+                sys_obj = SY.System('pyc_bot', 'v5', 'research', lambda: (SY.load_study('pyc_bot'), {}),
+                                    freeze='2024-01-04', markets=('us',), wrap=False)
+                out_run = runner.run(sys_obj, 'us', mode='frozen', days=3, A=A_tiny, pending=False)
+                self.assertEqual([b['code'] for b in out_run['buys']], ['US.B'])
+                fit_after = OB.fit_trader('pyc_bot', dry_run=True, root=self.root)
+                self.assertEqual(fit_after['fit']['trades'], ['PICK_1'])
         finally:
             for k in list(sys.modules):
                 if k.startswith('studies.pyc_bot'):

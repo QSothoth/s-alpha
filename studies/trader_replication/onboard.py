@@ -501,6 +501,11 @@ def _check_replicate_source(rep_path: Path, trader_id: str, root: Path) -> list[
             elif isinstance(node, ast.Attribute):
                 if node.attr.lower() in ('iv', 'option_volume', 'call_volume', 'put_volume', 'option_open_interest'):
                     problems.append(f'{rel_label}:{node.lineno}: derivative attribute {node.attr!r}')
+            elif isinstance(node, ast.Call):
+                fn = node.func
+                cname = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else '')
+                if cname in ('import_module', '__import__'):
+                    problems.append(f'{rel_label}:{node.lineno}: forbidden dynamic import call {cname}()')
 
         mod_dotted = 'studies.' + trader_id + '.' + rel_label[:-3].replace('/', '.')
         if mod_dotted.endswith('.__init__'):

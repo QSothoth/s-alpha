@@ -271,7 +271,8 @@ def all_(versions=False):
 
 
 def _make_trader_source_finder(base_root, trader, *, reuse_map=None):
-    """Build a source-only MetaPathFinder for `studies.<trader>` (never reads .pyc or symlinked files)."""
+    """Build an authoritative source-only MetaPathFinder for `studies.<trader>` (never reads .pyc or sourceless .pyc)."""
+    import hashlib
     import importlib.abc
     import importlib.machinery
     from . import preference as P
@@ -298,6 +299,7 @@ def _make_trader_source_finder(base_root, trader, *, reuse_map=None):
         def exec_module(self, mod):
             if self.path is not None:
                 mod.__file__ = str(self.path)
+            mod._source_sha256 = hashlib.sha256(self.raw_bytes).hexdigest() if self.raw_bytes is not None else None
             if self.raw_bytes is not None:
                 exec(compile(self.raw_bytes, str(self.path), 'exec'), mod.__dict__)
 
@@ -329,22 +331,56 @@ def _make_trader_source_finder(base_root, trader, *, reuse_map=None):
                     )
                     spec.submodule_search_locations = [str(sub_dir.resolve())]
                     return spec
-                sub_path = P.safe_study_module(base_root, trader, parts[0])
+                try:
+                    sub_path = P.safe_study_module(base_root, trader, parts[0])
+                except FileNotFoundError as exc:
+                    raise ModuleNotFoundError(f'no verified .py source for {fullname}', name=fullname) from exc
                 loader = _SourceOnlyLoader(sub_path, sub_path.read_bytes(), reuse=reuse_map.get(fullname))
                 return importlib.machinery.ModuleSpec(fullname, loader, origin=str(sub_path), is_package=False)
             pkg_init = P.safe_subpath(base_root, 'studies', trader, *parts, '__init__.py')
+            sub_dir = pkg_dir.joinpath(*parts)
+            sub_py = P.safe_subpath(base_root, 'studies', trader, *parts[:-1], f'{parts[-1]}.py')
+            if (sub_dir.is_symlink() or sub_dir.is_dir()) and (sub_py.is_symlink() or sub_py.exists()):
+                raise ValueError(f'study module {fullname!r} is shadowed by package {sub_dir}')
             if pkg_init.is_file():
                 loader = _SourceOnlyLoader(pkg_init, pkg_init.read_bytes(), is_pkg=True)
                 spec = importlib.machinery.ModuleSpec(fullname, loader, origin=str(pkg_init), is_package=True)
                 spec.submodule_search_locations = [str(pkg_init.parent)]
                 return spec
-            sub_py = P.safe_subpath(base_root, 'studies', trader, *parts[:-1], f'{parts[-1]}.py')
             if sub_py.is_file():
                 loader = _SourceOnlyLoader(sub_py, sub_py.read_bytes(), reuse=reuse_map.get(fullname))
                 return importlib.machinery.ModuleSpec(fullname, loader, origin=str(sub_py), is_package=False)
-            return None
+            if sub_dir.is_dir() and not sub_dir.is_symlink():
+                P.safe_subpath(base_root, 'studies', trader, *parts)
+                loader = _SourceOnlyLoader(None, None, is_pkg=True)
+                spec = importlib.machinery.ModuleSpec(fullname, loader, is_package=True)
+                spec.submodule_search_locations = [str(sub_dir.resolve())]
+                return spec
+            # Authoritative for studies.<trader>.*: NEVER fall back to Python's default .pyc-capable PathFinder!
+            raise ModuleNotFoundError(f'no verified .py source for {fullname}', name=fullname)
 
     return _SourceOnlyFinder()
+
+
+def _trader_modules_verified(trader):
+    """True iff every currently loaded studies.<trader>.* module was loaded by _SourceOnlyLoader and matches disk."""
+    import hashlib
+    import sys
+
+    pkg_name = f'studies.{trader}'
+    for name, mod in list(sys.modules.items()):
+        if name != pkg_name and not name.startswith(pkg_name + '.'):
+            continue
+        if not hasattr(mod, '_source_sha256'):
+            return False
+        mfile = getattr(mod, '__file__', None)
+        if mfile:
+            p = Path(mfile)
+            if p.is_symlink() or not p.is_file():
+                return False
+            if hashlib.sha256(p.read_bytes()).hexdigest() != mod._source_sha256:
+                return False
+    return True
 
 
 def source_only_trader(trader, *, root=None, reuse_map=None):
@@ -354,7 +390,15 @@ def source_only_trader(trader, *, root=None, reuse_map=None):
 
     @contextmanager
     def _ctx():
+        if not trader:
+            yield
+            return
         base_root = ROOT if root is None else Path(root)
+        pkg_name = f'studies.{trader}'
+        if not _trader_modules_verified(trader):
+            for k in list(sys.modules):
+                if k.startswith(pkg_name + '.') and not hasattr(sys.modules[k], '_source_sha256'):
+                    sys.modules.pop(k, None)
         finder = _make_trader_source_finder(base_root, trader, reuse_map=reuse_map)
         sys.meta_path.insert(0, finder)
         try:
@@ -389,7 +433,7 @@ def load_study(trader, module='replicate', *, root=None):
 
     existing = sys.modules.get(full_name)
     if existing is not None and getattr(existing, '_load_key', None) == load_key:
-        if pkg_name in sys.modules:
+        if pkg_name in sys.modules and _trader_modules_verified(trader):
             return existing.STUDY
 
     reuse_map = {}

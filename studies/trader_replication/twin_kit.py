@@ -213,8 +213,10 @@ def fit(trader, write=True):
 
 # ----- replay and measures -----
 def replay(st, cfg, A, start, end, track=None):
-    entries, rules, mask, pool = st.build(A, cfg)
-    ema = st.ema_inputs(A, pool, rules)
+    tid = getattr(st, 'id', '') or getattr(getattr(st, 'long', None), 'id', '')
+    with SY.source_only_trader(tid):
+        entries, rules, mask, pool = st.build(A, cfg)
+        ema = st.ema_inputs(A, pool, rules)
     release(A)                                   # the decisions are made
     curve, dates, tr = Y.simulate(st.px(A), ema, rules, entries, start, end, audit=True, track=track)
     return dict(entries=entries, rules=rules, pool=pool, curve=np.asarray(curve), dates=[str(d) for d in dates],

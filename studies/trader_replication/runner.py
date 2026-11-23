@@ -142,6 +142,12 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None, pend
     """pending: list the study's orders for the next session (a second pass over the setups).  The default is yes,
     except on the provisional pre-close panel (trader_screens.intraday.shared): its last bar is unfinished and
     there is no time for it.  Everything else is reported either way."""
+    trader_id = (getattr(system, 'trader', '') or getattr(system, 'id', '')).split('@')[0]
+    with SY.source_only_trader(trader_id):
+        return _run_impl(system, market, mode=mode, days=days, A=A, execution_audit=execution_audit, pending=pending)
+
+
+def _run_impl(system, market, mode=None, days=1, A=None, *, execution_audit=None, pending=None):
     st, cfg = system.study, system.config
     if pending is None:
         pending = not getattr(panels.load, 'provisional', False)
