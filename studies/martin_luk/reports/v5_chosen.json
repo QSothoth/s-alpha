@@ -1,9 +1,10 @@
 {
  "trader": "martin_luk",
- "version": "v5 MW-b+SKWC shared base (L2.8), QQQ/IWM daily-K tier, rank-logistic preference (M3.5 C4)",
+ "version": "v5 MW-b+SKWC shared base (L2.8), QQQ/IWM daily-K tier, unimodal preference (M3.5 C1, fix2)",
  "chosen_config": {
   "pref_model": "v5_preference.json",
   "tiebreak": "rs",
+  "unimodal": true,
   "universe": {
    "turnover": 30000000.0,
    "liquidity": 65000000.0,
@@ -86,47 +87,8 @@
   "index_source": "benchmark"
  },
  "fit": {
-  "mode": "rank_logistic",
+  "mode": "unimodal",
   "features": [
-   "adr20_pct",
-   "dollar_vol20_M",
-   "ext_ema9_adr",
-   "ext_ema50_adr",
-   "perf21_pct",
-   "perf63_pct",
-   "ema_stack",
-   "ema21_slope10_pct",
-   "sma200_slope10_pct",
-   "from_high252_pct",
-   "from_high20_pct",
-   "low252_distance_pct",
-   "best_prior60_gain_pct",
-   "ibd_rs_percentile",
-   "contract3_adr",
-   "inside_day",
-   "nr7",
-   "cloc",
-   "vol_ratio_5_20",
-   "gap_pct",
-   "rs5_vs_qqq_pct",
-   "theme_stage_score",
-   "stock_stage",
-   "theme_stage",
-   "market_stage"
-  ],
-  "start": "2024-01-02",
-  "end": "2025-12-31",
-  "liquidity": [
-   "dollar_vol20_M",
-   65.0
-  ],
-  "mainleg_expand": true,
-  "mainleg_horizon": 60,
-  "mainleg_big": 0.3,
-  "penalty": 0.05,
-  "n_knots": 41,
-  "stage_interactions": true,
-  "nb_features": [
    "adr20_pct",
    "dollar_vol20_M",
    "ext_ema9_adr",
@@ -134,12 +96,13 @@
    "perf21_pct",
    "perf63_pct"
   ],
-  "nb_unimodal": true,
-  "stage_columns": [
-   "stock_stage",
-   "theme_stage",
-   "market_stage"
-  ]
+  "start": "2024-01-02",
+  "end": "2025-12-31",
+  "liquidity": [
+   "dollar_vol20_M",
+   65.0
+  ],
+  "mainleg_expand": false
  },
  "selection": [
   "2024-01-02",
@@ -147,5 +110,5 @@
  ],
  "legacy": "martin_luk_r74",
  "ladder": "studies/martin_luk/notes/PREREG_M2_SHARED_BASE_CN.md",
- "m35": "studies/martin_luk/notes/PREREG_M35_BENCHMARK_AND_PREF_CN.md (C4 chosen on 2024-25)"
+ "m35": "studies/martin_luk/notes/PREREG_M35_BENCHMARK_AND_PREF_CN.md (C1 chosen on 2024-25 after M3.5-fix1; C3/C4 fail the 2-ticket gate)"
 }

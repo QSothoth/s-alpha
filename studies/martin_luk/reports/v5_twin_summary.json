@@ -1,5 +1,5 @@
 {
- "chosen_ranking": "M3.5 C4: highest 2024-25 return among C0-C4 passing all six gates; +293.6pp over C1 (rule needs +15pp)",
+ "chosen_ranking": "M3.5-fix2 C1: C3/C4 fail gate 3 (1/32) after dated-only anchors; among C0-C2 C1 has the highest 2024-25 return (+122.7% vs C2 +119.9%, C0 +112.2%)",
  "ladder": {
   "L0": {
    "avg_loss": -0.06068263803292986,
@@ -486,7 +486,6 @@
   }
  },
  "m35": {
-  "c4_over_c1_pp": 293.6,
   "candidates": {
    "C0": {
     "closed": 314,
@@ -517,8 +516,9 @@
      "zero_days_frac": 0.04183266932270916
     },
     "final_equity": 2.1215911433387253,
-    "fit_and_research_replay_peak_rss_mib": 789,
-    "fit_seconds": 81.1,
+    "fit_and_research_replay_peak_rss_mib": 655,
+    "fit_seconds": 80.4,
+    "gates": "pass",
     "his_bought": 2,
     "his_bought_tickers": [
      "ASTS",
@@ -527,13 +527,15 @@
     "his_testable": 32,
     "index_source": "panel",
     "maxdd": 0.3699673562430714,
+    "part2_final_equity": 2.1215911433387253,
     "path_unknown": 62,
     "payoff": 3.265997107878713,
     "pref_bytes": 4908,
-    "runner_replay_final_code": {
+    "runner_replay": {
      "rss": 722,
      "wall": 82.9
     },
+    "same_trades_as_part2": true,
     "trades": 318,
     "trades_sha256": "4c6abccf504f4789d99620f36e19d8bc850b5c8b5f9e2d2343277eb758196053",
     "win_rate": 0.17834394904458598,
@@ -571,8 +573,9 @@
      "zero_days_frac": 0.037848605577689244
     },
     "final_equity": 2.2272361538858565,
-    "fit_and_research_replay_peak_rss_mib": 789,
-    "fit_seconds": 77.4,
+    "fit_and_research_replay_peak_rss_mib": 657,
+    "fit_seconds": 80.1,
+    "gates": "pass",
     "his_bought": 3,
     "his_bought_tickers": [
      "ASTS",
@@ -582,13 +585,15 @@
     "his_testable": 32,
     "index_source": "benchmark",
     "maxdd": 0.3699673562430714,
+    "part2_final_equity": 2.2272361538858565,
     "path_unknown": 67,
     "payoff": 3.284377587999279,
     "pref_bytes": 4908,
-    "runner_replay_final_code": {
-     "rss": 722,
-     "wall": 85.9
+    "runner_replay": {
+     "rss": 724,
+     "wall": 88.7
     },
+    "same_trades_as_part2": true,
     "trades": 317,
     "trades_sha256": "0d3a97e877327a8a9c5e433d12d21f3d8946df101443d6e03b15720c8ad60578",
     "win_rate": 0.16987179487179488,
@@ -626,8 +631,9 @@
      "zero_days_frac": 0.043824701195219126
     },
     "final_equity": 2.1993109308970276,
-    "fit_and_research_replay_peak_rss_mib": 1388,
-    "fit_seconds": 111.4,
+    "fit_and_research_replay_peak_rss_mib": 1347,
+    "fit_seconds": 97.3,
+    "gates": "pass",
     "his_bought": 4,
     "his_bought_tickers": [
      "COIN",
@@ -638,13 +644,15 @@
     "his_testable": 32,
     "index_source": "benchmark",
     "maxdd": 0.4911836751846941,
+    "part2_final_equity": 2.1993109308970276,
     "path_unknown": 83,
     "payoff": 3.7676084526059133,
     "pref_bytes": 25862,
-    "runner_replay_final_code": {
+    "runner_replay": {
      "rss": 698,
      "wall": 102.8
     },
+    "same_trades_as_part2": true,
     "trades": 354,
     "trades_sha256": "af1a384a5eff08b0aa093f6b7ab0069a6480ab47b762120fc08a87513c83f834",
     "win_rate": 0.15428571428571428,
@@ -654,112 +662,115 @@
     }
    },
    "C3": {
-    "closed": 306,
+    "closed": 315,
     "executions": {
-     "add": 83,
-     "defence": 27,
-     "gap_stop": 9,
-     "stale": 1,
-     "stop": 67,
-     "stop_day0": 55,
-     "trail": 103,
-     "trail_wide": 44,
-     "winner_trim": 9
+     "add": 73,
+     "defence": 18,
+     "gap_stop": 18,
+     "stale": 3,
+     "stop": 76,
+     "stop_day0": 56,
+     "trail": 110,
+     "trail_wide": 34,
+     "winner_trim": 11
     },
     "exposure": {
-     "above_1x_frac": 0.37649402390438247,
-     "above_2x_frac": 0.00398406374501992,
+     "above_1x_frac": 0.38247011952191234,
+     "above_2x_frac": 0.00796812749003984,
      "at_ceiling_frac": 0.0,
-     "max": 2.376843625876582,
+     "max": 2.2847074065650648,
      "max_gross": 2.8,
-     "mean": 0.8518371833326238,
-     "median": 0.8600787656375521,
+     "mean": 0.8342595787590321,
+     "median": 0.9079065623242545,
      "min": 0.0,
      "n": 502,
-     "p25": 0.45757954836666664,
-     "p75": 1.237389220271002,
-     "p90": 1.4945730377256508,
-     "zero_days_frac": 0.029880478087649404
+     "p25": 0.4768973015501049,
+     "p75": 1.1502005881249664,
+     "p90": 1.3584080424566773,
+     "zero_days_frac": 0.035856573705179286
     },
-    "final_equity": 3.782158499851096,
-    "fit_and_research_replay_peak_rss_mib": 1391,
-    "fit_seconds": 94.9,
-    "his_bought": 3,
+    "final_equity": 3.140598106821499,
+    "fit_and_research_replay_peak_rss_mib": 1349,
+    "fit_seconds": 99.6,
+    "gates": "fail: his dated longs bought 1/32 < 2 (gate 3)",
+    "his_bought": 1,
     "his_bought_tickers": [
-     "HOOD",
-     "QBTS",
      "SMCI"
     ],
     "his_testable": 32,
     "index_source": "benchmark",
-    "maxdd": 0.4333834969245578,
-    "path_unknown": 55,
-    "payoff": 3.2503426455603996,
-    "pref_bytes": 25975,
-    "runner_replay_final_code": {
-     "rss": 703,
-     "wall": 99.8
+    "maxdd": 0.48962164743669256,
+    "part2_final_equity": 3.782158499851096,
+    "path_unknown": 56,
+    "payoff": 3.689471450061429,
+    "pref_bytes": 25885,
+    "runner_replay": {
+     "rss": 707,
+     "wall": 105.3
     },
-    "trades": 312,
-    "trades_sha256": "133421ce3a16e2601c4a033c50515f7938333659a7c31ae9708fc86ac6870627",
-    "win_rate": 0.20588235294117646,
+    "same_trades_as_part2": false,
+    "trades": 317,
+    "trades_sha256": "4d9cb2ec3d826f897066dd30d8678a50fcf8a73f13393f28065a939a55a9a350",
+    "win_rate": 0.17777777777777778,
     "years": {
-     "2024": 1.1628802897978847,
-     "2025": 0.7486675141898531
+     "2024": 2.262467683324773,
+     "2025": -0.03735502948463765
     }
    },
    "C4": {
-    "closed": 309,
+    "closed": 307,
     "executions": {
-     "add": 75,
-     "defence": 34,
-     "gap_stop": 12,
-     "stale": 2,
-     "stop": 81,
-     "stop_day0": 49,
-     "trail": 105,
-     "trail_wide": 26,
+     "add": 85,
+     "defence": 31,
+     "gap_stop": 15,
+     "stale": 4,
+     "stop": 93,
+     "stop_day0": 51,
+     "trail": 80,
+     "trail_wide": 33,
      "winner_trim": 8
     },
     "exposure": {
-     "above_1x_frac": 0.3207171314741036,
-     "above_2x_frac": 0.017928286852589643,
+     "above_1x_frac": 0.3426294820717131,
+     "above_2x_frac": 0.00398406374501992,
      "at_ceiling_frac": 0.0,
-     "max": 2.1350276299709035,
+     "max": 2.0976200584239244,
      "max_gross": 2.8,
-     "mean": 0.8158113785461163,
-     "median": 0.9234697001186174,
+     "mean": 0.8308510693016722,
+     "median": 0.8595535170387074,
      "min": 0.0,
      "n": 502,
-     "p25": 0.45406916352492943,
-     "p75": 1.070399449857271,
-     "p90": 1.3534225580217598,
-     "zero_days_frac": 0.027888446215139442
+     "p25": 0.4130323483521111,
+     "p75": 1.1476386376776309,
+     "p90": 1.5212051017400396,
+     "zero_days_frac": 0.021912350597609563
     },
-    "final_equity": 5.163290266498816,
-    "fit_and_research_replay_peak_rss_mib": 1391,
-    "fit_seconds": 99.0,
-    "his_bought": 2,
+    "final_equity": 3.0765644342104235,
+    "fit_and_research_replay_peak_rss_mib": 1349,
+    "fit_seconds": 102.6,
+    "gates": "fail: his dated longs bought 1/32 < 2 (gate 3)",
+    "his_bought": 1,
     "his_bought_tickers": [
-     "COIN",
      "SOFI"
     ],
     "his_testable": 32,
     "index_source": "benchmark",
-    "maxdd": 0.4128377193882079,
-    "path_unknown": 49,
-    "payoff": 4.2287380912017625,
-    "pref_bytes": 34128,
-    "runner_replay_final_code": {
-     "rss": 699,
-     "wall": 107.2
+    "maxdd": 0.4515727408200739,
+    "part2_final_equity": 5.163290266498816,
+    "path_unknown": 51,
+    "payoff": 3.6662133517686595,
+    "pref_bytes": 33856,
+    "runner_replay": {
+     "rss": 708,
+     "wall": 114.2
     },
-    "trades": 312,
-    "trades_sha256": "9cb4af4ec46863710667f7ddcadbb1b6289f1ddff50c3a972f2ab70366f455ee",
-    "win_rate": 0.18122977346278318,
+    "same_trades_as_part2": false,
+    "trades": 310,
+    "trades_sha256": "6b3184338dfb0092f4a45b4ba53ce4287ddf0eb0b44d408d48f046339f410558",
+    "win_rate": 0.1758957654723127,
     "years": {
-     "2024": 1.5775011079251113,
-     "2025": 1.0032155371817724
+     "2024": 1.5801550259477937,
+     "2025": 0.19239518682807777
     }
    },
    "OFF": {
@@ -791,8 +802,9 @@
      "zero_days_frac": 0.0199203187250996
     },
     "final_equity": 1.776752851066708,
-    "fit_and_research_replay_peak_rss_mib": 634,
+    "fit_and_research_replay_peak_rss_mib": 633,
     "fit_seconds": 0.0,
+    "gates": "ablation control",
     "his_bought": 2,
     "his_bought_tickers": [
      "QBTS",
@@ -801,13 +813,15 @@
     "his_testable": 32,
     "index_source": "benchmark",
     "maxdd": 0.4690232859287645,
+    "part2_final_equity": 1.776752851066708,
     "path_unknown": 73,
     "payoff": 3.9035536883964643,
     "pref_bytes": null,
-    "runner_replay_final_code": {
+    "runner_replay": {
      "rss": 561,
      "wall": 80.3
     },
+    "same_trades_as_part2": true,
     "trades": 352,
     "trades_sha256": "5e508ee2b45d70da3c3ebf01c09c09f4f858ea41bcbc74cb3949684b86809882",
     "win_rate": 0.14326647564469913,
@@ -817,34 +831,28 @@
     }
    }
   },
-  "gates": "all six passed by C0-C4 (OFF is the ablation control)",
-  "note": "gate 6 is measured on runner.run (cold truncated panel, single process); fit_and_research_replay is the selection harness (fit + replay in one process); C4 refit alone 96.8 s / 1345 MiB reproduces v5_preference.json byte-identically",
-  "winner": "C4"
+  "note": "gate 6 is runner.run on a cold truncated panel; fit_and_research_replay is the selection harness; C1 refit via `python -m studies.martin_luk.replicate fit` reproduces v5_preference.json byte-identically (84 s / 638 MiB)",
+  "part2_winner": "C4 (superseded: M3.5-fix1 rebuilt benchmarks as raw+actions and restricted main-leg anchors to dated longs)",
+  "winner": "C1"
  },
  "period": [
   "2024-01-02",
   "2025-12-31"
  ],
  "preference_fit": {
-  "anchor_trades": 38,
-  "benchmarks_digest": "a6c778fd36920bc0172e78fb8462494f114133acbe70d51dcf7920b1a61719ef",
+  "anchor_trades": 32,
+  "benchmarks_digest": "10b14ffee60ac5804ae6fc725f15b7a740eee0c89a77ab4210ffd0b78f7e463b",
   "bounded": true,
-  "columns": 25,
+  "columns": 6,
   "data": "9067d3fcdfbc83f130ddad846ad2611cc757dd2bb1f48bbdb84d3aaf4ab0e9fa",
   "end": "2025-12-31",
-  "mainleg": {
-   "added_stock_days": 338,
-   "big": 0.3,
-   "censored_anchors": 8,
-   "horizon": 60,
-   "legs": 28
-  },
-  "mode": "rank_logistic",
+  "mode": "unimodal",
   "panel_last_day": "2025-12-31",
-  "positives": 356,
-  "reference_rows": 23234,
-  "sessions": 182,
-  "start": "2024-01-02"
+  "positives": 27,
+  "reference_rows": 4127,
+  "sessions": 24,
+  "start": "2024-01-02",
+  "unimodal": true
  },
  "prereg": [
   "studies/martin_luk/notes/PREREG_M2_SHARED_BASE_CN.md",
@@ -859,12 +867,12 @@
   "frozen": {
    "forward": {
     "days": 199,
-    "maxdd": 0.3607858817194255,
-    "ret": -0.13725210512688024,
+    "maxdd": 0.3791986078314654,
+    "ret": -0.08516224064443279,
     "since": "2025-12-31",
-    "trades": 110
+    "trades": 111
    },
-   "holdings": 3,
+   "holdings": 2,
    "last_day": "2026-10-16",
    "next_budget": {
     "add_gross": 1.0,
@@ -875,24 +883,24 @@
     "state": "contract"
    },
    "pending": 2,
-   "ret": 3.454617964525678,
-   "rss": 860,
+   "ret": 1.0375599345086948,
+   "rss": 872,
    "scope": {
     "conditional": [],
     "listed": true,
     "source": "engine"
    },
-   "trades": 419,
-   "wall": 78.2,
-   "win": 0.16706443914081145
+   "trades": 426,
+   "wall": 48.6,
+   "win": 0.1596244131455399
   },
   "live": {
    "forward": {
     "days": 224,
-    "maxdd": 0.36078585260628204,
-    "ret": -0.2701070335420239,
+    "maxdd": 0.39936178142701695,
+    "ret": -0.183209409813906,
     "since": "2025-12-31",
-    "trades": 125
+    "trades": 128
    },
    "holdings": 1,
    "last_day": "2026-11-20",
@@ -902,25 +910,20 @@
     "index_gross": 1.0,
     "max_new_all": 2,
     "max_open": 5,
-    "state": "trial"
+    "state": "contract"
    },
    "pending": 2,
-   "ret": 2.7686494467989364,
-   "rss": 919,
+   "ret": 0.8191857030069885,
+   "rss": 932,
    "scope": {
     "conditional": [],
     "listed": true,
     "source": "engine"
    },
-   "trades": 436,
-   "wall": 83.5,
-   "win": 0.1651376146788991
+   "trades": 444,
+   "wall": 59.3,
+   "win": 0.15765765765765766
   },
-  "selection_note": "same result in every run; an intermediate variant that cleared the feature cache after every column took 118.9-119.1 s and was dropped",
-  "selection_runner_wall_range_s": [
-   107.2,
-   109.5
-  ],
   "truncated": {
    "forward": {
     "days": 0,
@@ -929,7 +932,7 @@
     "since": "2025-12-31",
     "trades": 0
    },
-   "holdings": 3,
+   "holdings": 5,
    "last_day": "2025-12-31",
    "next_budget": {
     "add_gross": 2.8,
@@ -940,20 +943,24 @@
     "state": "contract"
    },
    "pending": 0,
-   "ret": 4.163290266498816,
-   "rss": 699,
+   "ret": 1.2272361538858565,
+   "rss": 724,
    "scope": {
     "conditional": [],
     "listed": true,
     "source": "engine"
    },
-   "trades": 309,
-   "wall": 109.5,
-   "win": 0.18122977346278318
+   "trades": 312,
+   "wall": 88.7,
+   "win": 0.16987179487179488
   }
+ },
+ "runner_part2_c4": {
+  "frozen_forward": -0.13725210512688024,
+  "live_forward": -0.2701070335420239
  },
  "scripts": "/root/replication-jobs/unified-base-20261122/m2/ (M2 ladder) and m35/ (m35.py, l5.py, refit.py, probe.py, inv_fallback.py)",
  "seed": 0,
  "trader": "martin_luk",
- "version": "v5 MW-b+SKWC shared base (L2.8) + QQQ/IWM daily-K tier + rank-logistic preference (M3.5 C4)"
+ "version": "v5 MW-b+SKWC shared base (L2.8) + QQQ/IWM daily-K tier + unimodal preference (M3.5 C1, fix2)"
 }

@@ -1,4 +1,4 @@
-"""Martin Luk's board system on the shared stock base (M2, M3.5 C4): registration, inputs, causality and the account."""
+"""Martin Luk's board system on the shared stock base (M2, M3.5 C1): registration, inputs, causality and the account."""
 import ast
 import json
 from pathlib import Path
@@ -50,15 +50,18 @@ class RegistrationTests(unittest.TestCase):
         self.assertTrue(model['fit'].get('bounded'))
         pins = json.loads((ROOT / 'studies/trader_replication/DATA_PIN.json').read_text(encoding='utf-8'))
         self.assertNotEqual(model['fit']['data'], pins['trader-data-v1']['us'])
-        self.assertEqual(model['mode'], 'rank_logistic')
-        self.assertEqual(model['columns'], list(M.EXTENDED_FEATURES))
-        for name, spec in model['rank_features'].items():        # no flat (unobserved) column in the real fit
-            self.assertGreaterEqual(len(spec['knots']), 2, name)
-        self.assertEqual(model['stage_columns'], list(M.STAGE_FEATURES))
-        self.assertEqual(SPEC['fit']['mode'], 'rank_logistic')
-        self.assertEqual(SPEC['fit']['features'], list(M.EXTENDED_FEATURES))
+        self.assertNotEqual(model.get('mode'), 'rank_logistic')     # M3.5-fix2: C1, the six-feature unimodal model
+        self.assertTrue(model['unimodal'])
+        self.assertEqual(model['columns'], list(M.FEATURES))
+        self.assertEqual(SPEC['fit']['mode'], 'unimodal')
+        self.assertEqual(SPEC['fit']['features'], list(M.FEATURES))
+        self.assertIs(SPEC['fit']['mainleg_expand'], False)
         self.assertEqual(CFG.get('index_source'), 'benchmark')
+        self.assertTrue(model['fit']['benchmarks_digest'])
+        from studies.trader_replication import ledger as L
+        dated = {t.id for t in L.load(ROOT / 'studies/martin_luk/notes/trades.csv') if t.dated}
         self.assertTrue(model['fit']['trades'])
+        self.assertLessEqual(set(model['fit']['trades']), dated)    # dated longs only, no window-only entries
 
     def test_fit_uses_bounded_pre_adjustment_panel_and_ignores_future_actions(self):
         import gzip, tempfile
@@ -111,12 +114,20 @@ class RegistrationTests(unittest.TestCase):
                     mock.patch.multiple(TD.benchmarks, ROOT=root, BENCHMARKS=bdir, LIVE_BENCHMARKS=root / 'bench_live'), \
                     mock.patch.dict(M.FIT, fit_window), \
                     mock.patch.object(L, 'load', return_value=fake_trades):
-                before = M.STUDY.fit(write=False)
-                self.assertEqual(before['mode'], 'rank_logistic')          # the registered (M3.5 C4) fit mode
-                leg = before['fit']['mainleg']                              # the main-leg expansion really ran
+                before = M.STUDY.fit(write=False)                           # the registered (M3.5 C1) fit
+                self.assertTrue(before['unimodal'])
+                self.assertNotIn('mainleg', before['fit'])
+                self.assertNotIn('UNDATED_SMR', before['fit']['trades'])
+                # The shared rank-logistic + main-leg path stays covered (C3 / C4 of the preregistration).
+                rl = dict(mode='rank_logistic', features=M.EXTENDED_FEATURES, mainleg_expand=True, penalty=.05,
+                          n_knots=41, stage_columns=M.STAGE_FEATURES, stage_interactions=True,
+                          nb_features=M.FEATURES, nb_unimodal=True)
+                before_rl = M.STUDY.fit(write=False, **rl)
+                self.assertEqual(before_rl['mode'], 'rank_logistic')
+                leg = before_rl['fit']['mainleg']                           # the main-leg expansion really ran
                 self.assertGreater(leg['legs'], 0)
                 self.assertGreater(leg['added_stock_days'], 0)
-                self.assertNotIn('UNDATED_SMR', before['fit']['trades'])
+                self.assertNotIn('UNDATED_SMR', before_rl['fit']['trades'])
                 self.assertEqual(before['fit']['panel_last_day'], cut)
                 self.assertEqual(before['fit']['data'], TD.FolderDataset(root, 'us', end=cut).digest())
                 # Append post-cutoff stock splits AND post-cutoff ETF cash dividend/split: bounded fit must stay identical!
@@ -125,7 +136,9 @@ class RegistrationTests(unittest.TestCase):
                 b_act = f'code,ex_date,factor_a,factor_b\nUS.QQQ,{days[255]},0.995,0.0\nUS.IWM,{days[256]},0.5,0.0\n'
                 (bdir / 'actions.csv').write_text(b_act, encoding='utf-8')
                 after = M.STUDY.fit(write=False)
+                after_rl = M.STUDY.fit(write=False, **rl)
             self.assertEqual(after, before)
+            self.assertEqual(after_rl, before_rl)
 
     def test_profile_matches_the_rules_that_run(self):
         from dataclasses import asdict
@@ -169,7 +182,7 @@ class CausalityTests(unittest.TestCase):
         for k in M.EXTENDED_FEATURES:
             np.testing.assert_allclose(f_full[k][:270], f_part[k], rtol=1e-12, atol=1e-12, equal_nan=True, err_msg=k)
 
-    def test_rank_logistic_book_with_benchmarks_reads_the_prior_close_alone(self):
+    def test_registered_book_with_benchmarks_reads_the_prior_close_alone(self):
         full = sample()
         T = len(full['days'])
         qqq = 400.0 + 60.0 * np.sin(np.arange(T) / 23.0)
@@ -180,7 +193,7 @@ class CausalityTests(unittest.TestCase):
 
         model = json.loads(M.P.resolve_pref_path(ROOT / 'studies/martin_luk/reports', CFG['pref_model'])
                            .read_text(encoding='utf-8'))
-        self.assertEqual(model['mode'], 'rank_logistic')
+        self.assertTrue(model['unimodal'])
         orders, pool = M.STUDY.book(attach(full, T), CFG)
         self.assertTrue(any(orders))
         for cut in (262, 284):
