@@ -79,6 +79,7 @@ SOURCES = SHARED_SOURCES + TRADER_SOURCES
 def code_digest(trader=None, *, pref_model=None):
     """SHA-256 over the shared pure-stock base plus the target trader's study & preference asset (or all registered)."""
     import hashlib
+    root_real = ROOT.resolve()
     if trader:
         base_id = trader.split('@')[0]
         patterns = list(SHARED_SOURCES) + [
@@ -86,7 +87,9 @@ def code_digest(trader=None, *, pref_model=None):
             f'studies/{base_id}/reports/v5_preference.json',
         ]
         if isinstance(pref_model, str) and pref_model:
-            patterns.append(f'studies/{base_id}/reports/{pref_model}')
+            from . import preference as P
+            resolved = P.resolve_pref_path(root_real / 'studies' / base_id / 'reports', pref_model)
+            patterns.append(resolved.relative_to(root_real).as_posix())
         if base_id == 'martin_luk':
             patterns.append('studies/martin_luk/legacy.py')
     else:
@@ -95,12 +98,12 @@ def code_digest(trader=None, *, pref_model=None):
     seen = set()
     for pat in patterns:
         if '*' in pat or '?' in pat:
-            matches = sorted(ROOT.glob(pat))
+            matches = sorted(root_real.glob(pat))
         else:
-            candidate = ROOT / pat
+            candidate = root_real / pat
             matches = [candidate] if candidate.is_file() else []
         for f in matches:
-            rel = f.relative_to(ROOT).as_posix()
+            rel = f.resolve().relative_to(root_real).as_posix()
             if rel in seen:
                 continue
             seen.add(rel)

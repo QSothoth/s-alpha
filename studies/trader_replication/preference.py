@@ -230,6 +230,27 @@ class QuotePreference:
         return out
 
 
+def resolve_pref_path(reports_dir, pref_model):
+    """Resolve a preference JSON path strictly inside `reports_dir`.
+
+    Rejects empty/padded strings, backslashes, absolute paths, `..` traversal, symlinks escaping
+    `reports_dir`, and `reports_dir` itself.
+    """
+    from pathlib import Path
+    if not isinstance(pref_model, str) or not pref_model.strip() or pref_model != pref_model.strip():
+        raise ValueError(f'pref_model must be a clean relative path string, got {pref_model!r}')
+    if '\\' in pref_model or '\x00' in pref_model:
+        raise ValueError(f'pref_model contains forbidden path characters: {pref_model!r}')
+    rel = Path(pref_model)
+    if rel.is_absolute() or '..' in rel.parts or not rel.parts:
+        raise ValueError(f'pref_model must stay inside reports/: {pref_model!r}')
+    base = Path(reports_dir).resolve()
+    target = (base / rel).resolve()
+    if target == base or not target.is_relative_to(base):
+        raise ValueError(f'pref_model escapes reports/: {pref_model!r}')
+    return target
+
+
 def pass_rate(scores, pos_mask, threshold):
     """dict(positives, market): the share of the trader's rows and of the other rows scoring >= threshold."""
     s = np.asarray(scores, float)

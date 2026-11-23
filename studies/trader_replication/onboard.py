@@ -486,10 +486,34 @@ def _check_replicate_source(rep_path: Path, trader_id: str, root: Path) -> list[
     return sorted(set(problems))
 
 
+def _check_fit_vs_selection(spec: dict, model: dict | None = None, *, default_selection=None) -> list[str]:
+    """Ensure empirical fit bounds never extend past the selection/ablation replay end date."""
+    sel = spec.get('selection')
+    if not (isinstance(sel, list) and len(sel) == 2 and all(isinstance(x, str) and REP.DATE.fullmatch(x) for x in sel)):
+        if default_selection is None:
+            return []
+        sel = list(default_selection)
+    sel_end = sel[1]
+    problems = []
+    spec_fit = spec.get('fit')
+    if isinstance(spec_fit, dict):
+        f_end = spec_fit.get('end')
+        if isinstance(f_end, str) and f_end > sel_end:
+            problems.append(f'spec.fit.end ({f_end}) extends past selection end ({sel_end})')
+    if isinstance(model, dict) and model.get('mode') != 'quote_intervals':
+        mfit = model.get('fit')
+        if isinstance(mfit, dict):
+            for key in ('end', 'panel_last_day'):
+                val = mfit.get(key)
+                if isinstance(val, str) and val > sel_end:
+                    problems.append(f'model fit.{key} ({val}) extends past selection end ({sel_end})')
+    return problems
+
+
 def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, root: Path = ROOT) -> dict:
     """Bounded pre-adjustment preference fit (+ optional same-engine ON vs OFF selection ablation).
 
-    Validates the generated model strictly BEFORE writing anything to disk.
+    Validates the generated model and its target path strictly BEFORE writing anything to disk.
     """
     for var in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
         os.environ[var] = '1'
@@ -499,10 +523,11 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
     spec = json.loads(spec_path.read_text(encoding='utf-8'))
     cfg = spec.get('chosen_config', {})
     pref_name = cfg.get('pref_model')
+    reports_dir = root / 'studies' / trader_id / 'reports'
 
     # Tier B-rule declarative QuotePreference mode: validate existing JSON, no empirical fitting required.
     if isinstance(pref_name, str) and 'fit' not in spec:
-        ppath = root / 'studies' / trader_id / 'reports' / pref_name
+        ppath = P.resolve_pref_path(reports_dir, pref_name)
         if not ppath.is_file():
             raise FileNotFoundError(f'missing declarative preference JSON {ppath}')
         model = json.loads(ppath.read_text(encoding='utf-8'))
@@ -514,7 +539,7 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
         out = dict(trader=trader_id, mode='quote_intervals', size_bytes=ppath.stat().st_size,
                    columns=model['columns'], dry_run=dry_run, warnings=[])
         if ablate:
-            out['ablation'] = _ablate_preference(trader_id, spec, model=model)
+            out['ablation'] = _ablate_preference(trader_id, spec, model=model, root=root)
         return out
 
     if not pref_name and 'fit' not in spec:
@@ -523,7 +548,15 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
         return dict(trader=trader_id, mode='no_empirical_fit',
                     note='Tier B-rule / no empirical preference fit configured (use QuotePreference if needed)')
 
+    if pref_name is not None and not isinstance(pref_name, str):
+        raise ValueError(f'{trader_id}: chosen_config.pref_model must be a relative JSON path string, got {pref_name!r}')
+    if ablate:
+        window_bad = _check_fit_vs_selection(spec, default_selection=('2024-01-02', '2025-12-31'))
+        if window_bad:
+            raise ValueError(f'{trader_id}: ablation window leak: {"; ".join(window_bad)}')
+
     st = SY.load_study(trader_id)
+    target = P.resolve_pref_path(st.reports, pref_name if isinstance(pref_name, str) and pref_name else 'v5_preference.json')
     if hasattr(st, 'fit') and callable(st.fit):
         model = st.fit(write=False)
     else:
@@ -533,10 +566,13 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
     bad = _validate_preference_model(model)
     if bad:
         raise ValueError(f'{trader_id}: fitted preference failed validation (nothing written): {"; ".join(bad)}')
+    if ablate:
+        window_bad = _check_fit_vs_selection(spec, model, default_selection=('2024-01-02', '2025-12-31'))
+        if window_bad:
+            raise ValueError(f'{trader_id}: ablation window leak (nothing written): {"; ".join(window_bad)}')
     encoded = json.dumps(model, indent=1, sort_keys=True, ensure_ascii=False, allow_nan=False) + '\n'
     size_bytes = len(encoded.encode('utf-8'))
     if not dry_run:
-        target = st.reports / (pref_name if isinstance(pref_name, str) and pref_name else 'v5_preference.json')
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(encoded, encoding='utf-8')
 
@@ -554,22 +590,44 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
         warnings=warnings,
     )
     if ablate:
-        out['ablation'] = _ablate_preference(trader_id, spec, model=model)
+        out['ablation'] = _ablate_preference(trader_id, spec, model=model, root=root)
     return out
 
 
-def _ablate_preference(trader_id: str, spec: dict, *, model: dict | None = None) -> dict:
+def _ablate_preference(trader_id: str, spec: dict, *, model: dict | None = None, root: Path = ROOT) -> dict:
     """Single-variable selection-period ablation: Preference ON vs OFF on the exact same bounded panel and engine.
 
-    When `model` is passed (e.g. from `fit_trader(..., dry_run=True)`), the ON path evaluates that exact in-memory
-    model rather than re-reading an older JSON from disk.
+    Enforces three causal/activity guarantees:
+    1. `fit.end <= selection.end` and `fit.panel_last_day <= selection.end` (no post-selection labels leak into ON).
+    2. `model` (inline dict or strictly in-directory JSON) passes full schema validation before replay.
+    3. `preference.score()` is genuinely invoked during ON (`score_calls['pref_on'] > 0`) and never invoked during
+       OFF (`score_calls['pref_off'] == 0`), proving preference actually participates in decisions.
     """
+    from unittest import mock
     from . import twin_kit as K, twin_review as R
     sel_start, sel_end = spec.get('selection', ['2024-01-02', '2025-12-31'])
     base_cfg = spec.get('chosen_config', {})
-    if not base_cfg.get('pref_model'):
+    pref_ref = base_cfg.get('pref_model')
+    if not pref_ref:
         raise ValueError(f'{trader_id}: chosen_config.pref_model is not enabled; wire pref_model before running --ablate')
-    cfg_on = dict(base_cfg, pref_model=model) if model is not None else dict(base_cfg)
+    if model is None:
+        if isinstance(pref_ref, dict):
+            active_model = pref_ref
+        else:
+            ppath = P.resolve_pref_path(root / 'studies' / trader_id / 'reports', pref_ref)
+            active_model = json.loads(ppath.read_text(encoding='utf-8'))
+    else:
+        if isinstance(pref_ref, str):
+            P.resolve_pref_path(root / 'studies' / trader_id / 'reports', pref_ref)
+        active_model = model
+    bad_model = _validate_preference_model(active_model)
+    if bad_model:
+        raise ValueError(f'{trader_id}: invalid preference model for ablation: {"; ".join(bad_model)}')
+    bad_window = _check_fit_vs_selection(spec, active_model, default_selection=(sel_start, sel_end))
+    if bad_window:
+        raise ValueError(f'{trader_id}: ablation window leak: {"; ".join(bad_window)}')
+
+    cfg_on = dict(base_cfg, pref_model=active_model)
     cfg_off = dict(base_cfg)
     cfg_off.pop('pref_model', None)
     cfg_off.pop('pref_min', None)
@@ -589,24 +647,37 @@ def _ablate_preference(trader_id: str, spec: dict, *, model: dict | None = None)
 
     st = R.study(trader_id, spec)
 
+    orig_score = P.score
+    score_calls = {'pref_on': 0, 'pref_off': 0}
     rows = {}
     for label, cfg in (('pref_on', cfg_on), ('pref_off', cfg_off)):
         A['F']._c.clear()
-        if trader_id == 'martin_luk' and label == 'pref_off':
-            # Martin ranks by RS alone when preference model is turned off.
-            from unittest import mock
-            rs_only = lambda self, arr, c: np.vstack([np.zeros((1, arr['F'].c.shape[1])),
-                                                      np.nan_to_num(self.rs(arr))])
-            with mock.patch.object(type(st), 'ranking', rs_only):
-                run = K.replay(st, cfg_on, A, sel_start, sel_end)
-        else:
-            run = K.replay(st, cfg, A, sel_start, sel_end)
+
+        def _counted_score(*args, _lbl=label, **kwargs):
+            score_calls[_lbl] += 1
+            return orig_score(*args, **kwargs)
+
+        with mock.patch.object(P, 'score', side_effect=_counted_score):
+            if trader_id == 'martin_luk' and label == 'pref_off':
+                # Martin ranks by RS alone when preference model is turned off.
+                rs_only = lambda self, arr, c: np.vstack([np.zeros((1, arr['F'].c.shape[1])),
+                                                          np.nan_to_num(self.rs(arr))])
+                with mock.patch.object(type(st), 'ranking', rs_only):
+                    run = K.replay(st, cfg_on, A, sel_start, sel_end)
+            else:
+                run = K.replay(st, cfg, A, sel_start, sel_end)
+        if label == 'pref_on' and score_calls['pref_on'] <= 0:
+            raise ValueError(f'{trader_id}: preference.score() was called 0 times during pref_on ablation; '
+                             f'pref_model is not wired into priority="pref" or pref_min')
+        if label == 'pref_off' and score_calls['pref_off'] != 0:
+            raise ValueError(f'{trader_id}: preference.score() was still called {score_calls["pref_off"]} times '
+                             f'during pref_off ablation; OFF path did not disable preference')
         m = K.metrics(A, run, sel_start, sel_end)
         rows[label] = dict(total=m['total'], by_year=m['by_year'], maxdd=m['maxdd'],
                            trades=m['trades'], win=m['win'], payoff=m['payoff'])
     delta_total = rows['pref_on']['total'] - rows['pref_off']['total']
     delta_dd = rows['pref_on']['maxdd'] - rows['pref_off']['maxdd']
-    return dict(period=[sel_start, sel_end], data=A['digest'], **rows,
+    return dict(period=[sel_start, sel_end], data=A['digest'], score_calls=score_calls, **rows,
                 delta=dict(total=delta_total, maxdd=delta_dd))
 
 
@@ -684,6 +755,9 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
         checks['no_hardcoded_picks'] = not hc
         for item in hc:
             problems.append(f'hardcoded pick/date in v5_chosen.json: {item}')
+        fit_win_bad = _check_fit_vs_selection(spec)
+        for item in fit_win_bad:
+            problems.append(f'v5_chosen.json window leak: {item}')
         pref_refs = []
         raw_pref = cfg.get('pref_model')
         if raw_pref is not None:
@@ -700,7 +774,12 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
                     all_pref_ok = False
                     problems.append(f'{where}: pref_model must be a relative JSON filename string, got {pref_file!r}')
                     continue
-                ppath = base / 'reports' / pref_file
+                try:
+                    ppath = P.resolve_pref_path(base / 'reports', pref_file)
+                except ValueError as exc:
+                    all_pref_ok = False
+                    problems.append(f'{where}: {exc}')
+                    continue
                 if not ppath.is_file():
                     all_pref_ok = False
                     problems.append(f'{where}: missing preference JSON reports/{pref_file}')
@@ -708,6 +787,8 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
                 try:
                     model = json.loads(ppath.read_text(encoding='utf-8'))
                     pbad = _validate_preference_model(model, ppath.stat().st_size)
+                    if where == 'chosen_config':
+                        pbad.extend(_check_fit_vs_selection(spec, model))
                 except (OSError, ValueError) as exc:
                     pbad = [f'unreadable preference JSON: {exc}']
                 if pbad:

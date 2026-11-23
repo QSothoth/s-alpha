@@ -167,6 +167,9 @@ def fit(trader, write=True):
     global _BOUNDED_FIT
     sp = spec(trader)
     f = sp['fit']
+    sel = sp.get('selection')
+    if isinstance(sel, list) and len(sel) == 2 and f['end'] > sel[1]:
+        raise ValueError(f'{trader}: fit.end ({f["end"]}) extends past selection end ({sel[1]})')
     st = study_of(trader)
     prev_bounded, _BOUNDED_FIT = _BOUNDED_FIT, True
     try:

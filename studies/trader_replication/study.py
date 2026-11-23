@@ -1023,10 +1023,11 @@ class SetupStudy(Study):
 
     def pref_model(self, cfg):
         import json
+        from . import preference as P
         spec = cfg['pref_model']
         if isinstance(spec, dict):
             return spec
-        return json.loads((self.reports / spec).read_text(encoding='utf-8'))
+        return json.loads(P.resolve_pref_path(self.reports, spec).read_text(encoding='utf-8'))
 
     def pref_raw(self, A, cfg):
         """The preference score of each (row, name) from bars <= that row (preference.score on the model's columns,

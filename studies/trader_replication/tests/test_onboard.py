@@ -120,7 +120,7 @@ class OnboardScaffoldTests(unittest.TestCase):
         seen_on = []
         fake_study = SimpleNamespace(reports=base / 'reports', fit=lambda write=False: fresh_model)
         with mock.patch.object(SY, 'load_study', return_value=fake_study), \
-                mock.patch.object(OB, '_ablate_preference', side_effect=lambda tid, sp, *, model=None: seen_on.append(model) or {'ok': True}):
+                mock.patch.object(OB, '_ablate_preference', side_effect=lambda tid, sp, *, model=None, root=None: seen_on.append(model) or {'ok': True}):
             res = OB.fit_trader('mem_ablate', ablate=True, dry_run=True, root=self.root)
         self.assertEqual(seen_on[0]['features']['adr']['weights'], [9.0, 9.0])
         self.assertEqual(json.loads((base / 'reports/v5_preference.json').read_text())['features']['adr']['weights'], [-1.0, -1.0])
@@ -156,6 +156,136 @@ class OnboardScaffoldTests(unittest.TestCase):
         self.assertFalse(res['checks']['invariants_arch_zero'])
         self.assertFalse(res['checks']['invariants_ok'])
         self.assertTrue(any('shared_x' in p for p in res['problems']))
+
+    def test_ablation_rejects_post_selection_fit_and_unused_pref_model(self):
+        from unittest import mock
+        from types import SimpleNamespace
+        import numpy as np
+        OB.init_trader('leak_ablate', name='Leak Ablate', tier='A', root=self.root)
+        base = self.root / 'studies/leak_ablate'
+        (base / 'replicate.py').write_text(
+            "from studies.trader_replication import study\nclass S(study.Study):\n    id = 'leak_ablate'\nSTUDY = S()\n",
+            encoding='utf-8',
+        )
+        (base / 'reports/V5_TWIN_CN.md').write_text('# report\n', encoding='utf-8')
+        late_model = {
+            'columns': ['adr'], 'unimodal': True,
+            'features': {'adr': {'cuts': [4.0], 'weights': [-0.5, 0.5]}},
+            'fit': {'start': '2024-01-02', 'end': '2025-01-14', 'panel_last_day': '2025-01-14',
+                    'bounded': True, 'data': 'a' * 32, 'trades': ['T1']},
+        }
+        (base / 'reports/v5_preference.json').write_text(json.dumps(late_model), encoding='utf-8')
+        spec = json.loads((base / 'reports/v5_chosen.json').read_text(encoding='utf-8'))
+        spec['selection'] = ['2024-01-02', '2024-12-17']
+        spec['fit'] = {'start': '2024-01-02', 'end': '2025-01-14'}
+        spec['chosen_config']['pref_model'] = 'v5_preference.json'
+        (base / 'reports/v5_chosen.json').write_text(json.dumps(spec), encoding='utf-8')
+        # 1) fit_trader(--ablate), _ablate_preference, and admit_trader MUST all block fit.end > selection.end.
+        with self.assertRaisesRegex(ValueError, 'window leak'):
+            OB.fit_trader('leak_ablate', ablate=True, dry_run=True, root=self.root)
+        with self.assertRaisesRegex(ValueError, 'window leak'):
+            OB._ablate_preference('leak_ablate', spec, model=late_model, root=self.root)
+        a = OB.admit_trader('leak_ablate', root=self.root)
+        self.assertFalse(a['admissible'])
+        self.assertTrue(any('extends past selection end' in p for p in a['problems']))
+
+        # 2) Valid window, but pref_model is dead wood (preference.score called 0 times on pref_on) MUST raise.
+        ok_model = json.loads(json.dumps(late_model))
+        ok_model['fit']['end'] = '2024-12-17'
+        ok_model['fit']['panel_last_day'] = '2024-12-17'
+        spec_dead = json.loads(json.dumps(spec))
+        spec_dead['fit']['end'] = '2024-12-17'
+        spec_dead['chosen_config'] = {'pref_model': 'v5_preference.json', 'priority': 'rs'}
+        fake_panel = {
+            'days': np.array(['2024-01-02', '2024-01-03']), 'codes': np.array(['US.AAA']),
+            'open': np.ones((2, 1)), 'high': np.ones((2, 1)), 'low': np.ones((2, 1)),
+            'close': np.ones((2, 1)), 'turnover': np.full((2, 1), 1e8), 'raw_close': np.ones((2, 1)),
+            'volume': np.full((2, 1), 1e6), 'digest': 'd' * 32,
+        }
+        from studies import trader_data as TD
+        from studies.trader_replication import twin_kit as K, twin_review as R
+        with mock.patch.object(TD, 'frozen', return_value=SimpleNamespace(panel=lambda: fake_panel)), \
+                mock.patch.object(R, 'study', return_value=SimpleNamespace()), \
+                mock.patch.object(K, 'replay', return_value={'curve': [1.0, 1.0], 'dates': ['2024-01-02', '2024-01-03'], 'trades': [], 'entries': [[], []]}), \
+                mock.patch.object(K, 'metrics', return_value={'total': 0.0, 'by_year': {}, 'maxdd': 0.0, 'trades': 0, 'win': 0.0, 'payoff': 0.0}):
+            with self.assertRaisesRegex(ValueError, 'called 0 times'):
+                OB._ablate_preference('leak_ablate', spec_dead, model=ok_model, root=self.root)
+
+    def test_pref_model_paths_cannot_escape_reports_dir_or_bypass_reference_digest(self):
+        from unittest import mock
+        from types import SimpleNamespace
+        from studies.trader_replication import preference as P, runner
+        OB.init_trader('escape_bot', name='Escape Bot', tier='A', root=self.root)
+        base = self.root / 'studies/escape_bot'
+        (base / 'replicate.py').write_text(
+            "from studies.trader_replication import study\nclass S(study.Study):\n    id = 'escape_bot'\nSTUDY = S()\n",
+            encoding='utf-8',
+        )
+        (base / 'reports/V5_TWIN_CN.md').write_text('# report\n', encoding='utf-8')
+        outside = self.root / 'outside_pref.json'
+        valid_model = {
+            'columns': ['adr'], 'unimodal': True,
+            'features': {'adr': {'cuts': [4.0], 'weights': [-0.5, 0.5]}},
+            'fit': {'start': '2024-01-02', 'end': '2025-12-31', 'panel_last_day': '2025-12-31',
+                    'bounded': True, 'data': 'a' * 32, 'trades': ['T1']},
+        }
+        outside.write_text(json.dumps(valid_model), encoding='utf-8')
+        symlink = base / 'reports/link_out.json'
+        symlink.symlink_to(outside)
+
+        for bad_path in (str(outside), '../../outside_pref.json', 'link_out.json'):
+            with self.assertRaises(ValueError, msg=bad_path):
+                P.resolve_pref_path(base / 'reports', bad_path)
+            # admit MUST reject escaping path
+            spec = json.loads((base / 'reports/v5_chosen.json').read_text(encoding='utf-8'))
+            spec['chosen_config']['pref_model'] = bad_path
+            (base / 'reports/v5_chosen.json').write_text(json.dumps(spec), encoding='utf-8')
+            a = OB.admit_trader('escape_bot', root=self.root)
+            self.assertFalse(a['admissible'], bad_path)
+            self.assertFalse(a['checks']['pref_model_ok'], bad_path)
+            # fit MUST refuse to read or overwrite outside reports/
+            fake_study = SimpleNamespace(reports=base / 'reports', fit=lambda write=False: valid_model)
+            spec['fit'] = {'start': '2024-01-02', 'end': '2025-12-31'}
+            (base / 'reports/v5_chosen.json').write_text(json.dumps(spec), encoding='utf-8')
+            with mock.patch.object(SY, 'load_study', return_value=fake_study):
+                with self.assertRaises(ValueError, msg=bad_path):
+                    OB.fit_trader('escape_bot', dry_run=False, root=self.root)
+            # SetupStudy.pref_model, Martin.ranking, & compare.code_digest MUST reject escaping path
+            minervini = SY.load_study('mark_minervini')
+            martin = SY.load_study('martin_luk')
+            with mock.patch.object(minervini, 'root', base):
+                with self.assertRaises(ValueError, msg=bad_path):
+                    minervini.pref_model({'pref_model': bad_path})
+            with mock.patch.object(martin, 'root', base):
+                with self.assertRaises(ValueError, msg=bad_path):
+                    martin.ranking({}, {'pref_model': bad_path})
+            with mock.patch.object(compare, 'ROOT', self.root):
+                with self.assertRaises(ValueError, msg=bad_path):
+                    compare.code_digest('escape_bot', pref_model=bad_path)
+
+        # runner.reference MUST return None when pref_model escapes reports/ OR when custom in-dir model mutates
+        alt = base / 'reports/alt_pref.json'
+        alt.write_text(json.dumps(valid_model), encoding='utf-8')
+        cmp_path = self.root / 'compare.json'
+        with mock.patch.object(compare, 'ROOT', self.root):
+            d_alt = compare.code_digest('escape_bot', pref_model='alt_pref.json')
+            cfg_alt = {'pref_model': 'alt_pref.json'}
+            cmp_path.write_text(json.dumps({
+                'escape_bot': {'markets': {'us': {'run': {
+                    'config_digest': compare.config_digest(cfg_alt),
+                    'code_digest': d_alt,
+                }}}}
+            }), encoding='utf-8')
+            sys_alt = SimpleNamespace(id='escape_bot', trader='escape_bot', config=cfg_alt, comparison=cmp_path)
+            self.assertIsNotNone(runner.reference(sys_alt, 'us'))
+            # Mutate custom model weights -> reference MUST be invalidated
+            mutated = json.loads(json.dumps(valid_model))
+            mutated['features']['adr']['weights'] = [9.0, 9.0]
+            alt.write_text(json.dumps(mutated), encoding='utf-8')
+            self.assertIsNone(runner.reference(sys_alt, 'us'))
+            # Escaping path -> reference MUST return None
+            sys_esc = SimpleNamespace(id='escape_bot', trader='escape_bot', config={'pref_model': str(outside)}, comparison=cmp_path)
+            self.assertIsNone(runner.reference(sys_esc, 'us'))
 
     def test_fit_validates_before_writing_and_ablation_rejects_unwired_pref_model(self):
         from unittest import mock

@@ -84,9 +84,14 @@ def reference(system, market):
     trader_key = getattr(system, 'trader', '') or system.id
     pref_model = system.config.get('pref_model') if isinstance(system.config, dict) else None
     try:
-        expected = {code_digest(trader_key, pref_model=pref_model), code_digest()}
+        scoped = code_digest(trader_key, pref_model=pref_model)
+    except ValueError:
+        return None
     except TypeError:                                   # tests that patch code_digest with a 0-arg mock
         expected = {code_digest()}
+    else:
+        custom_pref = isinstance(pref_model, str) and pref_model and pref_model != 'v5_preference.json'
+        expected = {scoped} if custom_pref else {scoped, code_digest()}
     if not r or r['run']['config_digest'] != config_digest(system.config) \
             or r['run'].get('code_digest') not in expected:
         return None
