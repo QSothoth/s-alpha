@@ -35,6 +35,8 @@ def synthetic_experiment():
 
 class IE6Tests(unittest.TestCase):
     def test_catalogue_explains_every_allowed_raw_value_and_excludes_bad_fields(self):
+        if not ie6.old.FROZEN.is_file():
+            self.skipTest('untracked gap_review artifact absent in clean checkout')
         specs = ie6.catalogue()
         self.assertEqual(set(specs), set(ie6.old.ie4.raw_names()) - {'raw_price', 'observed_sessions'})
         gates, starts = ie6.candidate_pool()

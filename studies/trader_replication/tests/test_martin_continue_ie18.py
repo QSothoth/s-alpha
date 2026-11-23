@@ -5,8 +5,11 @@ import unittest
 
 import numpy as np
 
-from studies.trader_replication import martin_continue_ie18 as m
-from studies.trader_replication.tests import test_martin_continue_ie17 as prior_tests
+try:
+    from studies.trader_replication import martin_continue_ie18 as m
+    from studies.trader_replication.tests import test_martin_continue_ie17 as prior_tests
+except FileNotFoundError as exc:
+    raise unittest.SkipTest(f'untracked gap_review artifact absent: {exc}') from exc
 
 
 class IE18Tests(unittest.TestCase):

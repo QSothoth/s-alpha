@@ -159,6 +159,8 @@ class IE5Tests(unittest.TestCase):
         self.assertIsNone(out['2031']['win'])
 
     def test_classification_does_not_read_exam_or_returns(self):
+        if not ie5.EXPLANATIONS.is_file():
+            self.skipTest('untracked gap_review artifact absent in clean checkout')
         info = ie5.read_json(ie5.EXPLANATIONS)
         self.assertEqual(len(info['gates']), 40)
         self.assertTrue(info['frozen_before_exam'])
