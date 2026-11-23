@@ -25,7 +25,7 @@ from bisect import bisect_right
 from collections import defaultdict
 import csv
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 import gzip
 import hashlib
 import itertools
@@ -92,6 +92,10 @@ def _parse_csv_row(row: dict) -> Bar | None:
     if not tk_raw:
         return None
     tk = radar.normalize_time_key(tk_raw)
+    if radar._has_fractional_seconds(tk):
+        return None
+    if len(tk) != 10 and radar._parse_intraday_minute(tk) is None:
+        return None
     try:
         o = float(row['open'])
         h = float(row['high'])
@@ -185,6 +189,10 @@ class IndexContext:
         self._by_day: dict[str, tuple[list[str], list[float], float]] = {}
         grouped: dict[str, list[Bar]] = defaultdict(list)
         for b in sorted(bars, key=lambda x: x.time_key):
+            if radar._has_fractional_seconds(b.time_key):
+                continue
+            if len(b.time_key) != 10 and radar._parse_intraday_minute(b.time_key) is None:
+                continue
             grouped[b.day].append(b)
         prev_close: float | None = None
         for d in sorted(grouped):
@@ -310,26 +318,45 @@ def _iter_multi_symbol_cn_files(
     bars_60m_path: Path,
     index_code: str,
     sym_filter: set[str] | None,
+    max_symbols: int | None = None,
 ):
-    """Stream CN symbols from unified multi-symbol 7-column bars_15m + bars_60m CSVs."""
-    m60_map: dict[str, list[Bar]] = defaultdict(list)
+    """Stream CN symbols from unified multi-symbol 7-column bars_15m + bars_60m CSVs.
+
+    Filters symbols via `sym_filter` and `max_symbols` BEFORE reading/buffering
+    all 60m bars to stay strictly within 4GB VPS memory limits.
+    """
+    if max_symbols is not None and max_symbols <= 0:
+        return
+    m60_map: dict[str, list[Bar]] = {}
+    seen_60: set[str] = set()
     with _open_text(bars_60m_path) as fh:
-        for row in csv.DictReader(fh):
-            code_raw = row.get('code') or row.get('symbol') or ''
-            if not code_raw:
+        reader = csv.DictReader(fh)
+        for raw_code, rows in itertools.groupby(reader, lambda r: r.get('code') or r.get('symbol') or ''):
+            if not raw_code:
                 continue
-            code = _canonical_for_market(code_raw, 'CN')
+            code = _canonical_for_market(raw_code, 'CN')
+            if code in seen_60:
+                raise ValueError(f'Non-contiguous symbol {code} in {bars_60m_path}; sort by code first')
+            seen_60.add(code)
             if code == index_code:
                 continue
             if sym_filter is not None and code not in sym_filter:
                 continue
-            b = _parse_csv_row(row)
-            if b is not None:
-                m60_map[code].append(b)
-    for code in m60_map:
-        m60_map[code].sort(key=lambda x: x.time_key)
+            if max_symbols is not None and len(m60_map) >= max_symbols:
+                break
+            bars_60: list[Bar] = []
+            for row in rows:
+                b = _parse_csv_row(row)
+                if b is not None:
+                    bars_60.append(b)
+            if bars_60:
+                bars_60.sort(key=lambda x: x.time_key)
+                m60_map[code] = bars_60
 
-    for code, m15 in _iter_multi_symbol_file(bars_15m_path, 'CN', index_code, sym_filter):
+    if not m60_map:
+        return
+    effective_filter = set(m60_map)
+    for code, m15 in _iter_multi_symbol_file(bars_15m_path, 'CN', index_code, effective_filter):
         m60 = m60_map.pop(code, [])
         if m15 and m60:
             yield code, m15, m60
@@ -458,13 +485,30 @@ def _valid_session_close_minutes(
     tf_minutes: int,
     source_tf: int | None = None,
 ) -> set[int]:
-    """Scheduled regular-session (and known exchange half-day) close minutes."""
+    """Scheduled full regular-session close minute (US 16:00, CN 15:00, HK 15:59/15:55).
+
+    Without an exchange half-day calendar, truncated afternoon sessions (e.g. US 13:00
+    or HK 12:00) are NEVER treated as valid session closes.
+    """
     reg = _scheduled_bar_minutes(market, tf_minutes, source_tf=source_tf, half_day=False)
-    half = _scheduled_bar_minutes(market, tf_minutes, source_tf=source_tf, half_day=True)
-    out = {reg[-1]} if reg else set()
-    if half:
-        out.add(half[-1])
-    return out
+    return {reg[-1]} if reg else set()
+
+
+def _has_missing_weekday(d_prev_str: str, d_next_str: str) -> bool:
+    """Return True if any Mon..Fri weekday lies strictly between two ISO dates."""
+    d0 = date.fromisoformat(d_prev_str)
+    d1 = date.fromisoformat(d_next_str)
+    gap = (d1 - d0).days
+    if gap <= 0:
+        return True
+    if gap == 1:
+        return False
+    if gap >= 4:
+        return True
+    for k in range(1, gap):
+        if (d0 + timedelta(days=k)).weekday() < 5:
+            return True
+    return False
 
 
 def _regular_close_minute(
@@ -567,14 +611,20 @@ def _build_day_calendar(
     """Build per-day index maps and true market trading calendar preferring official closes.
 
     - Market trading calendar (`calendar_days`) is built from all observed daily
-      dates in the dataset (`market_calendar`) merged with official symbol daily dates.
+      dates in the dataset (`market_calendar`, including index daily/intraday dates
+      and multi-symbol daily series) merged with official symbol daily dates.
+      When an index daily series or >= 2 symbols' official daily series is provided,
+      holidays are naturally absent for ALL symbols and the union of official daily
+      dates is trusted as the true market trading calendar.
       Advancing `+k` trading days looks up exact `cal_idx + k`; if the symbol has NO
       official daily close on that exact target date, scoring returns `None` rather than
       skipping across a missing trading day.
+    - ONLY in single-symbol isolated intraday-only fallback (no official daily/index
+      calendar), consecutive dates are rejected whenever any weekday (Mon..Fri) is
+      skipped between them (`_has_missing_weekday`).
     - Intraday fallback closes are ONLY used when NO official daily row exists for that
-      date AND the intraday session both reached its scheduled close AND has full
-      scheduled session coverage (never promoting a single `09:31` bar or truncated
-      `10:15` session to an official close).
+      date AND the intraday session reached its full scheduled regular close (e.g. US
+      `16:00`, never a truncated `13:00` bar) with complete scheduled session coverage.
     """
     day_end_idx: dict[str, int] = {}
     day_indices: dict[str, list[int]] = defaultdict(list)
@@ -608,12 +658,12 @@ def _build_day_calendar(
             ):
                 day_close_map[d] = bars_seq[day_end_idx[d]].close
     else:
-        # No official daily file: ONLY promote intraday sessions with scheduled close AND full coverage.
+        # No official daily file: ONLY promote intraday sessions with full scheduled regular close.
         day_close_map = {
             d: bars_seq[day_end_idx[d]].close
             for d in sorted(day_end_idx)
             if _has_full_session_coverage(
-                seq_day_mins[d], profile.market, seq_tf, source_tf=source_tf, allow_half_day=True
+                seq_day_mins[d], profile.market, seq_tf, source_tf=source_tf, allow_half_day=False
             )
         }
 
@@ -629,12 +679,12 @@ def _build_day_calendar(
 
     calendar_day_to_idx = {d: i for i, d in enumerate(calendar_days)}
 
-    # Precompute consecutive calendar day gap validity for fallback mode so sparse dates never jump.
+    # In single-symbol isolated intraday-only fallback (no daily/index calendar),
+    # reject any gap that skips a Mon..Fri weekday so missing sessions never jump.
     consec_ok: list[bool] = []
     if not calendar_is_official and len(calendar_days) >= 2:
         for i in range(len(calendar_days) - 1):
-            gap = (date.fromisoformat(calendar_days[i + 1]) - date.fromisoformat(calendar_days[i])).days
-            consec_ok.append(0 < gap <= max_fallback_gap_days)
+            consec_ok.append(not _has_missing_weekday(calendar_days[i], calendar_days[i + 1]))
 
     return (
         day_end_idx,
@@ -793,14 +843,18 @@ def _resolve_swing_entry(
     day_end_idx: dict[str, int],
     calendar_day_to_idx: dict[str, int],
     first_bar_min: int,
+    reg_close_min: int | None = None,
 ) -> tuple[int, Bar, str, bool] | None:
     """Resolve next-completed-bar entry for same-day intraday vs close-of-session swing.
 
     Returns `(entry_idx, entry_bar, entry_day, is_same_day)` or `None`:
     - When `sig_idx < day_end_idx[day]`: enters on same-day `bars_seq[sig_idx + 1]`.
     - When `sig_idx == day_end_idx[day]` (closing bar): allows next-completed-bar swing
-      entry on the immediately following market trading day's first scheduled bar
-      (`cal_idx(next_day) == cal_idx(day) + 1` and `minute(next_bar) == first_bar_min`).
+      entry ONLY when `sig_bar` is actually the scheduled regular closing bar of its
+      session (`sig_min == reg_close_min`, never a truncated `10:15` or `13:00` bar),
+      entering on the immediately following market trading day's first continuous bar
+      (`cal_idx(next_day) == cal_idx(day) + 1`, skipping any pre-open/opening-auction
+      rows such as HK `09:30` to land on `first_bar_min`, e.g. `09:31`).
     """
     sig_bar = bars_seq[sig_idx]
     day = sig_bar.day
@@ -811,19 +865,28 @@ def _resolve_swing_entry(
         if eb.close > 0:
             return e_idx, eb, day, True
         return None
-    # Close-of-session signal: check immediately following trading day's first completed bar.
+    # Close-of-session signal: require actual scheduled closing bar before next-day entry.
+    sig_min = radar._parse_intraday_minute(sig_bar.time_key)
+    if reg_close_min is not None and sig_min != reg_close_min:
+        return None
     if e_idx < len(bars_seq):
-        nb = bars_seq[e_idx]
         d_idx = calendar_day_to_idx.get(day)
-        nd_idx = calendar_day_to_idx.get(nb.day)
-        nm = radar._parse_intraday_minute(nb.time_key)
-        if (
-            d_idx is not None
-            and nd_idx == d_idx + 1
-            and nm == first_bar_min
-            and nb.close > 0
-        ):
-            return e_idx, nb, nb.day, False
+        if d_idx is None:
+            return None
+        next_day = bars_seq[e_idx].day
+        nd_idx = calendar_day_to_idx.get(next_day)
+        if nd_idx != d_idx + 1:
+            return None
+        # Skip opening-auction rows (e.g. HK 1m 09:30) on next_day to land on first continuous bar.
+        scan = e_idx
+        while scan < len(bars_seq) and bars_seq[scan].day == next_day:
+            nm = radar._parse_intraday_minute(bars_seq[scan].time_key)
+            if nm is not None and nm < first_bar_min:
+                scan += 1
+                continue
+            if nm == first_bar_min and bars_seq[scan].close > 0:
+                return scan, bars_seq[scan], next_day, False
+            break
     return None
 
 
@@ -859,8 +922,12 @@ def _measure_event(
     idx_ret = index_ctx.intraday_return_at(day, sig_bar.time_key) if index_ctx is not None else None
     day_last = day_end_idx[day]
     first_bar_min = _first_bar_minute(market, tf_minutes, source_tf=source_tf)
+    reg_close_min = _regular_close_minute(market, tf_minutes, source_tf=source_tf)
 
-    resolved = _resolve_swing_entry(bars_seq, sig_idx, day_end_idx, calendar_day_to_idx, first_bar_min)
+    resolved = _resolve_swing_entry(
+        bars_seq, sig_idx, day_end_idx, calendar_day_to_idx, first_bar_min,
+        reg_close_min=reg_close_min,
+    )
     if resolved is None:
         return EvalEvent(
             code=code, day=day, time_key=sig_bar.time_key, state=state,
@@ -1454,6 +1521,7 @@ def evaluate_symbol(
     # Horizon-matched seeded placebo control on same (symbol, trade_date) using long_ref_stop.
     placebo_bull: list[EvalEvent] = []
     first_low_min = _first_bar_minute(profile.market, profile.low_tf, source_tf=low_source_tf)
+    reg_low_close_min = _regular_close_minute(profile.market, profile.low_tf, source_tf=low_source_tf)
     for day, day_evts in sorted(bull_events_by_day.items()):
         idxs = day_indices.get(day, [])
         if not idxs:
@@ -1483,7 +1551,8 @@ def evaluate_symbol(
         swing_resolved: list[tuple[int, Bar, str]] = []
         for idx in idxs:
             res_sw = _resolve_swing_entry(
-                low_list, idx, day_end_idx, calendar_day_to_idx, first_low_min
+                low_list, idx, day_end_idx, calendar_day_to_idx, first_low_min,
+                reg_close_min=reg_low_close_min,
             )
             if res_sw is not None:
                 _e_idx, sw_bar, sw_day, _is_same = res_sw
@@ -1727,7 +1796,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     t0 = time.time()
-    args = build_arg_parser().parse_args(argv)
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+    if args.pack_dir is not None:
+        conflicts = [
+            flag
+            for flag, val in (
+                ('--bars-dir', args.bars_dir),
+                ('--bars-file', args.bars_file),
+                ('--daily-dir', args.daily_dir),
+                ('--daily-file', args.daily_file),
+            )
+            if val is not None
+        ]
+        if conflicts:
+            parser.error(f"--pack-dir cannot be combined with {', '.join(conflicts)}")
     mkt = args.market.upper()
     prof = radar.get_profile(mkt, hk_low_tf=args.hk_low_tf)
 
@@ -1829,7 +1912,8 @@ def main(argv: list[str] | None = None) -> int:
     if pre_aligned_cn:
         if bars_60m_file is not None and bars_file is not None:
             for code, m15, m60 in _iter_multi_symbol_cn_files(
-                bars_file, bars_60m_file, prof.index_code, sym_filter
+                bars_file, bars_60m_file, prof.index_code, sym_filter,
+                max_symbols=args.max_symbols,
             ):
                 if args.max_symbols is not None and len(symbols_done) >= args.max_symbols:
                     break

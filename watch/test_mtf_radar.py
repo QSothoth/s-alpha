@@ -1483,10 +1483,25 @@ class TestP1LiveAdaptersStateAndHygiene(unittest.TestCase):
         self.assertAlmostEqual(not_scaled[-1].close, 50.0, places=6)
         self.assertAlmostEqual(not_scaled[-1].high, 52.0, places=6)
 
-        # Complete prior session ending at 15:00:00 aligns mismatched basis cleanly.
+        # A lone 15:00:00 bar MUST NOT rescale D1 closes (requires complete prior session >= 4 bars for 60m)!
+        intra_lone_close = [
+            Bar('2026-09-09 15:00:00', 54.5, 55.5, 54.0, 55.0, 1000.0),
+            Bar('2026-09-10 10:30:00', 55.0, 56.0, 54.5, 55.5, 1000.0),
+        ]
+        not_scaled_lone = radar.align_daily_price_basis(daily_qfq, intra_lone_close, current_day='2026-09-10')
+        self.assertAlmostEqual(not_scaled_lone[-1].close, 50.0, places=6)
+        self.assertEqual(
+            radar.align_daily_price_basis(daily_qfq, intra_lone_close, current_day='2026-09-10', fail_closed=True),
+            [],
+        )
+
+        # Complete 4-bar 60m prior session ending at 15:00:00 aligns mismatched basis cleanly.
         intra_raw = [
-            Bar('2026-09-09 15:00:00', 54.5, 55.5, 54.0, 55.0, 1000.0),  # ratio = 55/50 = 1.1
-            Bar('2026-09-10 10:00:00', 55.0, 56.0, 54.5, 55.5, 1000.0),
+            Bar('2026-09-09 10:30:00', 54.0, 54.5, 53.5, 54.2, 1000.0),
+            Bar('2026-09-09 11:30:00', 54.2, 54.8, 54.0, 54.5, 1000.0),
+            Bar('2026-09-09 14:00:00', 54.5, 55.0, 54.2, 54.8, 1000.0),
+            Bar('2026-09-09 15:00:00', 54.8, 55.5, 54.5, 55.0, 1000.0),  # ratio = 55/50 = 1.1
+            Bar('2026-09-10 10:30:00', 55.0, 56.0, 54.5, 55.5, 1000.0),
         ]
         aligned = radar.align_daily_price_basis(daily_qfq, intra_raw, current_day='2026-09-10')
         self.assertAlmostEqual(aligned[-1].close, 55.0, places=6)
@@ -1781,11 +1796,336 @@ class TestP1LiveAdaptersStateAndHygiene(unittest.TestCase):
             ctx, ft_mod = radar._open_opend_context(['HK.00700'], '127.0.0.1', 11111)
         self.assertIs(ft_mod, fake_ft)
         self.assertEqual(logging.getLogger('FTConsoleLog').level, logging.ERROR)
-        # Verify HK subscribed K_1M in addition to K_5M and K_DAY
+        # Verify HK subscribed K_1M and K_5M ONLY (K_DAY is deferred to bounded d1_timeout worker)
         sub_types = [st for _c, sts in ctx.subs for st in sts]
         self.assertIn('K_5M', sub_types)
         self.assertIn('K_1M', sub_types)
-        self.assertIn('K_DAY', sub_types)
+        self.assertNotIn('K_DAY', sub_types)
+
+    def test_r3_p14_p15_p19_p21_and_pack_compat(self):
+        """Targeted regression tests for Codex Round 3 fixes (Items 1-5)."""
+        import csv
+        import gzip
+        import time as _time
+
+        eval_dir = Path(__file__).resolve().parents[1] / 'studies/watch_signal/code'
+        if str(eval_dir) not in sys.path:
+            sys.path.insert(0, str(eval_dir))
+        import w36_mtf_eval as ev  # noqa: E402
+
+        # --- Item 1 (P1.4 & entry) ---
+        # 1a) Truncated 10:15 last observation & US 13:00 missing-afternoon session MUST NOT
+        #     allow next-day swing entry, to_close, or intraday-to-daily fallback close!
+        prof_us = radar.get_profile('US')
+        mon, tue, wed, thu, fri, next_mon = _trading_days('2026-01-05', 6)
+        # Mon truncated at 10:15, Tue truncated at 13:00, Wed full regular session through 16:00
+        mon_trunc = [
+            Bar(f'{mon} 09:45:00', 100.0, 100.5, 99.5, 100.0, 1000.0),
+            Bar(f'{mon} 10:00:00', 100.0, 100.5, 99.5, 100.2, 1000.0),
+            Bar(f'{mon} 10:15:00', 100.2, 100.8, 100.0, 100.5, 1000.0),
+        ]
+        tue_1300 = [
+            Bar(f'{tue} {m // 60:02d}:{m % 60:02d}:00', 101.0, 101.5, 100.5, 101.0, 1000.0)
+            for m in range(585, 781, 15)  # 09:45..13:00
+        ]
+        wed_full = [
+            Bar(f'{wed} {m // 60:02d}:{m % 60:02d}:00', 102.0, 102.5, 101.5, 102.0, 1000.0)
+            for m in range(585, 961, 15)  # 09:45..16:00
+        ]
+        seq_us = mon_trunc + tue_1300 + wed_full
+        daily_us = [
+            Bar(d, 100.0, 103.0, 99.0, 100.0 + i, 10000.0)
+            for i, d in enumerate([mon, tue, wed, thu, fri])
+        ]
+        cal = ev._build_day_calendar(seq_us, daily_us, prof_us, 15, source_tf=1, market_calendar=[mon, tue, wed, thu, fri])
+        day_end_idx, _di, cal_days, cal_to_idx, close_map, is_off, consec_ok, comp_seq = cal
+        t2i = {b.time_key: i for i, b in enumerate(seq_us)}
+
+        # Truncated Mon 10:15 last bar -> NO next-day entry!
+        ev_mon_last = ev._measure_event(
+            code='US.T1', state='PULLBACK_TURN', bars_seq=seq_us, sig_idx=day_end_idx[mon],
+            direction=1, tf_minutes=15, cost_dec=0.0005, day_end_idx=day_end_idx,
+            calendar_days=cal_days, calendar_day_to_idx=cal_to_idx, day_close_map=close_map,
+            calendar_is_official=is_off, consec_ok=consec_ok, path_bars=seq_us,
+            path_time_to_idx=t2i, complete_path_days=comp_seq, stop_price=98.0,
+            market='US', source_tf=1, path_tf=15, bars_time_to_idx=t2i, complete_seq_days=comp_seq,
+        )
+        self.assertFalse(ev_mon_last.has_entry)
+
+        # US 13:00 session -> to_close is None AND last bar 13:00 does NOT trigger next-day entry!
+        ev_tue_mid = ev._measure_event(
+            code='US.T1', state='PULLBACK_TURN', bars_seq=seq_us, sig_idx=t2i[f'{tue} 09:45:00'],
+            direction=1, tf_minutes=15, cost_dec=0.0005, day_end_idx=day_end_idx,
+            calendar_days=cal_days, calendar_day_to_idx=cal_to_idx, day_close_map=close_map,
+            calendar_is_official=is_off, consec_ok=consec_ok, path_bars=seq_us,
+            path_time_to_idx=t2i, complete_path_days=comp_seq, stop_price=99.0,
+            market='US', source_tf=1, path_tf=15, bars_time_to_idx=t2i, complete_seq_days=comp_seq,
+        )
+        self.assertTrue(ev_tue_mid.has_entry)
+        self.assertIsNone(ev_tue_mid.ret_close)
+        ev_tue_last = ev._measure_event(
+            code='US.T1', state='PULLBACK_TURN', bars_seq=seq_us, sig_idx=day_end_idx[tue],
+            direction=1, tf_minutes=15, cost_dec=0.0005, day_end_idx=day_end_idx,
+            calendar_days=cal_days, calendar_day_to_idx=cal_to_idx, day_close_map=close_map,
+            calendar_is_official=is_off, consec_ok=consec_ok, path_bars=seq_us,
+            path_time_to_idx=t2i, complete_path_days=comp_seq, stop_price=99.0,
+            market='US', source_tf=1, path_tf=15, bars_time_to_idx=t2i, complete_seq_days=comp_seq,
+        )
+        self.assertFalse(ev_tue_last.has_entry)
+
+        # US intraday-to-daily fallback (no official daily) MUST reject 13:00 bar and accept only 16:00!
+        _de, _di2, fb_days, _fbi, fb_closes, fb_off, _cok, _fc = ev._build_day_calendar(
+            tue_1300 + wed_full, [], prof_us, 15, source_tf=1
+        )
+        self.assertFalse(fb_off)
+        self.assertNotIn(tue, fb_closes)
+        self.assertIn(wed, fb_closes)
+
+        # 1b) Legacy HK 1m baseline: closing-bar signal at 15:59 skips 09:30 auction row to enter 09:31!
+        hk_bars = [
+            Bar(f'{mon} 15:58:00', 100.0, 100.5, 99.8, 100.2, 1000.0),
+            Bar(f'{mon} 15:59:00', 100.2, 100.6, 100.0, 100.4, 1000.0),
+            Bar(f'{tue} 09:30:00', 100.5, 100.5, 100.5, 100.5, 500.0),   # opening auction row
+            Bar(f'{tue} 09:31:00', 100.5, 101.2, 100.4, 101.0, 1000.0),  # first continuous bar
+        ]
+        res_hk = ev._resolve_swing_entry(
+            hk_bars, 1, {mon: 1, tue: 3}, {mon: 0, tue: 1},
+            first_bar_min=571, reg_close_min=959,
+        )
+        self.assertIsNotNone(res_hk)
+        self.assertEqual(res_hk[0], 3)
+        self.assertEqual(res_hk[1].time_key, f'{tue} 09:31:00')
+        self.assertEqual(res_hk[2], tue)
+        self.assertFalse(res_hk[3])
+
+        # 1c) Trading calendar: isolated single-symbol intraday-only fallback rejects missing weekday
+        #     (Mon -> Wed skips Tue -> +1d is None), allows Fri -> Mon weekend, while official calendar
+        #     with holiday (Thu -> Mon skipping Good Friday) allows +1d!
+        mon_full = [
+            Bar(f'{mon} {m // 60:02d}:{m % 60:02d}:00', 100.0, 100.5, 99.5, 100.0, 1000.0)
+            for m in range(585, 961, 15)
+        ]
+        fri_full = [
+            Bar(f'{fri} {m // 60:02d}:{m % 60:02d}:00', 104.0, 104.5, 103.5, 104.0, 1000.0)
+            for m in range(585, 961, 15)
+        ]
+        nmon_full = [
+            Bar(f'{next_mon} {m // 60:02d}:{m % 60:02d}:00', 106.0, 106.5, 105.5, 106.0, 1000.0)
+            for m in range(585, 961, 15)
+        ]
+        # Intraday-only: Mon, Wed (Tue missing!), Fri (Thu missing!), Next Mon (normal weekend)
+        _de3, _di3, fb_d, fb_idx, fb_cm, fb_is_off, fb_cok, _fc3 = ev._build_day_calendar(
+            mon_full + wed_full + fri_full + nmon_full, [], prof_us, 15, source_tf=1
+        )
+        self.assertFalse(fb_is_off)
+        # Mon -> Wed skipped Tue -> +1d MUST be None!
+        self.assertIsNone(ev._advance_calendar_return(mon, 1, 100.0, 1, fb_d, fb_idx, fb_cm, fb_is_off, fb_cok))
+        # Fri -> Next Mon is normal weekend -> +1d MUST succeed!
+        r_wknd = ev._advance_calendar_return(fri, 1, 104.0, 1, fb_d, fb_idx, fb_cm, fb_is_off, fb_cok)
+        self.assertIsNotNone(r_wknd)
+        self.assertAlmostEqual(r_wknd, 106.0 / 104.0 - 1.0, places=6)
+        # Official market calendar with a real holiday (Fri absent for all symbols -> Thu -> Next Mon valid!)
+        hol_daily = [
+            Bar(thu, 102.0, 103.0, 101.0, 103.0, 10000.0),
+            Bar(next_mon, 103.0, 106.0, 102.0, 106.0, 10000.0),
+        ]
+        _de4, _di4, off_d, off_idx, off_cm, off_is_off, off_cok, _fc4 = ev._build_day_calendar(
+            nmon_full, hol_daily, prof_us, 15, source_tf=1, market_calendar=[thu, next_mon]
+        )
+        self.assertTrue(off_is_off)
+        r_hol = ev._advance_calendar_return(thu, 1, 103.0, 1, off_d, off_idx, off_cm, off_is_off, off_cok)
+        self.assertIsNotNone(r_hol)
+        self.assertAlmostEqual(r_hol, 106.0 / 103.0 - 1.0, places=6)
+
+        # --- Item 2 (P1.5 _simulate_2r_1r) ---
+        # 2a) Target hits at 09:46 BEFORE a missing afternoon (session ends 09:47) -> MUST return +2R immediately!
+        cal2 = {mon: 0, tue: 1}
+        hit_early_bars = [
+            Bar(f'{mon} 09:45:00', 99.8, 100.2, 99.7, 100.0, 1000.0),
+            Bar(f'{mon} 09:46:00', 100.2, 104.5, 100.1, 104.2, 1000.0),  # hits +2R (104.0)
+            # Afternoon missing + gap to 10:30 after resolution!
+            Bar(f'{mon} 10:30:00', 95.0, 95.5, 94.0, 94.5, 1000.0),
+        ]
+        r_hit, cens_hit = ev._simulate_2r_1r(
+            hit_early_bars, 0, mon, 100.0, 98.0, 0.0005, cal2, set(),
+            market='US', path_tf=1, path_source_tf=1,
+        )
+        self.assertFalse(cens_hit)
+        self.assertAlmostEqual(r_hit, 2.0 - (0.0005 * 100.0 / 2.0), places=6)
+
+        # 2b) Still open across US 13:00 missing afternoon -> Tue 09:31 MUST immediately censor!
+        miss_pm_bars = [
+            Bar(f'{mon} {m // 60:02d}:{m % 60:02d}:00', 100.0, 100.3, 99.7, 100.0, 1000.0)
+            for m in range(571, 781)  # 09:31..13:00 (afternoon missing!)
+        ] + [
+            Bar(f'{tue} 09:31:00', 100.0, 100.4, 99.8, 100.2, 1000.0),
+        ]
+        r_pm, cens_pm = ev._simulate_2r_1r(
+            miss_pm_bars, 0, mon, 100.0, 98.0, 0.0005, cal2, {mon, tue},
+            market='US', path_tf=1, path_source_tf=1,
+        )
+        self.assertIsNone(r_pm)
+        self.assertTrue(cens_pm)
+
+        # --- Item 3 (P1.9 OpenD K_DAY subscribe inside d1_timeout + Tencent qfqday fail-closed) ---
+        us_m1 = _gen_session_1m_bars('US', [mon, tue], base_price=100.0)
+        us_m5 = radar.resample_bars(us_m1, 'US', 5, source_tf=1)
+
+        class _FakeFrame2:
+            def __init__(self, bars):
+                self.columns = ('time_key', 'open', 'high', 'low', 'close', 'volume')
+                self._d = {
+                    'time_key': [b.time_key for b in bars],
+                    'open': [b.open for b in bars],
+                    'high': [b.high for b in bars],
+                    'low': [b.low for b in bars],
+                    'close': [b.close for b in bars],
+                    'volume': [b.volume for b in bars],
+                }
+            def __len__(self):
+                return len(self._d['time_key'])
+            def __getitem__(self, k):
+                return self._d[k]
+
+        class _FakeFutuSub:
+            RET_OK = 0
+            class SubType:
+                K_5M = 'K_5M'
+                K_1M = 'K_1M'
+                K_DAY = 'K_DAY'
+            class KLType:
+                K_5M = 'K_5M'
+                K_1M = 'K_1M'
+                K_DAY = 'K_DAY'
+            class AuType:
+                QFQ = 'QFQ'
+
+        class _SlowDaySubCtx:
+            def __init__(self):
+                self.k5_fetched = False
+                self.day_sub_called = False
+            def subscribe(self, codes, subtypes, subscribe_push=False):
+                if 'K_DAY' in subtypes:
+                    self.day_sub_called = True
+                    _time.sleep(2.5)  # hung K_DAY subscription!
+                return 0, 'ok'
+            def get_cur_kline(self, code, num, ktype, autype):
+                if ktype == 'K_5M':
+                    self.k5_fetched = True
+                    return 0, _FakeFrame2(us_m5)
+                return 0, _FakeFrame2([])
+
+        slow_ctx = _SlowDaySubCtx()
+        warns_od = []
+        t0 = _time.monotonic()
+        d_od, k5_od, _k1_od = radar.fetch_opend_inputs(
+            slow_ctx, _FakeFutuSub, 'US.AAPL', prof_us,
+            now_local=radar.datetime(2026, 2, 1, 17, 0, tzinfo=radar.ET),
+            warnings=warns_od, d1_timeout=0.15,
+        )
+        self.assertLess(_time.monotonic() - t0, 1.0)
+        self.assertTrue(slow_ctx.k5_fetched)
+        self.assertTrue(slow_ctx.day_sub_called)
+        self.assertGreater(len(k5_od), 0)
+        self.assertEqual(d_od, [])
+        self.assertTrue(any('d1_fetch_failed:TimeoutError' in w for w in warns_od))
+
+        # Tencent qfqday-only with lone prior 15:00 bar -> daily_bars=[] -> daily_ready=False + warning!
+        class _Resp2:
+            def __init__(self, body):
+                self._body = body
+            def read(self, _n=-1):
+                return self._body
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        qfq_only_day = json.dumps({'data': {'sh600519': {
+            'qfqday': [[f'2026-01-{d:02d}', '50.0', '51.0', '52.0', '49.0', '1000'] for d in range(1, 25)]
+        }}}).encode('utf-8')
+        lone_m60 = json.dumps({'data': {'sh600519': {
+            'm60': [
+                ['202601241500', '54.5', '55.0', '55.5', '54.0', '1000'],  # lone 15:00 bar!
+                ['202601251030', '55.0', '55.5', '56.0', '54.5', '1000'],
+            ]
+        }}}).encode('utf-8')
+        lone_m15 = json.dumps({'data': {'sh600519': {
+            'm15': [
+                ['202601241500', '54.5', '55.0', '55.5', '54.0', '1000'],
+                ['202601250945', '55.0', '55.5', '56.0', '54.5', '1000'],
+            ]
+        }}}).encode('utf-8')
+
+        def _fake_urlopen_qfq(req, timeout=12):
+            u = req.full_url
+            if 'fqkline' in u:
+                return _Resp2(qfq_only_day)
+            if 'm60' in u:
+                return _Resp2(lone_m60)
+            return _Resp2(lone_m15)
+
+        warns_tx = []
+        with patch('urllib.request.urlopen', side_effect=_fake_urlopen_qfq):
+            d_tx, _m60_tx, _m15_tx = radar.fetch_tencent_inputs(
+                'SH.600519',
+                now_local=radar.datetime(2026, 1, 25, 11, 0, tzinfo=radar.CST),
+                warnings=warns_tx,
+            )
+        self.assertEqual(d_tx, [])
+        self.assertIn('d1_qfq_unaligned_session_incomplete', warns_tx)
+        self.assertFalse(radar.compute_daily_context(d_tx, '2026-01-25')['daily_ready'])
+
+        # --- Item 4 (P2.1 fractional-second timestamps rejected in CSV & index loaders) ---
+        with tempfile.TemporaryDirectory() as tmp:
+            idx_csv = Path(tmp) / 'index.csv'
+            with idx_csv.open('w', encoding='utf-8', newline='') as fh:
+                w = csv.writer(fh)
+                w.writerow(['code', 'time_key', 'open', 'high', 'low', 'close', 'volume'])
+                w.writerow(['US.SPY', f'{mon} 09:31:00', '500', '501', '499', '500.5', '1000'])
+                w.writerow(['US.SPY', f'{mon} 09:31:00.500', '500', '505', '499', '505.0', '1000'])
+                w.writerow(['US.SPY', f'{mon} 09:32:00.250Z', '500', '506', '499', '506.0', '1000'])
+                w.writerow(['US.SPY', f'{mon} 09:32:00', '500.5', '502', '500', '501.0', '1000'])
+            loaded_bars = ev._load_single_csv(idx_csv, daily=False)
+            self.assertEqual([b.time_key for b in loaded_bars], [f'{mon} 09:31:00', f'{mon} 09:32:00'])
+            ictx = ev._load_index_context(idx_csv, 'US', 'US.SPY')
+            self.assertIsNotNone(ictx)
+            # At 09:31:00, must return 500.5/500 - 1 (NOT contaminated by 09:31:00.500 = 505.0!)
+            self.assertAlmostEqual(ictx.intraday_return_at(mon, f'{mon} 09:31:00'), 500.5 / 500.0 - 1.0, places=6)
+
+            # --- Item 5 (Pack compatibility: conflict check + CN max_symbols early stop) ---
+            pack_dir = Path(tmp) / 'pack'
+            pack_dir.mkdir()
+            for bad_flag in (
+                ['--bars-dir', tmp],
+                ['--bars-file', str(idx_csv)],
+                ['--daily-dir', tmp],
+                ['--daily-file', str(idx_csv)],
+            ):
+                with patch.object(sys, 'stderr', io.StringIO()):
+                    with self.assertRaises(SystemExit) as cm:
+                        ev.main(['--market', 'us', '--pack-dir', str(pack_dir), *bad_flag, '--out', str(Path(tmp) / 'o.json')])
+                self.assertEqual(cm.exception.code, 2)
+
+            # CN loader filters max_symbols BEFORE reading/buffering remaining 60m symbols!
+            cn15 = Path(tmp) / 'bars_15m.csv.gz'
+            cn60 = Path(tmp) / 'bars_60m.csv.gz'
+            with gzip.open(cn15, 'wt', encoding='utf-8', newline='') as fh:
+                w = csv.writer(fh)
+                w.writerow(['code', 'time_key', 'open', 'high', 'low', 'close', 'volume'])
+                w.writerow(['SH.600519', f'{mon} 09:45:00', '10', '11', '9', '10.5', '100'])
+                w.writerow(['SH.601318', f'{mon} 09:45:00', '20', '21', '19', '20.5', '100'])
+            with gzip.open(cn60, 'wt', encoding='utf-8', newline='') as fh:
+                w = csv.writer(fh)
+                w.writerow(['code', 'time_key', 'open', 'high', 'low', 'close', 'volume'])
+                w.writerow(['SH.600519', f'{mon} 10:30:00', '10', '11', '9', '10.5', '100'])
+                w.writerow(['SH.601318', f'{mon} 10:30:00', '20', '21', '19', '20.5', '100'])
+                # Non-contiguous duplicate of SH.601318 later in file: would raise ValueError
+                # ONLY if _iter_multi_symbol_cn_files failed to break after max_symbols=1!
+                w.writerow(['SZ.000001', f'{mon} 10:30:00', '30', '31', '29', '30.5', '100'])
+                w.writerow(['SH.601318', f'{mon} 11:30:00', '20', '21', '19', '20.5', '100'])
+            cn_got = list(ev._iter_multi_symbol_cn_files(cn15, cn60, 'SH.000300', None, max_symbols=1))
+            self.assertEqual([c for c, _m15, _m60 in cn_got], ['SH.600519'])
 
 
 if __name__ == '__main__':

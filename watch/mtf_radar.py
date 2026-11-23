@@ -1684,37 +1684,46 @@ def align_daily_price_basis(
     *,
     current_day: str | None = None,
     required_close_hhmmss: str = '15:00:00',
+    min_session_bars: int = 4,
+    fail_closed: bool = False,
 ) -> list[Bar]:
     """Ensure daily OHLC shares the same price basis as intraday bars.
 
     Causality & completeness guard: ONLY computes an adjustment ratio from a
-    complete prior session (`< current_day` if set) whose closing intraday bar
-    timestamp is exactly `required_close_hhmmss` (default `'15:00:00'` for CN).
-    A partial session (e.g. ending at `'14:00:00'`) NEVER rescales D1 closes.
+    complete prior session (`< current_day` if set) that has at least
+    `min_session_bars` distinct intraday bars (e.g. >= 4 for CN 60m or >= 16
+    for CN 15m) AND whose closing intraday bar timestamp is exactly
+    `required_close_hhmmss` (default `'15:00:00'` for CN). A partial session or
+    a lone `15:00:00` bar NEVER rescales D1 closes. When `fail_closed=True` and
+    no complete prior session overlaps `daily_bars`, returns `[]` so unaligned
+    `qfqday` is never marked `daily_ready=True`.
     """
     if not daily_bars or not intraday_bars:
-        return list(daily_bars)
-    intra_last: dict[str, Bar] = {}
-    for b in sorted(intraday_bars, key=lambda x: x.time_key):
+        return [] if fail_closed else list(daily_bars)
+    intra_by_day: dict[str, dict[str, Bar]] = {}
+    for b in intraday_bars:
         if current_day is not None and b.day >= current_day:
             continue
-        intra_last[b.day] = b
+        intra_by_day.setdefault(b.day, {})[b.time_key] = b
     suffix = f' {required_close_hhmmss}'
-    complete_intra = {
-        d: b for d, b in intra_last.items()
-        if b.time_key.endswith(suffix)
-    }
+    complete_intra: dict[str, Bar] = {}
+    for d, by_tk in intra_by_day.items():
+        if len(by_tk) < min_session_bars:
+            continue
+        last_bar = by_tk[max(by_tk)]
+        if last_bar.time_key.endswith(suffix):
+            complete_intra[d] = last_bar
     if not complete_intra:
-        return list(daily_bars)
+        return [] if fail_closed else list(daily_bars)
     day_by_date = {b.day: b for b in daily_bars if current_day is None or b.day < current_day}
     overlap = sorted(set(complete_intra) & set(day_by_date))
     if not overlap:
-        return list(daily_bars)
+        return [] if fail_closed else list(daily_bars)
     ref_day = overlap[-1]
     d_close = day_by_date[ref_day].close
     i_close = complete_intra[ref_day].close
     if d_close <= 0 or i_close <= 0:
-        return list(daily_bars)
+        return [] if fail_closed else list(daily_bars)
     ratio = i_close / d_close
     if abs(ratio - 1.0) <= 1e-4:
         return list(daily_bars)
@@ -1798,12 +1807,29 @@ def fetch_tencent_inputs(
     m60_bars = [b for b in m60_bars if b.time_key <= cutoff_m60]
     if day_bars and not used_unadjusted_day:
         cur_day = m15_bars[-1].day if m15_bars else now_dt.strftime('%Y-%m-%d')
-        day_bars = align_daily_price_basis(
+        aligned = align_daily_price_basis(
             day_bars,
-            m60_bars or m15_bars,
+            m60_bars,
             current_day=cur_day,
             required_close_hhmmss='15:00:00',
+            min_session_bars=4,
+            fail_closed=True,
         )
+        if not aligned and m15_bars:
+            aligned = align_daily_price_basis(
+                day_bars,
+                m15_bars,
+                current_day=cur_day,
+                required_close_hhmmss='15:00:00',
+                min_session_bars=16,
+                fail_closed=True,
+            )
+        if not aligned:
+            day_bars = []
+            if warnings is not None:
+                warnings.append('d1_qfq_unaligned_session_incomplete')
+        else:
+            day_bars = aligned
     return day_bars, m60_bars, m15_bars
 
 
@@ -1816,7 +1842,12 @@ def _frame_to_bars(frame) -> list[Bar]:
 
 
 def _open_opend_context(codes: list[str], host: str, port: int):
-    """Lazily import futu and subscribe to K_5M (+ K_1M for HK) + K_DAY (subscription quota only)."""
+    """Lazily import futu and subscribe to intraday K_5M (+ K_1M for HK) ONLY.
+
+    Optional K_DAY subscription + fetch runs inside `fetch_opend_inputs`'s
+    bounded `d1_timeout` worker AFTER intraday bars are fetched so a slow or
+    blocked K_DAY subscription never delays intraday output.
+    """
     import logging
     logging.getLogger('futu').setLevel(logging.ERROR)
     import futu as ft
@@ -1837,10 +1868,6 @@ def _open_opend_context(codes: list[str], host: str, port: int):
             ctx.subscribe(hk_codes, [ft.SubType.K_1M], subscribe_push=False)
         except Exception:
             pass
-    try:
-        ctx.subscribe(codes, [ft.SubType.K_DAY], subscribe_push=False)
-    except Exception:
-        pass
     return ctx, ft
 
 
@@ -1972,10 +1999,14 @@ def fetch_opend_inputs(
 
     daily: list[Bar] = []
     try:
-        retd, framed = _call_with_timeout(
-            lambda: ctx.get_cur_kline(code, 120, ft_mod.KLType.K_DAY, ft_mod.AuType.QFQ),
-            d1_timeout,
-        )
+        def _subscribe_and_fetch_d1():
+            if hasattr(ctx, 'subscribe') and hasattr(ft_mod, 'SubType') and hasattr(ft_mod.SubType, 'K_DAY'):
+                s_ret, s_err = ctx.subscribe([code], [ft_mod.SubType.K_DAY], subscribe_push=False)
+                if s_ret != ft_mod.RET_OK:
+                    return s_ret, s_err
+            return ctx.get_cur_kline(code, 120, ft_mod.KLType.K_DAY, ft_mod.AuType.QFQ)
+
+        retd, framed = _call_with_timeout(_subscribe_and_fetch_d1, d1_timeout)
         if retd == ft_mod.RET_OK:
             daily = [Bar(b.day, b.open, b.high, b.low, b.close, b.volume) for b in _frame_to_bars(framed)]
         elif warnings is not None:
