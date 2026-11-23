@@ -40,8 +40,8 @@ def tag(value=None):
     return value or os.environ.get('TRADER_DATA_TAG', DEFAULT_TAG)
 
 
-def frozen(market, version=None):
-    ds = FolderDataset(ROOT / 'data' / tag(version), market)
+def frozen(market, version=None, *, end=None):
+    ds = FolderDataset(ROOT / 'data' / tag(version), market, end=end)
     if not ds.exists():
         raise FileNotFoundError(f'{ds.sub}: unpack {tag(version)}.zip of the GitHub release trader-pack-20261025 into data/ (docs/DATA.md)')
     return ds

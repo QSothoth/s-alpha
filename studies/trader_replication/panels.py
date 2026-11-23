@@ -52,13 +52,17 @@ def pin(markets=('us', 'hk', 'cn')):
     PIN.write_text(json.dumps(allp, indent=1, sort_keys=True) + '\n', encoding='utf-8')
 
 
-def load(market, upto=None, mode=None):
+def load(market, upto=None, mode=None, *, bounded=False):
+    if bounded:
+        if TD.resolve_mode(mode) != 'frozen' or upto is None:
+            raise ValueError('bounded panel requires frozen mode and an upto date')
+        return TD.frozen(market, end=upto).panel()
     return TD.load(market, mode=mode, upto=upto)
 
 
-def arrays(market, upto=None, mode=None):
+def arrays(market, upto=None, mode=None, *, bounded=False):
     from studies.trader_screens import screens as S
-    p = load(market, upto, mode)
+    p = load(market, upto, mode, bounded=True) if bounded else load(market, upto, mode)
     F = S.Feat(p, market)
     F.listing = os.environ.get('TRADER_LISTING') == '1'
     A = dict(days=p['days'], codes=p['codes'], market=market, F=F,

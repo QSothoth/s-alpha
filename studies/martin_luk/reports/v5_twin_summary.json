@@ -401,6 +401,11 @@
   "2025-12-31"
  ],
  "prereg": "studies/martin_luk/notes/PREREG_M2_SHARED_BASE_CN.md",
+ "preference_fit": {
+  "bounded": true,
+  "data": "9067d3fcdfbc83f130ddad846ad2611cc757dd2bb1f48bbdb84d3aaf4ab0e9fa",
+  "end": "2025-12-31"
+ },
  "r74_same_panel_2024_25": {
   "final_equity": 13.651408569684047,
   "source": "m1c baseline_hashes_05488944.json",

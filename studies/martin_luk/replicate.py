@@ -109,8 +109,8 @@ class Martin(study.Study):
     home = ('us',)
     lists_orders = False            # the engine lists the reserved resting orders itself
 
-    def arrays(self, market, upto=None, mode=None):
-        return panels.arrays(market, upto, mode)
+    def arrays(self, market, upto=None, mode=None, *, bounded=False):
+        return panels.arrays(market, upto, mode, bounded=bounded) if bounded else panels.arrays(market, upto, mode)
 
     # ----- what every decision reads, each cached on the panel's dict
     def bars(self, A):
@@ -234,9 +234,9 @@ class Martin(study.Study):
 
     # ----- the preference fit (selection period only)
     def fit(self, write=True, unimodal=None, path=None):
-        """UnimodalPreference on the panel cut at FIT['end']: his dated longs entered inside FIT, measured on the
-        session before, against the other names of the pool those nights."""
-        A = self.arrays('us', upto=FIT['end'], mode='frozen')
+        """UnimodalPreference on the bounded dataset cut at FIT['end'] before forward adjustment: his dated longs
+        entered inside FIT, measured on the session before, against the other names of the pool those nights."""
+        A = self.arrays('us', upto=FIT['end'], mode='frozen', bounded=True)
         if str(A['days'][-1]) > FIT['end']:
             raise AssertionError('the fit panel reaches past FIT end')
         spec = json.loads((self.root / 'reports' / 'v5_chosen.json').read_text(encoding='utf-8'))
@@ -275,7 +275,7 @@ class Martin(study.Study):
         model = P.UnimodalPreference(liquidity=('dollar_vol20_M', o['liquidity'] / 1e6),
                                      unimodal=unimodal).fit(X, pos, list(FEATURES))
         model['fit'] = dict(start=FIT['start'], end=FIT['end'], panel_last_day=days[-1], data=A['digest'],
-                            trades=sorted(set(used)), sessions=len(rows), unimodal=unimodal)
+                            bounded=True, trades=sorted(set(used)), sessions=len(rows), unimodal=unimodal)
         if write:
             path = Path(path) if path else self.root / 'reports' / cfg['pref_model']
             path.write_text(json.dumps(model, indent=1, sort_keys=True) + '\n', encoding='utf-8')

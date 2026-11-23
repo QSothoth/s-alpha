@@ -47,8 +47,53 @@ class RegistrationTests(unittest.TestCase):
         model = json.loads(path.read_text(encoding='utf-8'))
         self.assertLessEqual(model['fit']['panel_last_day'], '2025-12-31')
         self.assertLessEqual(model['fit']['end'], '2025-12-31')
+        self.assertTrue(model['fit'].get('bounded'))
+        pins = json.loads((ROOT / 'studies/trader_replication/DATA_PIN.json').read_text(encoding='utf-8'))
+        self.assertNotEqual(model['fit']['data'], pins['trader-data-v1']['us'])
         self.assertEqual(model['columns'], list(M.FEATURES))
         self.assertTrue(model['fit']['trades'])
+
+    def test_fit_uses_bounded_pre_adjustment_panel_and_ignores_future_actions(self):
+        import gzip, tempfile
+        from studies import trader_data as TD
+        from studies.trader_replication import ledger as L, panels
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sub = root / 'us'
+            sub.mkdir(parents=True)
+            days = [f'2024-{m:02d}-{d:02d}' for m in range(1, 10) for d in range(1, 21)][:160]
+            cut = days[149]
+            codes = [f'US.S{i:02d}' for i in range(12)]
+            (sub / 'universe.json').write_text(json.dumps({'stocks': [{'code': c, 'name': c} for c in codes]}))
+            rng = np.random.default_rng(7)
+            bar_lines = ['code,date,open,high,low,close,volume,turnover']
+            for j, code in enumerate(codes):
+                px = 20.0 + j
+                for idx, day in enumerate(days):
+                    px = px * (1.0 + 0.002 * (j % 3) + float(rng.normal(0, 0.015)))
+                    o, c = px, px * 1.01
+                    h, l = max(o, c) * 1.03, min(o, c) * 0.97
+                    vol = 5e6
+                    bar_lines.append(f'{code},{day},{o:.4f},{h:.4f},{l:.4f},{c:.4f},{vol:.1f},{c * vol:.1f}')
+            (sub / 'bars_raw.csv.gz').write_bytes(gzip.compress(('\n'.join(bar_lines) + '\n').encode()))
+            (sub / 'actions.csv.gz').write_bytes(gzip.compress(b'code,ex_date,factor_a,factor_b\n'))
+            fake_trades = [
+                L.Trade(f'T{k}', f'S{k:02d}', 'long', days[135 + k], days[135 + k], days[135 + k],
+                        'exact', 'breakout', '', None, '', None, 'test', '')
+                for k in range(3)
+            ]
+            fit_window = dict(start=days[130], end=cut)
+            with mock.patch.object(TD, 'frozen', side_effect=lambda m, version=None, *, end=None: TD.FolderDataset(root, m, end=end)), \
+                    mock.patch.dict(M.FIT, fit_window), \
+                    mock.patch.object(L, 'load', return_value=fake_trades):
+                before = M.STUDY.fit(write=False)
+                self.assertEqual(before['fit']['panel_last_day'], cut)
+                self.assertEqual(before['fit']['data'], TD.FolderDataset(root, 'us', end=cut).digest())
+                # Append a future split after cut: bounded fit must remain bit-for-bit identical.
+                act = f'code,ex_date,factor_a,factor_b\nUS.S00,{days[155]},0.5,0\nUS.S01,{days[156]},0.25,0\n'
+                (sub / 'actions.csv.gz').write_bytes(gzip.compress(act.encode()))
+                after = M.STUDY.fit(write=False)
+            self.assertEqual(after, before)
 
     def test_profile_matches_the_rules_that_run(self):
         from dataclasses import asdict

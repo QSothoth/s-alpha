@@ -146,6 +146,17 @@ class PanelTests(Base):
         self.assertEqual(bounded.actions(), {})
         self.assertFalse(TP.CACHE.exists())
 
+    def test_bounded_panel_ignores_future_corporate_actions(self):
+        ds = write_folder(self.root / 'a', days=DAYS[:3])
+        before = TD.FolderDataset(ds.root, ds.market, end=DAYS[1]).panel()
+        with gzip.open(ds.sub / 'actions.csv.gz', 'at', encoding='utf-8') as stream:
+            stream.write(f'US.A,{DAYS[2]},0.5,0\n')
+        after = TD.FolderDataset(ds.root, ds.market, end=DAYS[1]).panel()
+        self.assertEqual(after['digest'], before['digest'])
+        np.testing.assert_array_equal(after['close'], before['close'])
+        np.testing.assert_array_equal(after['open'], before['open'])
+        np.testing.assert_array_equal(after['volume'], before['volume'])
+
 
 class ProviderTests(unittest.TestCase):
     def test_snapshot_recovers_from_a_transient_page_timeout(self):
