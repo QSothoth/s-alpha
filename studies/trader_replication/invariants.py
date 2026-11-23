@@ -8,6 +8,7 @@ from collections import Counter, defaultdict, deque
 from contextlib import ExitStack, contextmanager, redirect_stdout
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from functools import lru_cache
 import hashlib
 import importlib
 import io
@@ -43,6 +44,8 @@ PANEL_IMPORTS = frozenset(("studies.trend_breakout.panel", "studies.trend_breako
 ASSEMBLY = PREFIX + "systems"
 EPS = 1e-9
 SELECTION_END = "2025-12-31"
+FILE_MUTATIONS = frozenset(("os.remove", "os.rename", "os.link", "os.symlink", "os.truncate", "os.mkdir", "os.rmdir",
+                            "os.chmod", "os.chown", "os.utime", "os.setxattr", "os.removexattr"))
 
 
 @dataclass(frozen=True)
@@ -145,11 +148,12 @@ def static_issues(root, private):
                     yield Issue("arch_red", source, "derivative_field", f"{node.lineno}: {value}")
 
 
-def forbidden_path(path):
+def forbidden_path(path, *, official_benchmark=False):
     parts = tuple(part.lower() for part in path.parts)
     name = path.name.lower()
     return (path.suffix.lower() in (".npz", ".npy", ".pkl")
-            or any(any(word in part for word in ("benchmark", "option_volume", "trader_options", "-etf-",
+            or (not official_benchmark and any("benchmark" in part for part in parts))
+            or any(any(word in part for word in ("martin-luk-", "option_volume", "trader_options", "-etf-",
                                                   "replication-jobs", "-v5-model", "implied_volatility"))
                    for part in parts)
             or name in ("iv", "iv.csv", "ledger.csv", "trades.csv", "trades.json", "holdout_ledger.jsonl")
@@ -197,29 +201,40 @@ sys.addaudithook(_audit)
 class RuntimeBoundary:
     """Record every denied attempt, including those caught by board fallbacks."""
 
-    def __init__(self, root, tracked):
+    def __init__(self, root, tracked, *, live_benchmarks=False):
         self.root = root
         self.tracked = tracked
         self.violations = set()
+        data = root.absolute() / "data"
+        storage = data.resolve()  # the worktree may share the checkout's data directory
+        packs = ("trader-benchmarks-v1", "trader-benchmarks-live") if live_benchmarks else ("trader-benchmarks-v1",)
+        self.benchmark_dirs = {base / pack: storage / pack for base in (data, storage) for pack in packs}
 
     def event(self, event, args):
         name = args[0] if args else None
-        if event in ("socket.connect", "socket.getaddrinfo", "subprocess.Popen", "os.system"):
+        if event in FILE_MUTATIONS or event in ("socket.connect", "socket.getaddrinfo", "subprocess.Popen", "os.system"):
             self.deny(event)
         if event == "import" and isinstance(name, str):
             if name.startswith(("studies.trader_options", "futu")):
                 self.deny(name)
         if event not in ("open", "os.listdir", "os.scandir") or not isinstance(name, (str, bytes, Path)):
             return
-        path = Path(name.decode() if isinstance(name, bytes) else name).resolve()
+        requested = Path(os.fsdecode(name)).absolute()
+        path = requested.resolve()
+        benchmark_dir = self.benchmark_dirs.get(requested.parent)
+        official_benchmark = (event == "open" and requested.suffix == ".csv" and benchmark_dir is not None
+                              and path == benchmark_dir / requested.name)
         is_source = path.suffix in (".py", ".pyc")
-        if forbidden_path(path) and not is_source:
+        if not is_source and (forbidden_path(path, official_benchmark=official_benchmark)
+                              or (requested != path and forbidden_path(requested, official_benchmark=official_benchmark))):
             self.deny(str(path))
         if event != "open":
             return
         flags = args[2]
         if flags & (os.O_ACCMODE | os.O_CREAT | os.O_TRUNC | os.O_APPEND):
             self.deny(str(path))
+        if official_benchmark:
+            return
         if path.is_relative_to(self.root):
             rel = str(path.relative_to(self.root))
             if "__pycache__" in path.parts and path.suffix == ".pyc":
@@ -240,7 +255,7 @@ class RuntimeBoundary:
         raise Violation(f"forbidden stock-board access: {name}")
 
 
-def board_panel(market="us"):
+def board_panel(market="us", *, benchmarks=False):
     import numpy as np
 
     sessions = np.busday_offset("2024-01-02", np.arange(285))
@@ -251,9 +266,19 @@ def board_panel(market="us"):
     low = np.minimum(op, close) - 1.
     high = np.maximum(op, close) + 1.
     volume = np.broadcast_to(15_000_000 * (1 + d % 11 / 10), close.shape).copy()
-    return dict(days=sessions.astype(str), codes=np.array([f"{market.upper()}.{i+1:04d}" for i in range(len(j[0]))]),
-                open=op, high=high, low=low, close=close, raw_close=close.copy(), volume=volume,
-                turnover=volume * close, digest="synthetic-stock-invariants", dataset="synthetic")
+    panel = dict(days=sessions.astype(str), codes=np.array([f"{market.upper()}.{i+1:04d}" for i in range(len(j[0]))]),
+                 open=op, high=high, low=low, close=close, raw_close=close.copy(), volume=volume,
+                 turnover=volume * close, digest="synthetic-stock-invariants", dataset="synthetic")
+    if market == "us" and benchmarks:
+        from studies.trader_data import BENCHMARK_SYMBOLS
+
+        benchmark_bars = {}
+        days = d[:, 0]
+        for i, symbol in enumerate(BENCHMARK_SYMBOLS):
+            price = 240 + 20 * i + (.36 + .03 * i) * days + 5 * np.sin(days / 23 + i / 2)
+            benchmark_bars[symbol] = dict(open=.998 * price, high=1.01 * price, low=.99 * price, close=price)
+        panel.update(benchmarks=benchmark_bars, benchmarks_digest=evidence_sha256(benchmark_bars))
+    return panel
 
 
 class MemoryDataset:
@@ -323,12 +348,38 @@ def frozen_sample(market):
     return panel
 
 
+def copy_benchmarks(benchmarks, index=slice(None)):
+    return {symbol: {field: values[index].copy() for field, values in bars.items()}
+            for symbol, bars in benchmarks.items()}
+
+
+def benchmark_sample_loader():
+    """Reuse fixed benchmark inputs for stock-only perturbations, keyed by the exact cutoff."""
+    from studies import trader_data
+
+    read_benchmarks = trader_data.load_benchmarks
+
+    @lru_cache(maxsize=8)
+    def read(days, symbols, mode, end):
+        return read_benchmarks(days, symbols, mode, end=end)
+
+    def load(days, symbols=trader_data.BENCHMARK_SYMBOLS, mode="frozen", *, end=None):
+        bars, digest = read(tuple(map(str, days)), tuple(symbols), mode, end)
+        return copy_benchmarks(bars), digest
+
+    return load
+
+
 def prefix(panel, cut):
     import numpy as np
 
     mask = panel["days"] <= cut
-    return {k: v[mask] if isinstance(v, np.ndarray) and v.ndim and k != "codes" else v
-            for k, v in panel.items()}
+    out = {k: v[mask] if isinstance(v, np.ndarray) and v.ndim and k != "codes" else v
+           for k, v in panel.items()}
+    if "benchmarks" in panel:
+        out["benchmarks"] = copy_benchmarks(panel["benchmarks"], mask)
+        out["benchmarks_digest"] = evidence_sha256(out["benchmarks"])
+    return out
 
 
 def canonical(value):
@@ -611,9 +662,12 @@ def array_view(panel, market):
 
     p = {k: v.copy() if isinstance(v, np.ndarray) else v for k, v in panel.items()}
     f = Feat(p, market)
-    return dict(days=p["days"], codes=p["codes"], market=market, F=f,
-                open=f.o, high=f.h, low=f.l, close=f.c, turnover=f.turnover, raw=f.raw,
-                volume=f.v, to20=f.to20, adr=f.adr, has=np.isfinite(f.c), digest=p["digest"])
+    out = dict(days=p["days"], codes=p["codes"], market=market, F=f,
+               open=f.o, high=f.h, low=f.l, close=f.c, turnover=f.turnover, raw=f.raw,
+               volume=f.v, to20=f.to20, adr=f.adr, has=np.isfinite(f.c), digest=p["digest"])
+    if "benchmarks" in p:
+        out.update(benchmarks=copy_benchmarks(p["benchmarks"]), benchmarks_digest=p["benchmarks_digest"])
+    return out
 
 
 def strategy_replay(study, config, panel, market, end=None, *, timing=None, arrays=None):
@@ -642,6 +696,13 @@ def strategy_replay(study, config, panel, market, end=None, *, timing=None, arra
 
 def perturb(panel, day, field):
     p = {key: value.copy() if hasattr(value, "shape") else value for key, value in panel.items()}
+    if field.startswith("benchmark:"):
+        symbol = field.removeprefix("benchmark:")
+        p["benchmarks"] = copy_benchmarks(panel["benchmarks"])
+        for values in p["benchmarks"][symbol].values():
+            values[day] *= .55
+        p["benchmarks_digest"] = evidence_sha256(p["benchmarks"])
+        return p
     if field == "high":
         p[field][day] *= 1.12
     elif field == "low":
@@ -681,6 +742,40 @@ def same_day(build, panel, base):
                         f"{cut}: {field} reordered common candidates")
                 require(canonical(changed["pools"]) == canonical({k: v[:d+1] for k, v in base["pools"].items()}),
                         f"{cut}: {field} changed eligibility known before today's session")
+
+
+def verify_benchmark_causality(study, cfg):
+    import numpy as np
+
+    panel = board_panel(benchmarks=True)
+    d = len(panel["days"]) - 5
+    cut = str(panel["days"][d])
+    shocked = perturb(panel, d, "benchmark:US.QQQ")
+    iwm_shock = perturb(panel, d, "benchmark:US.IWM")
+    relative = "rs5_vs_qqq_pct"
+
+    def outputs(bars):
+        a = array_view(bars, "us")
+        return {"benchmark_index_tier": study.index_tier(a, cfg),
+                relative: study.features(a, columns=(relative,), cfg=cfg)[relative]}
+
+    base, short, changed = (outputs(bars) for bars in (panel, prefix(panel, cut), shocked))
+    for field, values in base.items():
+        require(np.array_equal(values[:d+1], short[field], equal_nan=True), f"{cut}: {field} differs on prefix")
+        require(np.array_equal(values[:d], changed[field][:d], equal_nan=True),
+                f"{cut}: {field} reads a future benchmark bar")
+        require(not np.array_equal(values[d], changed[field][d], equal_nan=True),
+                f"{cut}: {field} did not respond to the benchmark shock")
+    tier = "benchmark_index_tier"
+    iwm = outputs(iwm_shock)
+    require(np.array_equal(base[tier][:d], iwm[tier][:d]), f"{cut}: {tier} reads a future IWM bar")
+    require(base[tier][d] + 1 == changed[tier][d] == iwm[tier][d], f"{cut}: {tier} did not count each ETF once")
+    require(np.array_equal(base[relative], iwm[relative], equal_nan=True), f"{cut}: {relative} depends on IWM")
+
+    before, after = (strategy_replay(study, cfg, bars, "us", cut) for bars in (panel, shocked))
+    for field in ("events", "cash", "curve"):
+        require(canonical(before[field]) == canonical(after[field]),
+                f"{cut}: benchmark close changed {field} before it was available for execution")
 
 
 def flatten(config, parent=""):
@@ -730,7 +825,7 @@ def active_problems(profile, config, rules, defaults):
                     yield f"Rules.{field}: effective override has no active mechanism"
 
 
-def fit_problems(model, hints):
+def fit_problems(model, hints, *, size_bytes=None):
     if hints != {"tickets": False, "dates": False}:
         yield "hindsight ticket/date hints"
     if model is None:
@@ -738,10 +833,13 @@ def fit_problems(model, hints):
     if not isinstance(model, dict):
         yield "preference JSON must be an object"
         return
-    if model.get("mode") == "quote_intervals":
+    if model.get("mode") in ("quote_intervals", "rank_logistic", "unimodal_nb") or "features" in model:
         from .onboard import _validate_preference_model
 
-        yield from _validate_preference_model(model)
+        try:
+            yield from _validate_preference_model(model, size_bytes=size_bytes)
+        except (TypeError, ValueError, OverflowError) as error:
+            yield f"invalid preference model: {error}"
         return
     fit = model.get("fit", {})
     if not isinstance(fit, dict):
@@ -803,7 +901,7 @@ def verify_bounded_fit(fit):
     from studies.trader_data.dataset import COLUMNS
     from . import ledger
 
-    panel = board_panel()
+    panel = board_panel(benchmarks=True)
     panel["days"] = np.busday_offset(SELECTION_END, np.arange(3 - len(panel["days"]), 3)).astype(str)
     code = str(panel["codes"][0])
     day = str(panel["days"][-4])
@@ -821,14 +919,26 @@ def verify_bounded_fit(fit):
             writer.writerows((code, day, *values) for code, day, values in MemoryDataset(panel).rows())
         actions = folder / "actions.csv.gz"
         actions.write_bytes(gzip.compress(b"code,ex_date,factor_a,factor_b\n"))
+        benchmark_folder = root / "data" / trader_data.benchmarks.DEFAULT_TAG
+        benchmark_folder.mkdir()
+        for symbol, bars in panel["benchmarks"].items():
+            with (benchmark_folder / f"{symbol}.csv").open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(("time_key", "open", "high", "low", "close"))
+                writer.writerows(zip(panel["days"], bars["open"], bars["high"], bars["low"], bars["close"]))
+        benchmark_actions = benchmark_folder / "actions.csv"
+        benchmark_actions.write_text("code,ex_date,factor_a,factor_b\n", encoding="utf-8")
 
         with patch.object(trader_data, "ROOT", root), patch.dict(os.environ, {"TRADER_DATA_TAG": trader_data.DEFAULT_TAG}), \
                 patch.object(trader_data.panel, "CACHE", root / "cache"), \
+                patch.object(trader_data.benchmarks, "BENCHMARKS", benchmark_folder), \
                 patch.object(trader_data.LiveDataset, "update", side_effect=Violation("fit attempted a live update")), \
                 patch.object(ledger, "load", return_value=[label]):
             before = fit(write=False)
             with gzip.open(actions, "at", encoding="utf-8") as stream:
                 stream.write(f"{code},{panel['days'][-1]},0.3333333333333333,0\n")
+            with benchmark_actions.open("a", encoding="utf-8") as stream:
+                stream.write(f"US.QQQ,{panel['days'][-1]},0.5,-1.0\n")
             after = fit(write=False)
             digest = trader_data.frozen("us", end=SELECTION_END).digest()
 
@@ -940,10 +1050,8 @@ def runtime_checks(tracked, names=None):
         calls.append(1)
         return simulate(*args, **options)
 
-    boundary = RuntimeBoundary(ROOT, tracked)
-
-    def check(subject, function):
-        boundary.violations.clear()
+    def check(subject, function, *, live_benchmarks=False):
+        boundary = RuntimeBoundary(ROOT, tracked, live_benchmarks=live_benchmarks)
         try:
             with audited(boundary), redirect_stdout(io.StringIO()), np.errstate(all="ignore"):
                 function()
@@ -965,9 +1073,11 @@ def runtime_checks(tracked, names=None):
             if not default:
                 continue
             ids = [s.id for s in default]
-            yield from check("scan " + market, lambda: verify_board(scan.run(market, only=names), ids))
+            yield from check("scan " + market, lambda: verify_board(scan.run(market, only=names), ids),
+                             live_benchmarks=True)
             provisional_ids = [s.id for s in default if not getattr(s, "skip_provisional", False)]
-            yield from check("provisional " + market, lambda: verify_board(provisional(market), provisional_ids))
+            yield from check("provisional " + market, lambda: verify_board(provisional(market), provisional_ids),
+                             live_benchmarks=True)
         for registered in systems.board(versions=True):
             if names is not None and registered.id not in names:
                 continue
@@ -996,7 +1106,8 @@ def registration_issues(registered):
             yield Issue("causal_red", registered.id + "/" + market, "timing", problem)
 
 
-def check_registered(registered, market, receipts, code_digest, data_digest, samples, tracked, placebo_ranks):
+def check_registered(registered, market, receipts, code_digest, data_digest, samples, tracked, placebo_ranks,
+                     *, load_benchmarks=None):
     from studies import trader_data
     from . import panels, preference
     from .contract import profile
@@ -1030,7 +1141,8 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
 
         def arrays(bars):
             ds = MemoryDataset(bars)
-            with patch.object(panels, "load", side_effect=lambda _m, upto=None, mode=None: ds.panel(upto)):
+            with patch.object(panels, "load", side_effect=lambda _m, upto=None, mode=None: ds.panel(upto)), \
+                    patch.object(trader_data, "load_benchmarks", load_benchmarks or trader_data.load_benchmarks):
                 return st.arrays(market, mode="frozen")
 
         def build(bars, end):
@@ -1055,6 +1167,13 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
         except Exception as error:
             yield Issue("causal_red", subject, action, f"{type(error).__name__}: {error}")
 
+    if registered.id == "martin_luk" and market == "us":
+        try:
+            with audited(boundary):
+                verify_benchmark_causality(st, cfg)
+        except Exception as error:
+            yield Issue("causal_red", subject, "benchmark_causality", f"{type(error).__name__}: {error}")
+
     for access in sorted(boundary.violations):
         yield Issue("arch_red", subject, "runtime_access", access)
     if not any(base["events"]):
@@ -1073,6 +1192,7 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
         for problem in active_problems(p, cfg, base["rules"], asdict(type(rules)())):
             yield Issue("behavior_red", subject, "active_config", problem)
     model = cfg.get("pref_model")
+    size_bytes = None
     if isinstance(model, str):
         try:
             model_path = preference.resolve_pref_path(st.reports, model)
@@ -1081,13 +1201,15 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
             model = None
         else:
             try:
-                model = json.loads(model_path.read_text(encoding="utf-8"))
+                payload = model_path.read_bytes()
+                size_bytes = len(payload)
+                model = json.loads(payload.decode("utf-8"))
                 if model is None:
                     raise ValueError("preference JSON must be an object")
             except (OSError, ValueError) as error:
                 yield Issue("causal_red", subject, "fit", f"invalid preference JSON: {error}")
                 model = None
-    for problem in fit_problems(model, cfg.get("hints", {"tickets": False, "dates": False})):
+    for problem in fit_problems(model, cfg.get("hints", {"tickets": False, "dates": False}), size_bytes=size_bytes):
         yield Issue("causal_red", subject, "fit", problem)
     if registered.id == "martin_luk":
         try:
@@ -1119,7 +1241,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--strict-behavior", action="store_true")
-    parser.add_argument("--traders", nargs="+", help="check these registered IDs or comma-separated IDs")
+    parser.add_argument("--traders", nargs="+", help="check these registered IDs or comma-separated IDs (default is the current board)")
     parser.add_argument("--evidence", type=Path, help="independent selection-period replay evidence JSON")
     args = parser.parse_args(argv)
     explicit = systems.board(versions=True)
@@ -1134,7 +1256,7 @@ def main(argv=None):
     names = {name for group in args.traders for name in group.split(",")} if args.traders else None
     if names is not None and names - registered.keys():
         parser.error("unknown IDs: " + ", ".join(sorted(names - registered.keys())))
-    chosen = [r for r in registered.values() if names is None or r.id in names]
+    chosen = default if names is None else [r for r in registered.values() if r.id in names]
     private = {r.trader or r.id for r in registered.values()}
     tracked = set(subprocess.check_output(("git", "ls-files", "-z"), cwd=ROOT, text=True).split("\0"))
     pins = json.loads((ROOT / "studies/trader_replication/DATA_PIN.json").read_text(encoding="utf-8"))
@@ -1149,7 +1271,7 @@ def main(argv=None):
             verify()
         except Exception as error:
             issues.append(Issue("causal_red", "shared", check, f"{type(error).__name__}: {error}"))
-    issues.extend(runtime_checks(tracked, names))
+    issues.extend(runtime_checks(tracked, {r.id for r in chosen}))
     samples = {}
     for m in sorted({market for r in chosen for market in r.markets}):
         try:
@@ -1157,10 +1279,12 @@ def main(argv=None):
         except Exception as error:
             issues.append(Issue("causal_red", m, "real_sample", f"{type(error).__name__}: {error}"))
     placebo_ranks = {}
+    load_benchmarks = benchmark_sample_loader()
     for r in chosen:
         issues.extend(registration_issues(r))
         for m in r.markets:
-            issues.extend(check_registered(r, m, receipts, code, pins.get(m), samples, tracked, placebo_ranks))
+            issues.extend(check_registered(r, m, receipts, code, pins.get(m), samples, tracked, placebo_ranks,
+                                           load_benchmarks=load_benchmarks))
 
     frozen = {r.id for r in chosen if r.status in ("frozen", "promoted")}
     for issue in tuple(issues):

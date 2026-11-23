@@ -84,6 +84,42 @@ class ExecutionInvariants(unittest.TestCase):
         with self.assertRaisesRegex(I.Violation, "prefix entries differs"):
             I.compare_prefix(lambda p, d: I.strategy_replay(Study(True), {}, p, "us", d), panel, cut)
 
+    def test_benchmark_causality_detects_future_tier_and_relative_strength(self):
+        from studies.trader_replication import systems
+
+        study, cfg = systems.get("martin_luk").load()
+        I.verify_benchmark_causality(study, cfg)
+        for method, label in (("index_tier", "benchmark_index_tier"), ("features", "rs5_vs_qqq_pct")):
+            original = getattr(study, method)
+
+            def reads_tomorrow(*args, **kwargs):
+                out = original(*args, **kwargs)
+                if isinstance(out, dict):
+                    return {key: np.roll(value, -1, axis=0) for key, value in out.items()}
+                return np.roll(out, -1)
+
+            with self.subTest(method=method), patch.object(study, method, side_effect=reads_tomorrow):
+                with self.assertRaisesRegex(I.Violation, label):
+                    I.verify_benchmark_causality(study, cfg)
+
+    def test_frozen_benchmark_samples_cache_only_identical_inputs(self):
+        from studies import trader_data
+
+        days = ("2025-12-30", "2025-12-31")
+
+        def read(dates, symbols, mode, *, end):
+            return {symbols[0]: {"close": np.array([100., 101.])}}, end
+
+        with patch.object(trader_data, "load_benchmarks", side_effect=read) as source:
+            load = I.benchmark_sample_loader()
+            bars, _ = load(days, ("US.QQQ",), end=days[0])
+            bars["US.QQQ"]["close"][0] = 200.
+            same, _ = load(days, ("US.QQQ",), end=days[0])
+            _, digest = load(days, ("US.QQQ",), end=days[1])
+            self.assertEqual(same["US.QQQ"]["close"][0], 100.)
+            self.assertEqual(digest, days[1])
+            self.assertEqual(source.call_count, 2)
+
 
 class ArchitectureInvariants(unittest.TestCase):
     def test_ast_catches_private_relative_absolute_and_option_field(self):
@@ -122,6 +158,36 @@ class ArchitectureInvariants(unittest.TestCase):
             with I.audited(boundary):
                 self.assertEqual(path.read_text(), "# source fingerprint only")
             self.assertFalse(boundary.violations)
+
+    def test_runtime_allows_only_reading_official_benchmark_csvs(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "worktree"
+            storage = root.parent / "shared-data"
+            root.mkdir()
+            storage.mkdir()
+            (root / "data").symlink_to(storage, target_is_directory=True)
+            frozen, live, private = (root / "data" / name for name in (
+                "trader-benchmarks-v1", "trader-benchmarks-live", "martin-luk-benchmarks-v1"))
+            for folder in (frozen, live, private):
+                folder.mkdir()
+                for name in ("US.QQQ.csv", "actions.csv", "option_volume.csv", "cache.npz", "cache.npy"):
+                    (folder / name).write_text("fixture")
+            (frozen / "escape.csv").symlink_to(private / "US.QQQ.csv")
+            (private / "alias.csv").symlink_to(frozen / "US.QQQ.csv")
+            boundary = I.RuntimeBoundary(root, set())
+            with I.audited(boundary):
+                for path in (frozen / "US.QQQ.csv", frozen / "actions.csv", storage / frozen.name / "US.QQQ.csv"):
+                    self.assertEqual(path.read_text(), "fixture")
+                for path in (live / "US.QQQ.csv", private / "US.QQQ.csv", private / "alias.csv", frozen / "escape.csv",
+                             frozen / "option_volume.csv", frozen / "cache.npz", frozen / "cache.npy"):
+                    with self.subTest(path=path), self.assertRaises(I.Violation):
+                        path.read_text()
+                with self.assertRaises(I.Violation):
+                    (frozen / "US.QQQ.csv").write_text("changed")
+                with self.assertRaises(I.Violation):
+                    (frozen / "US.QQQ.csv").unlink()
+            with I.audited(I.RuntimeBoundary(root, set(), live_benchmarks=True)):
+                self.assertEqual((live / "actions.csv").read_text(), "fixture")
 
     def test_runtime_denial_survives_local_error_handler(self):
         with TemporaryDirectory() as directory:
@@ -231,6 +297,37 @@ class ContractInvariants(unittest.TestCase):
                 self.assertTrue(any(expected in problem for problem in I.fit_problems(bad, hints)))
         with patch.object(preference, "score", side_effect=ValueError("invalid model")):
             self.assertIn("preference.score() failed on model", next(I.fit_problems(model, hints)))
+
+    def test_empirical_model_validates_coefficients_knots_cuts_and_size(self):
+        x = np.arange(30., dtype=float)[:, None]
+        pos = x[:, 0] % 3 == 0
+        meta = dict(start="2024-01-02", end="2025-12-31", panel_last_day="2025-12-31",
+                    data="a" * 64, trades=["known"], bounded=True)
+        rank = preference.RankLogisticPreference(n_knots=5, nb_features=("close",)).fit(x, pos, ["close"])
+        rank["fit"] = meta
+        nb = preference.UnimodalPreference().fit(x, pos, ["close"])
+        nb.update(mode="unimodal_nb", fit=meta)
+        hints = {"tickets": False, "dates": False}
+        for model in (rank, nb):
+            self.assertEqual(list(I.fit_problems(model, hints)), [])
+            self.assertTrue(any("size" in p for p in I.fit_problems(dict(model, note="x" * 50_000), hints)))
+            self.assertTrue(any("size" in p for p in I.fit_problems(model, hints, size_bytes=50_000)))
+
+        for keys, value, expected in (
+            (("params", 0), float("inf"), "strict finite JSON"),
+            (("params", 0), "bad", "finite numbers"),
+            (("rank_features", "close", "knots", 0), 100., "strictly increasing"),
+            (("rank_features", "close", "ranks", 0), 1., "non-decreasing"),
+            (("nb_overrides", "close", "cuts", 0), 100., "cuts are not sorted"),
+            (("fit", "bounded"), False, "bounded === true"),
+        ):
+            with self.subTest(keys=keys):
+                bad = deepcopy(rank)
+                node = bad
+                for key in keys[:-1]:
+                    node = node[key]
+                node[keys[-1]] = value
+                self.assertTrue(any(expected in p for p in I.fit_problems(bad, hints)))
 
     def test_registered_preference_model_must_stay_inside_reports(self):
         model = preference.QuotePreference().build([
