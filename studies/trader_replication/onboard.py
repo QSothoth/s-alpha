@@ -570,12 +570,13 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
         if window_bad:
             raise ValueError(f'{trader_id}: ablation window leak: {"; ".join(window_bad)}')
 
-    # Guard notes/trades.csv against symlinks before loading or fitting any empirical preference model.
+    # Guard replicate.py and notes/trades.csv against symlinks BEFORE importing or fitting any empirical preference model.
+    P.safe_subpath(root, 'studies', trader_id, 'replicate.py')
+    P.safe_subpath(root, 'studies', trader_id, '__init__.py')
     P.safe_subpath(root, 'studies', trader_id, 'notes', 'trades.csv')
     st = SY.load_study(trader_id)
     if getattr(st, 'ledger', None) is not None:
-        led_p = Path(st.ledger)
-        P.resolve_pref_path(led_p.parent, led_p.name)
+        P.ensure_no_symlink_under(root, st.ledger)
     target = P.resolve_pref_path(st.reports, pref_name if isinstance(pref_name, str) and pref_name else 'v5_preference.json')
     if hasattr(st, 'fit') and callable(st.fit):
         model = st.fit(write=False)
@@ -706,7 +707,8 @@ def run_stage(trader_id: str, stage: str) -> dict:
     """Unified single-process replay dispatcher for twin_kit (Tier A) and twin_review (Tier B-rule)."""
     for var in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
         os.environ[var] = '1'
-    spec_path = ROOT / 'studies' / trader_id / 'reports' / 'v5_chosen.json'
+    P.safe_subpath(ROOT, 'studies', trader_id, 'replicate.py')
+    spec_path = P.safe_subpath(ROOT, 'studies', trader_id, 'reports', 'v5_chosen.json')
     spec = json.loads(spec_path.read_text(encoding='utf-8'))
     has_fit = 'fit' in spec and trader_id != 'martin_luk'
     if has_fit:
@@ -788,6 +790,7 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
         chosen_readable = checks['has_chosen_spec']
 
     cfg = {}
+    pref_path_unsafe = False
     if chosen_readable:
         spec = json.loads(chosen_path.read_text(encoding='utf-8'))
         cfg = spec.get('chosen_config', {})
@@ -821,6 +824,7 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
                     ppath = P.resolve_pref_path(base / 'reports', pref_file)
                 except ValueError as exc:
                     all_pref_ok = False
+                    pref_path_unsafe = True
                     problems.append(f'{where}: {exc}')
                     continue
                 if not ppath.is_file():
@@ -843,8 +847,9 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
 
     registered = {x.id: x for x in SY.board(versions=True)}
     any_symlink = (
-        dir_symlinked or rep_path.is_symlink() or chosen_path.is_symlink() or report_path.is_symlink()
-        or (notes_dir / 'TRADER_PROFILE.json').is_symlink() or (notes_dir / 'trades.csv').is_symlink()
+        dir_symlinked or pref_path_unsafe or rep_path.is_symlink() or chosen_path.is_symlink()
+        or report_path.is_symlink() or (notes_dir / 'TRADER_PROFILE.json').is_symlink()
+        or (notes_dir / 'trades.csv').is_symlink()
     )
     if trader_id in registered:
         checks['registered_on_board'] = trader_id in {s.id for s in SY.board()}

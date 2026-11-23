@@ -254,6 +254,24 @@ def safe_subpath(root, *parts):
     return target
 
 
+def ensure_no_symlink_under(anchor_dir, path):
+    """Verify `path` sits lexically under `anchor_dir` with zero symlink components from `anchor_dir` down to `path`."""
+    from pathlib import Path
+    anchor = Path(anchor_dir)
+    if anchor.is_symlink():
+        raise ValueError(f'anchor directory must not be a symlink: {anchor}')
+    if anchor.parent.name == 'studies' and anchor.parent.is_symlink():
+        raise ValueError(f'studies directory must not be a symlink: {anchor.parent}')
+    p = Path(path)
+    try:
+        rel = p.relative_to(anchor)
+    except ValueError as exc:
+        raise ValueError(f'path {path!r} escapes {anchor_dir!r}') from exc
+    if not rel.parts:
+        raise ValueError(f'path must point inside {anchor_dir!r}, not the directory itself')
+    return safe_subpath(anchor, *rel.parts)
+
+
 def resolve_pref_path(reports_dir, pref_model):
     """Resolve a preference JSON path strictly inside a non-symlinked `reports_dir`.
 

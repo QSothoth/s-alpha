@@ -387,7 +387,14 @@ class Study:
     def trades(self):
         from . import preference as P
         path = Path(self.ledger)
-        P.resolve_pref_path(path.parent, path.name)
+        anchor = getattr(self, 'root', None)
+        if anchor is not None:
+            anchor = Path(anchor)
+            if anchor.parent.name == 'studies':
+                anchor = anchor.parent.parent
+            P.ensure_no_symlink_under(anchor, path)
+        else:
+            P.resolve_pref_path(path.parent, path.name)
         return L.load(path)
 
     def located(self, A, trades, dated=True):

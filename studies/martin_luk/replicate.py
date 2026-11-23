@@ -248,7 +248,8 @@ class Martin(study.Study):
             raise AssertionError('the fit panel reaches past FIT end')
         b = self.bars(A)
         days = [str(x) for x in A['days']]
-        ledger_path = P.resolve_pref_path(self.ledger.parent, self.ledger.name)
+        anchor = self.root.parent.parent if self.root.parent.name == 'studies' else self.root
+        ledger_path = P.ensure_no_symlink_under(anchor, self.ledger)
         trades = [t for t in L.load(ledger_path) if t.side == 'long' and t.dated
                   and FIT['start'] <= t.entry_date <= FIT['end']]
         col = {str(c): j for j, c in enumerate(A['codes'])}

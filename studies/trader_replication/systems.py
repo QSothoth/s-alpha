@@ -273,6 +273,9 @@ def all_(versions=False):
 def load_study(trader, module='replicate'):
     """Load studies.<trader>.<module>.STUDY from the single registry assembly boundary."""
     import importlib
+    from . import preference as P
+    P.safe_subpath(ROOT, 'studies', trader, f'{module}.py')
+    P.safe_subpath(ROOT, 'studies', trader, '__init__.py')
     return importlib.import_module(f'studies.{trader}.{module}').STUDY
 
 

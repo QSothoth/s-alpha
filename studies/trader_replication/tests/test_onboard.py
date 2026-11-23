@@ -495,6 +495,70 @@ class OnboardScaffoldTests(unittest.TestCase):
         self.assertFalse(a_sym['admissible'])
         self.assertFalse(a_sym['checks']['reports_not_symlink'])
 
+        # 4) Nested symlinked ancestor on alternate st.ledger (notes/sub/deep/trades.csv where sub -> external)
+        #    MUST be rejected by BOTH fit_trader and Study.trades().
+        ext_nested = self.root / 'ext_nested_dir'
+        (ext_nested / 'deep').mkdir(parents=True)
+        (ext_nested / 'deep/trades.csv').write_text('id,ticker,side,entry_date\nNESTED_EXTERNAL,NVDA,long,2024-06-03\n', encoding='utf-8')
+        OB.init_trader('nest_bot', name='Nest Bot', tier='A', root=self.root)
+        nbase = self.root / 'studies/nest_bot'
+        (nbase / 'notes/sub').symlink_to(ext_nested)
+        nested_ledger = nbase / 'notes/sub/deep/trades.csv'
+        nspec = json.loads((nbase / 'reports/v5_chosen.json').read_text(encoding='utf-8'))
+        nspec['fit'] = {'start': '2024-01-02', 'end': '2025-12-31'}
+        nspec['chosen_config']['pref_model'] = 'v5_preference.json'
+        (nbase / 'reports/v5_chosen.json').write_text(json.dumps(nspec), encoding='utf-8')
+        fake_nest_st = SimpleNamespace(reports=nbase / 'reports', ledger=nested_ledger,
+                                       fit=lambda write=False: (_ for _ in ()).throw(AssertionError('must not fit')))
+        with mock.patch.object(SY, 'load_study', return_value=fake_nest_st):
+            with self.assertRaises(ValueError):
+                OB.fit_trader('nest_bot', dry_run=True, root=self.root)
+        with mock.patch.object(minervini, 'root', nbase), mock.patch.object(minervini, 'ledger', nested_ledger):
+            with self.assertRaises(ValueError):
+                minervini.trades()
+
+        # 5) Symlinked replicate.py MUST be rejected by fit_trader and SY.load_study without importing it.
+        ext_rep = self.root / 'ext_replicate.py'
+        ext_rep.write_text('raise AssertionError("must not import external replicate.py")\n', encoding='utf-8')
+        (nbase / 'replicate.py').unlink()
+        (nbase / 'replicate.py').symlink_to(ext_rep)
+        with mock.patch.object(SY, 'load_study', side_effect=AssertionError('must not load symlinked replicate.py')):
+            with self.assertRaises(ValueError):
+                OB.fit_trader('nest_bot', dry_run=True, root=self.root)
+        with mock.patch.object(SY, 'ROOT', self.root):
+            with self.assertRaises(ValueError):
+                SY.load_study('nest_bot')
+
+        # 6) run_stage refuses symlinked v5_chosen.json BEFORE parsing JSON, and admit --with-invariants skips
+        #    invariants when a pref_model symlink was already rejected.
+        OB.init_trader('run_sym', name='Run Sym', tier='A', root=self.root)
+        rbase = self.root / 'studies/run_sym'
+        ext_bad_json = self.root / 'ext_bad_chosen.json'
+        ext_bad_json.write_text('{broken', encoding='utf-8')
+        (rbase / 'reports/v5_chosen.json').unlink()
+        (rbase / 'reports/v5_chosen.json').symlink_to(ext_bad_json)
+        with mock.patch.object(OB, 'ROOT', self.root):
+            with self.assertRaises(ValueError):
+                OB.run_stage('run_sym', 'select')
+        # Registered trader with symlinked pref_model -> admit --with-invariants MUST NOT invoke invariants.main!
+        OB.init_trader('mark_minervini', name='Minervini PrefSym', tier='A', root=self.root / 'pref_sym_root')
+        pbase = self.root / 'pref_sym_root/studies/mark_minervini'
+        (pbase / 'replicate.py').write_text("from studies.trader_replication import study\n", encoding='utf-8')
+        (pbase / 'reports/V5_TWIN_CN.md').write_text('# report\n', encoding='utf-8')
+        ext_pref = self.root / 'ext_pref_sym.json'
+        ext_pref.write_text('{}', encoding='utf-8')
+        (pbase / 'reports/v5_preference.json').symlink_to(ext_pref)
+        pspec = json.loads((pbase / 'reports/v5_chosen.json').read_text(encoding='utf-8'))
+        pspec['chosen_config']['pref_model'] = 'v5_preference.json'
+        (pbase / 'reports/v5_chosen.json').write_text(json.dumps(pspec), encoding='utf-8')
+        from studies.trader_replication import invariants as INV
+        with mock.patch.object(INV, 'main', side_effect=AssertionError('must not invoke invariants on unsafe pref')) as m_inv:
+            res_p = OB.admit_trader('mark_minervini', root=self.root / 'pref_sym_root', run_invariants=True)
+        self.assertFalse(res_p['admissible'])
+        self.assertFalse(res_p['checks']['pref_model_ok'])
+        self.assertFalse(res_p['checks']['invariants_ok'])
+        m_inv.assert_not_called()
+
     def test_fit_validates_before_writing_and_ablation_rejects_unwired_pref_model(self):
         from unittest import mock
         from types import SimpleNamespace
