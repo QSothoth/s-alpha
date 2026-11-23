@@ -72,9 +72,12 @@ def arrays(market, upto=None, mode=None, *, bounded=False):
     A['adr'] = F.adr
     A['has'] = np.isfinite(F.c)
     A['digest'] = p['digest']
-    if market == 'us' and TD.benchmarks.BENCHMARKS.is_dir():
-        end_day = str(A['days'][-1]) if len(A['days']) else None
-        A['benchmarks'], A['benchmarks_digest'] = TD.load_benchmarks(A['days'], mode=b_mode, end=end_day)
+    if market == 'us':
+        if TD.benchmarks.BENCHMARKS.is_dir():
+            end_day = str(A['days'][-1]) if len(A['days']) else None
+            A['benchmarks'], A['benchmarks_digest'] = TD.load_benchmarks(A['days'], mode=b_mode, end=end_day)
+        else:
+            A['benchmarks_missing'] = str(TD.benchmarks.BENCHMARKS)
     return A
 
 

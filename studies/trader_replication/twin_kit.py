@@ -120,9 +120,12 @@ def panel(market='us', mode='frozen', upto=None):
     A = dict(days=p['days'], codes=p['codes'], market=market, mode=b_mode, F=F,
              open=F.o, high=F.h, low=F.l, close=F.c, turnover=F.turnover, raw=F.raw, volume=F.v)
     A['to20'], A['adr'], A['has'], A['digest'] = F.to20, F.adr, np.isfinite(F.c), p['digest']
-    if market == 'us' and TD.benchmarks.BENCHMARKS.is_dir():
-        end_day = str(A['days'][-1]) if len(A['days']) else None
-        A['benchmarks'], A['benchmarks_digest'] = TD.load_benchmarks(A['days'], mode=b_mode, end=end_day)
+    if market == 'us':
+        if TD.benchmarks.BENCHMARKS.is_dir():
+            end_day = str(A['days'][-1]) if len(A['days']) else None
+            A['benchmarks'], A['benchmarks_digest'] = TD.load_benchmarks(A['days'], mode=b_mode, end=end_day)
+        else:
+            A['benchmarks_missing'] = str(TD.benchmarks.BENCHMARKS)
     return A
 
 

@@ -168,26 +168,34 @@ class Martin(study.Study):
     def index_tier(self, A, cfg=None):
         """How many of the two daily-K market indexes closed under their 50-day EMA at each close.
 
-        Default (`index_source='benchmark'`): official `studies.trader_data` daily-K QQQ and IWM attached to
-        `A['benchmarks']`. Falls back to the two panel indexes when `index_source='panel'` or on minimal synthetic
-        test panels that do not carry `A['benchmarks']`.
+        `index_source='benchmark'` (default): requires official `studies.trader_data` daily-K QQQ and IWM attached to
+        `A['benchmarks']` and raises `FileNotFoundError` if unavailable (never silently falls back to panel indexes).
+        `index_source='panel'`: explicitly uses the two panel indexes (equal-weight and turnover-weighted).
         """
         source = (cfg or {}).get('index_source', 'benchmark')
-        bench = None if source == 'panel' else RG.benchmark_tier(A)
-        key = '_martin_tier_bench' if bench is not None else '_martin_tier_panel'
-        if key not in A:
-            if bench is not None:
-                A[key] = bench
-            else:
-                F = A['F']
-                spec = RG.spec()
-                base = dict(days=A['days'], close=F.c, high=F.h, low=F.l, raw=F.raw, to20=F.to20)
-                tier = np.zeros(len(F.c), np.int8)
-                with np.errstate(invalid='ignore'):
-                    for index in (RG.index_prices(base, spec)[0], RG.weighted_index(base, spec)):
-                        tier += (index < RG.ema(index, 50)).astype(np.int8)
-                A[key] = tier
-        return A[key]
+        if source not in ('benchmark', 'panel'):
+            raise ValueError(f'unknown index_source {source!r}: expected benchmark or panel')
+        if source == 'benchmark':
+            if '_martin_tier_bench' not in A:
+                bench = RG.benchmark_tier(A)
+                if bench is None:
+                    where = A.get('benchmarks_missing') or "A['benchmarks']"
+                    raise FileNotFoundError(
+                        f'official daily-K benchmarks (US.QQQ, US.IWM) missing from {where}; '
+                        'set index_source="panel" explicitly to use panel indexes'
+                    )
+                A['_martin_tier_bench'] = bench
+            return A['_martin_tier_bench']
+        if '_martin_tier_panel' not in A:
+            F = A['F']
+            spec = RG.spec()
+            base = dict(days=A['days'], close=F.c, high=F.h, low=F.l, raw=F.raw, to20=F.to20)
+            tier = np.zeros(len(F.c), np.int8)
+            with np.errstate(invalid='ignore'):
+                for index in (RG.index_prices(base, spec)[0], RG.weighted_index(base, spec)):
+                    tier += (index < RG.ema(index, 50)).astype(np.int8)
+            A['_martin_tier_panel'] = tier
+        return A['_martin_tier_panel']
 
     def features(self, A, columns=None, cfg=None):
         """Pure daily-K preference measures at each close (bars through that close only; prefix-stable)."""
@@ -250,11 +258,16 @@ class Martin(study.Study):
             if 'gap_pct' in need:
                 out['gap_pct'] = (F.o / lag(F.c) - 1) * 100
             if 'rs5_vs_qqq_pct' in need:
-                qqq = RG.benchmark_close(A, 'qqq')
-                if qqq is None:
+                source = (cfg or {}).get('index_source', 'benchmark')
+                if source == 'panel':
                     spec = RG.spec()
                     base = dict(days=A['days'], close=F.c, high=F.h, low=F.l, raw=F.raw, to20=F.to20)
                     qqq = RG.weighted_index(base, spec)
+                else:
+                    qqq = RG.benchmark_close(A, 'qqq')
+                    if qqq is None:
+                        where = A.get('benchmarks_missing') or "A['benchmarks']"
+                        raise FileNotFoundError(f'official daily-K US.QQQ missing from {where}')
                 qqq_prev = np.full_like(qqq, np.nan)
                 if len(qqq) > 5:
                     qqq_prev[5:] = qqq[:-5]

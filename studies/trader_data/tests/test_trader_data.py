@@ -645,6 +645,58 @@ class UnifiedBenchmarksTests(unittest.TestCase):
         full, _ = self.B.benchmarks(days_cut + ['2026-03-23'], symbols=('US.QQQ',), mode='frozen', end='2026-03-23')
         self.assertAlmostEqual(full['US.QQQ']['close'][2], 512.0 * 0.5, places=9)
 
+    def test_live_refresh_syncs_finished_split_actions_and_adjusts_benchmark_tier(self):
+        from datetime import datetime
+        from studies.trader_data import benchmarks_live as BL
+        from studies.trader_replication import regime as RG
+        # Frozen ends 2026-11-19..20 (raw closes 98, 100); live appends a 2:1 split on 2026-11-23 (raw 50)
+        # AND source advertises an unfinished future action on 2026-11-24 that MUST NOT be written yet!
+        (self.root / 'frozen' / 'US.QQQ.csv').write_text(
+            'time_key,open,high,low,close,volume,turnover\n'
+            '2026-11-19,97,99,96,98,1000,1e5\n'
+            '2026-11-20,99,101,98,100,1000,1e5\n', encoding='utf-8')
+        (self.root / 'frozen' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        live_csv = self.root / 'live' / 'US.QQQ.csv'
+        live_csv.write_text('time_key,open,high,low,close\n2026-11-20,99,101,98,100\n', encoding='utf-8')
+        (self.root / 'live' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        (self.root / 'live' / 'metadata.json').write_text(json.dumps({
+            'anchor': '2026-11-20',
+            'basis': 'raw_plus_actions',
+            'files': {'US.QQQ.csv': {'rows': 1, 'first': '2026-11-20', 'last': '2026-11-20',
+                                     'anchor': '2026-11-20', 'kind': 'raw', 'sha256': BL.sha(live_csv)}},
+        }), encoding='utf-8')
+
+        class SplitSource:
+            def bars(self, codes, start, end):
+                raw = [('US.QQQ', '2026-11-20', 99, 101, 98, 100), ('US.QQQ', '2026-11-23', 50, 51, 49, 50)]
+                qfq = [('US.QQQ', '2026-11-20', 49.5, 50.5, 49, 50), ('US.QQQ', '2026-11-23', 50, 51, 49, 50)]
+                yield 'US.QQQ', raw, qfq
+
+            def actions(self, code, raw=None, qfq=None):
+                return [('US.QQQ', '2026-11-23', 0.5, 0.0), ('US.QQQ', '2026-11-24', 0.99, 0.0)]
+
+        after_close_23 = datetime(2026, 11, 23, 17, 0, tzinfo=BL.NEW_YORK)
+        with mock.patch.object(BL, 'LIVE_BENCHMARKS', self.root / 'live'):
+            added = BL.refresh(SplitSource(), now=after_close_23)
+        self.assertEqual(added, {'US.QQQ.csv': 1})
+        meta = json.loads((self.root / 'live' / 'metadata.json').read_text(encoding='utf-8'))
+        self.assertEqual(meta['actions_rows'], 1)  # 11-24 unfinished action excluded!
+        days = ['2026-11-19', '2026-11-20', '2026-11-23']
+        closes, _ = self.B.benchmark('US.QQQ', days, mode='live')
+        np.testing.assert_allclose(closes, [49.0, 50.0, 50.0], rtol=1e-12)
+        # Properly split-adjusted [49, 50, 50] is ABOVE its 50 EMA -> single-index tier is 0 (not false weak 1!)
+        tier = RG.benchmark_tier(dict(days=days, benchmarks={'US.QQQ': {'close': closes}}), symbols=('qqq',))
+        self.assertEqual(int(tier[-1]), 0)
+        # Also verify fallback ratio inference when a source has no .actions() method
+        inferred = BL.infer_actions_from_bars(
+            'US.QQQ',
+            [('US.QQQ', '2026-11-20', 99, 101, 98, 100), ('US.QQQ', '2026-11-23', 50, 51, 49, 50)],
+            [('US.QQQ', '2026-11-20', 49.5, 50.5, 49, 50), ('US.QQQ', '2026-11-23', 50, 51, 49, 50)],
+        )
+        self.assertEqual(len(inferred), 1)
+        self.assertEqual(inferred[0][:2], ('US.QQQ', '2026-11-23'))
+        self.assertAlmostEqual(inferred[0][2], 0.5, places=9)
+
 
 if __name__ == '__main__':
     unittest.main()

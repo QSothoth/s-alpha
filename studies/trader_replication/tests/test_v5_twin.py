@@ -17,8 +17,13 @@ CFG = SPEC['chosen_config']
 
 
 def sample(n=285):
-    return I.array_view(I.board_panel(), 'us') if n == 285 else I.array_view(
-        I.prefix(I.board_panel(), I.board_panel()['days'][n - 1]), 'us')
+    p = I.board_panel()
+    base = I.array_view(p, 'us') if n == 285 else I.array_view(I.prefix(p, p['days'][n - 1]), 'us')
+    T = len(base['days'])
+    qqq = np.linspace(400.0, 520.0, 285)[:T]
+    iwm = np.linspace(220.0, 180.0, 285)[:T]
+    base['benchmarks'] = {'US.QQQ': {'close': qqq}, 'US.IWM': {'close': iwm}}
+    return base
 
 
 class RegistrationTests(unittest.TestCase):
@@ -210,9 +215,33 @@ class CausalityTests(unittest.TestCase):
 
     def test_every_fill_is_inside_its_bar_and_the_entry_day_stop_runs(self):
         A = sample()
-        out = I.strategy_replay(M.STUDY, CFG, I.board_panel(), 'us')
+        out = I.strategy_replay(M.STUDY, CFG, I.board_panel(), 'us',
+                                arrays=lambda p: sample(len(p['days'])))
         self.assertTrue(any(out['events']))
         self.assertEqual(out['rules']['resting'], 'funded_prefix')
+
+    def test_missing_benchmark_pack_raises_instead_of_falling_back_to_panel(self):
+        import tempfile
+        from studies import trader_data as TD
+        from studies.trader_replication import panels
+        bare = I.array_view(I.board_panel(), 'us')  # no A['benchmarks']
+        with self.assertRaises(FileNotFoundError):
+            M.STUDY.index_tier(bare, CFG)
+        with self.assertRaises(FileNotFoundError):
+            M.STUDY.features(bare, columns=('rs5_vs_qqq_pct',), cfg=CFG)
+        # Explicit index_source='panel' still uses the two panel indexes cleanly.
+        panel_cfg = dict(CFG, index_source='panel')
+        self.assertEqual(len(M.STUDY.index_tier(bare, panel_cfg)), len(bare['days']))
+        # Missing official benchmark directory on panels.arrays('us') MUST fail loudly on C1 config (never silent fallback).
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_dir = Path(tmp) / 'does_not_exist'
+            with mock.patch.object(panels, 'load', return_value=I.board_panel()), \
+                    mock.patch.object(TD.benchmarks, 'BENCHMARKS', missing_dir):
+                A = panels.arrays('us', mode='frozen')
+            self.assertNotIn('benchmarks', A)
+            self.assertEqual(A.get('benchmarks_missing'), str(missing_dir))
+            with self.assertRaises(FileNotFoundError):
+                M.STUDY.build(A, CFG)
 
     def test_no_file_outside_the_panel_is_read(self):
         import subprocess

@@ -35,12 +35,57 @@ def last_finished(now=None):
 
 
 def sync_metadata(meta, folder):
-    """rows / last / sha256 of every file from the file itself (first and the provenance fields are kept)."""
+    """rows / last / sha256 of every file (and actions.csv if present) from the files on disk."""
     for name, info in meta['files'].items():
         path = folder / name
         rows = stored(path)
         info.update(rows=len(rows), last=max(rows), sha256=sha(path))
+    act_path = folder / 'actions.csv'
+    if act_path.is_file():
+        acts = stored_actions(act_path)
+        meta.update(actions_file='actions.csv', actions_rows=len(acts), actions_sha256=sha(act_path))
     return meta
+
+
+def stored_actions(path):
+    """Existing corporate actions as a set of `(code, ex_date, factor_a, factor_b)` tuples."""
+    if not path.is_file():
+        return set()
+    out = set()
+    with path.open(encoding='utf-8') as stream:
+        for row in csv.DictReader(stream):
+            out.add((row['code'].strip().upper(), row['ex_date'][:10],
+                     float(row['factor_a']), float(row['factor_b'])))
+    return out
+
+
+def write_actions(path, actions):
+    pending = path.with_suffix('.tmp')
+    with pending.open('w', encoding='utf-8', newline='') as stream:
+        w = csv.writer(stream, lineterminator='\n')
+        w.writerow(('code', 'ex_date', 'factor_a', 'factor_b'))
+        for code, ex_date, fa, fb in sorted(actions):
+            w.writerow((code, ex_date, f'{float(fa):.10f}', f'{float(fb):.10f}' if float(fb) else '0.0'))
+    os.replace(pending, path)
+
+
+def infer_actions_from_bars(code, raw, qfq):
+    """Fallback multiplicative ex-date action inference from `(raw, qfq)` pairs when a source lacks `.actions()`."""
+    if not raw or not qfq:
+        return []
+    rmap = {r[1][:10]: float(r[5]) for r in raw}
+    qmap = {r[1][:10]: float(r[5]) for r in qfq}
+    days = sorted(set(rmap) & set(qmap))
+    if len(days) < 2:
+        return []
+    ratios = [qmap[d] / rmap[d] for d in days]
+    out = []
+    for i in range(1, len(days)):
+        if ratios[i] > 0 and ratios[i - 1] > 0:
+            step = ratios[i - 1] / ratios[i]
+            if abs(step - 1.0) > 1e-6:
+                out.append((code, days[i], float(step), 0.0))
+    return out
 
 
 def write_json(path, value):
@@ -74,7 +119,7 @@ def splice(rows, fetched, ratio=1.):
 
 
 def refresh(source=None, now=None):
-    """Append every file's missing finished sessions; returns {file: rows appended}."""
+    """Append every file's missing finished sessions and finished corporate actions; returns {file: rows appended}."""
     meta_path = LIVE_BENCHMARKS / 'metadata.json'
     meta = json.loads(meta_path.read_text(encoding='utf-8'))
     own = source is None
@@ -84,12 +129,16 @@ def refresh(source=None, now=None):
     end = last_finished(now).isoformat()
     start = (date.fromisoformat(min(status().values())) - timedelta(days=14)).isoformat()
     codes = [name[:-4] for name in meta['files']]
+    act_path = LIVE_BENCHMARKS / 'actions.csv'
+    acts = stored_actions(act_path)
+    acts_dirty = False
     done = {}
     try:
         for code, raw, qfq in source.bars(codes, start, end):
             name = f'{code}.csv'
             info = meta['files'][name]
-            fetched = qfq if info.get('kind', 'raw') == 'qfq' else raw
+            kind = info.get('kind', 'raw')
+            fetched = qfq if kind == 'qfq' else raw
             if not fetched:
                 raise ValueError(f'{code}: OpenD returned no usable bars')
             path = LIVE_BENCHMARKS / name
@@ -100,8 +149,23 @@ def refresh(source=None, now=None):
                     w = csv.writer(stream, lineterminator='\n')
                     for d, r in add.items():
                         w.writerow((d, *(r[f] for f in FIELDS)))
+            if kind == 'raw':
+                anchor = str(info.get('anchor') or meta.get('anchor') or '')
+                if hasattr(source, 'actions'):
+                    got_acts = source.actions(code, raw, qfq)
+                else:
+                    got_acts = infer_actions_from_bars(code, raw, qfq)
+                for a_code, ex_date, fa, fb in got_acts:
+                    ex = str(ex_date)[:10]
+                    if (not anchor or ex > anchor) and ex <= end:
+                        item = (str(a_code).strip().upper(), ex, float(fa), float(fb))
+                        if item not in acts:
+                            acts.add(item)
+                            acts_dirty = True
             done[name] = len(add)
     finally:
+        if acts_dirty:
+            write_actions(act_path, acts)
         if own:
             source.close()
         write_json(meta_path, sync_metadata(meta, LIVE_BENCHMARKS))
