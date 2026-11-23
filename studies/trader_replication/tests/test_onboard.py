@@ -1267,6 +1267,24 @@ class OnboardScaffoldTests(unittest.TestCase):
         proc_ok = subprocess.run([sys.executable, '-B', '-c', probe_ok], cwd=str(iso), env=env,
                                  capture_output=True, text=True)
         self.assertEqual(proc_ok.returncode, 0, proc_ok.stdout + proc_ok.stderr)
+        # Round-23 regression: import system.py first (no .pyc), mutate Rules.buy_cost on disk, then import compare.
+        # code_digest() MUST raise RuntimeError instead of signing the new disk source for the old in-memory Rules!
+        probe_dc = (
+            "from pathlib import Path; "
+            "from studies.trader_replication import system; "
+            "assert system.Rules().buy_cost == 0.0005; "
+            "p = Path('studies/trader_replication/system.py'); "
+            "txt = p.read_text(encoding='utf-8'); "
+            "assert 'buy_cost: float = .0005' in txt or 'buy_cost: float = 0.0005' in txt; "
+            "p.write_text(txt.replace('buy_cost: float = .0005', 'buy_cost: float = .0015').replace('buy_cost: float = 0.0005', 'buy_cost: float = 0.0015'), encoding='utf-8'); "
+            "from studies.trader_replication import compare; "
+            "compare.code_digest()"
+        )
+        proc_dc = subprocess.run([sys.executable, '-B', '-c', probe_dc], cwd=str(iso), env=env,
+                                 capture_output=True, text=True)
+        self.assertNotEqual(proc_dc.returncode, 0, proc_dc.stdout + proc_dc.stderr)
+        self.assertIn('RuntimeError', proc_dc.stderr)
+        self.assertIn('buy_cost', proc_dc.stderr)
 
     def test_batch_manifest_initializes_grades_and_admits_clean_b_rule_trader(self):
         manifest = self.root / 'batch.json'

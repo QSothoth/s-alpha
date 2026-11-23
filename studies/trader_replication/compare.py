@@ -221,6 +221,221 @@ def _verify_shared_bytecode(base_dir, snapshot):
                         _check_fn(attr)
 
 
+_CONST_UNSET = object()
+
+
+def _val_sig(val):
+    import math
+
+    if isinstance(val, bool):
+        return ('bool', val)
+    if isinstance(val, int):
+        return ('int', val)
+    if isinstance(val, float):
+        if math.isnan(val):
+            return ('float', 'nan')
+        return ('float', math.copysign(1.0, val), val)
+    if isinstance(val, (str, bytes, type(None))):
+        return (type(val).__name__, val)
+    if isinstance(val, tuple):
+        return ('tuple', tuple(_val_sig(x) for x in val))
+    if isinstance(val, frozenset):
+        return ('frozenset', tuple(sorted((_val_sig(x) for x in val), key=repr)))
+    return None
+
+
+def _eval_const_expr(node):
+    """Evaluate a pure immutable AST constant expression, returning _CONST_UNSET if non-constant or mutable."""
+    import ast
+
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, (int, float, str, bytes, bool, type(None))) else _CONST_UNSET
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub, ast.Invert)):
+        v = _eval_const_expr(node.operand)
+        if v is _CONST_UNSET or isinstance(v, (str, bytes, type(None))):
+            return _CONST_UNSET
+        try:
+            return +v if isinstance(node.op, ast.UAdd) else (-v if isinstance(node.op, ast.USub) else ~v)
+        except TypeError:
+            return _CONST_UNSET
+    if isinstance(node, ast.BinOp) and isinstance(
+        node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.LShift, ast.RShift)
+    ):
+        a, b = _eval_const_expr(node.left), _eval_const_expr(node.right)
+        if a is _CONST_UNSET or b is _CONST_UNSET:
+            return _CONST_UNSET
+        if isinstance(a, (tuple, str, bytes)) or isinstance(b, (tuple, str, bytes)):
+            if not (isinstance(node.op, ast.Add) and type(a) is type(b)):
+                return _CONST_UNSET
+        try:
+            ops = {
+                ast.Add: lambda x, y: x + y, ast.Sub: lambda x, y: x - y,
+                ast.Mult: lambda x, y: x * y, ast.Div: lambda x, y: x / y,
+                ast.FloorDiv: lambda x, y: x // y, ast.Mod: lambda x, y: x % y,
+                ast.LShift: lambda x, y: x << y, ast.RShift: lambda x, y: x >> y,
+            }
+            return ops[type(node.op)](a, b)
+        except Exception:
+            return _CONST_UNSET
+    if isinstance(node, ast.Tuple):
+        items = [_eval_const_expr(e) for e in node.elts]
+        return _CONST_UNSET if any(x is _CONST_UNSET for x in items) else tuple(items)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ('tuple', 'frozenset'):
+        if node.keywords or len(node.args) > 1:
+            return _CONST_UNSET
+        if not node.args:
+            return tuple() if node.func.id == 'tuple' else frozenset()
+        arg = node.args[0]
+        if isinstance(arg, (ast.Tuple, ast.List, ast.Set)):
+            items = [_eval_const_expr(e) for e in arg.elts]
+            if any(x is _CONST_UNSET for x in items):
+                return _CONST_UNSET
+            return tuple(items) if node.func.id == 'tuple' else frozenset(items)
+    return _CONST_UNSET
+
+
+def _check_fn_defaults(fn, fn_node, label):
+    import inspect
+    import types
+
+    try:
+        fn = inspect.unwrap(fn)
+    except Exception:
+        return
+    if not isinstance(fn, types.FunctionType):
+        return
+    pos_defs = fn_node.args.defaults or []
+    actual_defs = fn.__defaults__ or ()
+    if len(pos_defs) != len(actual_defs):
+        raise RuntimeError(f'loaded shared function {label} positional default count differs from source on disk')
+    for expr, actual in zip(pos_defs, actual_defs):
+        expected = _eval_const_expr(expr)
+        if expected is not _CONST_UNSET:
+            e_sig, a_sig = _val_sig(expected), _val_sig(actual)
+            if e_sig is not None and e_sig != a_sig:
+                raise RuntimeError(f'loaded shared function {label} default {actual!r} differs from source {expected!r}')
+    kw_args = fn_node.args.kwonlyargs or []
+    kw_defs = fn_node.args.kw_defaults or []
+    actual_kw = fn.__kwdefaults__ or {}
+    for arg, expr in zip(kw_args, kw_defs):
+        if expr is None:
+            continue
+        if arg.arg not in actual_kw:
+            raise RuntimeError(f'loaded shared function {label} missing kw default {arg.arg!r} from source on disk')
+        expected = _eval_const_expr(expr)
+        if expected is not _CONST_UNSET:
+            e_sig, a_sig = _val_sig(expected), _val_sig(actual_kw[arg.arg])
+            if e_sig is not None and e_sig != a_sig:
+                raise RuntimeError(
+                    f'loaded shared function {label} kw default {arg.arg}={actual_kw[arg.arg]!r} '
+                    f'differs from source {expected!r}'
+                )
+
+
+def _verify_loaded_shared_constants(base_dir, snapshot):
+    """At import time, verify loaded shared modules' dataclass defaults, class/module constants, and fn defaults match disk."""
+    import ast
+    import dataclasses
+
+    for p in snapshot:
+        rel = p.relative_to(base_dir).as_posix()
+        mod_name = _rel_to_module_name(rel)
+        mod = sys.modules.get(mod_name) if mod_name else None
+        if mod is None:
+            continue
+        try:
+            tree = ast.parse(p.read_text(encoding='utf-8'), filename=str(p))
+        except (OSError, SyntaxError):
+            continue
+
+        # Count top-level assignment targets so conditionally/repeatedly reassigned globals are skipped safely.
+        assign_counts = {}
+        for stmt in tree.body:
+            if isinstance(stmt, ast.Assign):
+                for t in stmt.targets:
+                    if isinstance(t, ast.Name):
+                        assign_counts[t.id] = assign_counts.get(t.id, 0) + 1
+            elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+                assign_counts[stmt.target.id] = assign_counts.get(stmt.target.id, 0) + 1
+            elif isinstance(stmt, (ast.If, ast.Try, ast.For, ast.While, ast.With)):
+                for inner in ast.walk(stmt):
+                    if isinstance(inner, ast.Name) and isinstance(inner.ctx, ast.Store):
+                        assign_counts[inner.id] = assign_counts.get(inner.id, 0) + 2
+
+        for stmt in tree.body:
+            if isinstance(stmt, ast.FunctionDef) and stmt.name in mod.__dict__:
+                fn = mod.__dict__[stmt.name]
+                if getattr(fn, '__module__', None) == mod_name:
+                    _check_fn_defaults(fn, stmt, f'{mod_name}.{stmt.name}')
+            elif isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+                name = stmt.targets[0].id
+                if assign_counts.get(name) == 1 and not name.startswith('_') and name in mod.__dict__:
+                    expected = _eval_const_expr(stmt.value)
+                    if expected is not _CONST_UNSET:
+                        e_sig, a_sig = _val_sig(expected), _val_sig(mod.__dict__[name])
+                        if e_sig is not None and e_sig != a_sig:
+                            raise RuntimeError(
+                                f'loaded shared constant {mod_name}.{name}={mod.__dict__[name]!r} '
+                                f'differs from source {expected!r} in {rel}; restart process'
+                            )
+            elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+                name = stmt.target.id
+                if assign_counts.get(name) == 1 and not name.startswith('_') and name in mod.__dict__:
+                    expected = _eval_const_expr(stmt.value)
+                    if expected is not _CONST_UNSET:
+                        e_sig, a_sig = _val_sig(expected), _val_sig(mod.__dict__[name])
+                        if e_sig is not None and e_sig != a_sig:
+                            raise RuntimeError(
+                                f'loaded shared constant {mod_name}.{name}={mod.__dict__[name]!r} '
+                                f'differs from source {expected!r} in {rel}; restart process'
+                            )
+            elif isinstance(stmt, ast.ClassDef) and stmt.name in mod.__dict__:
+                cls = mod.__dict__[stmt.name]
+                if not (isinstance(cls, type) and getattr(cls, '__module__', None) == mod_name):
+                    continue
+                is_dc = dataclasses.is_dataclass(cls)
+                dc_fields = {f.name: f for f in dataclasses.fields(cls)} if is_dc else {}
+                for item in stmt.body:
+                    if isinstance(item, ast.FunctionDef) and item.name in cls.__dict__:
+                        attr = cls.__dict__[item.name]
+                        fn = attr.__func__ if isinstance(attr, (staticmethod, classmethod)) else attr
+                        if getattr(fn, '__module__', None) == mod_name:
+                            _check_fn_defaults(fn, item, f'{mod_name}.{stmt.name}.{item.name}')
+                    elif isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+                        fname = item.target.id
+                        if is_dc and fname not in dc_fields:
+                            raise RuntimeError(
+                                f'loaded shared dataclass {mod_name}.{stmt.name} missing field {fname!r} from {rel}; '
+                                'restart process'
+                            )
+                        if item.value is not None:
+                            expected = _eval_const_expr(item.value)
+                            if expected is not _CONST_UNSET:
+                                if is_dc and dc_fields[fname].default is not dataclasses.MISSING:
+                                    actual = dc_fields[fname].default
+                                elif fname in cls.__dict__:
+                                    actual = cls.__dict__[fname]
+                                else:
+                                    continue
+                                e_sig, a_sig = _val_sig(expected), _val_sig(actual)
+                                if e_sig is not None and e_sig != a_sig:
+                                    raise RuntimeError(
+                                        f'loaded shared attribute {mod_name}.{stmt.name}.{fname}={actual!r} '
+                                        f'differs from source {expected!r} in {rel}; restart process'
+                                    )
+                    elif isinstance(item, ast.Assign) and len(item.targets) == 1 and isinstance(item.targets[0], ast.Name):
+                        fname = item.targets[0].id
+                        expected = _eval_const_expr(item.value)
+                        if expected is not _CONST_UNSET and fname in cls.__dict__:
+                            actual = cls.__dict__[fname]
+                            e_sig, a_sig = _val_sig(expected), _val_sig(actual)
+                            if e_sig is not None and e_sig != a_sig:
+                                raise RuntimeError(
+                                    f'loaded shared attribute {mod_name}.{stmt.name}.{fname}={actual!r} '
+                                    f'differs from source {expected!r} in {rel}; restart process'
+                                )
+
+
 def _snapshot_shared(base_dir):
     import hashlib
     snap = {}
@@ -236,6 +451,7 @@ def _snapshot_shared(base_dir):
 _LOADED_SHARED_SNAPSHOT = _snapshot_shared(_IMPORT_ROOT)
 try:
     _verify_shared_bytecode(_IMPORT_ROOT, _LOADED_SHARED_SNAPSHOT)
+    _verify_loaded_shared_constants(_IMPORT_ROOT, _LOADED_SHARED_SNAPSHOT)
     _IMPORT_BYTECODE_ERROR = None
 except RuntimeError as _exc:
     _IMPORT_BYTECODE_ERROR = str(_exc)
