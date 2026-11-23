@@ -361,6 +361,41 @@ class RankLogisticPreferenceTests(unittest.TestCase):
         bad_k = copy.deepcopy(m1)
         bad_k['rank_features']['adr20_pct']['knots'][0] = bad_k['rank_features']['adr20_pct']['knots'][-1]
         self.assertTrue(OB._validate_preference_model(bad_k))
+        # Reversing ranks must be rejected (Codex M3.5 Finding 4)
+        bad_r = copy.deepcopy(m1)
+        bad_r['rank_features']['adr20_pct']['ranks'] = list(reversed(bad_r['rank_features']['adr20_pct']['ranks']))
+        self.assertTrue(any('non-decreasing' in p for p in OB._validate_preference_model(bad_r)))
+
+    def test_nb_override_fit_and_score_use_identical_rounded_cuts(self):
+        # Craft reference values so unrounded quantile differs slightly from 6-sig-fig rounded cut;
+        # fit positive_counts and score-time _bins MUST agree on every positive sample.
+        ref = np.array([1.0000001, 1.0000002, 1.0000003, 1.0000004, 1.0000009,
+                        2.0, 3.0, 4.0, 5.0, 6.0], dtype=float)
+        pos_val = 1.00000045
+        X = np.concatenate([ref, [pos_val]])[:, None]
+        pos = np.array([False] * len(ref) + [True])
+        m = PR.RankLogisticPreference(nb_features=('x',), nb_unimodal=False, n_knots=5).fit(X, pos, ['x'])
+        ov = m['nb_overrides']['x']
+        score_bin = int(PR._bins(np.array([pos_val]), ov['cuts'])[0])
+        self.assertEqual(ov['positive_counts'][score_bin], 1)
+        self.assertEqual(sum(ov['positive_counts']), 1)
+
+    def test_benchmark_tier_does_not_relax_on_missing_or_provisional_sessions(self):
+        from studies.trader_replication import regime as RG
+        # QQQ & IWM trend down below 50 EMA (tier=2 on day -2), then missing NaN on day -1 -> MUST stay tier=2!
+        n = 80
+        down = np.linspace(500.0, 400.0, n)
+        down[-1] = np.nan
+        A = dict(days=[f'2026-01-{i + 1:02d}' for i in range(n)],
+                 benchmarks={'US.QQQ': {'close': down.copy()}, 'US.IWM': {'close': down.copy()}})
+        tier = RG.benchmark_tier(A)
+        self.assertEqual(int(tier[-2]), 2)
+        self.assertEqual(int(tier[-1]), 2)
+        # All-NaN missing benchmark fails safe to defensive tier=2, never aggressive tier=0
+        all_nan = np.full(10, np.nan)
+        A_nan = dict(days=[f'2026-01-{i + 1:02d}' for i in range(10)],
+                     benchmarks={'US.QQQ': {'close': all_nan}, 'US.IWM': {'close': all_nan}})
+        self.assertTrue(np.all(RG.benchmark_tier(A_nan) == 2))
 
 
 if __name__ == '__main__':

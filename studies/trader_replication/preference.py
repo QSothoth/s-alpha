@@ -431,7 +431,8 @@ class RankLogisticPreference:
                 ref = np.sort(ref[np.isfinite(ref)])
                 if len(ref) < BINS:
                     raise ValueError(f'{fname}: too few reference values for NB override')
-                cuts = np.quantile(ref, np.arange(1, BINS) / BINS)
+                cuts_list = [float(f'{float(c):.6g}') for c in np.quantile(ref, np.arange(1, BINS) / BINS)]
+                cuts = np.asarray(cuts_list, dtype=float)
                 market = col[np.isfinite(col)]
                 mine = col[y_keep]
                 mine = mine[np.isfinite(mine)]
@@ -443,14 +444,14 @@ class RankLogisticPreference:
                 w = unimodal(raw, p_pool) if self.nb_unimodal else raw
                 peak = int(np.argmax(w))
                 nb_overrides[fname] = dict(
-                    cuts=[float(f'{float(c):.6g}') for c in cuts],
+                    cuts=cuts_list,
                     weights=[round(float(x), 6) for x in w],
                     raw_log_ratio=[round(float(x), 6) for x in raw],
                     positive_counts=pos_counts.tolist(),
                     pool_counts=pool_counts.tolist(),
                     peak_bin=peak + 1,
-                    sweet_spot=[None if peak == 0 else float(f'{float(cuts[peak - 1]):.6g}'),
-                                None if peak == BINS - 1 else float(f'{float(cuts[peak]):.6g}')],
+                    sweet_spot=[None if peak == 0 else cuts_list[peak - 1],
+                                None if peak == BINS - 1 else cuts_list[peak]],
                 )
 
         out = dict(

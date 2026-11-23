@@ -89,7 +89,7 @@ def refresh(source=None, now=None):
         for code, raw, qfq in source.bars(codes, start, end):
             name = f'{code}.csv'
             info = meta['files'][name]
-            fetched = qfq if info.get('kind', 'qfq') == 'qfq' else raw
+            fetched = qfq if info.get('kind', 'raw') == 'qfq' else raw
             if not fetched:
                 raise ValueError(f'{code}: OpenD returned no usable bars')
             path = LIVE_BENCHMARKS / name

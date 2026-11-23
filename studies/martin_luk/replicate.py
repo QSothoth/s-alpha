@@ -442,13 +442,11 @@ class Martin(study.Study):
             horizon = int(fit_cfg.get('mainleg_horizon', 60))
             big = float(fit_cfg.get('mainleg_big', 0.30))
             anchors, prices, censored_ids = [], {}, []
-            for t in all_longs:
-                anchor_day = t.entry_date if t.dated else t.window_lo
-                if not anchor_day or not (FIT['start'] <= anchor_day <= FIT['end']):
-                    continue
+            for t in trades:
+                anchor_day = t.entry_date
                 code = 'US.' + t.ticker
                 j = col.get(code)
-                if j is None:
+                if j is None or anchor_day not in days:
                     continue
                 idx = bisect_left(days, anchor_day)
                 if idx >= len(days):

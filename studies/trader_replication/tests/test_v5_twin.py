@@ -90,9 +90,25 @@ class RegistrationTests(unittest.TestCase):
                 L.Trade(f'T{k}', f'S{k:02d}', 'long', days[140 + k], days[140 + k], days[140 + k],
                         'exact', 'breakout', '', None, '', None, 'test', '')
                 for k in range(3)
+            ] + [
+                # Undated window-only trade (like SMR 2025-only): MUST NEVER enter fit.trades or mainleg anchors!
+                L.Trade('UNDATED_SMR', 'S04', 'long', '', days[140], days[240],
+                        'year', 'breakout', '', None, '', None, 'test', '')
             ]
+            # Isolated raw+actions benchmark directory so post-cutoff ETF cash dividends are tested too!
+            bdir = root / 'bench'
+            bdir.mkdir()
+            for bsym in TD.BENCHMARK_SYMBOLS:
+                blines = ['time_key,open,high,low,close,volume,turnover']
+                bpx = 400.0
+                for day in days:
+                    bpx *= 1.001
+                    blines.append(f'{day},{bpx:.4f},{bpx*1.01:.4f},{bpx*0.99:.4f},{bpx:.4f},1000000,4e8')
+                (bdir / f'{bsym}.csv').write_text('\n'.join(blines) + '\n', encoding='utf-8')
+            (bdir / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
             fit_window = dict(start=days[130], end=cut)
             with mock.patch.object(TD, 'frozen', side_effect=lambda m, version=None, *, end=None: TD.FolderDataset(root, m, end=end)), \
+                    mock.patch.multiple(TD.benchmarks, ROOT=root, BENCHMARKS=bdir, LIVE_BENCHMARKS=root / 'bench_live'), \
                     mock.patch.dict(M.FIT, fit_window), \
                     mock.patch.object(L, 'load', return_value=fake_trades):
                 before = M.STUDY.fit(write=False)
@@ -100,11 +116,14 @@ class RegistrationTests(unittest.TestCase):
                 leg = before['fit']['mainleg']                              # the main-leg expansion really ran
                 self.assertGreater(leg['legs'], 0)
                 self.assertGreater(leg['added_stock_days'], 0)
+                self.assertNotIn('UNDATED_SMR', before['fit']['trades'])
                 self.assertEqual(before['fit']['panel_last_day'], cut)
                 self.assertEqual(before['fit']['data'], TD.FolderDataset(root, 'us', end=cut).digest())
-                # Append a future split after cut: bounded fit must remain bit-for-bit identical.
+                # Append post-cutoff stock splits AND post-cutoff ETF cash dividend/split: bounded fit must stay identical!
                 act = f'code,ex_date,factor_a,factor_b\nUS.S00,{days[255]},0.5,0\nUS.S01,{days[256]},0.25,0\n'
                 (sub / 'actions.csv.gz').write_bytes(gzip.compress(act.encode()))
+                b_act = f'code,ex_date,factor_a,factor_b\nUS.QQQ,{days[255]},0.995,0.0\nUS.IWM,{days[256]},0.5,0.0\n'
+                (bdir / 'actions.csv').write_text(b_act, encoding='utf-8')
                 after = M.STUDY.fit(write=False)
             self.assertEqual(after, before)
 

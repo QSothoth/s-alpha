@@ -617,6 +617,34 @@ class UnifiedBenchmarksTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.B.benchmark('US.QQQ', self.days, mode='paper')
 
+    def test_pre_adjustment_truncation_ignores_post_cutoff_dividends_and_splits(self):
+        # Raw bars through 2026-10-16 + an in-window dividend on 2025-12-22; then add post-cutoff 2026 cash dividend
+        # & split into actions.csv — with end='2025-12-31', bars AND causal digest MUST remain bit-for-bit identical.
+        (self.root / 'frozen' / 'US.QQQ.csv').write_text(
+            'time_key,open,high,low,close,volume,turnover\n'
+            '2025-12-19,500,505,498,502,1000,5e5\n'
+            '2025-12-22,501,506,499,504,1000,5e5\n'
+            '2025-12-31,510,515,508,512,1000,5e5\n'
+            '2026-03-23,250,255,248,252,2000,5e5\n', encoding='utf-8')
+        (self.root / 'frozen' / 'actions.csv').write_text(
+            'code,ex_date,factor_a,factor_b\n'
+            'US.QQQ,2025-12-22,0.998,0.0\n', encoding='utf-8')
+        days_cut = ['2025-12-19', '2025-12-22', '2025-12-31']
+        bars_before, dig_before = self.B.benchmarks(days_cut, symbols=('US.QQQ',), mode='frozen', end='2025-12-31')
+        # 2025-12-19 is adjusted by 0.998, while 2025-12-22 and 2025-12-31 are unscaled (=1.0)
+        self.assertAlmostEqual(bars_before['US.QQQ']['close'][0], 502.0 * 0.998, places=9)
+        self.assertAlmostEqual(bars_before['US.QQQ']['close'][1], 504.0, places=9)
+        # Append a 2026 cash dividend and a 2:1 split strictly after 2025-12-31
+        with (self.root / 'frozen' / 'actions.csv').open('a', encoding='utf-8') as fh:
+            fh.write('US.QQQ,2026-03-23,0.5,0.0\nUS.QQQ,2026-06-22,0.995,-1.25\n')
+        bars_after, dig_after = self.B.benchmarks(days_cut, symbols=('US.QQQ',), mode='frozen', end='2025-12-31')
+        self.assertEqual(dig_before, dig_after)
+        for k in ('open', 'high', 'low', 'close'):
+            np.testing.assert_array_equal(bars_before['US.QQQ'][k], bars_after['US.QQQ'][k])
+        # Full window including 2026-03-23 DOES apply the 0.5 split to pre-2026-03-23 bars
+        full, _ = self.B.benchmarks(days_cut + ['2026-03-23'], symbols=('US.QQQ',), mode='frozen', end='2026-03-23')
+        self.assertAlmostEqual(full['US.QQQ']['close'][2], 512.0 * 0.5, places=9)
+
 
 if __name__ == '__main__':
     unittest.main()

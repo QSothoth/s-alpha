@@ -76,14 +76,30 @@ def benchmark_close(A, symbol='qqq'):
 
 def benchmark_tier(A, symbols=('qqq', 'iwm'), ema_len=50):
     """Count of official daily-K benchmark ETFs in `symbols` closing below their `ema_len`-day EMA at each close.
-    Returns `None` if any requested benchmark is absent from `A['benchmarks']`."""
+    Returns `None` if any requested benchmark is absent from `A['benchmarks']`.
+
+    Missing / provisional sessions NEVER silently relax the defensive tier to 0: when a benchmark close is NaN on
+    session t, we carry forward the last known below-EMA state (or fail-safe defensive `True` if never observed yet).
+    """
     series = [benchmark_close(A, s) for s in symbols]
     if any(s is None for s in series):
         return None
-    tier = np.zeros(len(A['days']), np.int8)
+    n = len(A['days'])
+    tier = np.zeros(n, np.int8)
     with np.errstate(invalid='ignore'):
         for index in series:
-            tier += (index < ema(index, ema_len)).astype(np.int8)
+            line = ema(index, ema_len)
+            below = np.zeros(n, dtype=bool)
+            seen = False
+            last = True
+            for t in range(n):
+                if np.isfinite(index[t]) and np.isfinite(line[t]):
+                    last = bool(index[t] < line[t])
+                    seen = True
+                    below[t] = last
+                else:
+                    below[t] = last if seen else True
+            tier += below.astype(np.int8)
     return tier
 
 

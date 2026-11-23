@@ -423,6 +423,8 @@ def _validate_preference_model(model: dict, size_bytes: int | None = None) -> li
                         problems.append(f'rank_logistic feature {fname!r}: knots must be strictly increasing')
                     if any(r < -1.0 - 1e-6 or r > 1.0 + 1e-6 for r in ranks):
                         problems.append(f'rank_logistic feature {fname!r}: ranks must lie in [-1, 1]')
+                    if any(ranks[i] > ranks[i + 1] + 1e-12 for i in range(len(ranks) - 1)):
+                        problems.append(f'rank_logistic feature {fname!r}: ranks must be non-decreasing')
             p_len = len(num_cols)
             s_len = len(stage_cols)
             s_inter = bool(model.get('stage_interactions', False))
