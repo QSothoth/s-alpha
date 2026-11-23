@@ -572,6 +572,7 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
             raise ValueError(f'{trader_id}: ablation window leak (nothing written): {"; ".join(window_bad)}')
     encoded = json.dumps(model, indent=1, sort_keys=True, ensure_ascii=False, allow_nan=False) + '\n'
     size_bytes = len(encoded.encode('utf-8'))
+    ablation = _ablate_preference(trader_id, spec, model=model, root=root) if ablate else None
     if not dry_run:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(encoded, encoding='utf-8')
@@ -589,8 +590,8 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
         fit=model.get('fit'),
         warnings=warnings,
     )
-    if ablate:
-        out['ablation'] = _ablate_preference(trader_id, spec, model=model, root=root)
+    if ablation is not None:
+        out['ablation'] = ablation
     return out
 
 
@@ -787,8 +788,7 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
                 try:
                     model = json.loads(ppath.read_text(encoding='utf-8'))
                     pbad = _validate_preference_model(model, ppath.stat().st_size)
-                    if where == 'chosen_config':
-                        pbad.extend(_check_fit_vs_selection(spec, model))
+                    pbad.extend(_check_fit_vs_selection(spec, model))
                 except (OSError, ValueError) as exc:
                     pbad = [f'unreadable preference JSON: {exc}']
                 if pbad:

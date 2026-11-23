@@ -237,11 +237,15 @@ class Martin(study.Study):
     def fit(self, write=True, unimodal=None, path=None):
         """UnimodalPreference on the bounded dataset cut at FIT['end'] before forward adjustment: his dated longs
         entered inside FIT, measured on the session before, against the other names of the pool those nights."""
+        spec = json.loads((self.root / 'reports' / 'v5_chosen.json').read_text(encoding='utf-8'))
+        sel = spec.get('selection')
+        if isinstance(sel, list) and len(sel) == 2 and FIT['end'] > sel[1]:
+            raise ValueError(f'martin_luk: FIT.end ({FIT["end"]}) extends past selection end ({sel[1]})')
+        cfg = spec['chosen_config']
+        target = P.resolve_pref_path(self.root / 'reports', str(path) if path is not None else cfg['pref_model']) if write else None
         A = self.arrays('us', upto=FIT['end'], mode='frozen', bounded=True)
         if str(A['days'][-1]) > FIT['end']:
             raise AssertionError('the fit panel reaches past FIT end')
-        spec = json.loads((self.root / 'reports' / 'v5_chosen.json').read_text(encoding='utf-8'))
-        cfg = spec['chosen_config']
         b = self.bars(A)
         days = [str(x) for x in A['days']]
         trades = [t for t in L.load(self.ledger) if t.side == 'long' and t.dated
@@ -278,9 +282,8 @@ class Martin(study.Study):
         model['fit'] = dict(start=FIT['start'], end=FIT['end'], panel_last_day=days[-1], data=A['digest'],
                             bounded=True, trades=sorted(set(used)), sessions=len(rows), unimodal=unimodal)
         if write:
-            path = Path(path) if path else self.root / 'reports' / cfg['pref_model']
-            path.write_text(json.dumps(model, indent=1, sort_keys=True) + '\n', encoding='utf-8')
-            print('wrote', path, path.stat().st_size, 'bytes; positives', model['positives'], 'reference rows',
+            target.write_text(json.dumps(model, indent=1, sort_keys=True) + '\n', encoding='utf-8')
+            print('wrote', target, target.stat().st_size, 'bytes; positives', model['positives'], 'reference rows',
                   model['reference_rows'])
         return model
 

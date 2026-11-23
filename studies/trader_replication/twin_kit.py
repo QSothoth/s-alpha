@@ -171,6 +171,7 @@ def fit(trader, write=True):
     if isinstance(sel, list) and len(sel) == 2 and f['end'] > sel[1]:
         raise ValueError(f'{trader}: fit.end ({f["end"]}) extends past selection end ({sel[1]})')
     st = study_of(trader)
+    target = P.resolve_pref_path(st.reports, 'v5_preference.json') if write else None
     prev_bounded, _BOUNDED_FIT = _BOUNDED_FIT, True
     try:
         A = panel('us', 'frozen', upto=f['end'])
@@ -201,10 +202,9 @@ def fit(trader, write=True):
                         threshold_rule='0 if >= 75% of positives score >= 0, else floor(P25 / 0.25) * 0.25',
                         pref_min=thr, pass_rate=P.pass_rate(s, pos, thr), pass_rate_at_0=share0)
     if write:
-        path = st.reports / 'v5_preference.json'
         text = json.dumps(model, indent=1, sort_keys=True, ensure_ascii=False) + '\n'
-        path.write_text(text, encoding='utf-8')
-        print(trader, 'preference', path, len(text.encode()), 'bytes', json.dumps(model['fit']['pass_rate']),
+        target.write_text(text, encoding='utf-8')
+        print(trader, 'preference', target, len(text.encode()), 'bytes', json.dumps(model['fit']['pass_rate']),
               'pref_min', thr, 'positives', model['positives'], 'liquid-floor misses', model['fit']['below_liquidity'])
     return model
 

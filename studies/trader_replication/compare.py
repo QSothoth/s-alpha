@@ -80,35 +80,38 @@ def code_digest(trader=None, *, pref_model=None):
     """SHA-256 over the shared pure-stock base plus the target trader's study & preference asset (or all registered)."""
     import hashlib
     root_real = ROOT.resolve()
+    literal_files = []
     if trader:
+        from . import preference as P
         base_id = trader.split('@')[0]
-        patterns = list(SHARED_SOURCES) + [
-            f'studies/{base_id}/replicate.py',
-            f'studies/{base_id}/reports/v5_preference.json',
-        ]
+        reports_dir = root_real / 'studies' / base_id / 'reports'
+        glob_patterns = list(SHARED_SOURCES)
+        literal_files.append(root_real / f'studies/{base_id}/replicate.py')
+        literal_files.append(P.resolve_pref_path(reports_dir, 'v5_preference.json'))
         if isinstance(pref_model, str) and pref_model:
-            from . import preference as P
-            resolved = P.resolve_pref_path(root_real / 'studies' / base_id / 'reports', pref_model)
-            patterns.append(resolved.relative_to(root_real).as_posix())
+            literal_files.append(P.resolve_pref_path(reports_dir, pref_model))
         if base_id == 'martin_luk':
-            patterns.append('studies/martin_luk/legacy.py')
+            literal_files.append(root_real / 'studies/martin_luk/legacy.py')
     else:
-        patterns = list(SOURCES)
+        glob_patterns = list(SOURCES)
     h = hashlib.sha256()
     seen = set()
-    for pat in patterns:
+    candidates = []
+    for pat in glob_patterns:
         if '*' in pat or '?' in pat:
-            matches = sorted(root_real.glob(pat))
+            candidates.extend(sorted(root_real.glob(pat)))
         else:
-            candidate = root_real / pat
-            matches = [candidate] if candidate.is_file() else []
-        for f in matches:
-            rel = f.resolve().relative_to(root_real).as_posix()
-            if rel in seen:
-                continue
-            seen.add(rel)
-            h.update(rel.encode())
-            h.update(f.read_bytes())
+            candidates.append(root_real / pat)
+    candidates.extend(literal_files)
+    for f in candidates:
+        if not f.is_file():
+            continue
+        rel = f.resolve().relative_to(root_real).as_posix()
+        if rel in seen:
+            continue
+        seen.add(rel)
+        h.update(rel.encode())
+        h.update(f.read_bytes())
     return h.hexdigest()
 
 

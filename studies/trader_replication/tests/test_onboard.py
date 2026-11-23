@@ -189,13 +189,20 @@ class OnboardScaffoldTests(unittest.TestCase):
         self.assertFalse(a['admissible'])
         self.assertTrue(any('extends past selection end' in p for p in a['problems']))
 
-        # 2) Valid window, but pref_model is dead wood (preference.score called 0 times on pref_on) MUST raise.
+        # 2) Valid window, but pref_model is dead wood (preference.score called 0 times on pref_on) MUST raise
+        #    AND fit_trader(..., ablate=True, dry_run=False) MUST NOT overwrite the existing disk model when ablation fails!
         ok_model = json.loads(json.dumps(late_model))
         ok_model['fit']['end'] = '2024-12-17'
         ok_model['fit']['panel_last_day'] = '2024-12-17'
+        old_disk_model = json.loads(json.dumps(ok_model))
+        old_disk_model['features']['adr']['weights'] = [-1.0, -1.0]
+        new_mem_model = json.loads(json.dumps(ok_model))
+        new_mem_model['features']['adr']['weights'] = [9.0, 9.0]
+        (base / 'reports/v5_preference.json').write_text(json.dumps(old_disk_model), encoding='utf-8')
         spec_dead = json.loads(json.dumps(spec))
         spec_dead['fit']['end'] = '2024-12-17'
         spec_dead['chosen_config'] = {'pref_model': 'v5_preference.json', 'priority': 'rs'}
+        (base / 'reports/v5_chosen.json').write_text(json.dumps(spec_dead), encoding='utf-8')
         fake_panel = {
             'days': np.array(['2024-01-02', '2024-01-03']), 'codes': np.array(['US.AAA']),
             'open': np.ones((2, 1)), 'high': np.ones((2, 1)), 'low': np.ones((2, 1)),
@@ -204,12 +211,27 @@ class OnboardScaffoldTests(unittest.TestCase):
         }
         from studies import trader_data as TD
         from studies.trader_replication import twin_kit as K, twin_review as R
-        with mock.patch.object(TD, 'frozen', return_value=SimpleNamespace(panel=lambda: fake_panel)), \
+        fake_study = SimpleNamespace(reports=base / 'reports', fit=lambda write=False: new_mem_model)
+        with mock.patch.object(SY, 'load_study', return_value=fake_study), \
+                mock.patch.object(TD, 'frozen', return_value=SimpleNamespace(panel=lambda: fake_panel)), \
                 mock.patch.object(R, 'study', return_value=SimpleNamespace()), \
                 mock.patch.object(K, 'replay', return_value={'curve': [1.0, 1.0], 'dates': ['2024-01-02', '2024-01-03'], 'trades': [], 'entries': [[], []]}), \
                 mock.patch.object(K, 'metrics', return_value={'total': 0.0, 'by_year': {}, 'maxdd': 0.0, 'trades': 0, 'win': 0.0, 'payoff': 0.0}):
             with self.assertRaisesRegex(ValueError, 'called 0 times'):
-                OB._ablate_preference('leak_ablate', spec_dead, model=ok_model, root=self.root)
+                OB.fit_trader('leak_ablate', ablate=True, dry_run=False, root=self.root)
+        self.assertEqual(json.loads((base / 'reports/v5_preference.json').read_text())['features']['adr']['weights'], [-1.0, -1.0])
+
+        # 3) Post-selection model inside eras/variants MUST ALSO be rejected by admit_trader.
+        (base / 'reports/late_era.json').write_text(json.dumps(late_model), encoding='utf-8')
+        spec_alt = json.loads(json.dumps(spec_dead))
+        spec_alt['eras'] = {'alt': {'pref_model': 'late_era.json'}}
+        spec_alt['variants'] = {'v2': {'pref_model': 'late_era.json'}}
+        (base / 'reports/v5_chosen.json').write_text(json.dumps(spec_alt), encoding='utf-8')
+        a_alt = OB.admit_trader('leak_ablate', root=self.root)
+        self.assertFalse(a_alt['admissible'])
+        self.assertFalse(a_alt['checks']['pref_model_ok'])
+        self.assertTrue(any('eras.alt' in p and 'extends past selection end' in p for p in a_alt['problems']))
+        self.assertTrue(any('variants.v2' in p and 'extends past selection end' in p for p in a_alt['problems']))
 
     def test_pref_model_paths_cannot_escape_reports_dir_or_bypass_reference_digest(self):
         from unittest import mock
@@ -263,13 +285,32 @@ class OnboardScaffoldTests(unittest.TestCase):
                 with self.assertRaises(ValueError, msg=bad_path):
                     compare.code_digest('escape_bot', pref_model=bad_path)
 
-        # runner.reference MUST return None when pref_model escapes reports/ OR when custom in-dir model mutates
-        alt = base / 'reports/alt_pref.json'
+        # Direct twin_kit.fit(write=True) and Martin.fit(write=True) MUST also refuse escaping paths/symlinks.
+        from studies.trader_replication import twin_kit as K
+        (base / 'reports/v5_preference.json').symlink_to(outside)
+        with mock.patch.object(K, 'spec', return_value={'selection': ['2024-01-02', '2025-12-31'], 'fit': {'start': '2024-01-02', 'end': '2025-12-31'}}), \
+                mock.patch.object(K, 'study_of', return_value=SimpleNamespace(reports=base / 'reports')):
+            with self.assertRaises(ValueError):
+                K.fit('escape_bot', write=True)
+        (base / 'reports/v5_preference.json').unlink()
+        martin = SY.load_study('martin_luk')
+        (base / 'reports/v5_chosen.json').write_text(json.dumps({
+            'selection': ['2024-01-02', '2025-12-31'],
+            'chosen_config': {'pref_model': str(outside)},
+        }), encoding='utf-8')
+        with mock.patch.object(martin, 'root', base):
+            with self.assertRaises(ValueError):
+                martin.fit(write=True)
+        self.assertEqual(json.loads(outside.read_text())['features']['adr']['weights'], [-0.5, 0.5])
+
+        # runner.reference MUST return None when pref_model escapes reports/ OR when custom in-dir model (even with
+        # glob characters like model[1]?.json) mutates
+        alt = base / 'reports/model[1]?.json'
         alt.write_text(json.dumps(valid_model), encoding='utf-8')
         cmp_path = self.root / 'compare.json'
         with mock.patch.object(compare, 'ROOT', self.root):
-            d_alt = compare.code_digest('escape_bot', pref_model='alt_pref.json')
-            cfg_alt = {'pref_model': 'alt_pref.json'}
+            d_alt = compare.code_digest('escape_bot', pref_model='model[1]?.json')
+            cfg_alt = {'pref_model': 'model[1]?.json'}
             cmp_path.write_text(json.dumps({
                 'escape_bot': {'markets': {'us': {'run': {
                     'config_digest': compare.config_digest(cfg_alt),
@@ -278,10 +319,11 @@ class OnboardScaffoldTests(unittest.TestCase):
             }), encoding='utf-8')
             sys_alt = SimpleNamespace(id='escape_bot', trader='escape_bot', config=cfg_alt, comparison=cmp_path)
             self.assertIsNotNone(runner.reference(sys_alt, 'us'))
-            # Mutate custom model weights -> reference MUST be invalidated
+            # Mutate custom model weights -> digest & reference MUST be invalidated
             mutated = json.loads(json.dumps(valid_model))
             mutated['features']['adr']['weights'] = [9.0, 9.0]
             alt.write_text(json.dumps(mutated), encoding='utf-8')
+            self.assertNotEqual(d_alt, compare.code_digest('escape_bot', pref_model='model[1]?.json'))
             self.assertIsNone(runner.reference(sys_alt, 'us'))
             # Escaping path -> reference MUST return None
             sys_esc = SimpleNamespace(id='escape_bot', trader='escape_bot', config={'pref_model': str(outside)}, comparison=cmp_path)
