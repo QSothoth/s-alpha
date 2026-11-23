@@ -106,7 +106,9 @@ class Rules:
     add_next_open: bool = False     # queue a close-confirmed R add for the next valid qualifying open
     add_filter: str = ''            # optional boolean array: an R add also needs a fresh setup at confirmation
     add_after_entries: bool = False # at the close, give new entries priority over adds to surviving old positions
-    risk_scale: str = ''            # 1-D (days) array in `ema`: risk per new trade is multiplied by its value that day
+    risk_scale: str = ''            # 1-D (days) array in `ema`: risk per new trade is multiplied by its value that day;
+                                    # row d must be known before session d opens (its producer lags it), since
+                                    # entries at the open and during the day read it too
     trail_alt: str = ''             # EMA name the close trail uses instead while the conditions below hold
     trail_alt_dd: float = 0.0       # > 0: ... while equity (as of the previous close) is this far below its peak
     dd_risk: float = 0.0            # > 0: while equity (as of the previous close) is this far below its peak, the risk
@@ -935,6 +937,15 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             raise ValueError(f'{dates[d]} {kind}: {fill} is not a {phase} fill of that bar')
         return phase
 
+    def fill_phase(kind, fill, d, j, early):
+        """When an entry fills inside its day: its declared phase, else the open when it fills at the open print."""
+        if not early:
+            return 'close'
+        declared = phase_of.get(kind)
+        if declared in ('open', 'intraday'):
+            return declared
+        return 'open' if fill == o[d, j] else 'intraday'
+
     def intraday(e, d):
         """Filled before the close: a kind declared intraday, or a fill that is not that day's close."""
         if phase_of:
@@ -1213,7 +1224,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             return cash + sum(q.side * q.size * price for q, price in marks), sum(q.size * price for q, price in marks)
         return cash + value(d), gross(d)
 
-    def record_fill(action, j, price, d, early, ceiling):
+    def record_fill(action, j, price, d, early, ceiling, phase=None):
         """track['fill_gross']: gross / equity right after a fill, its fee paid.  During the day a holding is at
         its fill when bought that day and at the open otherwise; at the close, at the close."""
         if track is None or 'fill_gross' not in track:
@@ -1228,7 +1239,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 shorts += q.size * float(mark)
         equity = float(cash + longs - shorts)
         track['fill_gross'].append(dict(day=str(dates[d]), code=str(px['codes'][j]), action=action,
-            at=('open' if price == o[d, j] else 'intraday') if early else 'close',
+            at=phase or (('open' if price == o[d, j] else 'intraday') if early else 'close'),
             gross=float((longs + shorts) / equity) if equity > 0 else float('inf'), ceiling=float(ceiling)))
 
     def open_pos(j, side, fill, stop, kind, d, equity, size_risk=None, max_pos=None, mult=None, add_mult=None,
@@ -1472,7 +1483,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     used=float(new_risk), budget=rules.max_new_risk))
         if rules.make_room_kind:
             pos[j].entry_priority = priority
-        pos[j].entry_phase = ('open' if fill == o[d, j] else 'intraday') if early else 'close'
+        pos[j].entry_phase = fill_phase(kind, fill, d, j, early)
         if daily_open and kind in DAILY_EP_OPEN_KINDS and track is not None:
             track.setdefault('daily_ep_entries', []).append(dict(
                 day=str(dates[d]), code=str(px['codes'][j]), equity=float(equity),
@@ -1512,7 +1523,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 pos[j].stop = max(pos[j].stop, level) if side > 0 else min(pos[j].stop, level)
         if audit:
             pos[j].executions.append(dict(time=str(dates[d]), action='entry', price=float(fill), shares=float(size)))
-        record_fill('entry', j, fill, d, early, entry_gross)
+        record_fill('entry', j, fill, d, early, entry_gross, pos[j].entry_phase)
         record_phase('entry', pos[j], d, fill, size, pos[j].entry_phase)
         return True
 
@@ -1853,6 +1864,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 st = f * (1 - side * pct)
                 hit = (l[d, k] <= st) if side > 0 else (h[d, k] >= st)
                 out.append((True, (pr, k, side, f, st, kind_, st if hit else None) + tuple(e[7:10])))
+                if id(e) in reserved_today:         # what was reserved for the order buys its random name
+                    reserved_today[id(out[-1][1])] = reserved_today[id(e)]
             else:
                 out.append((False, (pr, k, side, c[d, k], c[d, k] * (1 - side * pct), kind_, None) + tuple(e[7:10])))
         return out
@@ -1883,7 +1896,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             limited |= limits.max_open > 0 and len(incoming) > max(0, limits.max_open-len(pos))
         if rank is not None and limited:
             def order_key(e):
-                value = rank[d - int(previous_close), e[1]] if e[2] > 0 else np.nan
+                row = d - int(previous_close or early)     # a close's rank cannot order fills before it
+                value = rank[row, e[1]] if e[2] > 0 and row >= 0 else np.nan
                 key = (e[2] < 0, not np.isfinite(value), float(value) if np.isfinite(value) else 0., e[0])
                 return ((e[0][0], *key) if rules.persistent_watch or rules.historical_roster else key)
             ordered = sorted(lst, key=order_key)
@@ -1908,7 +1922,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             pr, j, side, fill, stop, kind = e[:6]
             daily_open = daily_long == 'ema' and kind in DAILY_LONG_OPEN_KINDS
             if execution_audit is not None:
-                phase = ('open' if fill == o[d, j] else 'intraday') if early else 'close'
+                phase = fill_phase(kind, fill, d, j, early)
                 execution_audit.entry(str(px['codes'][j]), d, phase, previous_close=previous_close or daily_open)
             group = day_groups.get(j) if side > 0 else None
             attempt = None
@@ -2455,22 +2469,28 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 q.add_pending = None
         day0_stops = [] if phase_of or resting is not None else None
         if defer:
-            for q, fraction, signal, shares, stop, signal_day in closing_adds:
+            queued, closing_adds = closing_adds, []
+            for item in queued:
+                q, fraction, signal, shares, stop, signal_day = item
                 opening = o[d, q.j]
-                if pos.get(q.j) is q and np.isfinite(opening) and opening > 0:
-                    q.add_signal_day = signal_day
-                    add_pos(q, opening, d, frac=fraction, signal=signal, early=True,
-                            fixed_shares=shares, stop_price=stop)
-            closing_adds.clear()
+                if pos.get(q.j) is not q:
+                    continue
+                if not (np.isfinite(opening) and opening > 0):
+                    closing_adds.append(item)       # no opening print: the next valid open
+                    continue
+                q.add_signal_day = signal_day
+                add_pos(q, opening, d, frac=fraction, signal=signal, early=True, fixed_shares=shares, stop_price=stop)
             opening_orders = []
-            for e in closing_entries:
+            queued, closing_entries = closing_entries, []
+            for e in queued:
                 priority, j, side, _, stop, kind = e[:6]
                 opening = float(o[d, j])
-                if np.isfinite(opening) and (opening - stop) * side > 0:
+                if not (np.isfinite(opening) and opening > 0):
+                    closing_entries.append(e)       # no opening print: the next valid open
+                elif (opening - stop) * side > 0:
                     touched = l[d, j] <= stop if side > 0 else h[d, j] >= stop
                     opening_orders.append((priority, j, side, opening, stop, kind,
                                            stop if touched else None, *e[7:]))
-            closing_entries.clear()
             if opening_orders:
                 take(opening_orders, d, cash + sum(q.side*q.size*at_open(q.j, d) for q in pos.values()),
                      True, previous_close=True, held_stops=day0_stops)

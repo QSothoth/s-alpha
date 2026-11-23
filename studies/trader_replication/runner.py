@@ -98,9 +98,12 @@ def stage(t, e):
     return 'intraday' if a in ('stop', 'trim', 'target', 'stop_day0') else 'close'
 
 
-def next_session_orders(st, cfg, A, rules, track):
+def next_session_orders(st, cfg, A, rules, track, pending=True):
     """(orders, scope): the engine's reserved resting orders, else what the study lists for the next session
-    (study.with_next_session); scope says whether it lists them and which setups are decided only in that session."""
+    (study.with_next_session); scope says whether it lists them and which setups are decided only in that session.
+    pending=False lists nothing (the provisional pre-close panel's last bar is unfinished)."""
+    if not pending:
+        return [], dict(listed=False, source='provisional', conditional=[])
     if getattr(rules, 'resting', ''):
         # amount is in units of the replay's starting equity: the weight is the intent
         orders = [{k: v for k, v in x.items() if k != 'amount'} for x in track['pending_orders']]
@@ -279,7 +282,7 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None, pend
         A.clear()                               # with the arrays the build hung on it
     del A, F, entries, mask, pool, ema
     release()
-    out['pending_orders'], out['pending_scope'] = next_session_orders(st, cfg, bars, rules, track)
+    out['pending_orders'], out['pending_scope'] = next_session_orders(st, cfg, bars, rules, track, pending)
     release()
     return out
 

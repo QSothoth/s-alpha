@@ -648,6 +648,115 @@ class FullStackTests(unittest.TestCase):
             self.assertEqual(self.events(changed, d, ('open', 'intraday')), self.events(base, d, ('open', 'intraday')))
 
 
+class AuditFixTests(unittest.TestCase):
+    """M1 blind-audit regressions (Codex, efbfed70)."""
+
+    def test_open_batch_ignores_the_days_close_through_registered_risk_scales(self):
+        from studies.trader_replication.study import BurstStudy, with_next_session
+        bars = I.board_panel()
+        d = 270
+        for name, st in (('idxhalf20', Plain()), ('lighthalf', BurstStudy())):
+            changed = {k: v.copy() if hasattr(v, 'copy') else v for k, v in bars.items()}
+            changed['close'][d] *= .8
+            for panel in (bars, changed):
+                A = I.array_view(panel, 'us')
+                row = st.named(A, None, name)[d]
+                if panel is bars:
+                    base = row
+                np.testing.assert_array_equal(row, base, name)      # row d is known before session d opens
+        px = market()
+        rows = book(px, (1, (0, 0, 1, 100., 98., 'go', None)))
+        scale = np.ones(6)
+        scale[1] = .5                                               # as of the prior close
+        shares = []
+        for close in (99.5, 101.):
+            px['close'][1, 0] = close
+            run = replay(px, free(risk_scale='s'), rows, {'s': scale})
+            shares.append(run.trades[0]['executions'][0]['shares'])
+        self.assertEqual(shares[0], shares[1])
+
+    def test_open_batch_ignores_the_days_rank(self):
+        px = market()
+        rows = book(px, (1, (0, 0, 1, 100., 95., 'go', None)), (1, (0, 1, 1, 100., 95., 'go', None)))
+        picks = []
+        for today in ([1., 2., 0.], [2., 1., 0.]):
+            px['entry_rank'] = np.array([[0., 0., 0.], today, *[[0., 0., 0.]] * 4])
+            px['entry_rank'][0] = [1., 2., 0.]                      # the prior close's rank
+            picks.append([t['code'] for t in replay(px, free(max_open=1), rows).trades])
+        self.assertEqual(picks, [['US.A'], ['US.A']])
+
+    def test_declared_intraday_at_the_open_price_stays_intraday(self):
+        px = market()
+        bar(px, 1, 0, 100., 103., 99., 102.)
+        rows = book(px, (1, (0, 0, 1, 100., 98., 'touch', None)))
+        run = replay(px, free(intraday_kinds=(), phase_by_kind={'touch': 'intraday'}), rows,
+                     track=dict(phases=[], fill_gross=[]))
+        self.assertEqual(run.audit.decisions[0].fill.phase, 'intraday')
+        self.assertEqual(run.track['phases'][0]['phase'], 'intraday')
+        self.assertEqual(run.track['fill_gross'][0]['at'], 'intraday')
+        self.assertEqual(run.trades[0]['why'], 'end')               # no stop at 98 inside 99 .. 103
+
+    def test_placebo_keeps_the_funded_prefix_reservation(self):
+        px = market()
+        bar(px, 1, 0, 100., 101., 99., 100.5)
+        px['resting_orders'] = [[], [(0., 0, 1, 100., 96., 'rest')], [], [], [], [], []]
+        pool = np.zeros((6, 3), bool)
+        pool[:, 0] = True
+        px['kind_pools'] = {'rest': pool}
+        rules = free(resting='funded_prefix', risk=.01, buy_cost=.002, sell_cost=.002)   # sized by the reservation
+
+        def notional(**options):
+            run = replay(px, rules, **options)
+            entry = run.trades[0]['executions'][0]
+            return entry['shares'] * entry['price']
+        live = notional()
+        self.assertLess(live, .25)                                  # the risk at the stop with fees: .2277, not .25
+        self.assertEqual(notional(placebo=np.random.default_rng(1)), live)
+
+    def test_next_open_entry_waits_for_the_next_valid_open(self):
+        px = market()
+        px['open'][2, 0] = np.nan
+        bar(px, 3, 0, 101., 102., 100., 101.)
+        rows = book(px, (1, (0, 0, 1, 100., 95., 'at_close', None)))
+        run = replay(px, free(next_open_actions=('entry',)), rows)
+        self.assertEqual(fills(run.trades[0])[0], ('entry', DAYS[3], 101.))
+
+    def test_next_open_add_and_exit_wait_too(self):
+        px = market()
+        bar(px, 2, 0, 103., 104., 102., 103.)
+        px['open'][3, 0] = np.nan
+        bar(px, 4, 0, 104., 105., 103., 104.)
+        out = np.zeros((6, 3), bool)
+        out[4, 0] = True
+        px['open'][5, 0] = np.nan
+        rows = book(px, (1, (0, 0, 1, 100., 98., 'at_close', None)))
+        run = replay(px, free(add_r=1., add_frac=.5, exit_signal='out', next_open_actions=('add', 'exit')), rows,
+                     {'out': out}, end=DAYS[5])
+        self.assertEqual([x[:2] for x in fills(run.trades[0])], [('entry', DAYS[1]), ('add', DAYS[4])])
+        held, = replay(px, free(add_r=1., add_frac=.5, exit_signal='out', next_open_actions=('add', 'exit')),
+                       rows, {'out': out}, end=DAYS[5], track=dict(positions=[])).track['positions']
+        self.assertEqual(held['exit_pending'][0]['at'], 'next_open')
+
+    def test_provisional_lists_no_reserved_orders(self):
+        from studies.trader_replication import panels
+        cfg = dict(IntentTests.CFG, rule_opts=dict(trail='ema10', trims=[], resting='funded_prefix', trial_weight=.1))
+        bars = I.board_panel()
+        A = I.array_view(bars, 'us')
+        n = len(A['days'])
+        A['resting_orders'] = [[] for _ in range(n)] + [[(0., 0, 1, float(A['high'][-1, 0]) * 1.01,
+                                                          float(A['low'][-1, 0]), 'rest')]]
+        registered = SimpleNamespace(id='plain', name='Plain', version='test', status='research', label='test',
+                                     study=Plain(), config=cfg, strategy={}, freeze='2025-12-31', registered='',
+                                     comparison=None)
+        with mock.patch.object(runner, 'reference', return_value=None):
+            full = runner.run(registered, 'us', 'frozen', 1, dict(A))
+            self.assertEqual([o['status'] for o in full['pending_orders']], ['reserved'])
+            with mock.patch.object(panels.load, 'provisional', True, create=True):
+                early = runner.run(registered, 'us', 'frozen', 1, dict(A))
+        self.assertEqual(early['pending_orders'], [])
+        self.assertFalse(early['pending_scope']['listed'])
+
+
 class Plain(study.SetupStudy):
     id = name = 'plain'
     market_ok = lambda self, A, cfg: None
