@@ -78,6 +78,9 @@ class System:
     def load(self):
         """(study, configuration); the study is wrapped by shorts.LongShort, which adds the short side when the
         configuration has a 'short' dict and otherwise calls the study's own build unchanged."""
+        trader_id = (self.trader or self.id).split('@')[0]
+        if hasattr(self, '_loaded') and trader_id and not _trader_modules_verified(trader_id):
+            delattr(self, '_loaded')
         if not hasattr(self, '_loaded'):
             from .shorts import wrap
             st, cfg = self.loader()
@@ -362,24 +365,32 @@ def _make_trader_source_finder(base_root, trader, *, reuse_map=None):
     return _SourceOnlyFinder()
 
 
+def _is_module_verified(mod):
+    """True iff `mod` was loaded by _SourceOnlyLoader and its backing .py file still matches _source_sha256."""
+    import hashlib
+
+    if not hasattr(mod, '_source_sha256'):
+        return False
+    mfile = getattr(mod, '__file__', None)
+    if mfile:
+        p = Path(mfile)
+        if p.is_symlink() or not p.is_file():
+            return False
+        if hashlib.sha256(p.read_bytes()).hexdigest() != mod._source_sha256:
+            return False
+    return True
+
+
 def _trader_modules_verified(trader):
     """True iff every currently loaded studies.<trader>.* module was loaded by _SourceOnlyLoader and matches disk."""
-    import hashlib
     import sys
 
     pkg_name = f'studies.{trader}'
     for name, mod in list(sys.modules.items()):
         if name != pkg_name and not name.startswith(pkg_name + '.'):
             continue
-        if not hasattr(mod, '_source_sha256'):
+        if not _is_module_verified(mod):
             return False
-        mfile = getattr(mod, '__file__', None)
-        if mfile:
-            p = Path(mfile)
-            if p.is_symlink() or not p.is_file():
-                return False
-            if hashlib.sha256(p.read_bytes()).hexdigest() != mod._source_sha256:
-                return False
     return True
 
 
@@ -395,10 +406,9 @@ def source_only_trader(trader, *, root=None, reuse_map=None):
             return
         base_root = ROOT if root is None else Path(root)
         pkg_name = f'studies.{trader}'
-        if not _trader_modules_verified(trader):
-            for k in list(sys.modules):
-                if k.startswith(pkg_name + '.') and not hasattr(sys.modules[k], '_source_sha256'):
-                    sys.modules.pop(k, None)
+        for k, mod in list(sys.modules.items()):
+            if k.startswith(pkg_name + '.') and not _is_module_verified(mod):
+                sys.modules.pop(k, None)
         finder = _make_trader_source_finder(base_root, trader, reuse_map=reuse_map)
         sys.meta_path.insert(0, finder)
         try:

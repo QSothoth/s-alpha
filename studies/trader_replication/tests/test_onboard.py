@@ -779,17 +779,18 @@ class OnboardScaffoldTests(unittest.TestCase):
             self.assertFalse(a_im['admissible'])
             self.assertTrue(any('import_module' in p for p in a_im['problems']))
 
-            # Case H: runner.run() protects lazy build() imports against external symlinked stale .pyc
-            #         AND same-process onboard fit_trader afterwards does NOT reuse stale modules!
-            from studies.trader_replication import runner, system as Y
+            # Case H: runner.run(), compare.one(), twin_kit.replay() (incl. st.px()), and reused SY.System all
+            #         ignore external symlinked stale .pyc AND immediately pick up edits to signals.py!
+            from types import SimpleNamespace
+            from studies.trader_replication import runner, system as Y, twin_kit as K
             import numpy as np
-            sig.write_text("PICK = 0\n", encoding='utf-8')
+            sig.write_text("PICK = 0\nPX_MULT = 1.0\n", encoding='utf-8')
             st_r = sig.stat()
             py_compile.compile(str(sig), doraise=True)
             ext_rcache = self.root / 'ext_runner_pycache'
             (pbase / '__pycache__').rename(ext_rcache)
             (pbase / '__pycache__').symlink_to(ext_rcache)
-            sig.write_text("PICK = 1\n", encoding='utf-8')
+            sig.write_text("PICK = 1\nPX_MULT = 1.1\n", encoding='utf-8')
             os.utime(sig, ns=(st_r.st_atime_ns, st_r.st_mtime_ns))
             rep.write_text(
                 "from pathlib import Path\n"
@@ -798,11 +799,17 @@ class OnboardScaffoldTests(unittest.TestCase):
                 "class S(study.Study):\n"
                 "    id = 'pyc_bot'\n"
                 "    name = 'Pyc Bot'\n"
+                "    home = ('us',)\n"
                 "    root = Path(__file__).resolve().parent\n"
                 "    def build(self, A, cfg, trace=None):\n"
                 "        from .signals import PICK\n"
                 "        entries = [[], [(0, PICK, 1, 10.0, 9.0, 't')], []]\n"
-                "        return entries, Y.Rules(max_position=0.25, max_open=5, max_gross=1.0), np.ones((3, 2), bool), np.ones((3, 2), bool)\n"
+                "        return entries, Y.Rules(max_position=0.25, max_open=5, max_gross=1.0), np.ones((3, 3), bool), np.ones((3, 3), bool)\n"
+                "    def px(self, A):\n"
+                "        from .signals import PX_MULT\n"
+                "        c = A['close'].copy()\n"
+                "        c[-1] = c[-1] * PX_MULT\n"
+                "        return dict(super().px(A), close=c)\n"
                 "    def ema_inputs(self, A, pool, rules):\n"
                 "        return {}\n"
                 "    def market_gate(self, A, cfg):\n"
@@ -820,17 +827,34 @@ class OnboardScaffoldTests(unittest.TestCase):
                 if k.startswith('studies.pyc_bot'):
                     sys.modules.pop(k, None)
             days3 = np.array(['2024-01-02', '2024-01-03', '2024-01-04'])
-            px3 = np.full((3, 2), 10.0)
-            A_tiny = dict(days=days3, codes=np.array(['US.A', 'US.B']), open=px3, high=px3 * 1.02,
-                          low=px3 * 0.98, close=px3, digest='d' * 32)
+            px3 = np.full((3, 3), 10.0)
+            A_tiny = dict(days=days3, codes=np.array(['US.A', 'US.B', 'US.C']), market='us',
+                          open=px3, high=px3 * 1.02, low=px3 * 0.98, close=px3, raw=px3,
+                          to20=np.full((3, 3), 1e8), digest='d' * 32, F=SimpleNamespace(_c={}))
             with mock.patch.object(SY, 'ROOT', self.root), \
                     mock.patch.dict(SY.STRATEGY, {'pyc_bot': ('p', 'a', 'b', 'c', 'd')}):
                 sys_obj = SY.System('pyc_bot', 'v5', 'research', lambda: (SY.load_study('pyc_bot'), {}),
                                     freeze='2024-01-04', markets=('us',), wrap=False)
                 out_run = runner.run(sys_obj, 'us', mode='frozen', days=3, A=A_tiny, pending=False)
                 self.assertEqual([b['code'] for b in out_run['buys']], ['US.B'])
+                # twin_kit.replay() must also keep source_only_trader active through st.px()!
+                rep_res = K.replay(sys_obj.study, {}, A_tiny, '2024-01-02', '2024-01-04')
+                self.assertGreater(rep_res['curve'][-1], 1.002)
+                # compare.one() must keep source_only_trader active through st.build() & st.px()!
+                with mock.patch.object(compare, 'ROOT', self.root), \
+                        mock.patch.object(compare.panels, 'WINDOW', ('2024-01-02', '2024-01-04')), \
+                        mock.patch.object(compare.panels, 'pinned', return_value={'tag': 't', 'markets': {'us': 'd' * 32}}), \
+                        mock.patch.object(compare.G, 'check_lookahead', return_value={'ok': True}), \
+                        mock.patch.object(sys_obj.study, 'arrays', return_value=A_tiny):
+                    cmp_res = compare.one('pyc_bot', sys_obj.study, {}, 'us', 'test', draws=1)
+                self.assertIn('US.B', cmp_res['by_code'])
+                # Edit signals.py to PICK = 2 (US.C) and REUSE the exact same sys_obj -> MUST buy US.C!
+                (pbase / '__pycache__').unlink()
+                sig.write_text("PICK = 2\nPX_MULT = 1.2\n", encoding='utf-8')
+                out_reused = runner.run(sys_obj, 'us', mode='frozen', days=3, A=A_tiny, pending=False)
+                self.assertEqual([b['code'] for b in out_reused['buys']], ['US.C'])
                 fit_after = OB.fit_trader('pyc_bot', dry_run=True, root=self.root)
-                self.assertEqual(fit_after['fit']['trades'], ['PICK_1'])
+                self.assertEqual(fit_after['fit']['trades'], ['PICK_2'])
         finally:
             for k in list(sys.modules):
                 if k.startswith('studies.pyc_bot'):

@@ -214,8 +214,15 @@ def short_columns(st, A, cfg, tr, days, d0, d1, draws, seed):
 
 def one(name, st, cfg, market, src, draws=DRAWS, seed=1):
     from studies import trader_data as TD
+    from . import systems as SY
     if TD.resolve_mode() != 'frozen':
         raise SystemExit('comparisons run on the frozen release: unset TRADER_DATA_MODE')
+    trader_id = (getattr(st, 'id', '') or getattr(getattr(st, 'long', None), 'id', '') or name).split('@')[0]
+    with SY.source_only_trader(trader_id):
+        return _one_impl(name, st, cfg, market, src, draws=draws, seed=seed)
+
+
+def _one_impl(name, st, cfg, market, src, draws=DRAWS, seed=1):
     t0 = time.time()
     A = st.arrays(market)
     entries, rules, mask, pool = st.build(A, cfg)
