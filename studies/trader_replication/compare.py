@@ -74,6 +74,34 @@ TRADER_SOURCES = (
     'studies/evan_medeiros/replicate.py', 'studies/evan_medeiros/reports/v5_preference.json',
 )
 SOURCES = SHARED_SOURCES + TRADER_SOURCES
+_IMPORT_ROOT = ROOT.resolve()
+
+
+def _snapshot_shared(base_dir):
+    import hashlib
+    snap = {}
+    for pat in SHARED_SOURCES:
+        matches = sorted(base_dir.glob(pat)) if ('*' in pat or '?' in pat) else [base_dir / pat]
+        for f in matches:
+            if f.is_file():
+                p = f.resolve()
+                snap[p] = hashlib.sha256(p.read_bytes()).hexdigest()
+    return snap
+
+
+_LOADED_SHARED_SNAPSHOT = _snapshot_shared(_IMPORT_ROOT)
+
+
+def _verify_loaded_shared():
+    """Raise if any shared engine source file in the active checkout changed on disk since process import."""
+    import hashlib
+    current = _snapshot_shared(_IMPORT_ROOT)
+    if set(current) != set(_LOADED_SHARED_SNAPSHOT):
+        raise RuntimeError('shared engine source inventory changed on disk since process import; restart process')
+    for p, expected in _LOADED_SHARED_SNAPSHOT.items():
+        if current.get(p) != expected:
+            rel = p.relative_to(_IMPORT_ROOT).as_posix()
+            raise RuntimeError(f'shared engine source {rel} changed on disk since process import; restart process')
 
 
 def code_digest(trader=None, *, pref_model=None, entry_module=None, root=None):
@@ -83,6 +111,8 @@ def code_digest(trader=None, *, pref_model=None, entry_module=None, root=None):
     trader_root = default_root if root is None else Path(root).resolve()
     # Shared engine code is ALWAYS executed from the active process's default_root, never an unexecuted checkout copy.
     shared_root = default_root
+    if shared_root == _IMPORT_ROOT:
+        _verify_loaded_shared()
     h = hashlib.sha256()
     seen = set()
 

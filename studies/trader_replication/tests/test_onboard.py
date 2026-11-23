@@ -1108,6 +1108,28 @@ class OnboardScaffoldTests(unittest.TestCase):
                     sys_default = SimpleNamespace(id='pyc_bot', trader='pyc_bot', config={}, comparison=cmp_x,
                                                   study=SY.load_study('pyc_bot'))
                     self.assertIsNone(runner.reference(sys_default, 'us'))
+
+                # Case O: (1) study_load_key(old_st) stays bound to old_st even after reload, so tagging stale_full
+                #             with study_load_key(old_st) STILL catches lookahead; (2) mutating a shared engine file
+                #             after import raises RuntimeError instead of emitting a mismatched digest!
+                impl.write_text(impl.read_text(encoding='utf-8').replace('ARR_LEAK = True', 'ARR_LEAK = False'), encoding='utf-8')
+                st_old_o = SY.load_study('pyc_bot')
+                full_old_o = st_old_o.arrays('us')
+                impl.write_text(impl.read_text(encoding='utf-8').replace('ARR_LEAK = False', 'ARR_LEAK = True'), encoding='utf-8')
+                st_new_o = SY.load_study('pyc_bot')
+                self.assertNotEqual(SY.study_load_key(st_old_o), SY.study_load_key(st_new_o))
+                tagged_old = dict(full_old_o, _study_load_key=SY.study_load_key(st_old_o))
+                cla_o = G.check_lookahead(st_new_o, {}, 'us', full=tagged_old, cuts=('2024-01-03',))
+                self.assertFalse(cla_o['ok'])
+                self.assertTrue(any('2024-01-02' in d for d in cla_o['cuts'][0]['diff']))
+
+                # Simulate shared engine file changing on disk after process import -> code_digest MUST raise!
+                fake_snap = dict(compare._LOADED_SHARED_SNAPSHOT)
+                first_k = next(iter(fake_snap))
+                fake_snap[first_k] = '0' * 64
+                with mock.patch.object(compare, '_LOADED_SHARED_SNAPSHOT', fake_snap):
+                    with self.assertRaisesRegex(RuntimeError, 'changed on disk since process import'):
+                        compare.code_digest('martin_luk')
         finally:
             for k in list(sys.modules):
                 if k.startswith('studies.pyc_bot'):

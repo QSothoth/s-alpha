@@ -502,6 +502,7 @@ def load_study(trader, module='replicate', *, root=None):
     study_obj = mod.STUDY
     try:
         study_obj._entry_origin = (trader, module, base_root.resolve())
+        study_obj._study_load_key = load_key
     except Exception:
         pass
     return study_obj
@@ -525,13 +526,12 @@ def study_origin_root(st):
 
 
 def study_load_key(st):
-    """Return the verified closure _load_key of `st`'s entry module, or None for non-trader synthetic studies."""
-    import sys
-    trader_id, sub, origin_root = study_origin(st)
-    if trader_id is None:
+    """Return the immutable closure _study_load_key stamped directly on `st` at load time, or None."""
+    if st is None:
         return None
-    mod = sys.modules.get(f'studies.{trader_id}.{sub}')
-    return getattr(mod, '_load_key', None) if mod is not None else None
+    from . import shorts
+    inner = st.long if isinstance(st, shorts.LongShort) else st
+    return getattr(inner, '_study_load_key', None)
 
 
 def ensure_fresh_study(st):
