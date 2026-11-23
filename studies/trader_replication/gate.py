@@ -149,8 +149,10 @@ def check_lookahead(study, cfg, market, full=None, cuts=CUTS):
     tid = getattr(study, 'id', '') or getattr(getattr(study, 'long', None), 'id', '')
     origin_root = SY.study_origin_root(study)
     with SY.source_only_trader(tid, root=origin_root):
-        study = SY.ensure_fresh_study(study)
-        A = full if full is not None else study.arrays(market)
+        fresh_study = SY.ensure_fresh_study(study)
+        reloaded = fresh_study is not study
+        study = fresh_study
+        A = full if (full is not None and not reloaded) else study.arrays(market)
         out = []
         for cut in cuts:
             k = int(np.searchsorted(A['days'], cut, side='right')) - 1

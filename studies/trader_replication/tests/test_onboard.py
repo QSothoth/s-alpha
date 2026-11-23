@@ -1055,6 +1055,47 @@ class OnboardScaffoldTests(unittest.TestCase):
                 st_b = SY.load_study('pyc_bot', root=root_b)
                 run_b = K.replay(st_b, {}, A_tiny, '2024-01-02', '2024-01-04')
                 self.assertEqual([t['code'] for t in run_b['trades']], ['US.B'])
+
+                # Case N: (1) gate.check_lookahead ignores stale pre-computed `full` when Study reloaded after
+                #             arrays() edit; (2) compare.one & runner.reference bind code_digest to explicit checkout
+                #             root AND explicit entry module (alternate.py)!
+                impl.write_text(impl.read_text(encoding='utf-8').replace('ARR_LEAK = True', 'ARR_LEAK = False'), encoding='utf-8')
+                st_clean = SY.load_study('pyc_bot')
+                stale_full = st_clean.arrays('us')
+                impl.write_text(impl.read_text(encoding='utf-8').replace('ARR_LEAK = False', 'ARR_LEAK = True'), encoding='utf-8')
+                cla_stale_full = G.check_lookahead(st_clean, {}, 'us', full=stale_full, cuts=('2024-01-03',))
+                self.assertFalse(cla_stale_full['ok'])
+                self.assertTrue(any('2024-01-02' in d for d in cla_stale_full['cuts'][0]['diff']))
+
+                # Distinct checkout root_b & alternate entry module produce distinct code_digests and refuse cross-checkout ref
+                with mock.patch.object(compare, 'ROOT', self.root):
+                    d_root_a = compare.code_digest('pyc_bot', root=self.root)
+                    d_root_b1 = compare.code_digest('pyc_bot', root=root_b)
+                    self.assertNotEqual(d_root_a, d_root_b1)
+                    (root_b / 'studies/pyc_bot/replicate.py').write_text(
+                        (root_b / 'studies/pyc_bot/replicate.py').read_text(encoding='utf-8').replace('(0, 1, 1', '(0, 2, 1'),
+                        encoding='utf-8',
+                    )
+                    d_root_b2 = compare.code_digest('pyc_bot', root=root_b)
+                    self.assertNotEqual(d_root_b1, d_root_b2)
+                    # Alternate entry module `alternate.py` in same checkout
+                    alt_mod = root_b / 'studies/pyc_bot/alternate.py'
+                    alt_mod.write_text((root_b / 'studies/pyc_bot/replicate.py').read_text(encoding='utf-8'), encoding='utf-8')
+                    d_alt1 = compare.code_digest('pyc_bot', entry_module='alternate', root=root_b)
+                    alt_mod.write_text(alt_mod.read_text(encoding='utf-8').replace('(0, 2, 1', '(0, 0, 1'), encoding='utf-8')
+                    d_alt2 = compare.code_digest('pyc_bot', entry_module='alternate', root=root_b)
+                    self.assertNotEqual(d_alt1, d_alt2)
+                    # Default checkout runner.reference MUST reject a compare.json row produced by root_b!
+                    cmp_x = self.root / 'cmp_cross.json'
+                    cmp_x.write_text(json.dumps({
+                        'pyc_bot': {'markets': {'us': {'run': {
+                            'config_digest': compare.config_digest({}),
+                            'code_digest': d_root_b2,
+                        }}}}
+                    }), encoding='utf-8')
+                    sys_default = SimpleNamespace(id='pyc_bot', trader='pyc_bot', config={}, comparison=cmp_x,
+                                                  study=SY.load_study('pyc_bot'))
+                    self.assertIsNone(runner.reference(sys_default, 'us'))
         finally:
             for k in list(sys.modules):
                 if k.startswith('studies.pyc_bot'):

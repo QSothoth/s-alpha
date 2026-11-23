@@ -76,41 +76,54 @@ TRADER_SOURCES = (
 SOURCES = SHARED_SOURCES + TRADER_SOURCES
 
 
-def code_digest(trader=None, *, pref_model=None):
+def code_digest(trader=None, *, pref_model=None, entry_module=None, root=None):
     """SHA-256 over the shared pure-stock base plus the target trader's study & preference asset (or all registered)."""
     import hashlib
-    root_real = ROOT.resolve()
-    literal_files = []
+    default_root = ROOT.resolve()
+    trader_root = default_root if root is None else Path(root).resolve()
+    shared_root = trader_root if (trader_root / 'studies/trader_replication/system.py').is_file() else default_root
+    h = hashlib.sha256()
+    seen = set()
+
+    def _feed(base_dir, files, tag_prefix=''):
+        for f in files:
+            if not f.is_file():
+                continue
+            rel = tag_prefix + f.resolve().relative_to(base_dir).as_posix()
+            if rel in seen:
+                continue
+            seen.add(rel)
+            h.update(rel.encode())
+            h.update(f.read_bytes())
+
     if trader:
         from . import preference as P
         base_id = trader.split('@')[0]
-        reports_dir = root_real / 'studies' / base_id / 'reports'
-        entry_mods = ('replicate', 'legacy') if base_id == 'martin_luk' else ('replicate',)
-        glob_patterns = list(SHARED_SOURCES)
-        literal_files.extend(P.trader_module_closure(root_real, base_id, entry_mods))
-        literal_files.append(P.resolve_pref_path(reports_dir, 'v5_preference.json'))
-        if isinstance(pref_model, str) and pref_model:
-            literal_files.append(P.resolve_pref_path(reports_dir, pref_model))
-    else:
-        glob_patterns = list(SOURCES)
-    h = hashlib.sha256()
-    seen = set()
-    candidates = []
-    for pat in glob_patterns:
-        if '*' in pat or '?' in pat:
-            candidates.extend(sorted(root_real.glob(pat)))
+        reports_dir = trader_root / 'studies' / base_id / 'reports'
+        if entry_module:
+            entry_mods = (entry_module,)
         else:
-            candidates.append(root_real / pat)
-    candidates.extend(literal_files)
-    for f in candidates:
-        if not f.is_file():
-            continue
-        rel = f.resolve().relative_to(root_real).as_posix()
-        if rel in seen:
-            continue
-        seen.add(rel)
-        h.update(rel.encode())
-        h.update(f.read_bytes())
+            entry_mods = ('replicate', 'legacy') if base_id == 'martin_luk' else ('replicate',)
+        shared_files = []
+        for pat in SHARED_SOURCES:
+            if '*' in pat or '?' in pat:
+                shared_files.extend(sorted(shared_root.glob(pat)))
+            else:
+                shared_files.append(shared_root / pat)
+        _feed(shared_root, shared_files)
+        trader_files = list(P.trader_module_closure(trader_root, base_id, entry_mods))
+        trader_files.append(P.resolve_pref_path(reports_dir, 'v5_preference.json'))
+        if isinstance(pref_model, str) and pref_model:
+            trader_files.append(P.resolve_pref_path(reports_dir, pref_model))
+        _feed(trader_root, trader_files)
+    else:
+        all_files = []
+        for pat in SOURCES:
+            if '*' in pat or '?' in pat:
+                all_files.extend(sorted(default_root.glob(pat)))
+            else:
+                all_files.append(default_root / pat)
+        _feed(default_root, all_files)
     return h.hexdigest()
 
 
@@ -256,11 +269,14 @@ def _one_impl(name, st, cfg, market, src, draws=DRAWS, seed=1):
                   win_rate=G.check_win(tr, G.max_win_for(getattr(st, 'id', name), name)), fills=G.check_fills(A, tr),
                   lookahead=G.check_lookahead(st, cfg, market, full=A))
     out['gate'] = G.verdict(checks)
+    from . import systems as SY
     trader_key = getattr(st, 'id', name)
     pref_model = cfg.get('pref_model') if isinstance(cfg, dict) else None
+    _, orig_mod, orig_root = SY.study_origin(st)
     out['run'] = dict(source=src, config=cfg, config_digest=config_digest(cfg), data=panels.TAG,
                       data_digest=A.get('digest'), window=list(panels.WINDOW), span=span, placebo_seed=seed,
-                      draws=draws, code_digest=code_digest(trader_key, pref_model=pref_model),
+                      draws=draws,
+                      code_digest=code_digest(trader_key, pref_model=pref_model, entry_module=orig_mod, root=orig_root),
                       numpy=np.__version__, seconds=round(time.time() - t0))
     print(name, market, f"total {out['total']:+.3f} dd {out['maxdd']:.2f} win {out['win']} rank "
           f"{out['placebo']['rank']:.2f} ew {out['ew']:+.3f} gate {out['gate']['ok']}",
@@ -289,7 +305,8 @@ def run(names=None, markets=MARKETS):
                 continue
             trader_key = registered[name].trader or name
             pref_model = cfg.get('pref_model') if isinstance(cfg, dict) else None
-            code = code_digest(trader_key, pref_model=pref_model)
+            _, orig_mod, orig_root = systems.study_origin(st)
+            code = code_digest(trader_key, pref_model=pref_model, entry_module=orig_mod, root=orig_root)
             row = res.setdefault(name, {})
             row.update(name=st.name, his=st.his, his_behaviour=st.his_behaviour)
             kept = {k: v for k, v in row.get('markets', {}).items()

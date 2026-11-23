@@ -507,14 +507,21 @@ def load_study(trader, module='replicate', *, root=None):
     return study_obj
 
 
-def study_origin_root(st):
-    """Return the explicit checkout root recorded on `st` by load_study(), or None to use default ROOT."""
+def study_origin(st):
+    """Return (trader, module, root_path) recorded on `st` by load_study(), or (None, None, None)."""
+    if st is None:
+        return None, None, None
     from . import shorts
     inner = st.long if isinstance(st, shorts.LongShort) else st
     origin = getattr(inner, '_entry_origin', None)
     if origin is not None and len(origin) >= 3:
-        return origin[2]
-    return None
+        return origin[0], origin[1], origin[2]
+    return None, None, None
+
+
+def study_origin_root(st):
+    """Return the explicit checkout root recorded on `st` by load_study(), or None to use default ROOT."""
+    return study_origin(st)[2]
 
 
 def ensure_fresh_study(st):

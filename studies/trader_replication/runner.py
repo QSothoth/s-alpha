@@ -83,15 +83,26 @@ def reference(system, market):
     r = entry.get('markets', {}).get(market)
     trader_key = getattr(system, 'trader', '') or system.id
     pref_model = system.config.get('pref_model') if isinstance(system.config, dict) else None
+    st_obj = None
+    if hasattr(system, 'study'):
+        try:
+            st_obj = system.study
+        except Exception:
+            st_obj = None
+    _, orig_mod, orig_root = SY.study_origin(st_obj)
     try:
-        scoped = code_digest(trader_key, pref_model=pref_model)
+        scoped = code_digest(trader_key, pref_model=pref_model, entry_module=orig_mod, root=orig_root)
     except ValueError:
         return None
     except TypeError:                                   # tests that patch code_digest with a 0-arg mock
         expected = {code_digest()}
     else:
+        from . import compare as _cmp
         custom_pref = isinstance(pref_model, str) and pref_model and pref_model != 'v5_preference.json'
-        expected = {scoped} if custom_pref else {scoped, code_digest()}
+        custom_origin = (orig_mod not in (None, 'replicate')) or (
+            orig_root is not None and orig_root.resolve() != _cmp.ROOT.resolve()
+        )
+        expected = {scoped} if (custom_pref or custom_origin) else {scoped, code_digest()}
     if not r or r['run']['config_digest'] != config_digest(system.config) \
             or r['run'].get('code_digest') not in expected:
         return None
