@@ -20,6 +20,18 @@ cd /opt/opend-us-options
 
 脚本按所选市场最晚收盘后的截止时间结束；TTY 展示看板，非 TTY 每行一个 JSON，日志在 `watch/logs/`。港美走 OpenD，A 股走腾讯。脚本直接将位置参数视为代码，没有 `--help` 解析器；需要参数说明读源码和看板说明。
 
+### 多周期状态雷达模式（W36，保留 1m 模式不动）
+
+面向中线关注标的与盘中定时巡检，按市场原生无畸变周期切分（美股 `D1+65m+15m`、A 股 `D1+60m[辅120m]+15m`、港股 `D1+30m+15m`），走 OpenD 实时订阅（0 历史额度）与腾讯公开接口：
+
+```bash
+cd /opt/opend-us-options
+/opt/opend-us-options/.venv/bin/python watch/mtf_radar.py --once --json --state-file /tmp/mtf_radar_state.json HK.02513 US.AAPL SZ.300795
+```
+
+- 只读状态雷达（7 种互斥状态：`PULLBACK_TURN`、`BASE_BREAKOUT`、`EXTENDED_WARN`、`BREAKDOWN_RISK`、`PULLBACK_WAIT`、`TREND_HOLD`、`RANGE_CHOP`），通过 `--state-file`（带 `flock` 并发锁）识别状态跃迁并去重。
+- **诚实边界（见 [W36 盲测报告](../../studies/watch_signal/reports/W36_MTF_RADAR_RESULTS_CN.md)）**：盲测中相对旧 1m 降噪 97% 且共同 `(标的, 日)` 配对收益显著优于旧 1m（`2R/1R +0.31R..+0.36R`），`EXTENDED_WARN` 在三地呈清晰滞涨回落特征；但做多事件整体尚未跑赢同日随机 15m 安慰剂，`BREAKDOWN_RISK` 仅作防守止损灯、不作追空信号。实盘买卖与做 T 须由人结合 [trading-rules](../trading-rules/SKILL.md) 铁律裁决；定时巡检须获用户明确授权后启动。
+
 ## 解读与异常
 
 - 先核对 `data` 时间、市场交易时段与 `STALE` / `RECOVERED`；陈旧数据不描述成当前行情，没有节假日日历自动保证。

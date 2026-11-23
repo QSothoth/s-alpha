@@ -409,6 +409,21 @@ cd data && sha256sum -c watch-hk1m-train-v1.zip.sha256 && unzip watch-hk1m-train
 
 全部为只读行情；1m K 线只拉了 30 天内已扣费的标的，没有消耗新的历史 K 线额度。
 
+### 多周期盯盘统一数据集包 `watch-mtf-pack-20261122`（W36）
+
+2026-11-22 发布至 [watch-mtf-pack-20261122](https://github.com/QSothoth/s-alpha/releases/tag/watch-mtf-pack-20261122)，已回下载并通过 `PACK_CHECKSUMS.sha256` 与逐包 `.zip.sha256` 校验。训练分册与盲测分册分包封装、标的与日期双重严格互斥、不含源码；三地所有文件采用统一 7 列 CSV（`code,time_key,open,high,low,close,volume`），包含预聚合高周期（`15m/30m/60m/65m/120m` + `daily`）与紧凑 1m 切片，供 `studies/watch_signal/code/w36_mtf_eval.py --pack-dir` 直接复用，不消耗新历史 K 线额度。
+
+| 附件 | 解压目录 | 角色 | 内容 | ZIP SHA256 | `CHECKSUMS.sha256` 的 SHA256 |
+|---|---|---|---|---|---|
+| `train-watch-mtf-v1.zip`（19.3 MB） | `data/watch-mtf-train-v1` | `train/watch_mtf` | 港股 12 只非关注标的（`2025-12-01..2026-04-30`）、美股 5 只非 AAPL 标的（`2024-01-02..2025-06-30`）、A 股 3 只大盘股及对应大盘指数 | `b2ab102c5cd7f75d3ba4857e1d55e3e4a590ad741a42a736c3da5e826307f52f` | `a2415a3138618813726c06f1758e609607c56aae9b9406d0a90a9ebbfad808e1` |
+| `test-watch-mtf-v1.zip`（38.7 MB） | `data/watch-mtf-test-v1` | `validation/watch_mtf` | 盲测留出（W36 已评测一次，后续不可再当未见留出）：港股 21 只（含 6 只用户常盯标的 + 15 只随机，`2026-06-01..2026-09-23`）、美股 1m 10 只（含 `US.AAPL` + 9 只随机，`2025-07-01..2026-08-14`）、美股 5m 广截面 20 只（`2025-07-01..2026-10-16`）、A 股 11 只（含 `SZ.300795` + 10 只随机） | `dd6b9d49a80c6281498e49889892ba5d43c3ec013f1602af79fbe220c692bf03` | `8974114a1af74c8f3552d87874b7ec37ea90d77bae10a200e6d5f04a43a24822` |
+
+```bash
+gh release download watch-mtf-pack-20261122 --repo QSothoth/s-alpha --dir data/watch-mtf-pack-20261122
+cd data/watch-mtf-pack-20261122 && sha256sum -c PACK_CHECKSUMS.sha256
+python3 -m zipfile -e train-watch-mtf-v1.zip .. && python3 -m zipfile -e test-watch-mtf-v1.zip ..
+```
+
 
 ## 附录：开盘方向预判研究数据（非 custody Release）
 

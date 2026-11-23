@@ -2311,9 +2311,16 @@ def _latest_deadline(codes: list[str]) -> datetime:
 
 
 def _emit_snapshots(snaps: list[dict], *, as_json: bool) -> None:
+    if hasattr(sys.stdout, 'reconfigure'):
+        try:
+            sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        except Exception:
+            pass
+    enc = (getattr(sys.stdout, 'encoding', None) or 'utf-8').lower()
+    use_utf8 = 'utf' in enc
     if as_json or not sys.stdout.isatty():
         for snap in snaps:
-            print(json.dumps(snap, ensure_ascii=False), flush=True)
+            print(json.dumps(snap, ensure_ascii=not use_utf8), flush=True)
     else:
         width = min(140, max(80, shutil.get_terminal_size((100, 40)).columns))
         print(render_board(snaps, width=width), flush=True)
