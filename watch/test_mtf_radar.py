@@ -731,6 +731,60 @@ class TestP1ResamplerAndHKParity(unittest.TestCase):
             self.assertLess(b.high, 500.0)
             self.assertGreater(b.low, 5.0)
 
+        # P1.2 guard: auction-only 1m response (09:30 and/or 16:00, 0 continuous bars)
+        # MUST NOT wipe out valid 5m bars for that trading day!
+        auction_only_1m = [
+            Bar(f'{d1} 09:30:00', 999.0, 999.0, 999.0, 999.0, 9_999_999.0),
+            Bar(f'{d1} 16:00:00', 1.0, 1.0, 1.0, 1.0, 9_999_999.0),
+        ]
+        guard_mid, guard_low = radar.build_hk_live_bars(k5m_with_auction, auction_only_1m, prof)
+        guard_mid_d1 = [b for b in guard_mid if b.day == d1]
+        guard_low_d1 = [b for b in guard_low if b.day == d1]
+        self.assertEqual(len(guard_mid_d1), 11)
+        self.assertEqual(len(guard_low_d1), 22)
+        self.assertEqual(guard_mid_d1[-1].time_key, f'{d1} 15:55:00')
+        for b in guard_mid + guard_low:
+            self.assertLess(b.high, 500.0)
+            self.assertGreater(b.low, 5.0)
+
+        # Truncated 1m response (only 09:31..09:45) must also NOT wipe out a full 5m day.
+        truncated_1m = [b for b in today_k1m if b.time_key <= f'{d1} 09:45:00']
+        trunc_mid, trunc_low = radar.build_hk_live_bars(k5m_with_auction, truncated_1m, prof)
+        self.assertEqual(len([b for b in trunc_low if b.day == d1]), 22)
+        self.assertEqual([b for b in trunc_mid if b.day == d1][-1].time_key, f'{d1} 15:55:00')
+
+    def test_rejects_fractional_second_timestamps(self):
+        # P2.1: fractional-second timestamps MUST NOT be truncated to on-grid :00.
+        raw_frac = '2026-01-05 09:31:00.500'
+        norm = radar.normalize_time_key(raw_frac)
+        self.assertNotEqual(norm, '2026-01-05 09:31:00')
+        self.assertIsNone(radar._parse_intraday_minute(norm))
+        self.assertEqual(
+            radar.coerce_bars([(raw_frac, 100.0, 101.0, 99.0, 100.5, 100.0)]),
+            [],
+        )
+        self.assertEqual(
+            radar.coerce_bars([Bar(raw_frac, 100.0, 101.0, 99.0, 100.5, 100.0)]),
+            [],
+        )
+        # Clean ISO timezone offsets without fractional seconds still normalize cleanly.
+        self.assertEqual(
+            radar.normalize_time_key('2026-01-05T09:31:00+08:00'),
+            '2026-01-05 09:31:00',
+        )
+        # Fractional-second row injected into resample_bars must be dropped, not merged.
+        day = '2026-01-05'
+        valid = [
+            Bar(f'{day} 09:35:00', 100.0, 101.0, 99.0, 100.5, 100.0),
+            Bar(f'{day} 09:40:00', 100.5, 101.5, 100.0, 101.0, 100.0),
+            Bar(f'{day} 09:45:00', 101.0, 102.0, 100.5, 101.5, 100.0),
+        ]
+        corrupted = valid + [Bar(f'{day} 09:40:00.500', 500.0, 999.0, 1.0, 500.0, 99999.0)]
+        res = radar.resample_bars(corrupted, 'US', 15, source_tf=5)
+        self.assertEqual(len(res), 1)
+        self.assertAlmostEqual(res[0].high, 102.0)
+        self.assertAlmostEqual(res[0].low, 99.0)
+
 
 class TestP1PreregRulesAndMemoryBounds(unittest.TestCase):
     def _make_mid_uptrend(self, n: int = 36, start: float = 100.0, step: float = 0.25) -> list[Bar]:
@@ -868,6 +922,62 @@ class TestP1PreregRulesAndMemoryBounds(unittest.TestCase):
         self.assertEqual(len(engine.avwap_days), 5)
         self.assertLessEqual(len(engine.avwap_cum_pv), 5 * 26 + 1)
         self.assertLessEqual(len(engine.avwap_cum_vol), 5 * 26 + 1)
+
+    def test_strict_less_than_bearish_price_gate(self):
+        # P2.2: bearish trigger gate requires strict `<` (close < max(ema9_ltf, vwap_day)),
+        # matching W36_MTF_RADAR_PREREG.md Section 4.3.
+        prof = radar.get_profile('US')
+        dctx = radar.compute_daily_context([], '2026-02-12')
+        tss = [f'2026-02-12 {(585 + k * 15) // 60:02d}:{(585 + k * 15) % 60:02d}:00' for k in range(25)]
+
+        def _make_ready_engine():
+            eng = radar.MTFRadarEngine(prof, code='US.BGATE')
+            # 21 bars all closing at 100.0 (vwap_day == 100.0, ema9 == 100.0), with volume=1000
+            # and lows >= 100.0 except bar 10 with low=100.001 so prior6 lows are 100.01.
+            for i in range(21):
+                eng.push_low(Bar(tss[i], 100.01, 100.05, 100.01, 100.01, 1000.0), dctx)
+            # Force ltf_low at 100.005 so a bar closing at 100.0 crosses below ltf_low AND prior6 lows.
+            eng.ltf_low = (100.005, 10, tss[10])
+            eng.ltf_struct_bias = 'up'
+            return eng
+
+        # Case 1: close == ema9_after == vwap_day_after -> strict `<` MUST block bear_triggers!
+        eng_eq = _make_ready_engine()
+        # With volume=0 on bar 21? No, use high volume so BOS_VOL_DOWN also fires, and set TP so
+        # vwap_day == close and compute exact close == max(ema9, vwap):
+        # Even simpler: with vwap_day=None (zero volume all day), close == ema9_ready when
+        # all bars have close=100.0 -> ema9=100.0!
+        eng_eq_novol = radar.MTFRadarEngine(prof, code='US.BGATE0')
+        for i in range(21):
+            eng_eq_novol.push_low(Bar(tss[i], 100.0, 100.0, 100.0, 100.0, 0.0), dctx)
+        # Override prev_close > ltf_low > close is impossible if close == 100.0 == prev_close,
+        # so use SWEEP_TURN_DOWN: high > ltf_high >= close with bearish body, close == ema9 == 100.0!
+        eng_eq_novol.ltf_high = (100.2, 10, tss[10])
+        snap_eq = eng_eq_novol.push_low(Bar(tss[21], 100.4, 100.5, 99.9, 100.0, 0.0), dctx)
+        self.assertAlmostEqual(snap_eq['low']['ema9'], 100.0, places=9)
+        self.assertIsNone(snap_eq['mid']['vwap_day'])
+        # close (100.0) == ema9 (100.0) -> strict `<` blocks SWEEP_TURN_DOWN!
+        self.assertEqual(snap_eq['bear_triggers'], [])
+
+        # Case 2: exact same setup with close = 99.99 < ema9 -> SWEEP_TURN_DOWN fires!
+        eng_lt = radar.MTFRadarEngine(prof, code='US.BGATE1')
+        for i in range(21):
+            eng_lt.push_low(Bar(tss[i], 100.0, 100.0, 100.0, 100.0, 0.0), dctx)
+        eng_lt.ltf_high = (100.2, 10, tss[10])
+        snap_lt = eng_lt.push_low(Bar(tss[21], 100.4, 100.5, 99.9, 99.99, 0.0), dctx)
+        self.assertLess(snap_lt['close'], snap_lt['low']['ema9'])
+        self.assertIn('SWEEP_TURN_DOWN', snap_lt['bear_triggers'])
+
+        # Case 3: with non-None vwap_day, close == max(ema9, vwap_day) is blocked; strictly `<` fires!
+        eng_vwap_eq = radar.MTFRadarEngine(prof, code='US.BGATE2')
+        for i in range(21):
+            eng_vwap_eq.push_low(Bar(tss[i], 100.0, 100.0, 100.0, 100.0, 1000.0), dctx)
+        eng_vwap_eq.ltf_high = (100.2, 10, tss[10])
+        # Bar 21 has tp = (100.5 + 99.5 + 100.0)/3 = 100.0 -> vwap_day == 100.0 AND ema9 == 100.0 == close!
+        snap_veq = eng_vwap_eq.push_low(Bar(tss[21], 100.4, 100.5, 99.5, 100.0, 1000.0), dctx)
+        self.assertAlmostEqual(snap_veq['low']['ema9'], 100.0, places=9)
+        self.assertAlmostEqual(snap_veq['mid']['vwap_day'], 100.0, places=9)
+        self.assertEqual(snap_veq['bear_triggers'], [])
 
 
 class TestP1EvaluatorFixes(unittest.TestCase):
@@ -1077,10 +1187,270 @@ class TestP1EvaluatorFixes(unittest.TestCase):
             Bar(f'{d0} 09:50:00', 104.0, 104.0, 97.5, 97.8, 1000.0),   # later hits stop
         ]
         r_1m, cens = self.ev._simulate_2r_1r(
-            m1_path, 0, d0, 100.0, 98.0, 0.0005, cal, comp
+            m1_path, 0, d0, 100.0, 98.0, 0.0005, cal, comp, market='US', path_tf=1, path_source_tf=1
         )
         self.assertFalse(cens)
         self.assertAlmostEqual(r_1m, 2.0 - (0.0005 * 100.0 / 2.0), places=6)
+
+    def test_2r_1r_active_path_continuity_before_vs_after_resolution(self):
+        # P1.5: missing bar BEFORE resolution -> censored; gap AFTER resolution -> NOT censored!
+        days = _trading_days('2026-01-05', 8)
+        d0, d1, d2, d3, d4, d5, d6, d7 = days
+        cal = {d: i for i, d in enumerate(days)}
+        comp = set(days)
+
+        # 1) Missing 09:46 between entry 09:45 and +2R target 09:47 -> MUST return (None, True)!
+        missing_before = [
+            Bar(f'{d0} 09:45:00', 99.5, 100.2, 99.5, 100.0, 1000.0),
+            Bar(f'{d0} 09:47:00', 100.8, 104.5, 100.5, 104.2, 1000.0),
+        ]
+        r_mb, cens_mb = self.ev._simulate_2r_1r(
+            missing_before, 0, d0, 100.0, 98.0, 0.0005, cal, comp,
+            market='US', path_tf=1, path_source_tf=1,
+        )
+        self.assertIsNone(r_mb)
+        self.assertTrue(cens_mb)
+
+        # 2) Contiguous 5-day hold through d5 16:00, followed by missing d6 (jumps d5 -> d7) ->
+        #    MUST resolve cleanly at d5 16:00 (gap AFTER resolution must NOT censor)!
+        path_5d = []
+        for dd in [d0, d1, d2, d3, d4, d5]:
+            for m in range(571, 961):
+                tk = f'{dd} {m // 60:02d}:{m % 60:02d}:00'
+                px = 100.0 if dd != d5 else 101.0
+                path_5d.append(Bar(tk, px, px + 0.2, px - 0.2, px, 1000.0))
+        # Append a bar on d7 (skipping d6 completely!)
+        path_5d.append(Bar(f'{d7} 09:31:00', 101.0, 101.2, 100.8, 101.0, 1000.0))
+
+        entry_idx = next(i for i, b in enumerate(path_5d) if b.time_key == f'{d0} 16:00:00')
+        r_5d, cens_5d = self.ev._simulate_2r_1r(
+            path_5d, entry_idx, d0, 100.0, 98.0, 0.0005, cal, comp,
+            market='US', path_tf=1, path_source_tf=1,
+        )
+        self.assertFalse(cens_5d)
+        self.assertAlmostEqual(r_5d, (101.0 - 100.0) / 2.0 - (0.0005 * 100.0 / 2.0), places=6)
+
+    def test_true_market_calendar_missing_tuesday_and_partial_close_and_intraday_2h_guards(self):
+        # P1.4:
+        # 1) True market calendar: Mon..Fri open, symbol suspended Tue -> +1d from Mon MUST be None!
+        prof = radar.get_profile('US')
+        mon, tue, wed, thu, fri = _trading_days('2026-01-05', 5)
+        market_cal = [mon, tue, wed, thu, fri]
+        # Symbol daily has Mon, Wed, Thu, Fri (NO Tue!)
+        sym_daily = [
+            Bar(mon, 99.0, 101.0, 99.0, 100.0, 10000.0),
+            Bar(wed, 101.0, 103.0, 101.0, 102.0, 10000.0),
+            Bar(thu, 102.0, 105.0, 102.0, 104.0, 10000.0),
+            Bar(fri, 104.0, 107.0, 104.0, 106.0, 10000.0),
+        ]
+        # Build Mon 15m bars with an outage at 10:15 & 10:30 to test scheduled +2h minutes!
+        mon_15m_full = [
+            Bar(f'{mon} {m // 60:02d}:{m % 60:02d}:00', 100.0, 100.5, 99.5, 100.0 + 0.01 * i, 1000.0)
+            for i, m in enumerate(range(585, 961, 15))
+        ]
+        # Drop 10:15 (615) and 10:30 (630); set distinct closes at 11:45 (105.0) vs 12:15 (120.0).
+        mon_15m_gap = []
+        for b in mon_15m_full:
+            hhmm = b.time_key[11:16]
+            if hhmm in ('10:15', '10:30'):
+                continue
+            if hhmm == '11:45':
+                b = Bar(b.time_key, 104.5, 105.2, 104.2, 105.0, 1000.0)
+            elif hhmm == '12:15':
+                b = Bar(b.time_key, 119.5, 120.2, 119.2, 120.0, 1000.0)
+            elif hhmm == '09:45':
+                b = Bar(b.time_key, 99.8, 100.2, 99.7, 100.0, 1000.0)
+            mon_15m_gap.append(b)
+        # Also test truncated session (Wed ends at 10:15) -> to_close MUST be None!
+        wed_trunc = [
+            Bar(f'{wed} 09:45:00', 101.0, 101.5, 100.5, 101.0, 1000.0),
+            Bar(f'{wed} 10:00:00', 101.0, 101.5, 100.5, 101.2, 1000.0),
+            Bar(f'{wed} 10:15:00', 101.2, 102.0, 101.0, 101.8, 1000.0),
+        ]
+        bars_seq = mon_15m_gap + wed_trunc
+        cal = self.ev._build_day_calendar(
+            bars_seq, sym_daily, prof, 15, source_tf=1, market_calendar=market_cal
+        )
+        day_end_idx, _di, cal_days, cal_to_idx, close_map, is_off, consec_ok, comp_seq = cal
+        t2i = {b.time_key: i for i, b in enumerate(bars_seq)}
+
+        # Signal on Mon 09:30? No, Mon 09:45 -> wait: put signal at index 0 (09:45) -> entry at 10:00 (idx 1),
+        # or test 09:45 entry by adding a signal at 09:45 -> entry 10:00 -> +2h is 12:00!
+        # Let's check: entry at 10:00 -> +120 scheduled trading minutes = 12:00 (NOT 12:30!).
+        idx_1200 = t2i[f'{mon} 12:00:00']
+        bars_seq[idx_1200] = Bar(f'{mon} 12:00:00', 109.5, 110.2, 109.2, 110.0, 1000.0)
+        ev_mon = self.ev._measure_event(
+            code='US.GAP', state='PULLBACK_TURN', bars_seq=bars_seq, sig_idx=0,
+            direction=1, tf_minutes=15, cost_dec=0.0005, day_end_idx=day_end_idx,
+            calendar_days=cal_days, calendar_day_to_idx=cal_to_idx, day_close_map=close_map,
+            calendar_is_official=is_off, consec_ok=consec_ok, path_bars=bars_seq,
+            path_time_to_idx=t2i, complete_path_days=comp_seq, stop_price=98.0,
+            market='US', source_tf=1, path_tf=15, bars_time_to_idx=t2i, complete_seq_days=comp_seq,
+        )
+        ep_1000 = bars_seq[1].close
+        # +2h must hit exact 12:00 (110.0), NOT jump 2 extra bars across the 10:15/10:30 gap!
+        self.assertAlmostEqual(ev_mon.ret_2h, 110.0 / ep_1000 - 1.0, places=6)
+        # +1d from Mon looks up Tue -> missing in sym_daily -> MUST be None (NOT Wed 102.0!)
+        self.assertIsNone(ev_mon.ret_1d)
+        # +3d from Mon looks up Thu (104.0) -> valid!
+        self.assertAlmostEqual(ev_mon.ret_3d, 104.0 / ep_1000 - 1.0, places=6)
+
+        # Truncated Wed ending at 10:15 -> to_close MUST be None!
+        wed_sig_idx = t2i[f'{wed} 09:45:00']
+        ev_wed = self.ev._measure_event(
+            code='US.GAP', state='PULLBACK_TURN', bars_seq=bars_seq, sig_idx=wed_sig_idx,
+            direction=1, tf_minutes=15, cost_dec=0.0005, day_end_idx=day_end_idx,
+            calendar_days=cal_days, calendar_day_to_idx=cal_to_idx, day_close_map=close_map,
+            calendar_is_official=is_off, consec_ok=consec_ok, path_bars=bars_seq,
+            path_time_to_idx=t2i, complete_path_days=comp_seq, stop_price=98.0,
+            market='US', source_tf=1, path_tf=15, bars_time_to_idx=t2i, complete_seq_days=comp_seq,
+        )
+        self.assertIsNone(ev_wed.ret_close)
+        self.assertIsNone(ev_wed.mfe)
+        self.assertIsNone(ev_wed.mae)
+
+        # 2) Partial intraday sessions (single 09:31 bar or truncated 10:15) MUST NOT be
+        #    promoted to official/fallback daily closes when no official daily file exists!
+        partial_1m = [
+            Bar(f'{mon} 09:31:00', 100.0, 101.0, 99.0, 100.5, 1000.0),
+            Bar(f'{tue} 09:31:00', 100.5, 101.0, 100.0, 100.8, 1000.0),
+            Bar(f'{tue} 10:15:00', 100.8, 101.5, 100.5, 101.2, 1000.0),
+        ]
+        self.assertEqual(radar.aggregate_daily_from_intraday(partial_1m, 'US', source_tf=1), [])
+        _de, _di, fb_days, _fbi, fb_closes, fb_off, _cok, _fc = self.ev._build_day_calendar(
+            partial_1m, [], prof, 1, source_tf=1
+        )
+        self.assertFalse(fb_off)
+        self.assertEqual(fb_closes, {})
+        self.assertEqual(fb_days, [])
+
+    def test_close_of_session_swing_entry_next_day_first_bar(self):
+        # Close-of-session signal on d0 16:00 enters on d1 09:45 for swing horizons (+1d/+3d/2R1R)
+        # while intraday horizons (+2h, to_close, mfe, mae) remain None.
+        prof = radar.get_profile('US')
+        d0, d1, d2, d3, d4, d5 = _trading_days('2026-01-05', 6)
+        raw_1m = _gen_session_1m_bars('US', [d0, d1, d2, d3, d4, d5], base_price=100.0)
+        low_15m = radar.resample_bars(raw_1m, 'US', 15, source_tf=1)
+        daily = [
+            Bar(d0, 99.0, 101.0, 99.0, 100.0, 10000.0),
+            Bar(d1, 100.0, 102.0, 99.5, 101.0, 10000.0),
+            Bar(d2, 101.0, 103.0, 100.5, 105.0, 10000.0),  # +1d after d1 entry
+            Bar(d3, 105.0, 106.0, 104.0, 106.0, 10000.0),
+            Bar(d4, 106.0, 110.0, 105.0, 110.0, 10000.0),  # +3d after d1 entry
+            Bar(d5, 110.0, 112.0, 109.0, 112.0, 10000.0),
+        ]
+        cal = self.ev._build_day_calendar(low_15m, daily, prof, 15, source_tf=1, market_calendar=[d0, d1, d2, d3, d4, d5])
+        day_end_idx, _di, cal_days, cal_to_idx, close_map, is_off, consec_ok, comp_seq = cal
+        t2i = {b.time_key: i for i, b in enumerate(low_15m)}
+        path_t2i = {b.time_key: i for i, b in enumerate(raw_1m)}
+
+        sig_close_idx = day_end_idx[d0]  # d0 16:00:00 closing bar!
+        self.assertEqual(low_15m[sig_close_idx].time_key, f'{d0} 16:00:00')
+        next_open_bar = low_15m[sig_close_idx + 1]
+        self.assertEqual(next_open_bar.time_key, f'{d1} 09:45:00')
+
+        ev_sw = self.ev._measure_event(
+            code='US.CLOSE', state='PULLBACK_TURN', bars_seq=low_15m, sig_idx=sig_close_idx,
+            direction=1, tf_minutes=15, cost_dec=0.0005, day_end_idx=day_end_idx,
+            calendar_days=cal_days, calendar_day_to_idx=cal_to_idx, day_close_map=close_map,
+            calendar_is_official=is_off, consec_ok=consec_ok, path_bars=raw_1m,
+            path_time_to_idx=path_t2i, complete_path_days={d0, d1, d2, d3, d4, d5},
+            stop_price=next_open_bar.close - 1.0,
+            market='US', source_tf=1, path_tf=1, bars_time_to_idx=t2i, complete_seq_days=comp_seq,
+        )
+        self.assertTrue(ev_sw.has_entry)
+        self.assertIsNone(ev_sw.ret_2h)
+        self.assertIsNone(ev_sw.ret_close)
+        self.assertIsNone(ev_sw.mfe)
+        self.assertIsNone(ev_sw.mae)
+        # +1d after d1 entry = d2 official close (105.0); +3d after d1 entry = d4 official close (110.0)
+        self.assertAlmostEqual(ev_sw.ret_1d, 105.0 / next_open_bar.close - 1.0, places=6)
+        self.assertAlmostEqual(ev_sw.ret_3d, 110.0 / next_open_bar.close - 1.0, places=6)
+
+    def test_placebo_2r_1r_exact_matching_and_unified_pack_dir(self):
+        # P1.7 + Bonus --pack-dir: test unified 7-column pack layout for US (5m) and CN (15m+60m)
+        # AND verify exact placebo 2R/1R matching (equal n, 0 censored placebo draws).
+        import csv
+        import gzip
+        days = _trading_days('2026-01-05', 32)
+        us_1m = _gen_session_1m_bars('US', days[-12:], base_price=100.0)
+        us_5m = radar.resample_bars(us_1m, 'US', 5, source_tf=1)
+        us_daily = _make_daily_bars(days, start_price=95.0, step=0.25)
+
+        cn_1m = _gen_session_1m_bars('CN', days[-12:], base_price=50.0)
+        cn_15m = radar.resample_bars(cn_1m, 'CN', 15, source_tf=1)
+        cn_60m = radar.resample_bars(cn_1m, 'CN', 60, source_tf=1)
+        cn_daily = _make_daily_bars(days, start_price=48.0, step=0.1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pack_root = Path(tmp) / 'pack'
+            (pack_root / 'us').mkdir(parents=True)
+            (pack_root / 'cn').mkdir(parents=True)
+
+            # Write unified 7-column US pack (with US.SPY embedded!)
+            with gzip.open(pack_root / 'us' / 'daily.csv.gz', 'wt', encoding='utf-8', newline='') as fh:
+                w = csv.writer(fh)
+                w.writerow(['code', 'time_key', 'open', 'high', 'low', 'close', 'volume'])
+                for code in ('US.PACKA', 'US.SPY'):
+                    for b in us_daily:
+                        w.writerow([code, b.time_key, b.open, b.high, b.low, b.close, b.volume])
+            with gzip.open(pack_root / 'us' / 'bars_5m.csv.gz', 'wt', encoding='utf-8', newline='') as fh:
+                w = csv.writer(fh)
+                w.writerow(['code', 'time_key', 'open', 'high', 'low', 'close', 'volume'])
+                for code in ('US.PACKA', 'US.SPY'):
+                    for b in us_5m:
+                        w.writerow([code, b.time_key, b.open, b.high, b.low, b.close, b.volume])
+
+            # Write unified 7-column CN pack (daily + bars_15m + bars_60m with SH.000300 embedded!)
+            with gzip.open(pack_root / 'cn' / 'daily.csv.gz', 'wt', encoding='utf-8', newline='') as fh:
+                w = csv.writer(fh)
+                w.writerow(['code', 'time_key', 'open', 'high', 'low', 'close', 'volume'])
+                for code in ('SH.600519', 'SH.000300'):
+                    for b in cn_daily:
+                        w.writerow([code, b.time_key, b.open, b.high, b.low, b.close, b.volume])
+            with gzip.open(pack_root / 'cn' / 'bars_15m.csv.gz', 'wt', encoding='utf-8', newline='') as fh:
+                w = csv.writer(fh)
+                w.writerow(['code', 'time_key', 'open', 'high', 'low', 'close', 'volume'])
+                for code in ('SH.600519', 'SH.000300'):
+                    for b in cn_15m:
+                        w.writerow([code, b.time_key, b.open, b.high, b.low, b.close, b.volume])
+            with gzip.open(pack_root / 'cn' / 'bars_60m.csv.gz', 'wt', encoding='utf-8', newline='') as fh:
+                w = csv.writer(fh)
+                w.writerow(['code', 'time_key', 'open', 'high', 'low', 'close', 'volume'])
+                for code in ('SH.600519', 'SH.000300'):
+                    for b in cn_60m:
+                        w.writerow([code, b.time_key, b.open, b.high, b.low, b.close, b.volume])
+
+            out_us = Path(tmp) / 'pack_us.json'
+            out_cn = Path(tmp) / 'pack_cn.json'
+            with patch.object(sys, 'stdout', io.StringIO()):
+                rc_us = self.ev.main(['--market', 'us', '--pack-dir', str(pack_root), '--out', str(out_us)])
+                rc_cn = self.ev.main(['--market', 'cn', '--pack-dir', str(pack_root), '--out', str(out_cn)])
+            self.assertEqual(rc_us, 0)
+            self.assertEqual(rc_cn, 0)
+
+            rep_us = json.loads(out_us.read_text(encoding='utf-8'))
+            self.assertEqual(rep_us['meta']['input_tf'], '5m')
+            self.assertIn('US.PACKA', rep_us['per_symbol'])
+            self.assertNotIn('US.SPY', rep_us['per_symbol'])
+            self.assertIn('index_regime_breakdown', rep_us['pooled'])
+            mb_us = rep_us['pooled']['mtf_bull']
+            pb_us = rep_us['pooled']['placebo_bull']
+            # Exact P1.7 matching: placebo 2R/1R has exact same n as real valid 2R/1R and 0 censored!
+            self.assertEqual(pb_us['sim_2r_1r']['n'], mb_us['sim_2r_1r']['n'])
+            self.assertEqual(pb_us['sim_2r_1r']['censored_count'], 0)
+            self.assertEqual(pb_us['day_1']['n'], mb_us['day_1']['n'])
+            self.assertEqual(pb_us['day_3']['n'], mb_us['day_3']['n'])
+
+            rep_cn = json.loads(out_cn.read_text(encoding='utf-8'))
+            self.assertEqual(rep_cn['meta']['input_tf'], '15m')
+            self.assertIn('SH.600519', rep_cn['per_symbol'])
+            self.assertNotIn('SH.000300', rep_cn['per_symbol'])
+            self.assertIn('index_regime_breakdown', rep_cn['pooled'])
+            mb_cn = rep_cn['pooled']['mtf_bull']
+            pb_cn = rep_cn['pooled']['placebo_bull']
+            self.assertEqual(pb_cn['sim_2r_1r']['n'], mb_cn['sim_2r_1r']['n'])
+            self.assertEqual(pb_cn['sim_2r_1r']['censored_count'], 0)
 
 
 class TestP1LiveAdaptersStateAndHygiene(unittest.TestCase):
@@ -1099,10 +1469,21 @@ class TestP1LiveAdaptersStateAndHygiene(unittest.TestCase):
         self.assertAlmostEqual(parsed[0].close, 56.0)
 
         # If mismatched daily basis is ever supplied, align_daily_price_basis scales cleanly & causally
+        # ONLY from a complete prior session closing at exact 15:00:00.
         daily_qfq = [
             Bar('2026-09-08', 50.0, 51.0, 49.0, 50.0, 1000.0),
             Bar('2026-09-09', 50.0, 52.0, 49.5, 50.0, 1000.0),
         ]
+        # Partial prior session ending at 14:00:00 MUST NOT rescale D1 closes!
+        intra_partial = [
+            Bar('2026-09-09 14:00:00', 54.5, 55.5, 54.0, 55.0, 1000.0),
+            Bar('2026-09-10 10:00:00', 55.0, 56.0, 54.5, 55.5, 1000.0),
+        ]
+        not_scaled = radar.align_daily_price_basis(daily_qfq, intra_partial, current_day='2026-09-10')
+        self.assertAlmostEqual(not_scaled[-1].close, 50.0, places=6)
+        self.assertAlmostEqual(not_scaled[-1].high, 52.0, places=6)
+
+        # Complete prior session ending at 15:00:00 aligns mismatched basis cleanly.
         intra_raw = [
             Bar('2026-09-09 15:00:00', 54.5, 55.5, 54.0, 55.0, 1000.0),  # ratio = 55/50 = 1.1
             Bar('2026-09-10 10:00:00', 55.0, 56.0, 54.5, 55.5, 1000.0),
@@ -1112,6 +1493,7 @@ class TestP1LiveAdaptersStateAndHygiene(unittest.TestCase):
         self.assertAlmostEqual(aligned[-1].high, 52.0 * 1.1, places=6)
 
     def test_non_blocking_d1_timeout_tencent_and_opend(self):
+        import time as _time
         days = _trading_days('2026-01-05', 4)
         cn_m1 = _gen_session_1m_bars('CN', days, base_price=100.0)
         cn_m60 = radar.resample_bars(cn_m1, 'CN', 60, source_tf=1)
@@ -1140,21 +1522,25 @@ class TestP1LiveAdaptersStateAndHygiene(unittest.TestCase):
         def _fake_urlopen(req, timeout=12):
             url = req.full_url
             if 'fqkline' in url:
-                raise TimeoutError('D1 timed out')
+                _time.sleep(2.5)  # simulate hung D1 endpoint
+                return _Resp(b'{}')
             if 'm60' in url:
                 return _Resp(m60_payload)
             return _Resp(m15_payload)
 
+        t0 = _time.monotonic()
         with patch('urllib.request.urlopen', side_effect=_fake_urlopen):
             buf = io.StringIO()
             with patch.object(sys, 'stdout', buf):
-                rc = radar.main(['SH.600519', '--once', '--json'])
+                rc = radar.main(['SH.600519', '--once', '--json', '--d1-timeout', '0.15'])
+        elapsed = _time.monotonic() - t0
         self.assertEqual(rc, 0)
+        self.assertLess(elapsed, 1.0, 'Hung D1 endpoint must not block --once --json')
         obj = json.loads(buf.getvalue().strip())
         self.assertFalse(obj['daily']['daily_ready'])
-        self.assertTrue(any('d1_fetch_failed' in w for w in obj.get('warnings', [])))
+        self.assertTrue(any('d1_fetch_failed:TimeoutError' in w for w in obj.get('warnings', [])))
 
-        # OpenD non-blocking D1 timeout
+        # OpenD non-blocking hung D1 timeout
         us_m1 = _gen_session_1m_bars('US', days, base_price=100.0)
         us_m5 = radar.resample_bars(us_m1, 'US', 5, source_tf=1)
 
@@ -1186,19 +1572,23 @@ class TestP1LiveAdaptersStateAndHygiene(unittest.TestCase):
         class _FakeCtx:
             def get_cur_kline(self, code, num, ktype, autype):
                 if ktype == 'K_DAY':
-                    raise TimeoutError('OpenD D1 timeout')
+                    _time.sleep(2.5)  # simulate hung OpenD D1 endpoint
+                    return 0, _FakeFrame([])
                 return 0, _FakeFrame(us_m5)
 
         warns = []
+        t1 = _time.monotonic()
         d_bars, k5_bars, k1_bars = radar.fetch_opend_inputs(
             _FakeCtx(), _FakeFutu, 'US.AAPL', radar.get_profile('US'),
             now_local=radar.datetime(2026, 2, 1, 17, 0, tzinfo=radar.ET),
             warnings=warns,
+            d1_timeout=0.15,
         )
+        self.assertLess(_time.monotonic() - t1, 1.0)
         self.assertEqual(d_bars, [])
         self.assertGreater(len(k5_bars), 0)
         self.assertEqual(k1_bars, [])
-        self.assertTrue(any('d1_fetch_failed' in w for w in warns))
+        self.assertTrue(any('d1_fetch_failed:TimeoutError' in w for w in warns))
 
     def test_state_file_preserves_cooldown_and_rejects_older_timestamps(self):
         # 1) Never forces alert=True when engine suppressed due to 4-bar cooldown
@@ -1245,6 +1635,114 @@ class TestP1LiveAdaptersStateAndHygiene(unittest.TestCase):
             sp = Path(tmp) / 'state.json'
             radar.save_state_file(sp, {'US.AAPL': entry})
             self.assertTrue(sp.is_file())
+            self.assertEqual(list(Path(tmp).glob('*.tmp')), [])
+
+    def test_concurrent_once_state_file_flock_preserves_monotonic_timestamp(self):
+        # P1.10: Simulate two overlapping --once invocations where the older (09:45) run
+        # starts polling BEFORE the newer (10:00) run, and commits AFTER the newer run.
+        import threading
+        import time as _time
+
+        def _mk_snap(code, tk, state):
+            return {
+                'code': code,
+                'market': 'US',
+                'time_key': tk,
+                'close': 100.0,
+                'state': state,
+                'prev_state': None,
+                'transition': False,
+                'alert': True,
+                'trigger': 'SWEEP_TURN',
+                'ref_stop': 99.0,
+                'nearest_support': 99.0,
+                'nearest_resistance': 101.0,
+                'daily': {'daily_ready': True, 'daily_bias': 'BULL'},
+                'mid': {'tf': 65, 'mid_trend': 'UP', 'ext_atr': 0.2},
+                'low': {'tf': 15, 'vol_ratio': 1.2},
+            }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sp = Path(tmp) / 'radar_state.json'
+            radar.save_state_file(
+                sp, {'US.AAPL': {'state': 'PULLBACK_WAIT', 'time_key': '2026-01-05 09:30:00'}}
+            )
+
+            b_done = threading.Event()
+            a_started = threading.Event()
+            res_a = {}
+            res_b = {}
+
+            def _worker_a_older_slow():
+                a_started.set()
+                # Wait until newer Process B has already committed 10:00!
+                b_done.wait(timeout=3.0)
+                snaps_a, _ = radar.commit_state_snapshots(
+                    sp, [_mk_snap('US.AAPL', '2026-01-05 09:45:00', 'PULLBACK_TURN')]
+                )
+                res_a['snap'] = snaps_a[0]
+
+            def _worker_b_newer_fast():
+                a_started.wait(timeout=3.0)
+                snaps_b, _ = radar.commit_state_snapshots(
+                    sp,
+                    [
+                        _mk_snap('US.AAPL', '2026-01-05 10:00:00', 'TREND_HOLD'),
+                        _mk_snap('US.MSFT', '2026-01-05 10:00:00', 'TREND_HOLD'),
+                    ],
+                )
+                res_b['snaps'] = snaps_b
+                b_done.set()
+
+            ta = threading.Thread(target=_worker_a_older_slow)
+            tb = threading.Thread(target=_worker_b_newer_fast)
+            ta.start()
+            tb.start()
+            ta.join(timeout=5.0)
+            tb.join(timeout=5.0)
+
+            self.assertTrue(Path(f'{sp}.lock').is_file())
+            final_state = radar.load_state_file(sp)
+            # Newer 10:00 MUST NOT be overwritten by older 09:45, and US.MSFT must be preserved!
+            self.assertEqual(final_state['US.AAPL']['time_key'], '2026-01-05 10:00:00')
+            self.assertEqual(final_state['US.AAPL']['state'], 'TREND_HOLD')
+            self.assertEqual(final_state['US.MSFT']['time_key'], '2026-01-05 10:00:00')
+            self.assertTrue(res_a['snap']['stale'])
+            self.assertTrue(res_a['snap']['deduped'])
+            self.assertFalse(res_a['snap']['alert'])
+
+            # Also verify mutual exclusion on concurrent writes to distinct symbols (no lost update).
+            in_lock = threading.Event()
+            overlap_err = []
+
+            def _writer_1():
+                def _hold():
+                    in_lock.set()
+                    _time.sleep(0.08)
+                radar.commit_state_snapshots(
+                    sp, [_mk_snap('US.NVDA', '2026-01-05 10:15:00', 'TREND_HOLD')],
+                    before_merge_hook=_hold,
+                )
+
+            def _writer_2():
+                in_lock.wait(timeout=3.0)
+                try:
+                    radar.commit_state_snapshots(
+                        sp, [_mk_snap('US.AMD', '2026-01-05 10:15:00', 'TREND_HOLD')]
+                    )
+                except Exception as exc:
+                    overlap_err.append(exc)
+
+            t1 = threading.Thread(target=_writer_1)
+            t2 = threading.Thread(target=_writer_2)
+            t1.start()
+            t2.start()
+            t1.join(timeout=5.0)
+            t2.join(timeout=5.0)
+            self.assertEqual(overlap_err, [])
+            both = radar.load_state_file(sp)
+            self.assertIn('US.NVDA', both)
+            self.assertIn('US.AMD', both)
             self.assertEqual(list(Path(tmp).glob('*.tmp')), [])
 
     def test_opend_silences_ftconsolelog_after_futu_import(self):

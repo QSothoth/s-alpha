@@ -14,6 +14,7 @@ import argparse
 from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+import fcntl
 import json
 import math
 import os
@@ -21,6 +22,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import threading
 import time
 import unicodedata
 import urllib.request
@@ -237,17 +239,37 @@ def canonical_code(code: str) -> str:
 
 
 def normalize_time_key(raw: str) -> str:
-    """Normalize timestamp to 'YYYY-MM-DD HH:MM:SS' or 'YYYY-MM-DD'."""
+    """Normalize timestamp to 'YYYY-MM-DD HH:MM:SS' or 'YYYY-MM-DD'.
+
+    Clean timezone suffixes ('Z', '+08:00', '-0500') are stripped, while
+    fractional-second timestamps (e.g. '09:31:00.500') are NEVER truncated so
+    downstream grid validation strictly rejects them.
+    """
     s = str(raw).strip()
     if len(s) == 12 and s.isdigit():
         return f'{s[0:4]}-{s[4:6]}-{s[6:8]} {s[8:10]}:{s[10:12]}:00'
     if len(s) == 10 and s[4] == '-' and s[7] == '-':
         return s
-    if len(s) == 16 and s[4] == '-' and s[10] == ' ':
-        return s + ':00'
-    if len(s) >= 19 and s[4] == '-' and s[10] in (' ', 'T'):
-        return s[:10] + ' ' + s[11:19]
+    if len(s) == 16 and s[4] == '-' and s[7] == '-' and s[10] in (' ', 'T') and s[13] == ':':
+        return s[:10] + ' ' + s[11:16] + ':00'
+    if (
+        len(s) >= 19
+        and s[4] == '-'
+        and s[7] == '-'
+        and s[10] in (' ', 'T')
+        and s[13] == ':'
+        and s[16] == ':'
+    ):
+        rest = s[19:]
+        if not rest or re.fullmatch(r'(?:Z|[+-]\d{2}:?\d{2})', rest):
+            return s[:10] + ' ' + s[11:19]
+        # Preserve fractional seconds or malformed suffixes untruncated so they are rejected.
+        return s
     return s
+
+
+def _has_fractional_seconds(time_key: str) -> bool:
+    return '.' in time_key
 
 
 def coerce_bars(rows) -> list[Bar]:
@@ -257,9 +279,12 @@ def coerce_bars(rows) -> list[Bar]:
         return out
     for r in rows:
         if isinstance(r, Bar):
+            tk = normalize_time_key(r.time_key)
+            if _has_fractional_seconds(tk):
+                continue
             vals = (r.open, r.high, r.low, r.close, r.volume)
-            if all(math.isfinite(x) for x in vals) and min(r.open, r.high, r.low, r.close) > 0:
-                out.append(r)
+            if all(math.isfinite(x) for x in vals) and min(r.open, r.high, r.low, r.close) > 0 and r.volume >= 0:
+                out.append(r if tk == r.time_key else Bar(tk, r.open, r.high, r.low, r.close, r.volume))
             continue
         if isinstance(r, dict):
             tk = normalize_time_key(r.get('time_key', r.get('date', r.get('time', ''))))
@@ -278,6 +303,8 @@ def coerce_bars(rows) -> list[Bar]:
                 v = float(r[5] or 0.0)
             except (IndexError, TypeError, ValueError):
                 continue
+        if _has_fractional_seconds(tk):
+            continue
         if all(math.isfinite(x) for x in (o, h, l, c, v)) and min(o, h, l, c) > 0 and v >= 0:
             out.append(Bar(tk, o, h, l, c, v))
     return out
@@ -403,15 +430,48 @@ def resample_bars(
     return out
 
 
-def aggregate_daily_from_intraday(bars, market: str, *, source_tf: int = 1) -> list[Bar]:
-    """Aggregate intraday bars into daily OHLCV bars (one bar per trading day)."""
+def aggregate_daily_from_intraday(
+    bars,
+    market: str,
+    *,
+    source_tf: int = 1,
+    require_complete: bool = True,
+) -> list[Bar]:
+    """Aggregate intraday bars into daily OHLCV bars (one bar per trading day).
+
+    When `require_complete=True` (default), a day is emitted ONLY when its
+    intraday bars cover the full scheduled regular (or known exchange half-day)
+    session and reach the scheduled close — never promoting a single `09:31`
+    bar or truncated `10:15` session to a daily close.
+    """
     if source_tf <= 0:
         raise ValueError(f'source_tf must be positive, got {source_tf}')
     profile = get_profile(market)
     sessions = profile.sessions_for(source_tf)
+    mkt = profile.market
+
+    def _expected_mins(sess: tuple[tuple[int, int], ...]) -> list[int]:
+        out: list[int] = []
+        for s_start, s_end in sess:
+            anchor = s_start - 1
+            m = anchor + source_tf
+            while m <= s_end:
+                out.append(m)
+                m += source_tf
+        return out
+
+    reg_expected = _expected_mins(sessions)
+    if mkt == 'US':
+        half_expected = _expected_mins(((571, 780),))
+    elif mkt == 'HK':
+        half_expected = _expected_mins(((571, 720),))
+    else:
+        half_expected = []
+
     parsed = coerce_bars(bars)
     dedup = {b.time_key: b for b in parsed}
     by_day: dict[str, list[float]] = {}
+    day_mins: dict[str, list[int]] = {}
     for tk in sorted(dedup):
         b = dedup[tk]
         m = _parse_intraday_minute(b.time_key)
@@ -423,6 +483,7 @@ def aggregate_daily_from_intraday(bars, market: str, *, source_tf: int = 1) -> l
         )
         if not valid:
             continue
+        day_mins.setdefault(b.day, []).append(m)
         acc = by_day.get(b.day)
         if acc is None:
             by_day[b.day] = [b.open, b.high, b.low, b.close, b.volume]
@@ -433,7 +494,15 @@ def aggregate_daily_from_intraday(bars, market: str, *, source_tf: int = 1) -> l
                 acc[2] = b.low
             acc[3] = b.close
             acc[4] += b.volume
-    return [Bar(day, *by_day[day]) for day in sorted(by_day)]
+
+    out_bars: list[Bar] = []
+    for day in sorted(by_day):
+        if require_complete:
+            mins = day_mins[day]
+            if mins != reg_expected and (not half_expected or mins != half_expected):
+                continue
+        out_bars.append(Bar(day, *by_day[day]))
+    return out_bars
 
 
 def ema_series(values: list[float], period: int) -> list[float]:
@@ -1082,16 +1151,16 @@ class MTFRadarEngine:
 
         # Price position gates (Section 4.3):
         # Bull requires close >= min(ema9_ltf, vwap_day)
-        # Bear requires close <= max(ema9_ltf, vwap_day)
+        # Bear requires close < max(ema9_ltf, vwap_day)
         if ema9_ready is None:
             bull_gate = False
             bear_gate = False
         elif vwap_day is None:
             bull_gate = close >= ema9_ready
-            bear_gate = close <= ema9_ready
+            bear_gate = close < ema9_ready
         else:
             bull_gate = close >= min(ema9_ready, vwap_day)
-            bear_gate = close <= max(ema9_ready, vwap_day)
+            bear_gate = close < max(ema9_ready, vwap_day)
 
         if not bull_gate:
             bull_triggers = []
@@ -1614,12 +1683,14 @@ def align_daily_price_basis(
     intraday_bars: list[Bar],
     *,
     current_day: str | None = None,
+    required_close_hhmmss: str = '15:00:00',
 ) -> list[Bar]:
     """Ensure daily OHLC shares the same price basis as intraday bars.
 
-    Uses the latest completed overlapping prior session (`< current_day` if set)
-    whose intraday stream reached regular close; if a price-basis ratio differs
-    by >1bp (e.g., adjusted vs unadjusted feed), scales daily OHLC cleanly.
+    Causality & completeness guard: ONLY computes an adjustment ratio from a
+    complete prior session (`< current_day` if set) whose closing intraday bar
+    timestamp is exactly `required_close_hhmmss` (default `'15:00:00'` for CN).
+    A partial session (e.g. ending at `'14:00:00'`) NEVER rescales D1 closes.
     """
     if not daily_bars or not intraday_bars:
         return list(daily_bars)
@@ -1628,15 +1699,20 @@ def align_daily_price_basis(
         if current_day is not None and b.day >= current_day:
             continue
         intra_last[b.day] = b
-    if not intra_last:
+    suffix = f' {required_close_hhmmss}'
+    complete_intra = {
+        d: b for d, b in intra_last.items()
+        if b.time_key.endswith(suffix)
+    }
+    if not complete_intra:
         return list(daily_bars)
     day_by_date = {b.day: b for b in daily_bars if current_day is None or b.day < current_day}
-    overlap = sorted(set(intra_last) & set(day_by_date))
+    overlap = sorted(set(complete_intra) & set(day_by_date))
     if not overlap:
         return list(daily_bars)
     ref_day = overlap[-1]
     d_close = day_by_date[ref_day].close
-    i_close = intra_last[ref_day].close
+    i_close = complete_intra[ref_day].close
     if d_close <= 0 or i_close <= 0:
         return list(daily_bars)
     ratio = i_close / d_close
@@ -1648,34 +1724,67 @@ def align_daily_price_basis(
     ]
 
 
+def _call_with_timeout(fn, timeout_sec: float):
+    """Run an optional call on a daemon thread and raise TimeoutError if it exceeds timeout_sec."""
+    box: dict = {}
+
+    def _runner() -> None:
+        try:
+            box['val'] = fn()
+        except Exception as exc:
+            box['exc'] = exc
+
+    t = threading.Thread(target=_runner, daemon=True)
+    t.start()
+    t.join(timeout=max(0.01, float(timeout_sec)))
+    if t.is_alive():
+        raise TimeoutError(f'optional D1 fetch exceeded {timeout_sec:.2f}s timeout')
+    if 'exc' in box:
+        raise box['exc']
+    return box.get('val')
+
+
 def fetch_tencent_inputs(
     code: str,
     now_local: datetime | None = None,
     *,
     warnings: list[str] | None = None,
+    d1_timeout: float = 2.0,
 ) -> tuple[list[Bar], list[Bar], list[Bar]]:
     """Fetch CN (unadjusted day, m60, m15) bars from Tencent public endpoints.
 
-    D1 fetch is non-blocking: any timeout/network/parse error degrades gracefully
-    to `day_bars=[]` (`daily_ready=False`) and appends a warning tag instead of
-    blocking intraday radar output.
+    - Fetches intraday bars (`m60`, `m15`) FIRST.
+    - Fetches optional unadjusted daily bars (`day`) with tight `d1_timeout`
+      (default 2.0s) so a slow/dead D1 endpoint never blocks `--once --json`
+      and degrades cleanly to `daily_ready=False`.
+    - When Tencent returns unadjusted `day` directly, D1 already shares the
+      exact unadjusted price basis with `mkline` (no rescaling needed); if a
+      fallback `qfqday` response is returned, aligns causally ONLY from a
+      complete prior session closing at `15:00:00`.
     """
     sym = tencent_symbol(code)
     if not sym:
         raise ValueError(f'Not an A-share code: {code!r}')
     headers = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://gu.qq.com/'}
 
-    def _get_json(url: str) -> dict:
+    def _get_json(url: str, timeout: float = 12.0) -> dict:
         req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=12) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read(2_000_000).decode('utf-8'))
 
     m60_bars = parse_tencent_kline(_get_json(TENCENT_KLINE_URL % (sym, 'm60', 320)), sym, 'm60')
     m15_bars = parse_tencent_kline(_get_json(TENCENT_KLINE_URL % (sym, 'm15', 320)), sym, 'm15')
 
     day_bars: list[Bar] = []
+    used_unadjusted_day = False
     try:
-        day_bars = parse_tencent_day(_get_json(TENCENT_DAY_URL % (sym, 120)), sym)
+        day_payload = _call_with_timeout(
+            lambda: _get_json(TENCENT_DAY_URL % (sym, 120), timeout=d1_timeout),
+            d1_timeout,
+        )
+        node = (day_payload.get('data') or {}).get(sym) or {}
+        used_unadjusted_day = bool(node.get('day'))
+        day_bars = parse_tencent_day(day_payload, sym)
     except Exception as exc:
         day_bars = []
         if warnings is not None:
@@ -1687,9 +1796,14 @@ def fetch_tencent_inputs(
     cutoff_m60 = _settled_cutoff(now_dt, 1)
     m15_bars = [b for b in m15_bars if b.time_key <= cutoff_m15]
     m60_bars = [b for b in m60_bars if b.time_key <= cutoff_m60]
-    if day_bars:
+    if day_bars and not used_unadjusted_day:
         cur_day = m15_bars[-1].day if m15_bars else now_dt.strftime('%Y-%m-%d')
-        day_bars = align_daily_price_basis(day_bars, m60_bars or m15_bars, current_day=cur_day)
+        day_bars = align_daily_price_basis(
+            day_bars,
+            m60_bars or m15_bars,
+            current_day=cur_day,
+            required_close_hhmmss='15:00:00',
+        )
     return day_bars, m60_bars, m15_bars
 
 
@@ -1738,53 +1852,82 @@ def build_hk_live_bars(
     cutoff_1m: str | None = None,
     cutoff_5m: str | None = None,
 ) -> tuple[list[Bar], list[Bar]]:
-    """Build HK (mid_bars, low_bars) with exact auction exclusion & 1m parity.
+    """Build HK (mid_bars, low_bars) with exact auction exclusion & 1m/5m merge guard.
 
-    - Days covered from the session open (`<= 09:31:00`) by `k1m_bars` (typically
-      today's live session) are resampled from `k1m_bars` (`source_tf=1`), which
-      strictly excludes `09:30` opening auction and `16:00` closing auction and
-      labels the final PM bucket `15:59:00` (100% parity with offline 1m eval).
-    - Prior days (or fallback when `k1m_bars` is unavailable) are resampled from
-      `k5m_bars` (`source_tf=5`), which drops the `16:00:00` closing-auction bar
-      via `sessions_coarse=((571, 720), (781, 955))` so auction prints never leak
-      into prior days' OHLCV either.
+    Closing-auction exclusion (live 5m `15:55` vs 1m `15:59`):
+    - Continuous HK 1m excludes `09:30` opening auction (570) and `16:00` closing
+      auction (960) via `sessions=((571, 720), (781, 959))`, so the final PM 1m-derived
+      30m/15m/5m bar closes at `15:59:00` (100% parity with offline 1m evaluation).
+    - Pre-aggregated OpenD `K_5M` embeds the `16:00` closing auction inside its `16:00:00`
+      bar, so `sessions_coarse=((571, 720), (781, 955))` drops `16:00:00` and stamps the
+      final PM 5m-derived bar `15:55:00` (zero closing-auction contamination).
+    - Merge guard: `k1m_bars` is first filtered to valid continuous HK 1m session bars.
+      A day is overlaid from `k1m_bars` ONLY when that day has `>= 1` filtered continuous
+      1m bar, starts from regular open (`09:31:00`), and yields at least as many completed
+      low-TF bars as `k5m_bars` for that day. An auction-only 1m response (0 continuous
+      bars) or truncated 1m response NEVER wipes out valid 5m data for the day.
     """
     k1m_clean = sorted(coerce_bars(k1m_bars), key=lambda b: b.time_key)
     k5m_clean = sorted(coerce_bars(k5m_bars), key=lambda b: b.time_key)
 
-    k1m_by_day: dict[str, list[Bar]] = {}
+    hk_1m_sessions = profile.sessions_for(1)
+    k1m_cont_by_day: dict[str, list[Bar]] = {}
     for b in k1m_clean:
         if cutoff_1m is not None and b.time_key > cutoff_1m:
             continue
-        k1m_by_day.setdefault(b.day, []).append(b)
+        m = _parse_intraday_minute(b.time_key)
+        if m is None:
+            continue
+        if any(s_start <= m <= s_end for s_start, s_end in hk_1m_sessions):
+            k1m_cont_by_day.setdefault(b.day, []).append(b)
 
-    # Use K_1M for any day covered from regular open (<= 09:31:00) so we never drop AM bars.
-    full_1m_days = {
-        d for d, seq in k1m_by_day.items()
-        if seq and seq[0].time_key <= f'{d} 09:31:00'
+    # Candidate days MUST have >= 1 filtered continuous 1m bar and start at regular open 09:31:00.
+    cand_1m_days = {
+        d for d, seq in k1m_cont_by_day.items()
+        if len(seq) >= 1 and seq[0].time_key == f'{d} 09:31:00'
     }
 
-    prior_5m = [b for b in k5m_clean if b.day not in full_1m_days]
-    live_1m = [b for d in sorted(full_1m_days) for b in k1m_by_day[d]]
+    mid_5m_all = (
+        resample_bars(k5m_clean, 'HK', profile.mid_tf, source_tf=5, as_of=cutoff_5m)
+        if k5m_clean else []
+    )
+    low_5m_all = (
+        resample_bars(k5m_clean, 'HK', profile.low_tf, source_tf=5, as_of=cutoff_5m)
+        if k5m_clean else []
+    )
 
-    mid_5m = (
-        resample_bars(prior_5m, 'HK', profile.mid_tf, source_tf=5, as_of=cutoff_5m)
-        if prior_5m else []
+    cand_1m_bars = [b for d in sorted(cand_1m_days) for b in k1m_cont_by_day[d]]
+    mid_1m_cand = (
+        resample_bars(cand_1m_bars, 'HK', profile.mid_tf, source_tf=1, as_of=cutoff_1m)
+        if cand_1m_bars else []
     )
-    low_5m = (
-        resample_bars(prior_5m, 'HK', profile.low_tf, source_tf=5, as_of=cutoff_5m)
-        if prior_5m else []
+    low_1m_cand = (
+        resample_bars(cand_1m_bars, 'HK', profile.low_tf, source_tf=1, as_of=cutoff_1m)
+        if cand_1m_bars else []
     )
-    mid_1m = (
-        resample_bars(live_1m, 'HK', profile.mid_tf, source_tf=1, as_of=cutoff_1m)
-        if live_1m else []
+
+    low_5m_counts: dict[str, int] = {}
+    for b in low_5m_all:
+        low_5m_counts[b.day] = low_5m_counts.get(b.day, 0) + 1
+    low_1m_counts: dict[str, int] = {}
+    for b in low_1m_cand:
+        low_1m_counts[b.day] = low_1m_counts.get(b.day, 0) + 1
+
+    full_1m_days = {
+        d for d in cand_1m_days
+        if low_1m_counts.get(d, 0) >= low_5m_counts.get(d, 0)
+    }
+
+    mid_all = sorted(
+        [b for b in mid_5m_all if b.day not in full_1m_days]
+        + [b for b in mid_1m_cand if b.day in full_1m_days],
+        key=lambda b: b.time_key,
     )
-    low_1m = (
-        resample_bars(live_1m, 'HK', profile.low_tf, source_tf=1, as_of=cutoff_1m)
-        if live_1m else []
+    low_all = sorted(
+        [b for b in low_5m_all if b.day not in full_1m_days]
+        + [b for b in low_1m_cand if b.day in full_1m_days],
+        key=lambda b: b.time_key,
     )
-    mid_all = sorted(mid_5m + mid_1m, key=lambda b: b.time_key)
-    low_all = sorted(low_5m + low_1m, key=lambda b: b.time_key)
     return mid_all, low_all
 
 
@@ -1796,12 +1939,14 @@ def fetch_opend_inputs(
     now_local: datetime | None = None,
     *,
     warnings: list[str] | None = None,
+    d1_timeout: float = 2.0,
 ) -> tuple[list[Bar], list[Bar], list[Bar]]:
     """Fetch (daily_bars, k5m_bars, k1m_bars) via subscription-only get_cur_kline.
 
-    - D1 fetch is wrapped in try/except so a D1 timeout/error never blocks intraday fetch.
-    - For HK, fetches K_1M (400 bars) for today's session alongside K_5M (1000 bars)
-      for prior days, falling back cleanly to K_5M (with 16:00 dropped) if K_1M fails.
+    - Fetches intraday (`K_5M` and HK `K_1M`) FIRST.
+    - Wraps optional `K_DAY` fetch in a tight `d1_timeout` (default 2.0s) so a
+      slow/dead D1 endpoint never hangs `--once --json` and degrades cleanly to
+      `daily_ready=False`.
     """
     now_dt = now_local or _now_in(profile)
     cutoff_5m = _settled_cutoff(now_dt, 5)
@@ -1827,7 +1972,10 @@ def fetch_opend_inputs(
 
     daily: list[Bar] = []
     try:
-        retd, framed = ctx.get_cur_kline(code, 120, ft_mod.KLType.K_DAY, ft_mod.AuType.QFQ)
+        retd, framed = _call_with_timeout(
+            lambda: ctx.get_cur_kline(code, 120, ft_mod.KLType.K_DAY, ft_mod.AuType.QFQ),
+            d1_timeout,
+        )
         if retd == ft_mod.RET_OK:
             daily = [Bar(b.day, b.open, b.high, b.low, b.close, b.volume) for b in _frame_to_bars(framed)]
         elif warnings is not None:
@@ -1861,9 +2009,52 @@ def save_state_file(path: Path | str | None, state: dict) -> None:
         return
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.parent / f'{p.name}.{os.getpid()}.{time.time_ns()}.tmp'
+    tmp = p.parent / f'{p.name}.{os.getpid()}.{threading.get_ident()}.{time.time_ns()}.tmp'
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True), encoding='utf-8')
     os.replace(tmp, p)
+
+
+def _state_lock_path(path: Path) -> Path:
+    return Path(f'{path}.lock')
+
+
+def commit_state_snapshots(
+    path: Path | str | None,
+    snaps: list[dict],
+    *,
+    before_merge_hook=None,
+) -> tuple[list[dict], dict]:
+    """Atomically load, monotonically merge, and replace state file under fcntl.flock.
+
+    Holds an exclusive flock on `<state_file>.lock` across the entire
+    `load -> monotonic timestamp & cooldown merge -> unique tmp write + os.replace`
+    critical section so overlapping `--once` processes can never overwrite a newer
+    timestamp with an older one.
+    """
+    if not path:
+        return list(snaps), {}
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    lock_p = _state_lock_path(p)
+    with lock_p.open('a+', encoding='utf-8') as lock_fh:
+        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+        try:
+            prior = load_state_file(p)
+            if before_merge_hook is not None:
+                before_merge_hook()
+            updated = dict(prior)
+            out_snaps: list[dict] = []
+            for snap in snaps:
+                if snap.get('error'):
+                    out_snaps.append(snap)
+                    continue
+                merged, entry = apply_state_file(snap, updated)
+                updated[merged['code']] = entry
+                out_snaps.append(merged)
+            save_state_file(p, updated)
+            return out_snaps, updated
+        finally:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
 
 
 def apply_state_file(snap: dict, prior_map: dict) -> tuple[dict, dict]:
@@ -1983,6 +2174,7 @@ def _poll_once(
     hk_low_tf: int | None,
     host: str,
     port: int,
+    d1_timeout: float = 2.0,
     ctx=None,
     ft_mod=None,
     fetch_cn=None,
@@ -2000,7 +2192,9 @@ def _poll_once(
             prof = get_profile(mkt, hk_low_tf=hk_low_tf)
             if mkt == 'CN':
                 if use_default_cn:
-                    daily_bars, m60_bars, m15_bars = fetch_cn(code, warnings=poll_warnings)
+                    daily_bars, m60_bars, m15_bars = fetch_cn(
+                        code, warnings=poll_warnings, d1_timeout=d1_timeout
+                    )
                 else:
                     daily_bars, m60_bars, m15_bars = fetch_cn(code)
                 snap = evaluate_snapshot(
@@ -2014,7 +2208,9 @@ def _poll_once(
                 if ctx is None and use_default_opend:
                     raise RuntimeError('OpenD context not initialized')
                 if use_default_opend:
-                    res = fetch_opend(ctx, ft_mod, code, prof, warnings=poll_warnings)
+                    res = fetch_opend(
+                        ctx, ft_mod, code, prof, warnings=poll_warnings, d1_timeout=d1_timeout
+                    )
                 else:
                     res = fetch_opend(ctx, ft_mod, code, prof)
                 if len(res) == 3:
@@ -2088,6 +2284,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument('--host', default=os.environ.get('FUTU_HOST', os.environ.get('FUTU_OPEND_HOST', '127.0.0.1')))
     p.add_argument('--port', type=int, default=int(os.environ.get('FUTU_PORT', os.environ.get('FUTU_OPEND_PORT', '11111'))))
     p.add_argument('--poll-sec', type=int, default=60, help='Polling interval in seconds (continuous mode)')
+    p.add_argument('--d1-timeout', type=float, default=2.0, help='Timeout in seconds for optional D1 fetch')
     return p
 
 
@@ -2104,29 +2301,21 @@ def main(argv: list[str] | None = None, *, fetch_cn=None, fetch_opend=None, open
             ctx, ft_mod = opener(sorted(set(opend_codes)), args.host, args.port)
 
         if args.once:
-            prior = load_state_file(args.state_file)
             snaps = _poll_once(
                 codes,
                 hk_low_tf=args.hk_low_tf,
                 host=args.host,
                 port=args.port,
+                d1_timeout=args.d1_timeout,
                 ctx=ctx,
                 ft_mod=ft_mod,
                 fetch_cn=fetch_cn,
                 fetch_opend=fetch_opend,
             )
-            updated_state = dict(prior)
-            out_snaps = []
-            for snap in snaps:
-                if snap.get('error'):
-                    out_snaps.append(snap)
-                    continue
-                if args.state_file:
-                    snap, entry = apply_state_file(snap, prior)
-                    updated_state[snap['code']] = entry
-                out_snaps.append(snap)
             if args.state_file:
-                save_state_file(args.state_file, updated_state)
+                out_snaps, _ = commit_state_snapshots(args.state_file, snaps)
+            else:
+                out_snaps = snaps
             _emit_snapshots(out_snaps, as_json=args.as_json)
             return 1 if all(s.get('error') for s in out_snaps) else 0
 
@@ -2139,21 +2328,23 @@ def main(argv: list[str] | None = None, *, fetch_cn=None, fetch_opend=None, open
                 hk_low_tf=args.hk_low_tf,
                 host=args.host,
                 port=args.port,
+                d1_timeout=args.d1_timeout,
                 ctx=ctx,
                 ft_mod=ft_mod,
                 fetch_cn=fetch_cn,
                 fetch_opend=fetch_opend,
             )
-            out_snaps = []
-            for snap in snaps:
-                if snap.get('error'):
-                    out_snaps.append(snap)
-                    continue
-                snap, entry = apply_state_file(snap, mem_state)
-                mem_state[snap['code']] = entry
-                out_snaps.append(snap)
             if args.state_file:
-                save_state_file(args.state_file, mem_state)
+                out_snaps, mem_state = commit_state_snapshots(args.state_file, snaps)
+            else:
+                out_snaps = []
+                for snap in snaps:
+                    if snap.get('error'):
+                        out_snaps.append(snap)
+                        continue
+                    snap, entry = apply_state_file(snap, mem_state)
+                    mem_state[snap['code']] = entry
+                    out_snaps.append(snap)
             _emit_snapshots(out_snaps, as_json=args.as_json)
             now_utc = datetime.now(timezone.utc)
             if now_utc >= deadline:
