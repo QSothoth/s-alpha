@@ -319,10 +319,10 @@ def run(market, now=None, provider=None, calendar=None, board=None, only=None, l
                             captured_at=captured_at, rejected_quotes=rejected, coverage=coverage,
                             snapshot_hhmm=captured.strftime('%H%M'),
                             **chk, **timing)
-    from . import aggregation, context
+    from . import aggregation, context, data
     features = context.market_features(p, market, partial=True)
     features['captured_at'] = captured_at
-    aggregation.attach(r, features)
+    aggregation.attach(r, features, industries=data.industries([str(c) for c in p['codes']], market))
     stage('aggregation from original snapshot')
     return r
 

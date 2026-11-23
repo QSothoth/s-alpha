@@ -92,6 +92,31 @@ class PreferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PR.prior_session_rows(values, [0], [0])
 
+    def test_quote_preference_scores_declared_intervals_without_ledger(self):
+        qp = PR.QuotePreference(liquidity=('to20', 20.0))
+        model = qp.build([
+            dict(name='adr', low=4.0, high=12.0, inside=1.0, outside=-0.5, source='RULES_CN.md ①'),
+            dict(name='rs', low=80.0, high=None, inside=0.8, outside=-0.4, source='RULES_CN.md ②'),
+        ], trader='demo_b', note='interview bands')
+        self.assertEqual(model['version'], PR.QUOTE_VERSION)
+        self.assertEqual(model['mode'], 'quote_intervals')
+        self.assertFalse(model['declaration']['fitted'])
+        # Rows: [adr, rs, to20]
+        X = np.array([
+            [6.0, 90.0, 50.0],   # inside both, liquid -> +1.8
+            [2.0, 90.0, 50.0],   # low adr, high rs -> +0.3
+            [18.0, 90.0, 50.0],  # too wild adr, high rs -> +0.3
+            [6.0, 50.0, 50.0],   # inside adr, weak rs -> +0.6
+            [6.0, 90.0, 10.0],   # illiquid -> NaN
+        ])
+        s = PR.score(X, model)
+        np.testing.assert_allclose(s[:4], [1.8, 0.3, 0.3, 0.6])
+        self.assertTrue(np.isnan(s[4]))
+        with self.assertRaises(ValueError):
+            qp.build([dict(name='adr', low=4.0, high=12.0, source='')])
+        with self.assertRaises(ValueError):
+            qp.build([dict(name='adr', low=12.0, high=4.0, source='RULES')])
+
 
 class ExposureTests(unittest.TestCase):
     def test_breathing_transitions(self):

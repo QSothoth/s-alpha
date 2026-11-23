@@ -270,12 +270,17 @@ def all_(versions=False):
     return result
 
 
+def load_study(trader, module='replicate'):
+    """Load studies.<trader>.<module>.STUDY from the single registry assembly boundary."""
+    import importlib
+    return importlib.import_module(f'studies.{trader}.{module}').STUDY
+
+
 def _twin(module, era=None, study='replicate'):
     """A v5 twin: the study and the frozen configuration of studies/<module>/reports/v5_chosen.json (twin_kit.py,
     twin_review.py), or the configuration that spec carries for another era of the trader."""
     def load():
-        import importlib
-        st = importlib.import_module(f'studies.{module}.{study}').STUDY
+        st = load_study(module, study)
         spec = json.loads((st.reports / 'v5_chosen.json').read_text(encoding='utf-8'))
         return st, spec['eras'][era] if era else spec['chosen_config']
     return load

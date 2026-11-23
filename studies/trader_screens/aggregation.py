@@ -49,7 +49,7 @@ def records(run):
                            day=run['last_day'] if phase == 'hold' else row.get('day', run['last_day']), row=row)
 
 
-def attach(run, features=None):
+def attach(run, features=None, *, industries=None, concepts=None):
     """Persist only scalar metrics for displayed stocks plus existing label provenance."""
     rows = list(records(run))
     codes = sorted({r['code'] for r in rows})
@@ -64,9 +64,14 @@ def attach(run, features=None):
         return json.loads(content)
 
     market = run['market']
-    industries = cached('data/martin-luk-cache/industry.json') if market == 'us' else {}
-    industries.update(cached(f'data/trader-screens/cache/industry_{market}.json'))
-    concepts = cached('data/martin-luk-cache/concepts.json') if market == 'us' else {}
+    if industries is None:
+        industries = cached(f'data/trader-screens/cache/industry_{market}.json')
+    else:
+        industries = dict(industries)
+    if concepts is None:
+        concepts = cached(f'data/trader-screens/cache/concepts_{market}.json')
+    else:
+        concepts = dict(concepts)
     for r in rows:
         if r['row'].get('industry'):
             industries[r['code']] = r['row']['industry']

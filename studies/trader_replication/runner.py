@@ -81,8 +81,14 @@ def reference(system, market):
     # digests below still have to match, so another version of the same trader cannot pass for it
     entry = rows.get(system.id) or rows.get(getattr(system, 'trader', '') or system.id, {})
     r = entry.get('markets', {}).get(market)
+    trader_key = getattr(system, 'trader', '') or system.id
+    expected = {code_digest()}
+    try:
+        expected.add(code_digest(trader_key))
+    except TypeError:                                   # tests that patch code_digest with a 0-arg mock
+        pass
     if not r or r['run']['config_digest'] != config_digest(system.config) \
-            or r['run'].get('code_digest') != code_digest():
+            or r['run'].get('code_digest') not in expected:
         return None
     return r
 

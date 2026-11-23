@@ -1,25 +1,13 @@
-"""Daily bars for skills/trader-screens: on-demand fetch, the newest dataset per market, a dense panel cache, and
-OpenD industry names.
-
-US uses its own broad list (price >= 1 USD, 20-day turnover >= 2M USD, the Martin Luk research filter) so the
-replicated system ranks over the same kind of universe it was researched on; HK / A-shares use the trend scan's
-lists (studies/trend_breakout/sources.py), and a trend-market-scan refresh of the same day is reused.
-"""
+"""Display metadata and folder helpers for skills/trader-screens (all market bars come from studies.trader_data)."""
 from __future__ import annotations
 
 import json
-import re
-import shutil
 from pathlib import Path
-
-import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 SCANS = ROOT / 'data' / 'trader-screens'
 TREND = ROOT / 'data' / 'trend-scan'
 CACHE = SCANS / 'cache'
-US_FILTER = ('US', 1.0, 2e6)          # futu market, min price, min 20-day average turnover
-DATA_START_DAYS = 3 * 366 + 60        # history fetched: the replicated system replays from 2024-01-02
 NAMES = {'us': '美股', 'hk': '港股', 'cn': 'A 股'}
 PANEL_VERSION = 2                     # = studies.trader_data.panel.VERSION
 
@@ -49,25 +37,6 @@ def latest_folder(market):
     return max(roots, key=lambda r: r[:2])[2] if roots else None
 
 
-def refresh(market, now=None):
-    """Foreground, resumable fetch into data/trader-screens/<market-local date>/<market>; a fetch taken before the
-    market's close of that date is redone after it."""
-    from datetime import timedelta
-    from studies.trend_breakout import fetch, scan as T, sources
-    today = T.market_now(market, now).date()
-    out = SCANS / today.isoformat()
-    if T.stale(out, market, now):
-        shutil.rmtree(out / market)
-    keep = sources.OpenDSource.FILTERS
-    if market == 'us':
-        sources.OpenDSource.FILTERS = {**keep, 'us': US_FILTER}
-    try:
-        fetch.fetch(out, market, (today - timedelta(days=DATA_START_DAYS)).isoformat(), today.isoformat())
-    finally:
-        sources.OpenDSource.FILTERS = keep
-    return out, T.audit(out, market)
-
-
 def cache_path(folder, market):
     from studies.trader_data import FolderDataset, panel as TP
     return TP.cache_path(FolderDataset(folder, market))
@@ -91,13 +60,10 @@ def names(folder, market):
 
 
 def industries(codes, market, fetch=False):
-    """OpenD INDUSTRY plate per code (get_owner_plate, no quota), cached per market; the US cache starts from the
-    Martin Luk research cache.  Without fetch, codes not in the cache get ''."""
+    """OpenD INDUSTRY plate per code (get_owner_plate, no quota), cached per market under data/trader-screens/cache/.
+    Without fetch, codes not in the cache get ''."""
     path = CACHE / f'industry_{market}.json'
     have = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
-    seed = ROOT / 'data' / 'martin-luk-cache' / 'industry.json'
-    if market == 'us' and not have and seed.exists():
-        have = json.loads(seed.read_text(encoding='utf-8'))
     todo = [c for c in codes if c not in have]
     if fetch and todo:
         import time

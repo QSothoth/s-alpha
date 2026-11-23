@@ -34,7 +34,6 @@ from __future__ import annotations
 import ctypes
 import gc
 import hashlib
-import importlib
 import json
 import os
 import resource
@@ -45,7 +44,7 @@ from pathlib import Path
 import numpy as np
 
 from studies import trader_data as TD
-from studies.trader_replication import preference as P, study as ST, system as Y
+from studies.trader_replication import preference as P, study as ST, system as Y, systems as SY
 
 ROOT = Path(__file__).resolve().parents[2]
 START = '2024-01-02'
@@ -55,6 +54,7 @@ CUTS = ('2026-08-14', '2026-10-16')
 STAGES = ('frozen', 'live', 'prefix')      # of final()
 CACHE_BYTES = 110 << 20                   # derived features kept per panel
 COSTLY = ('v5_pref', 'high52_or_listing', 'low52_or_listing')      # the slowest to compute again: out last
+_BOUNDED_FIT = False                      # set only inside fit(): load pre-adjustment bounded dataset through upto
 
 
 class FeatureCache(dict):
@@ -109,7 +109,10 @@ def panel(market='us', mode='frozen', upto=None):
     """The A dict of studies.trader_replication.panels.arrays, read without any update (cached bars only)."""
     import os as _os
     from studies.trader_screens import screens as S
-    p = TD.load(market, mode=mode, upto=upto, update=False)
+    if _BOUNDED_FIT and TD.resolve_mode(mode) == 'frozen' and upto is not None:
+        p = TD.frozen(market, end=upto).panel()
+    else:
+        p = TD.load(market, mode=mode, upto=upto, update=False)
     F = S.Feat(p, market)
     F.p, F._c = {}, FeatureCache()        # Feat keeps its own copies of the bars: the raw panel arrays can go
     F.listing = _os.environ.get('TRADER_LISTING') == '1'
@@ -120,7 +123,7 @@ def panel(market='us', mode='frozen', upto=None):
 
 
 def study_of(trader):
-    return importlib.import_module(f'studies.{trader}.replicate').STUDY
+    return SY.load_study(trader)
 
 
 def spec_path(trader):
@@ -157,14 +160,19 @@ def located(st, A, first, last, exact_only=False):
 
 # ----- preference -----
 def fit(trader, write=True):
-    """Fit UnimodalPreference on the panel cut at fit.end: positives are his dated longs entered in
-    [fit.start, fit.end], measured on the session before entry; the reference rows are the other names of the
-    research rank pool on those same sessions.  Threshold (pre-registered): pref_min = 0 when >= 75% of the
+    """Fit UnimodalPreference on the bounded dataset cut at fit.end before forward adjustment: positives are his dated
+    longs entered in [fit.start, fit.end], measured on the session before entry; the reference rows are the other names
+    of the research rank pool on those same sessions.  Threshold (pre-registered): pref_min = 0 when >= 75% of the
     positives score >= 0, else the largest multiple of 0.25 at or below the positives' 25th percentile."""
+    global _BOUNDED_FIT
     sp = spec(trader)
     f = sp['fit']
     st = study_of(trader)
-    A = panel('us', 'frozen', upto=f['end'])
+    prev_bounded, _BOUNDED_FIT = _BOUNDED_FIT, True
+    try:
+        A = panel('us', 'frozen', upto=f['end'])
+    finally:
+        _BOUNDED_FIT = prev_bounded
     if str(A['days'][-1]) > f['end']:
         raise AssertionError('the fit panel reaches past fit.end')
     names = list(f['features'])
@@ -185,7 +193,7 @@ def fit(trader, write=True):
     share0 = float(np.mean(ps >= 0)) if len(ps) else 0.0
     thr = 0.0 if share0 >= .75 else float(np.floor(np.percentile(ps, 25) / .25) * .25)
     model['fit'] = dict(start=f['start'], end=f['end'], panel_last_day=str(A['days'][-1]), data=A['digest'],
-                        trades=sorted(x[0].id for x in loc), sessions=len(rows),
+                        bounded=True, trades=sorted(x[0].id for x in loc), sessions=len(rows),
                         below_liquidity=int(np.sum(pos & ~np.isfinite(s))),
                         threshold_rule='0 if >= 75% of positives score >= 0, else floor(P25 / 0.25) * 0.25',
                         pref_min=thr, pass_rate=P.pass_rate(s, pos, thr), pass_rate_at_0=share0)

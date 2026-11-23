@@ -40,24 +40,56 @@ def ew_bench(A, seg):
     return study.ew_hold(A, pool, seg, lagged=True)
 
 
-SOURCES = ('studies/trader_replication/*.py', 'studies/trader_data/*.py', 'studies/christian_flanders/replicate.py',
-           'studies/clement_ang/replicate.py', 'studies/qullamaggie/replicate.py', 'studies/oliver_kell/replicate.py',
-           'studies/mark_minervini/replicate.py', 'studies/marios_stamatoudis/replicate.py',
-           'studies/dan_zanger/replicate.py',
-           'studies/martin_luk/replicate.py', 'studies/martin_luk/luk.py',
-           'studies/martin_luk/selection.py', 'studies/trader_screens/screens.py', 'studies/trader_screens/data.py',
-           'studies/martin_luk/ie47_e1.py', 'studies/martin_luk/reports/ie47_profile.json',
-           'studies/trader_screens/scan.py', 'studies/trader_screens/intraday.py',   # index_above, at_limit_up
-           'studies/trend_breakout/panel.py')
+SHARED_SOURCES = (
+    'studies/trader_replication/allocation.py', 'studies/trader_replication/common.py',
+    'studies/trader_replication/compare.py', 'studies/trader_replication/config.py',
+    'studies/trader_replication/execution.py', 'studies/trader_replication/exposure.py',
+    'studies/trader_replication/features.py', 'studies/trader_replication/fidelity.py',
+    'studies/trader_replication/gate.py', 'studies/trader_replication/human.py',
+    'studies/trader_replication/ledger.py', 'studies/trader_replication/panels.py',
+    'studies/trader_replication/preference.py', 'studies/trader_replication/regime.py',
+    'studies/trader_replication/runner.py', 'studies/trader_replication/shorts.py',
+    'studies/trader_replication/stage.py', 'studies/trader_replication/study.py',
+    'studies/trader_replication/system.py', 'studies/trader_replication/systems.py',
+    'studies/trader_replication/twin_kit.py', 'studies/trader_replication/twin_review.py',
+    'studies/trader_replication/contract/*.py',
+    'studies/trader_data/__init__.py', 'studies/trader_data/dataset.py',
+    'studies/trader_data/live.py', 'studies/trader_data/panel.py',
+    'studies/trader_data/provider.py', 'studies/trader_data/providers.py',
+    'studies/trader_data/sources.py', 'studies/trader_data/symbols.py',
+    'studies/trader_screens/screens.py', 'studies/trader_screens/data.py',
+    'studies/trader_screens/scan.py', 'studies/trader_screens/intraday.py',
+    'studies/trend_breakout/panel.py',
+)
+TRADER_SOURCES = (
+    'studies/martin_luk/replicate.py', 'studies/martin_luk/legacy.py',
+    'studies/christian_flanders/replicate.py', 'studies/clement_ang/replicate.py',
+    'studies/qullamaggie/replicate.py', 'studies/oliver_kell/replicate.py',
+    'studies/mark_minervini/replicate.py', 'studies/marios_stamatoudis/replicate.py',
+    'studies/dan_zanger/replicate.py', 'studies/evan_medeiros/replicate.py',
+)
+SOURCES = SHARED_SOURCES + TRADER_SOURCES
 
 
-def code_digest():
-    """SHA-256 over the source files a comparison run executes (works on uncommitted code too)."""
+def code_digest(trader=None):
+    """SHA-256 over the shared pure-stock base (and either the target trader's study or all registered stock studies)."""
     import hashlib
+    if trader:
+        base_id = trader.split('@')[0]
+        patterns = list(SHARED_SOURCES) + [f'studies/{base_id}/replicate.py']
+        if base_id == 'martin_luk':
+            patterns.append('studies/martin_luk/legacy.py')
+    else:
+        patterns = list(SOURCES)
     h = hashlib.sha256()
-    for pat in SOURCES:
+    seen = set()
+    for pat in patterns:
         for f in sorted(ROOT.glob(pat)):
-            h.update(f.relative_to(ROOT).as_posix().encode())
+            rel = f.relative_to(ROOT).as_posix()
+            if rel in seen:
+                continue
+            seen.add(rel)
+            h.update(rel.encode())
             h.update(f.read_bytes())
     return h.hexdigest()
 

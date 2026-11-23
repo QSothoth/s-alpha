@@ -142,7 +142,7 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
     result = dict(market=market, mode=mode, data=ds.id, digest=digest, last_day=last, days=days, names=len(codes),
                   state=state, traders=traders, unavailable=unavailable, common=overlaps(traders, inds),
                   presentation=dict(window=60, market_curve=market_curve, stocks=stocks))
-    aggregation.attach(result, features)
+    aggregation.attach(result, features, industries=inds)
     return result
 
 

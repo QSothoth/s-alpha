@@ -216,14 +216,19 @@ class ProvisionalTests(Base):
         quotes['US.HALT'] = dict(quote(10, 10), trading=False, time='2026-10-16 16:00:00')  # suspended: not a bad quote
         self.assertEqual(I.check_time('us', quotes, TODAY, now=ny(TODAY, 15, 50))['rejected_times'], codes[:1])
 
-    def test_read_only_industry_lookup_does_not_write_seed_cache(self):
+    def test_read_only_industry_lookup_does_not_write_or_read_private_cache(self):
         from studies.trader_screens import data
-        seed = self.root / 'data' / 'martin-luk-cache' / 'industry.json'
-        seed.parent.mkdir(parents=True)
-        seed.write_text('{"US.A": "Technology"}')
-        with mock.patch.object(data, 'ROOT', self.root), mock.patch.object(data, 'CACHE', self.root / 'industry-cache'):
-            self.assertEqual(data.industries(['US.A'], 'us'), {'US.A': 'Technology'})
-        self.assertFalse((self.root / 'industry-cache').exists())
+        private = self.root / 'data' / 'martin-luk-cache' / 'industry.json'
+        private.parent.mkdir(parents=True)
+        private.write_text('{"US.A": "Private"}')
+        cache = self.root / 'industry-cache'
+        with mock.patch.object(data, 'ROOT', self.root), mock.patch.object(data, 'CACHE', cache):
+            self.assertEqual(data.industries(['US.A'], 'us'), {'US.A': ''})
+        self.assertFalse(cache.exists())
+        cache.mkdir(parents=True)
+        (cache / 'industry_us.json').write_text('{"US.A": "Technology"}')
+        with mock.patch.object(data, 'ROOT', self.root), mock.patch.object(data, 'CACHE', cache):
+            self.assertEqual(data.industries(['US.A', 'US.B'], 'us'), {'US.A': 'Technology', 'US.B': ''})
 
     def test_sina_tick_time_must_be_recent(self):
         fresh = {'US.A': dict(trading=True, time='15:45:00')}

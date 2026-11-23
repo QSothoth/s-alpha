@@ -19,13 +19,12 @@ Every panel is read with update=False (nothing fetched) and one at a time.
 """
 from __future__ import annotations
 
-import importlib
 import json
 import sys
 
 import numpy as np
 
-from . import system as Y, twin_kit as K
+from . import system as Y, systems as SY, twin_kit as K
 
 HOLDOUT = '2026-01-02'
 LIVE_START = '2026-10-19'
@@ -36,7 +35,7 @@ KEEP = ('total', 'by_year', 'maxdd', 'trades', 'per_year', 'win', 'payoff', 'avg
 
 
 def study(trader, sp):
-    st = importlib.import_module(f"studies.{trader}.{sp.get('study', 'replicate')}").STUDY
+    st = SY.load_study(trader, sp.get('study', 'replicate'))
     if sp.get('wrap', False):
         from .shorts import wrap
         return wrap(st)

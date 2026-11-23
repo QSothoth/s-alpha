@@ -76,7 +76,7 @@ class AggregationTests(unittest.TestCase):
         self.assertIn('退出与持有并存', g['labels'])
 
     def test_identical_members_merge_labels_and_keep_their_evidence(self):
-        cache = self.root / 'data/martin-luk-cache/concepts.json'
+        cache = self.root / 'data/trader-screens/cache/concepts_us.json'
         cache.parent.mkdir(parents=True)
         cache.write_text(json.dumps({'US.X': ['光通信'], 'US.Y': ['光通信']}))
         groups = A.groups(run(trader('A', holdings=[stock('X')]), trader('B', holdings=[stock('Y')])))
@@ -114,13 +114,19 @@ class AggregationTests(unittest.TestCase):
         self.assertFalse(any(t['dimension'] == '量能' for g in A.groups(r) for t in g['tags']))
 
     def test_unknown_and_empty_concepts_are_distinguished_without_guessing(self):
-        cache = self.root / 'data/martin-luk-cache/concepts.json'
+        cache = self.root / 'data/trader-screens/cache/concepts_us.json'
         cache.parent.mkdir(parents=True)
         cache.write_text(json.dumps({'US.X': []}))
         r = run(trader('A', holdings=[stock('X', industry='')]), trader('B', holdings=[stock('Y', industry='')]))
         c = A.attach(r)
         self.assertEqual(c['coverage'], dict(total=2, industry=0, concepts=0, concepts_known=1))
         self.assertFalse(any(t['dimension'] in ('行业', '概念') for g in A.groups(r) for t in g['tags']))
+        # Private trader caches are never read by the shared board aggregator.
+        private = self.root / 'data/martin-luk-cache/concepts.json'
+        private.parent.mkdir(parents=True)
+        private.write_text(json.dumps({'US.X': ['private'], 'US.Y': ['private']}))
+        c2 = A.attach(r)
+        self.assertEqual(c2['coverage']['concepts'], 0)
 
     def test_legacy_intraday_never_loads_completed_daily_data(self):
         r = run(trader('A', holdings=[stock('X')]))

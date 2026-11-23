@@ -35,6 +35,7 @@ import numpy as np
 
 BINS = 5
 VERSION = 'unimodal-nb-5bin-v1'
+QUOTE_VERSION = 'quote-intervals-v1'
 
 
 def prior_session_rows(values, entry_days, entry_cols):
@@ -77,8 +78,8 @@ def is_unimodal(z, tol=1e-12):
     return bool(np.all(np.diff(z[:k + 1]) >= -tol) and np.all(np.diff(z[k:]) <= tol))
 
 
-def _bins(values, cuts):
-    return np.minimum(np.searchsorted(np.asarray(cuts, float), values, side='right'), BINS - 1)
+def _bins(values, cuts, n_bins=BINS):
+    return np.minimum(np.searchsorted(np.asarray(cuts, float), values, side='right'), n_bins - 1)
 
 
 @dataclass(frozen=True)
@@ -139,7 +140,7 @@ class UnimodalPreference:
 
 
 def score(feature_matrix, model_dict, feature_names=None):
-    """Sum of the fitted bin weights per row; NaN features add 0; rows below the liquidity floor score NaN."""
+    """Sum of the fitted or declared bin weights per row; NaN features add 0; rows below the liquidity floor score NaN."""
     X = np.asarray(feature_matrix, float)
     names = list(feature_names) if feature_names is not None else list(model_dict['columns'])
     out = np.zeros(len(X), dtype=float)
@@ -147,13 +148,65 @@ def score(feature_matrix, model_dict, feature_names=None):
         col = X[:, names.index(name)]
         finite = np.isfinite(col)
         w = np.asarray(spec['weights'], float)
-        out[finite] += w[_bins(col[finite], spec['cuts'])]
+        out[finite] += w[_bins(col[finite], spec['cuts'], len(w))]
     if model_dict.get('liquidity'):
         name, floor = model_dict['liquidity']
         liq = X[:, names.index(name)]
         with np.errstate(invalid='ignore'):
             out[~(np.isfinite(liq) & (liq >= floor))] = np.nan
     return out
+
+
+@dataclass(frozen=True)
+class QuotePreference:
+    """Declarative sweet-spot interval scorer for Tier B-rule traders with no dated ledger (0-ledger mode).
+
+    Uses the exact same JSON schema (`columns`, `features[name]['cuts'/'weights']`, optional `liquidity`) scored by
+    `preference.score()`, so empirical Tier A models and quote-derived Tier B-rule models share one runtime path.
+
+    Each entry in `intervals` is a dict:
+        {'name': 'adr20_pct', 'low': 4.0, 'high': 12.0, 'inside': 1.0, 'outside': -0.5, 'source': 'RULES_CN.md ①'}
+    where either `low` or `high` (not both) may be None for one-sided intervals (e.g. RS >= 80).
+    """
+    liquidity: tuple | None = None        # (feature name, minimum); no upper cap
+
+    def build(self, intervals, *, trader='', note=''):
+        if not intervals:
+            raise ValueError('QuotePreference requires at least one declared interval')
+        columns, features = [], {}
+        for item in intervals:
+            name = str(item['name'])
+            if name in features:
+                raise ValueError(f'duplicate feature {name!r}')
+            low = None if item.get('low') is None else float(item['low'])
+            high = None if item.get('high') is None else float(item['high'])
+            source = str(item.get('source', '')).strip()
+            if not source:
+                raise ValueError(f'{name}: quote interval requires a primary source citation')
+            if low is None and high is None:
+                raise ValueError(f'{name}: at least one of low/high must be set')
+            inside = float(item.get('inside', 1.0))
+            outside = float(item.get('outside', -0.5))
+            if inside <= outside:
+                raise ValueError(f'{name}: inside weight ({inside}) must exceed outside weight ({outside})')
+            if low is not None and high is not None:
+                if not low < high:
+                    raise ValueError(f'{name}: require low ({low}) < high ({high})')
+                cuts, weights, peak = [low, high], [outside, inside, outside], 2
+            elif low is not None:
+                cuts, weights, peak = [low], [outside, inside], 2
+            else:
+                cuts, weights, peak = [high], [inside, outside], 1
+            if not is_unimodal(weights):
+                raise ValueError(f'{name}: declared weights are not unimodal')
+            columns.append(name)
+            features[name] = dict(cuts=cuts, weights=weights, peak_bin=peak, sweet_spot=[low, high], source=source)
+        if self.liquidity is not None and self.liquidity[0] not in features:
+            columns.append(str(self.liquidity[0]))
+        return dict(version=QUOTE_VERSION, mode='quote_intervals', unimodal=True,
+                    liquidity=None if self.liquidity is None else [str(self.liquidity[0]), float(self.liquidity[1])],
+                    columns=columns, features=features, missing_contribution=0.,
+                    declaration=dict(trader=str(trader), note=str(note), fitted=False))
 
 
 def pass_rate(scores, pos_mask, threshold):

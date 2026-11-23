@@ -4,7 +4,11 @@
 
 | 文件 | 内容 |
 |---|---|
-| `contract/` | 所有结果在比较、汇报、晋升、上看板前共用的规矩（[TRADER_PROTOCOL_CN 第 7–10 节](../../docs/TRADER_PROTOCOL_CN.md)）：`manifest` 结果口径与唯一的比较入口 `compare`（口径不同或用了事后信息只出诊断、不出分差）；`holdout` 每人一份留出账本；`timing` 决策的可知 / 下单 / 成交时刻；`profile` 交易员档案与机制出处校验 |
+| `contract/` | 所有结果在比较、汇报、晋升、上看板前共用的规矩（[TRADER_PROTOCOL_CN 第 7–10 节](../../docs/TRADER_PROTOCOL_CN.md)）：`hard_lines` 中央行为硬线（单票、持仓、胜率流派特例与纯正股口径）；`manifest` 结果口径与唯一的比较入口 `compare`；`holdout` 每人一份留出账本；`timing` 决策的可知 / 下单 / 成交时刻；`profile` 交易员档案与机制出处校验 |
+| `invariants.py` | 离线纯正股可执行不变量硬门禁 CLI（`python -m studies.trader_replication.invariants [--traders ...] [--json]`）：静态 AST 架构边界、运行时文件/网络/衍生品审计、真实行情前缀与 HLCVT 因果扰动、买入当天止损与开盘优先证明、未来拆股拟合边界检验与配置/档案双向一致性 |
+| `onboard.py` | 面向新纯正股交易员的批量接入流水线 CLI：`init`（标准目录与档案脚手架）、`grade`（第 0 步定级与样本检查）、`fit --ablate`（前复权前截断偏好拟合 + 单变量 ON/OFF 消融）、`run`（统一调度选择期与留出回放）、`gate`（联动 `replicability` + `invariants` 与五维差距卡）、`admit` / `batch`（上板准入清单与批处理） |
+| `preference.py` | 轻量化纯 JSON 偏好打分组件（`< 50 KB`）：Tier A 经验单峰五箱拟合 `UnimodalPreference` 与 Tier B-rule 零台账原话区间 `QuotePreference` 共用 `score()` |
+| `exposure.py` | 呼吸式动态敞口状态机 `ExposureEnvelope`（`defence / trial / contract / warm / peak`）、回撤防守 `DrawdownDefence` 与实现敞口统计 `summarize_exposure` |
 | `rflow/` | Martin 复刻流程的事件日志、档案拆分、选择年摘要和轮次命令；运行方式及限制见[说明](rflow/README_CN.md)，重构进度见[状态报告](rflow/REFACTOR_STATUS_CN.md) |
 | `ledger.py` | 交易台账 CSV 的读取、校验（日期精度 exact / chart / window）、按日期切选择段 / 验证段 |
 | `fidelity.py` | 某环节的输出（天 × 股票的布尔掩码）命中台账交易的比例、同宽随机命中率、提升倍数、名单宽度、累积漏斗 |
@@ -15,13 +19,13 @@
 | `pipeline.py` | G0–G6、按年及 episode 留一、允许动作表、新 round 分层校验；细节见 [METHOD](../../skills/trader-replication/references/METHOD_CN.md) |
 | `negations.py` | 否定登记表 `notes/NEGATIONS.json` / `NEGATIONS_CN.md`：没带入的候选连同当时的基础配置；`stale` 列出基础配置已变、需要重测的行 |
 | `martin.py` | 用 Martin Luk 的 `replicate.py` 走通用流程的适配和自测：只读 `studies/martin_luk`，输出写 `data/trader-replication-selftest/`；`check` 与已提交的 R74 报告逐项比较 |
-| `panels.py` | 研究用的日 K 数组，经统一数据接口 [`studies/trader_data`](../trader_data/README.md) 取得（默认冻结 Release `trader-data-v1`）；公共评测区间 `WINDOW`；`upto` 裁去已复权面板的后续行，供检查决策是否读取后续面板行；它不能检查截止日后公司行动是否改变历史复权尺度；`DATA_PIN.json` 固定各版本的数据摘要（`python -m studies.trader_replication.panels pin`）。规范见 [TRADER_PROTOCOL_CN](../../docs/TRADER_PROTOCOL_CN.md) |
+| `panels.py` | 研究用的日 K 数组，经统一数据接口 [`studies/trader_data`](../trader_data/README.md) 取得（默认冻结 Release `trader-data-v1`）；公共评测区间 `WINDOW`；`bounded=True` 经 `FolderDataset(..., end=upto)` 在前复权前硬截断原始行情与公司行动（偏好拟合必用）；`upto`（`bounded=False`）用于同面板前缀检查；`DATA_PIN.json` 固定各版本的数据摘要。规范见 [TRADER_PROTOCOL_CN](../../docs/TRADER_PROTOCOL_CN.md) |
 | `systems.py` | 登记的交易员系统：每人一份（研究模块 + 带入配置 + 版本 + 状态 + 冻结日），比对、看板、实际运行都只读这里 |
 | `runner.py` | 一个系统在一个市场上回放到最新一天：账户、当天买卖、没做的买点、持仓与引擎给出的离场线；回放截到冻结日与比对表核对。`python -m studies.trader_replication.runner us live` |
 | `success.py` | P1 的 G4/G5：已平仓≥30且胜率≤35%，每年实际开仓≥52且不亏；有出处的盈亏比、持有与笔数±20%，有出处的年度财富比对数差≤0.3。随机对照与 drop_top 只作诊断，旧报告不回改 |
 | `gate.py` | 工程门禁：数据版本与区间、不看未来（截面板前后决定一致）、成交价在当日区间内、胜率 ≤ 35%（交易员档案 `scoring.hard_lines.win_rate_max` 另有上限时按它，`max_win_for`，比对 `compare.one` 用它）；单测 `tests/test_gate.py` |
 | `twin_kit.py` | 共享引擎上的 v5 孪生（`CF.Flanders` 及其子类：Minervini、Qullamaggie、Kell、Clement、Marios）：截至选择期末的偏好拟合 `fit`、选择期回放与真票漏斗 `select`、选择期诊断 `diagnose`、冻结后只许一次的 2026 回放、L1 对照、安慰剂、同面板因果前缀与留出登记 `final`（可按 frozen / live / prefix 三段分开跑）、工程门禁与 R03 出池检查 `audit`；面板都按 `update=False` 读，不取数，派生特征缓存有上限并在每次决策算完后释放。共用单测 `tests/v5_shared.py` |
-| `twin_review.py` | 没有台账可拟合的共享引擎 v5 孪生（Wave B：Evan、Zanger、Emanuela、Sean Ryan 审计）：选择期回放、冻结后一次 2026 历史复核、1x 对照、同面板前缀、门禁、逐笔成交敞口审计 `exposure`（容差 1e-9，各代际一起）。Holguin 是期权引擎，入口在 `studies/alfredo_holguin/twin_v5.py` |
+| `twin_review.py` | 没有台账可拟合的共享引擎纯正股 v5 孪生（Wave B：Evan、Zanger 及纯研究审计）：选择期回放、冻结后一次 2026 历史复核、1x 对照、同面板前缀、门禁、逐笔成交敞口审计 `exposure`（容差 1e-9，各代际一起） |
 | `replicability.py` | 全部 16 位交易员的可复刻性准入与 Master 差距矩阵（只读、离线）：档案全部通过校验、Tier C 不得登记、美股看板时点契约全部无问题、看板文档 ID 与登记一致。`python -m studies.trader_replication.replicability [--format md\|json\|both]` |
 | `compare.py` | 各交易员当前配置在统一数据层上的三市场横向比对与门禁，写 `reports/compare.json`、`reports/COMPARISON_CN.md`：`python -m studies.trader_replication.compare run [us,hk,cn] [交易员 ...]` |
 | `shorts.py` | 空头（多空一体，[TRADER_PROTOCOL_CN 第 5 节](../../docs/TRADER_PROTOCOL_CN.md)）：`LongShort` 包住各人的研究模块，配置没有 `short` 时原样调用其 build（`systems.py` 一律包上）；各人的 `short_setups` 给出收盘卖空掩码，或前一日决定的限价（反抽到线）/ 开盘 / 卖空止损单（跌破），止损在上方；同一天先开多再开空；`round <交易员> S1` 跑预登记轮次（只做多 / 多空合计 / 只做空 + 同池随机做空、下跌时段按月、小盘空单单列、门禁），`gate` 跑不看未来，`render` 写 `studies/<id>/reports/SHORTS_CN.md` |

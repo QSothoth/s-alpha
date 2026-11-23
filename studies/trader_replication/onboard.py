@@ -1,0 +1,770 @@
+"""Batch onboarding pipeline CLI for new pure-stock public traders on the unified base (skills/trader-replication v5.4).
+
+One standard entry point covering the full lifecycle of a new trader:
+
+    PY="nice -n 19 env OPENBLAS_NUM_THREADS=1 PYTHONUTF8=1 /opt/opend-us-options/.venv/bin/python -B"
+    $PY -m studies.trader_replication.onboard init <id> --name "Trader Name" --tier A|B-rule|C [--era 2024-26]
+    $PY -m studies.trader_replication.onboard grade [<id> ... | --all] [--json]
+    $PY -m studies.trader_replication.onboard fit <id> [--ablate] [--dry-run]
+    $PY -m studies.trader_replication.onboard run <id> --stage select|final-frozen|final-live|prefix|audit|exposure
+    $PY -m studies.trader_replication.onboard gate [<id> ... | --all] [--strict-behavior] [--json]
+    $PY -m studies.trader_replication.onboard admit [<id> ... | --all] [--json]
+    $PY -m studies.trader_replication.onboard batch <manifest.json> [--steps grade,admit] [--json]
+
+All runs stay offline (no network fetches, no custody access) and single-process friendly for the 4 GB VPS.
+"""
+from __future__ import annotations
+
+import argparse
+from datetime import date
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+from . import ledger as L, preference as P, replicability as REP, systems as SY
+from .contract import hard_lines, profile
+
+ROOT = Path(__file__).resolve().parents[2]
+VALID_ID = re.compile(r'^[a-z][a-z0-9_]{1,40}$')
+MAX_PREF_BYTES = 50_000
+MIN_FIT_POSITIVES_WARN = 15
+ALLOWED_STOCK_TIERS = ('A', 'B-rule', 'C')
+
+
+def _validate_id(trader_id: str) -> str:
+    if not VALID_ID.fullmatch(trader_id):
+        raise ValueError(f'invalid trader id {trader_id!r}: use lowercase letters, digits, underscores')
+    return trader_id
+
+
+def _today() -> str:
+    return date.today().isoformat()
+
+
+def _profile_template(trader_id: str, name: str, tier: str, era_id: str, era_period: list[str],
+                      max_gross: float, max_open: int, max_position: float, style: str,
+                      has_ledger: bool) -> dict:
+    win_cap = hard_lines.win_rate_limit(trader_id)
+    return {
+        'trader': trader_id,
+        'version': 'P0-v5-draft',
+        'updated': _today(),
+        'replicability_tier': tier,
+        'note': f'{name}（{style}）统一纯正股底座初始建档；填写一手出处并通过 gate / admit 后再上看板。',
+        'instrument': {
+            'own': 'stock',
+            'replicated_as': 'stock',
+        },
+        'eras': [
+            {
+                'id': era_id,
+                'period': era_period,
+                'summary': f'{name} 公开资料与复盘覆盖的主要代际（待按一手材料补充）。',
+                'evidence': [
+                    {'kind': 'quote', 'ref': f'studies/{trader_id}/notes/RULES_CN.md ①'},
+                ],
+            },
+        ],
+        'sources': {
+            'quotes': f'studies/{trader_id}/notes/RULES_CN.md',
+            'ledger': (
+                {'path': f'studies/{trader_id}/notes/trades.csv', 'rows': 0, 'note': '待填入一手可核验台账'}
+                if has_ledger else None
+            ),
+            'data': {'tag': 'trader-data-v1', 'pin': 'studies/trader_replication/DATA_PIN.json'},
+        },
+        'versions': {
+            'board': f'{trader_id} v5（待验收，尚未登记）',
+            'research_baseline': None,
+            'fast_control': None,
+        },
+        'scoring': {
+            'standard': 'v5.4 五维 Master 差距对照卡（skills/trader-replication/references/PLAYBOOK_CN.md）',
+            'hard_lines': {
+                'win_rate_max': win_cap,
+                'entries_per_year_min': hard_lines.MIN_TRADES_PER_YEAR,
+                'max_open': max_open,
+                'max_position': max_position,
+                'max_gross': max_gross,
+            },
+            'note': '胜率与集中度硬线对齐 contract/hard_lines.py；同池随机排位仅作诊断。',
+        },
+        'targets': {
+            'win_rate': {'value': None, 'unknown': True, 'note': '待按公开出处填入'},
+            'payoff': {'value': None, 'unknown': True, 'note': '待按公开出处填入'},
+            'trades_per_year': {'value': None, 'unknown': True, 'note': '待按公开出处填入'},
+            'max_gross': {
+                'value': max_gross,
+                'evidence': [{'kind': 'quote', 'ref': f'studies/{trader_id}/notes/RULES_CN.md ⑥'}],
+            },
+        },
+        'mechanisms': [
+            {
+                'id': 'pool_liquidity',
+                'layer': 'pool',
+                'rule': '前一日 20 日均成交额 ≥ 2000 万美元、ADR ≥ 3%',
+                'status': 'active',
+                'evidence': [{'kind': 'quote', 'ref': f'studies/{trader_id}/notes/RULES_CN.md ①'}],
+                'params': {'pool.turnover': 20_000_000.0, 'pool.adr': 3.0},
+            },
+            {
+                'id': 'position_and_limits',
+                'layer': 'sizing',
+                'rule': f'单只 ≤ {max_position:.0%}、同时持仓 ≤ {max_open}、动态总敞口 ≤ {max_gross:.2f}x、每天开仓有上限',
+                'status': 'active',
+                'evidence': [{'kind': 'quote', 'ref': f'studies/{trader_id}/notes/RULES_CN.md ⑥'}],
+                'params': {
+                    'rule_opts.risk': 0.005,
+                    'rule_opts.max_position': max_position,
+                    'rule_opts.max_open': max_open,
+                    'rule_opts.max_gross': max_gross,
+                    'rule_opts.max_new_all': min(max_open, 4),
+                    'rule_opts.max_new_long': min(max_open, 4),
+                },
+            },
+        ],
+        'unknowns': ['待列出公开资料未披露的环节'],
+    }
+
+
+def _chosen_template(trader_id: str, tier: str, era_id: str, max_gross: float,
+                     max_open: int, max_position: float) -> dict:
+    doc = {
+        'trader': trader_id,
+        'version': f'v5 draft (L{max_gross:g})',
+        'era': era_id,
+        'prereg': f'studies/{trader_id}/notes/PREREG_V5_CN.md',
+        'selection': ['2024-01-02', '2025-12-31'],
+        'diagnostic_start': '2024-01-02',
+        'rounds': [],
+        'chosen_config': {
+            'pool': {'turnover': 20_000_000.0, 'adr': 3.0},
+            'rule_opts': {
+                'risk': 0.005,
+                'max_position': max_position,
+                'max_open': max_open,
+                'max_gross': max_gross,
+                'max_new_all': min(max_open, 4),
+                'max_new_long': min(max_open, 4),
+            },
+        },
+    }
+    if tier == 'A':
+        doc['fit'] = {
+            'features': ['to20', 'adr', 'rs', 'dist_hi252', 'range10_adr', 'ret21'],
+            'liquidity': ['to20', 20_000_000.0],
+            'start': '2024-01-02',
+            'end': '2025-12-31',
+        }
+    return doc
+
+
+def _rules_template(trader_id: str, name: str, tier: str, style: str) -> str:
+    return (
+        f'# {name}（`{trader_id}`）公开规则卡片\n\n'
+        f'> 分级：`Tier {tier}`｜流派：{style}｜工具：纯正股（日 K 统一底座）\n\n'
+        '## ① 观察池与流动性\n- 待补充一手原话与出处。\n\n'
+        '## ② 选股偏好与排序\n- 待补充（Tier A 用 `preference.UnimodalPreference` 拟合；Tier B-rule 可用 `preference.QuotePreference` 声明）。\n\n'
+        '## ③ 形态与买点\n- 待补充日 K 因果触发方式（`RESTING` / `OPEN` / `EP_ORH` / `PRECLOSE`）。\n\n'
+        '## ④ 止损规则\n- 待补充（引擎强制执行买入当天止损，禁止关闭）。\n\n'
+        '## ⑤ 离场与分批\n- 待补充。\n\n'
+        '## ⑥ 仓位、加码与呼吸式敞口\n- 待补充（开仓当下 0 越界；见 `exposure.py`）。\n\n'
+        '## ⑦ 市况与反馈\n- 待补充（只用 `trader_data` 日 K 面板内置指数与自身账户反馈）。\n\n'
+        '## ⑧ 空头（如有）\n- 待补充或注明“只做多”。\n'
+    )
+
+
+def _prereg_template(trader_id: str, name: str, tier: str) -> str:
+    return (
+        f'# {name}（`{trader_id}`）v5 统一纯正股底座预登记\n\n'
+        f'- **日期**：{_today()}\n'
+        f'- **准入分级**：`Tier {tier}`\n'
+        '- **选择期**：`2024-01-02` 至 `2025-12-31`（前复权前硬截断 `FolderDataset(..., end="2025-12-31")`，零 2026 数据或公司行动）\n'
+        '- **留出期**：`2026-01-02` 之后只在配置冻结后跑一次，并登记 `notes/HOLDOUT_LEDGER.jsonl`\n\n'
+        '## 一、核心假设与消融计划\n'
+        '- 每轮 ≤ 5 个候选，参数取整数或有原话出处的常见值，不做网格搜索。\n'
+        '- 若启用偏好/ML 模型：必须做**同引擎单变量消融（偏好 ON vs OFF）**，且模型为 `< 50 KB` 仓库跟踪 JSON。\n\n'
+        '## 二、选择与停止规则\n'
+        '- 硬门禁：`python -m studies.trader_replication.onboard gate ' + trader_id + '` 架构红 0、因果红 0。\n'
+        '- 行为红线对齐 `studies/trader_replication/contract/hard_lines.py`；同池随机排位仅作诊断，不作硬否决。\n'
+    )
+
+
+def _replicate_template(trader_id: str, name: str, tier: str) -> str:
+    cls_name = ''.join(part.capitalize() for part in trader_id.split('_'))
+    ledger_line = "    ledger = root / 'notes' / 'trades.csv'\n" if tier == 'A' else "    ledger = None\n"
+    return (
+        f'"""{name} v5 digital twin on the unified pure-stock base (studies.trader_replication only).\n\n'
+        'Fill in pool(), setups(), and build() using strictly causal prior-close / open inputs from trader_data.\n'
+        '"""\n'
+        'from __future__ import annotations\n\n'
+        'from pathlib import Path\n\n'
+        'import numpy as np\n\n'
+        'from studies.trader_replication import exposure as EX, panels, preference as P, study, system as Y\n\n'
+        'ROOT = Path(__file__).resolve().parents[2]\n\n\n'
+        f'class {cls_name}(study.Study):\n'
+        f'    id, name = {trader_id!r}, {name!r}\n'
+        f'    root = ROOT / \'studies\' / {trader_id!r}\n'
+        f'{ledger_line}'
+        "    home = ('us',)\n\n"
+        '    def arrays(self, market, upto=None, mode=None, *, bounded=False):\n'
+        '        return panels.arrays(market, upto, mode, bounded=bounded) if bounded else panels.arrays(market, upto, mode)\n\n'
+        '    def pool(self, A, cfg):\n'
+        '        F = A[\'F\']\n'
+        '        p = cfg.get(\'pool\', {})\n'
+        '        with np.errstate(invalid=\'ignore\'):\n'
+        '            return (F.to20 >= p.get(\'turnover\', 20e6)) & (F.adr >= p.get(\'adr\', 3.0))\n\n'
+        '    def build(self, A, cfg, trace=None):\n'
+        '        raise NotImplementedError(\'Implement causal pool/entries/rules for this trader before running\')\n\n\n'
+        f'STUDY = {cls_name}()\n'
+    )
+
+
+def _test_template(trader_id: str, tier: str) -> str:
+    base = 'TwinChecks' if tier == 'A' else 'WaveBTwin'
+    mod = 'v5_shared' if tier == 'A' else 'wave_b_shared'
+    return (
+        f'"""Standard v5 twin contract tests for {trader_id}."""\n'
+        'import unittest\n\n'
+        f'from studies.trader_replication.tests.{mod} import {base}\n\n\n'
+        f'class Twin({base}, unittest.TestCase):\n'
+        f'    trader = {trader_id!r}\n\n\n'
+        'if __name__ == \'__main__\':\n'
+        '    unittest.main()\n'
+    )
+
+
+def init_trader(trader_id: str, *, name: str, tier: str, era_id: str = '2024-26',
+                era_start: str = '2024-01-01', era_end: str = '2026-12-31',
+                max_gross: float = 1.5, max_open: int = 12, max_position: float = 0.25,
+                style: str = '动量波段', root: Path = ROOT, force: bool = False) -> dict:
+    """Scaffold a new pure-stock trader directory with schema-valid templates."""
+    _validate_id(trader_id)
+    if tier not in ALLOWED_STOCK_TIERS:
+        raise ValueError(f'tier must be one of {ALLOWED_STOCK_TIERS}, got {tier!r}')
+    if not 0 < max_position <= hard_lines.MAX_POSITION:
+        raise ValueError(f'max_position {max_position} exceeds hard limit {hard_lines.MAX_POSITION}')
+    if not 1 <= max_open <= hard_lines.MAX_OPEN:
+        raise ValueError(f'max_open {max_open} exceeds hard limit {hard_lines.MAX_OPEN}')
+    if max_gross <= 0:
+        raise ValueError(f'max_gross must be positive, got {max_gross}')
+
+    base = root / 'studies' / trader_id
+    files = {
+        base / '__init__.py': '',
+        base / 'notes' / 'TRADER_PROFILE.json': json.dumps(
+            _profile_template(trader_id, name, tier, era_id, [era_start, era_end],
+                              max_gross, max_open, max_position, style, has_ledger=(tier == 'A')),
+            indent=1, ensure_ascii=False,
+        ) + '\n',
+        base / 'notes' / 'RULES_CN.md': _rules_template(trader_id, name, tier, style),
+        base / 'notes' / 'PREREG_V5_CN.md': _prereg_template(trader_id, name, tier),
+        base / 'reports' / 'v5_chosen.json': json.dumps(
+            _chosen_template(trader_id, tier, era_id, max_gross, max_open, max_position),
+            indent=1, ensure_ascii=False,
+        ) + '\n',
+        base / 'replicate.py': _replicate_template(trader_id, name, tier),
+        base / 'tests' / f'test_v5_{trader_id}.py': _test_template(trader_id, tier),
+    }
+    existing = [str(p.relative_to(root)) for p in files if p.exists()]
+    if existing and not force:
+        raise FileExistsError(f'refusing to overwrite existing files (use --force): {existing}')
+    created = []
+    for path, content in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding='utf-8')
+        created.append(path.relative_to(root).as_posix())
+    # Verify the generated profile loads cleanly through contract.profile right away.
+    profile.load(trader_id, base / 'notes' / 'TRADER_PROFILE.json')
+    return dict(trader=trader_id, tier=tier, created=created, board_eligible=(tier != 'C'))
+
+
+def _all_profile_traders(root: Path = ROOT) -> list[str]:
+    return sorted(p.parent.parent.name for p in REP.profile_paths(root))
+
+
+def grade_trader(trader_id: str, *, root: Path = ROOT) -> dict:
+    """Step-0 replicability grade, schema validation, and ledger/instrument diagnostics."""
+    base = root / 'studies' / trader_id
+    prof_path = base / 'notes' / 'TRADER_PROFILE.json'
+    problems, warnings = [], []
+    p = None
+    if not prof_path.exists():
+        problems.append('missing notes/TRADER_PROFILE.json')
+    else:
+        try:
+            p = profile.load(trader_id, prof_path)
+        except Exception as exc:
+            problems.append(f'profile invalid: {exc}')
+
+    tier = (p or {}).get('replicability_tier', '')
+    inst = (p or {}).get('instrument', {})
+    own, rep_as = inst.get('own', ''), inst.get('replicated_as', '')
+    if p is not None:
+        if tier not in profile.TIERS:
+            problems.append(f'invalid or missing replicability_tier: {tier!r}')
+        if not p.get('eras'):
+            problems.append('missing dated eras')
+        if own != 'stock' or rep_as != 'stock':
+            warnings.append(f'non-stock instrument ({own!r} -> {rep_as!r}): ineligible for pure-stock board')
+        else:
+            win_max = p.get('scoring', {}).get('hard_lines', {}).get('win_rate_max')
+            central_win = hard_lines.win_rate_limit(trader_id)
+            if win_max is not None and abs(float(win_max) - central_win) > 1e-12:
+                problems.append(f'win_rate_max {win_max} != central stock limit {central_win}')
+        for m in profile.active(p):
+            for bad in REP.hardcoded(m.get('params', {})):
+                problems.append(f'active mechanism {m["id"]}: {bad}')
+
+    ledger_path = base / 'notes' / 'trades.csv'
+    chosen_path = base / 'reports' / 'v5_chosen.json'
+    fit_start, fit_end = '2023-01-01', '2025-12-31'
+    if chosen_path.is_file():
+        fit_cfg = json.loads(chosen_path.read_text(encoding='utf-8')).get('fit', {})
+        fit_start = fit_cfg.get('start', fit_start)
+        fit_end = fit_cfg.get('end', fit_end)
+    ledger_info = dict(exists=ledger_path.exists(), total=0, dated_longs_fit=0, fit_window=[fit_start, fit_end])
+    if ledger_path.exists():
+        try:
+            trades = L.load(ledger_path)
+            dated_fit = [t for t in trades if t.side == 'long' and t.dated
+                         and fit_start <= t.entry_date <= fit_end]
+            ledger_info.update(total=len(trades), dated_longs_fit=len(dated_fit))
+            if tier == 'A' and len(dated_fit) < MIN_FIT_POSITIVES_WARN:
+                warnings.append(
+                    f'only {len(dated_fit)} dated longs in {fit_start}..{fit_end} (< {MIN_FIT_POSITIVES_WARN}): '
+                    'high variance for empirical preference fit; require single-variable ablation'
+                )
+        except Exception as exc:
+            problems.append(f'trades.csv invalid: {exc}')
+
+    board_eligible = (
+        not problems
+        and tier in ('A', 'B-rule')
+        and own == 'stock'
+        and rep_as == 'stock'
+    )
+    return dict(
+        trader=trader_id,
+        tier=tier or 'ungraded',
+        instrument=dict(own=own, replicated_as=rep_as),
+        ledger=ledger_info,
+        board_eligible=board_eligible,
+        ok=not problems,
+        problems=problems,
+        warnings=warnings,
+    )
+
+
+def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False) -> dict:
+    """Bounded pre-adjustment preference fit (+ optional same-engine ON vs OFF selection ablation)."""
+    for var in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
+        os.environ[var] = '1'
+    st = SY.load_study(trader_id)
+    spec_path = ROOT / 'studies' / trader_id / 'reports' / 'v5_chosen.json'
+    if not spec_path.exists():
+        raise FileNotFoundError(f'missing {spec_path}')
+    spec = json.loads(spec_path.read_text(encoding='utf-8'))
+    cfg = spec['chosen_config']
+    pref_name = cfg.get('pref_model')
+    if not pref_name and 'fit' not in spec:
+        return dict(trader=trader_id, mode='no_empirical_fit',
+                    note='Tier B-rule / no empirical preference fit configured (use QuotePreference if needed)')
+
+    if hasattr(st, 'fit') and callable(st.fit):
+        model = st.fit(write=not dry_run)
+    else:
+        from . import twin_kit as K
+        model = K.fit(trader_id, write=not dry_run)
+
+    encoded = json.dumps(model, indent=1, sort_keys=True, ensure_ascii=False) + '\n'
+    size_bytes = len(encoded.encode('utf-8'))
+    warnings = []
+    if size_bytes >= MAX_PREF_BYTES:
+        raise ValueError(f'{trader_id}: preference JSON is {size_bytes} bytes (>= {MAX_PREF_BYTES} limit)')
+    if not model.get('fit', {}).get('bounded'):
+        raise ValueError(f'{trader_id}: preference fit is not marked bounded=True')
+    if model.get('positives', 0) < MIN_FIT_POSITIVES_WARN:
+        warnings.append(f'small positive sample (n={model.get("positives", 0)} < {MIN_FIT_POSITIVES_WARN})')
+
+    out = dict(
+        trader=trader_id,
+        dry_run=dry_run,
+        size_bytes=size_bytes,
+        positives=model.get('positives'),
+        reference_rows=model.get('reference_rows'),
+        fit=model.get('fit'),
+        warnings=warnings,
+    )
+    if ablate:
+        out['ablation'] = _ablate_preference(trader_id, spec)
+    return out
+
+
+def _ablate_preference(trader_id: str, spec: dict) -> dict:
+    """Single-variable selection-period ablation: Preference ON vs OFF on the exact same bounded panel and engine."""
+    from . import twin_kit as K
+    sel_start, sel_end = spec.get('selection', ['2024-01-02', '2025-12-31'])
+    cfg_on = spec['chosen_config']
+    cfg_off = dict(cfg_on)
+    cfg_off.pop('pref_model', None)
+    cfg_off.pop('pref_min', None)
+    if cfg_off.get('priority') == 'pref':
+        cfg_off['priority'] = cfg_off.get('tiebreak', 'rs') or 'rs'
+
+    from studies import trader_data as TD
+    from studies.trader_screens import screens as S
+    p = TD.frozen('us', end=sel_end).panel()
+    F = S.Feat(p, 'us')
+    F.p = {}
+    A = dict(days=p['days'], codes=p['codes'], market='us', F=F,
+             open=F.o, high=F.h, low=F.l, close=F.c, turnover=F.turnover, raw=F.raw, volume=F.v,
+             to20=F.to20, adr=F.adr, has=np.isfinite(F.c), digest=p['digest'])
+
+    st = SY.load_study(trader_id)
+    if spec.get('wrap', True) and trader_id != 'martin_luk':
+        from .shorts import wrap
+        st = wrap(st)
+
+    rows = {}
+    for label, cfg in (('pref_on', cfg_on), ('pref_off', cfg_off)):
+        if trader_id == 'martin_luk' and label == 'pref_off':
+            # Martin ranks by RS alone when preference model is turned off.
+            from unittest import mock
+            rs_only = lambda self, arr, c: np.vstack([np.zeros((1, arr['F'].c.shape[1])),
+                                                      np.nan_to_num(self.rs(arr))])
+            with mock.patch.object(type(st), 'ranking', rs_only):
+                run = K.replay(st, cfg_on, A, sel_start, sel_end)
+        else:
+            run = K.replay(st, cfg, A, sel_start, sel_end)
+        m = K.metrics(A, run, sel_start, sel_end)
+        rows[label] = dict(total=m['total'], by_year=m['by_year'], maxdd=m['maxdd'],
+                           trades=m['trades'], win=m['win'], payoff=m['payoff'])
+    delta_total = rows['pref_on']['total'] - rows['pref_off']['total']
+    delta_dd = rows['pref_on']['maxdd'] - rows['pref_off']['maxdd']
+    return dict(period=[sel_start, sel_end], data=A['digest'], **rows,
+                delta=dict(total=delta_total, maxdd=delta_dd))
+
+
+def run_stage(trader_id: str, stage: str) -> dict:
+    """Unified single-process replay dispatcher for twin_kit (Tier A) and twin_review (Tier B-rule)."""
+    for var in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
+        os.environ[var] = '1'
+    spec_path = ROOT / 'studies' / trader_id / 'reports' / 'v5_chosen.json'
+    spec = json.loads(spec_path.read_text(encoding='utf-8'))
+    has_fit = 'fit' in spec and trader_id != 'martin_luk'
+    if has_fit:
+        from . import twin_kit as K
+        if stage == 'select':
+            return K.select(trader_id)
+        if stage in ('final-frozen', 'final-live', 'prefix'):
+            return K.final(trader_id, stage.removeprefix('final-'))
+        if stage == 'audit':
+            return K.audit(trader_id)
+        raise ValueError(f'unsupported twin_kit stage {stage!r}')
+    from . import twin_review as R
+    if stage == 'select':
+        return R.select(trader_id)
+    if stage in ('final-frozen', 'final-live', 'prefix'):
+        return R.final(trader_id, stage.removeprefix('final-'))
+    if stage == 'audit':
+        return R.audit(trader_id)
+    if stage == 'exposure':
+        return R.exposure_audit(trader_id)
+    raise ValueError(f'unsupported twin_review stage {stage!r}')
+
+
+def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = False) -> dict:
+    """Executable board-admission checklist for a pure-stock candidate trader."""
+    g = grade_trader(trader_id, root=root)
+    checks = dict(
+        profile_valid=g['ok'],
+        tier_allowed=g['tier'] in ('A', 'B-rule'),
+        pure_stock=g['instrument'] == {'own': 'stock', 'replicated_as': 'stock'},
+    )
+    problems = list(g['problems'])
+    if not checks['tier_allowed']:
+        problems.append(f'tier {g["tier"]!r} is not eligible for pure-stock board (only A / B-rule; Tier C is banned)')
+    if not checks['pure_stock']:
+        problems.append(f'instrument must be stock/stock, got {g["instrument"]}')
+
+    base = root / 'studies' / trader_id
+    chosen_path = base / 'reports' / 'v5_chosen.json'
+    report_path = base / 'reports' / 'V5_TWIN_CN.md'
+    rep_path = base / 'replicate.py'
+    checks['has_replicate'] = rep_path.is_file()
+    checks['has_chosen_spec'] = chosen_path.is_file()
+    checks['has_report'] = report_path.is_file()
+    for key, label in (('has_replicate', 'replicate.py'), ('has_chosen_spec', 'reports/v5_chosen.json'),
+                       ('has_report', 'reports/V5_TWIN_CN.md')):
+        if not checks[key]:
+            problems.append(f'missing {label}')
+
+    cfg = {}
+    if chosen_path.is_file():
+        spec = json.loads(chosen_path.read_text(encoding='utf-8'))
+        cfg = spec.get('chosen_config', {})
+        hc = REP.hardcoded(cfg)
+        checks['no_hardcoded_picks'] = not hc
+        for item in hc:
+            problems.append(f'hardcoded pick/date in v5_chosen.json: {item}')
+        pref_file = cfg.get('pref_model')
+        if isinstance(pref_file, str):
+            ppath = base / 'reports' / pref_file
+            if not ppath.is_file():
+                checks['pref_model_ok'] = False
+                problems.append(f'missing preference JSON reports/{pref_file}')
+            else:
+                size = ppath.stat().st_size
+                model = json.loads(ppath.read_text(encoding='utf-8'))
+                if model.get('mode') == 'quote_intervals':
+                    pref_ok = size < MAX_PREF_BYTES and bool(model.get('features'))
+                else:
+                    fit = model.get('fit', {})
+                    pref_ok = (size < MAX_PREF_BYTES and bool(fit.get('bounded'))
+                               and str(fit.get('end', '9999')) <= '2025-12-31'
+                               and str(fit.get('panel_last_day', '9999')) <= '2025-12-31')
+                checks['pref_model_ok'] = pref_ok
+                if not pref_ok:
+                    problems.append(
+                        f'preference JSON reports/{pref_file} failed size/bounded/cutoff check '
+                        f'(size={size}, bounded={model.get("fit", {}).get("bounded")})'
+                    )
+        else:
+            checks['pref_model_ok'] = True
+
+    registered = {x.id: x for x in SY.board(versions=True)}
+    if trader_id in registered:
+        x = registered[trader_id]
+        t_bad = REP.timing_problems(x, 'frozen')
+        checks['timing_clean'] = not t_bad
+        for item in t_bad:
+            problems.append(f'timing: {item}')
+        checks['registered_on_board'] = trader_id in {s.id for s in SY.board()}
+        if run_invariants:
+            from . import invariants as INV
+            import io
+            from contextlib import redirect_stdout
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                INV.main(['--traders', trader_id, '--json'])
+            inv = json.loads(buf.getvalue())
+            own_arch = [i for i in inv['issues'] if i['category'] == 'arch_red'
+                        and (i['subject'].startswith(trader_id) or i['subject'].startswith(f'studies.{trader_id}.'))]
+            own_causal = [i for i in inv['issues'] if i['category'] == 'causal_red'
+                          and i['subject'].startswith(trader_id)]
+            checks['invariants_arch_zero'] = not own_arch
+            checks['invariants_causal_zero'] = not own_causal
+            for item in own_arch + own_causal:
+                problems.append(f'invariants {item["category"]} ({item["check"]}): {item["detail"]}')
+    else:
+        checks['registered_on_board'] = False
+
+    admissible = not problems
+    return dict(
+        trader=trader_id,
+        tier=g['tier'],
+        admissible=admissible,
+        checks=checks,
+        problems=problems,
+        warnings=g['warnings'],
+        registration_hint=(
+            f"System('{trader_id}', 'v5 ...', 'research', _twin('{trader_id}'), registered='{_today()}', "
+            f"markets=('us',), timing=RESTING, era='...', replicability_tier='{g['tier']}')"
+            if admissible and not checks['registered_on_board'] else None
+        ),
+    )
+
+
+def gate_traders(traders: list[str] | None = None, *, strict_behavior: bool = False) -> dict:
+    """Run both replicability (inventory + docs + Tier C) and invariants (architecture + causality) in one command."""
+    from . import invariants as INV
+    import io
+    from contextlib import redirect_stdout
+
+    rep = REP.collect('frozen')
+    argv = ['--json']
+    if strict_behavior:
+        argv.append('--strict-behavior')
+    if traders:
+        argv += ['--traders', *traders]
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        inv_rc = INV.main(argv)
+    inv = json.loads(buf.getvalue())
+    cards = {r['id']: dict(tier=r['tier'], board=r['board'], master=r['master'],
+                           scorecard=r['scorecard'], gap=r['gap'])
+             for r in rep['traders'] if not traders or r['id'] in traders}
+    return dict(
+        ok=bool(rep['ok'] and inv_rc == 0),
+        replicability=dict(ok=rep['ok'], problems=rep['problems'], tiers=rep['tiers']),
+        invariants=dict(ok=inv['ok'], categories=inv['categories'], elapsed_s=inv['elapsed_s'],
+                        rss_mib=inv['rss_mib'], systems=inv['systems'], issues=inv['issues']),
+        master_gap_cards=cards,
+    )
+
+
+def run_batch(manifest_path: Path, *, steps: tuple[str, ...] = ('grade', 'admit'),
+              root: Path = ROOT) -> dict:
+    """Process a batch of traders listed in a JSON manifest (list of trader IDs or {'traders': [...]})."""
+    raw = json.loads(manifest_path.read_text(encoding='utf-8'))
+    items = raw['traders'] if isinstance(raw, dict) else raw
+    results = []
+    for entry in items:
+        if isinstance(entry, str):
+            tid, init_kw = entry, None
+        else:
+            tid, init_kw = entry['id'], {k: v for k, v in entry.items() if k != 'id'}
+        row = dict(trader=tid, steps={})
+        if 'init' in steps and init_kw:
+            row['steps']['init'] = init_trader(tid, root=root, **init_kw)
+        if 'grade' in steps:
+            row['steps']['grade'] = grade_trader(tid, root=root)
+        if 'admit' in steps:
+            row['steps']['admit'] = admit_trader(tid, root=root)
+        results.append(row)
+    all_ok = all(
+        row['steps'].get('grade', {}).get('ok', True)
+        and row['steps'].get('admit', {}).get('admissible', True)
+        for row in results
+    )
+    return dict(ok=all_ok, count=len(results), steps=list(steps), results=results)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='cmd', required=True)
+
+    p_init = sub.add_parser('init', help='scaffold a new pure-stock trader study')
+    p_init.add_argument('trader')
+    p_init.add_argument('--name', required=True)
+    p_init.add_argument('--tier', choices=ALLOWED_STOCK_TIERS, default='A')
+    p_init.add_argument('--era', default='2024-26')
+    p_init.add_argument('--era-start', default='2024-01-01')
+    p_init.add_argument('--era-end', default='2026-12-31')
+    p_init.add_argument('--max-gross', type=float, default=1.5)
+    p_init.add_argument('--max-open', type=int, default=12)
+    p_init.add_argument('--max-position', type=float, default=0.25)
+    p_init.add_argument('--style', default='动量波段')
+    p_init.add_argument('--root', type=Path, default=ROOT)
+    p_init.add_argument('--force', action='store_true')
+
+    p_grade = sub.add_parser('grade', help='Step-0 replicability grading and schema check')
+    p_grade.add_argument('traders', nargs='*')
+    p_grade.add_argument('--all', action='store_true')
+    p_grade.add_argument('--json', action='store_true')
+
+    p_fit = sub.add_parser('fit', help='bounded pre-adjustment preference fit (+ optional ON/OFF ablation)')
+    p_fit.add_argument('trader')
+    p_fit.add_argument('--ablate', action='store_true')
+    p_fit.add_argument('--dry-run', action='store_true')
+
+    p_run = sub.add_parser('run', help='unified single-process replay stage')
+    p_run.add_argument('trader')
+    p_run.add_argument('--stage', required=True,
+                       choices=('select', 'final-frozen', 'final-live', 'prefix', 'audit', 'exposure'))
+
+    p_gate = sub.add_parser('gate', help='run replicability + invariants + Master Gap Card')
+    p_gate.add_argument('traders', nargs='*')
+    p_gate.add_argument('--all', action='store_true')
+    p_gate.add_argument('--strict-behavior', action='store_true')
+    p_gate.add_argument('--json', action='store_true')
+
+    p_admit = sub.add_parser('admit', help='board admission checklist for pure-stock traders')
+    p_admit.add_argument('traders', nargs='*')
+    p_admit.add_argument('--all', action='store_true')
+    p_admit.add_argument('--with-invariants', action='store_true')
+    p_admit.add_argument('--json', action='store_true')
+
+    p_batch = sub.add_parser('batch', help='batch grade/admit/init from a JSON manifest')
+    p_batch.add_argument('manifest', type=Path)
+    p_batch.add_argument('--steps', default='grade,admit')
+    p_batch.add_argument('--json', action='store_true')
+
+    args = parser.parse_args(argv)
+    if args.cmd == 'init':
+        res = init_trader(
+            args.trader, name=args.name, tier=args.tier, era_id=args.era,
+            era_start=args.era_start, era_end=args.era_end, max_gross=args.max_gross,
+            max_open=args.max_open, max_position=args.max_position, style=args.style,
+            root=args.root, force=args.force,
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == 'grade':
+        ids = _all_profile_traders() if (args.all or not args.traders) else args.traders
+        rows = [grade_trader(t) for t in ids]
+        ok = all(r['ok'] for r in rows)
+        if args.json:
+            print(json.dumps(dict(ok=ok, rows=rows), indent=2, ensure_ascii=False))
+        else:
+            for r in rows:
+                flag = 'ELIGIBLE' if r['board_eligible'] else ('OK/OFF-BOARD' if r['ok'] else 'FAIL')
+                print(f"{r['trader']:22s} tier={r['tier']:7s} stock={r['instrument']['own']}/{r['instrument']['replicated_as']:11s} "
+                      f"dated_fit={r['ledger']['dated_longs_fit']:3d} [{flag}]")
+                for p in r['problems']:
+                    print(f'  ERROR: {p}')
+                for w in r['warnings']:
+                    print(f'  WARN : {w}')
+        return 0 if ok else 1
+
+    if args.cmd == 'fit':
+        res = fit_trader(args.trader, ablate=args.ablate, dry_run=args.dry_run)
+        print(json.dumps(res, indent=2, ensure_ascii=False, default=float))
+        return 0
+
+    if args.cmd == 'run':
+        res = run_stage(args.trader, args.stage)
+        print(json.dumps(dict(trader=args.trader, stage=args.stage, ok=True, keys=sorted(res) if isinstance(res, dict) else []),
+                         indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == 'gate':
+        ids = None if (args.all or not args.traders) else args.traders
+        res = gate_traders(ids, strict_behavior=args.strict_behavior)
+        if args.json:
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+        else:
+            print(f"replicability: {'PASS' if res['replicability']['ok'] else 'FAIL'} "
+                  f"| invariants: {'PASS' if res['invariants']['ok'] else 'FAIL'} {res['invariants']['categories']} "
+                  f"({res['invariants']['elapsed_s']}s, {res['invariants']['rss_mib']} MiB)")
+            for tid, card in sorted(res['master_gap_cards'].items()):
+                sc = card['scorecard']
+                print(f"  {tid:20s} tier={card['tier']:6s} board={card['board']:13s} tickets={sc.get('tickets')} "
+                      f"win={sc.get('win')} gross={sc.get('median_gross')} gap={card['gap']}")
+        return 0 if res['ok'] else 1
+
+    if args.cmd == 'admit':
+        ids = ([x.id for x in SY.board('us')] if (args.all or not args.traders) else args.traders)
+        rows = [admit_trader(t, run_invariants=args.with_invariants) for t in ids]
+        ok = all(r['admissible'] for r in rows)
+        if args.json:
+            print(json.dumps(dict(ok=ok, rows=rows), indent=2, ensure_ascii=False))
+        else:
+            for r in rows:
+                print(f"{r['trader']:22s} tier={r['tier']:7s} admissible={r['admissible']} checks={r['checks']}")
+                for p in r['problems']:
+                    print(f'  BLOCK: {p}')
+                if r['registration_hint']:
+                    print(f'  REGISTER: {r["registration_hint"]}')
+        return 0 if ok else 1
+
+    if args.cmd == 'batch':
+        steps = tuple(s.strip() for s in args.steps.split(',') if s.strip())
+        res = run_batch(args.manifest, steps=steps)
+        if args.json:
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+        else:
+            print(f"batch {'PASS' if res['ok'] else 'FAIL'} ({res['count']} traders, steps={res['steps']})")
+            for row in res['results']:
+                print(' ', row['trader'], {k: v.get('ok', v.get('admissible', True)) for k, v in row['steps'].items()})
+        return 0 if res['ok'] else 1
+
+    return 2
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -1,31 +1,54 @@
-# 交易员高保真复刻极简手册（v5.3）
+# 交易员纯正股批量复刻极简手册（v5.4）
 
-配合 [SKILL.md](../SKILL.md) 使用。原则：**先筛可复刻性，严格 `open < intraday < close` 分阶段撮合，EP 必带严格正缓冲，开仓上限零越界、不私加强平，档案代码池子三同源**。
-
----
-
-## 1. 建档与准入定级（`notes/TRADER_PROFILE.json`）
-
-- **准入定级**：`A` / `B-proxy` / `B-rule` / `C`（`Tier C` 证伪归档，严禁进 `systems.board()`）。
-- **三同源硬线**：① `active` 机制及参数与 `v5_chosen.json` 双向一致（写清月度限损等是“前收判定停开新仓”而非盘中强平）；② `eras` 使用严格 `YYYY-MM-DD`；③ 看板文案、登记日 `registered` 与 `HOLDOUT_LEDGER.jsonl` 历史复核说明一致。
+配合 [SKILL.md](../SKILL.md) 使用。原则：**100% 统一纯正股底座（零 `board_run`、零期权/私有外挂），前复权前硬截断拟合 + 单变量消融，严格 `open → intraday → close → next_open` 因果撮合与强制当天止损，可执行门禁过线后再盲审上板**。
 
 ---
 
-## 2. `twin_kit` 自包含装配五要点（给 Claude）
+## 1. 一键批量流水线命令（4 GB VPS 单进程）
 
-1. **偏好拟合 + 连续破平局**：`twin_kit fit <id>` 截断于选择期末，排序分用 `pref_score + 0.05 * lag(rs)` 破除 5 箱并列平局。
-2. **`open` 绝对优先于 `intraday` 后触价**：
-   - 开盘即成交订单（`F.o >= trigger` 触及或越过枢轴、开盘空单 `s_ptop`、`open_first` 下 `F.o >= level` 的空头限价单）排序优先级必须严格排在盘中后触价订单（`F.o < trigger <= F.h`、盘中 `s_pvwap`）之前，覆盖 `F.o == trigger == F.h` 边界；
-   - 同日同标的空单（如 `s_ptop` 与 `s_pvwap`）先按时间先后互斥去重再截断 `max_new`，确保修改其他股票或本股盘中高点绝不改变早先已发生的开盘成交。
-3. **日 K 因果 EP 正缓冲与 `PRECLOSE` 分流**：禁止 `fill = F.o` 裸买跳空；`EP_ORH` 须满足 `(lag(adr) > 0) & (trigger > F.o)` 且 `F.h >= trigger` 才按 `trigger` 盘中成交。重度依赖全天放量（`RVOL`）确认的突破流派优先用 `PRECLOSE`（`rank_inputs='prior_close'`）；`placebo_rank < 0.60` 的探索版不顶替已验证主版本。
-4. **事前筛选进 `kind_pools` + 期权未复权防拆股泄漏**：将一切 `d-1` 准入条件同步交入 `kind_pools[k]`；行权价间距、价差与按张费用一律用未复权报价与事前日历。
-5. **呼吸敞口防焊死与开仓上限裁定**：信号加码必设 `add_signal_max=1`；`max_gross` 按**开仓/加码成交当下零越界（`trade_time_breaches == 0`）**核验，持仓浮亏导致的轻微收盘市值漂移不私加每日强平减仓；多面板切换清理 `A['F']._c` 保持 RSS `< 1.0 GB`。
+```bash
+PY="nice -n 19 env OPENBLAS_NUM_THREADS=1 PYTHONUTF8=1 /opt/opend-us-options/.venv/bin/python -B"
+
+# 1) 建档脚手架（支持 Tier A / B-rule / C；强制对齐 contract/hard_lines.py）
+$PY -m studies.trader_replication.onboard init <id> --name "Name" --tier A --era 2024-26 --max-gross 1.5 --max-open 12 --max-position 0.25
+
+# 2) 第 0 步可复刻性分级与档案核验（支持单人、多人或 --all）
+$PY -m studies.trader_replication.onboard grade --all
+
+# 3) 前复权前截断偏好拟合 + 同引擎单变量消融（偏好 ON vs OFF）
+$PY -m studies.trader_replication.onboard fit <id> --ablate
+
+# 4) 统一回放（选择期 -> 冻结后一次性 2026 留出 -> 前缀与门禁审计）
+$PY -m studies.trader_replication.onboard run <id> --stage select
+$PY -m studies.trader_replication.onboard run <id> --stage final-frozen
+$PY -m studies.trader_replication.onboard run <id> --stage final-live
+$PY -m studies.trader_replication.onboard run <id> --stage prefix
+$PY -m studies.trader_replication.onboard run <id> --stage audit
+
+# 5) 一键门禁（replicability + invariants）与上板准入清单
+$PY -m studies.trader_replication.onboard gate <id>
+$PY -m studies.trader_replication.onboard admit <id> --with-invariants
+
+# 6) 多人批量定级 / 准入（manifest.json 放待接入交易员列表）
+$PY -m studies.trader_replication.onboard batch manifest.json --steps grade,admit
+```
 
 ---
 
-## 3. Codex 独立盲审四门禁 + `replicability.py` 全量门禁
+## 2. 装配六要点（写 `studies/<id>/replicate.py` 时逐条核对）
 
-1. **门禁 1（跨日与日内双重因果）**：① 同源面板 `08-14` / `10-16` vs `11-20` 截断误差 `0.00e+00`（含防未来拆股改写历史）；② 日内高低点扰动单测（`open` 成交不被后触价挤掉，覆盖 `open == pivot == high` 与 `ADR == 0`）；③ 选择期零 `2026` 拟合样本，全看板 `timing.problems() == []`。
-2. **门禁 2（全库契约与 `Tier C` 隔离）**：`python -m studies.trader_replication.replicability` 退出码 `0`（全部 `TRADER_PROFILE.json` 零错误、`Tier C` 绝不进看板、生效机制同源、旧版 `versions=True` 逐位不变）。
-3. **门禁 3（敞口呼吸与五维卡）**：开仓/加码成交当下 `0` 越界，中位敞口随行情收放不焊死，五维数据可复算。
-4. **门禁 4（离线单测与看板文案）**：`custody/tests`、`watch/test_watch.py`、`trader_data/tests`、`trader_screens/tests`、`v5` 与 `test_replicability.py` 全绿，离线内存渲染 `scan` / `board` 无网络无写盘通过。
+1. **零私有依赖与纯正股边界**：`replicate.py` 只 `import studies.trader_replication`，只读 `trader_data` 日 K 面板与 `< 50 KB` 仓库 JSON 偏好文件；不碰 `.npz`/`.npy`、外部 ETF、期权字段或 `data/martin-luk-cache`。
+2. **前复权前截断拟合 + 连续破平局**：Tier A 用 `twin_kit.fit` / `panels.arrays(..., bounded=True)` 在 `FolderDataset(end=fit.end)` 上拟合 `UnimodalPreference`（记录 `fit.bounded=true`）；Tier B-rule 无台账时可用 `preference.QuotePreference` 声明带一手出处的区间分。5 箱离散分统一叠加 `d-1` RS 微小破平局项（如 `+ 0.05 * lag(rs)`）。
+3. **日内分阶段因果 + 强制买入当天止损**：开盘已触价单优先于盘中后触价单；EP 必带严格正开盘区间缓冲（`trigger > F.o`）；禁止关闭公共引擎的 `entry_day_stop`；`d-1` 准入条件同步写入 `kind_pools`。
+4. **动态呼吸敞口与成交当下零越界**：优先复用 `exposure.py`（`ExposureEnvelope` + `DrawdownDefence`）；信号加码设明确次数上限；`max_gross` 按开仓/加码当下 0 越界核验，不私加收盘强平。
+5. **行为硬线对齐 `contract/hard_lines.py`**：默认胜率 `≤ 35%`（仅 Minervini `≤ 55%`、Evan Medeiros `≤ 78%`），单票 `≤ 30%`，同时持仓 `≤ 15`，每年 `≥ 52` 笔，每日有开仓上限，选择期两年不亏；**同池随机排位仅作诊断，不作硬门槛**。
+6. **五维 Master 差距对照卡**：每份 `reports/V5_TWIN_CN.md` 必须诚实列出：① 真票覆盖（或规则保真）、② 行为（胜率/盈亏比/笔数/持有期）、③ 呼吸敞口分布（中位/P90/峰值）、④ 选择期与一次性留出收益、⑤ 最大缺口所在层。
+
+---
+
+## 3. Codex 独立盲审四门禁（`PASS / REJECT`）
+
+1. **架构与依赖红线（`arch_red == 0`）**：零 `board_run`、零跨目录 `import`、零衍生品字段、零未跟踪私有资产读取；离线内存 `scan` / `board` / `--provisional` 通过。
+2. **真实因果与拟合边界（`causal_red == 0`）**：前缀截断零偏差；日内 HLCVT 扰动不改已发生早阶段成交；截点后新增未来拆股/公司行动不改变偏好拟合分箱与摘要；`Timing.problems() == []`。
+3. **行为与配置自洽**：`TRADER_PROFILE.json`、`v5_chosen.json` 与实跑 `Rules` 双向一致；`replicability.py` 退出码 `0`（`Tier C` 绝不进看板、配置零硬编码票名/日期、文档 ID 与 `systems.py` 一致）。
+4. **单测与 4 GB VPS 资源红线**：`custody/tests`、`watch/test_watch.py`、`studies/trader_data/tests`、`studies/trader_screens/tests`、`test_invariants.py`、`test_replicability.py`、`test_onboard.py` 与各人 `test_v5_*.py` 全绿；单交易员冷启动 `≤ 120s`、峰值 RSS `< 1 GB`；`invariants` 全量 CLI `≤ 60s`、RSS `< 500 MiB`。
