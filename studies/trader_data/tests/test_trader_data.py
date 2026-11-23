@@ -567,11 +567,13 @@ class UnifiedBenchmarksTests(unittest.TestCase):
             'time_key,open,high,low,close,volume,turnover\n'
             '2026-10-15 00:00:00,499,502,498,500,1000,5e5\n'
             '2026-10-16 00:00:00,500,505,499,504,1000,5e5\n', encoding='utf-8')
+        (self.root / 'frozen' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
         (self.root / 'live' / 'US.QQQ.csv').write_text(
             'time_key,open,high,low,close\n'
             '2026-10-16,1,999,998,998.5\n'
             '2026-10-19,505,510,504,508\n'
             '2026-10-20,509,515,507,512\n', encoding='utf-8')
+        (self.root / 'live' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
         self.patch = mock.patch.multiple(
             B, ROOT=self.root, BENCHMARKS=self.root / 'frozen', LIVE_BENCHMARKS=self.root / 'live'
         )
@@ -753,6 +755,40 @@ class UnifiedBenchmarksTests(unittest.TestCase):
             self.assertEqual(meta['actions_rows'], 1)
             closes2, _ = self.B.benchmark('US.QQQ', ['2026-11-20', '2026-11-23'], mode='live')
             np.testing.assert_allclose(closes2, [99.25, 99.25], rtol=1e-12)
+
+    def test_raw_only_fallback_refresh_without_qfq_and_missing_actions_file_both_fail_closed(self):
+        from datetime import datetime
+        from studies.trader_data import benchmarks_live as BL
+        # 1) Missing actions.csv in frozen (or live) directory MUST raise FileNotFoundError (never silent unadjusted)!
+        (self.root / 'frozen' / 'actions.csv').unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.B.benchmark('US.QQQ', ['2026-10-15', '2026-10-16'], mode='frozen')
+        (self.root / 'frozen' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        (self.root / 'live' / 'actions.csv').unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.B.benchmark('US.QQQ', ['2026-10-15', '2026-10-19'], mode='live')
+        (self.root / 'live' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+
+        # 2) Raw-only fallback source lacking both .actions() and paired qfq MUST refuse to publish split bars!
+        live_csv = self.root / 'live' / 'US.QQQ.csv'
+        live_csv.write_text('time_key,open,high,low,close\n2026-11-20,99,101,98,100\n', encoding='utf-8')
+        (self.root / 'live' / 'metadata.json').write_text(json.dumps({
+            'anchor': '2026-11-20',
+            'basis': 'raw_plus_actions',
+            'files': {'US.QQQ.csv': {'rows': 1, 'first': '2026-11-20', 'last': '2026-11-20',
+                                     'anchor': '2026-11-20', 'kind': 'raw', 'sha256': BL.sha(live_csv)}},
+        }), encoding='utf-8')
+
+        class RawOnlySource:
+            def bars(self, codes, start, end):
+                yield 'US.QQQ', [('US.QQQ', '2026-11-20', 99, 101, 98, 100),
+                                 ('US.QQQ', '2026-11-23', 50, 51, 49, 50)], None
+
+        after_close_23 = datetime(2026, 11, 23, 17, 0, tzinfo=BL.NEW_YORK)
+        with mock.patch.object(BL, 'LIVE_BENCHMARKS', self.root / 'live'):
+            with self.assertRaises(ValueError):
+                BL.refresh(RawOnlySource(), now=after_close_23)
+            self.assertEqual(BL.status()['US.QQQ.csv'], '2026-11-20')
 
 
 if __name__ == '__main__':

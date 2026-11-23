@@ -87,13 +87,20 @@ def available(mode='frozen') -> tuple[str, ...]:
     return tuple(sorted(found))
 
 
-def _load_actions(roots, code: str, cutoff: str | None):
-    """Load corporate actions `(ex_date, factor_a, factor_b)` strictly <= `cutoff`, one per `ex_date` (frozen precedence)."""
+def _load_actions(roots, code: str, cutoff: str | None, bar_roots=()):
+    """Load corporate actions `(ex_date, factor_a, factor_b)` strictly <= `cutoff`, one per `ex_date` (frozen precedence).
+
+    Every directory that supplies benchmark bars MUST also carry `actions.csv` (even if empty with header only);
+    a missing `actions.csv` fails closed with `FileNotFoundError` instead of silently returning unadjusted prices.
+    """
     acts = {}
     sources = {}
+    required = set(bar_roots)
     for root in roots:
         path = root / 'actions.csv'
         if not path.is_file():
+            if root in required:
+                raise FileNotFoundError(f'missing benchmark corporate actions file: {path}')
             continue
         used = 0
         act_hash = hashlib.sha256()
@@ -124,12 +131,12 @@ def _load_rows(code: str, mode, fields: tuple[str, ...], *, end=None):
     roots = (BENCHMARKS, LIVE_BENCHMARKS) if m == 'live' else (BENCHMARKS,)
     read_fields = fields if 'close' in fields else fields + ('close',)
     raw_values, sources = {}, {}
-    found_any = False
+    found_roots = []
     for root in roots:
         path = root / f'{c}.csv'
         if not path.is_file():
             continue
-        found_any = True
+        found_roots.append(root)
         used_rows = 0
         row_hash = hashlib.sha256()
         with path.open(encoding='utf-8') as stream:
@@ -145,10 +152,10 @@ def _load_rows(code: str, mode, fields: tuple[str, ...], *, end=None):
         if used_rows > 0:
             rel = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
             sources[rel] = row_hash.hexdigest()
-    if not found_any:
+    if not found_roots:
         raise FileNotFoundError(f'No benchmark file for {c} under {[str(r) for r in roots]}')
 
-    acts, act_sources = _load_actions(roots, c, cutoff)
+    acts, act_sources = _load_actions(roots, c, cutoff, bar_roots=found_roots)
     sources.update(act_sources)
 
     sorted_days = sorted(raw_values)

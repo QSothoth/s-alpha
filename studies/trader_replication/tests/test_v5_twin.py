@@ -247,6 +247,16 @@ class CausalityTests(unittest.TestCase):
                     mock.patch.object(TD.benchmarks, 'BENCHMARKS', missing_dir):
                 with self.assertRaises(FileNotFoundError):
                     M.STUDY.fit(write=False)
+            # Removing ONLY actions.csv from an otherwise complete benchmark pack MUST also fail closed in fit()!
+            no_act = Path(tmp) / 'no_actions_bench'
+            no_act.mkdir()
+            for sym in TD.BENCHMARK_SYMBOLS:
+                (no_act / f'{sym}.csv').write_text('time_key,open,high,low,close\n2024-01-02,100,101,99,100\n',
+                                                   encoding='utf-8')
+            with mock.patch.object(panels, 'load', return_value=I.board_panel()), \
+                    mock.patch.object(TD.benchmarks, 'BENCHMARKS', no_act):
+                with self.assertRaises(FileNotFoundError):
+                    M.STUDY.fit(write=False)
 
     def test_no_file_outside_the_panel_is_read(self):
         import subprocess

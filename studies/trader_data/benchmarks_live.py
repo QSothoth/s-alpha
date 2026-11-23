@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import os
 import sys
 from datetime import date, datetime, time, timedelta
@@ -70,12 +71,25 @@ def write_actions(path, actions):
     os.replace(pending, path)
 
 
-def infer_actions_from_bars(code, raw, qfq):
-    """Fallback multiplicative ex-date action inference from `(raw, qfq)` pairs when a source lacks `.actions()`."""
+def infer_actions_from_bars(code, raw, qfq, *, required_days=()):
+    """Fallback multiplicative ex-date action inference from `(raw, qfq)` pairs when a source lacks `.actions()`.
+
+    Fails closed with `ValueError` if `qfq` is missing or lacks any required session (anchor + newly appended days),
+    preventing unadjusted split bars from ever being published without corporate-action coverage.
+    """
+    req = {str(d)[:10] for d in required_days}
     if not raw or not qfq:
+        if req:
+            raise ValueError(f'{code}: cannot verify corporate actions without source.actions() or paired qfq bars')
         return []
     rmap = {r[1][:10]: float(r[5]) for r in raw}
     qmap = {r[1][:10]: float(r[5]) for r in qfq}
+    missing = sorted(req - (set(rmap) & set(qmap)))
+    if missing:
+        raise ValueError(f'{code}: paired raw/qfq bars missing sessions required for action check: {missing}')
+    bad = sorted(d for d in req if not (math.isfinite(rmap[d]) and rmap[d] > 0 and math.isfinite(qmap[d]) and qmap[d] > 0))
+    if bad:
+        raise ValueError(f'{code}: non-positive or non-finite raw/qfq close on required sessions: {bad}')
     days = sorted(set(rmap) & set(qmap))
     if len(days) < 2:
         return []
@@ -143,16 +157,18 @@ def refresh(source=None, now=None):
             if not fetched:
                 raise ValueError(f'{code}: OpenD returned no usable bars')
             path = LIVE_BENCHMARKS / name
-            add = {d: r for d, r in splice(stored(path), fetched, float(info.get('splice_ratio', 1.))).items()
+            existing = stored(path)
+            add = {d: r for d, r in splice(existing, fetched, float(info.get('splice_ratio', 1.))).items()
                    if d <= end}
             # Fetch & commit finished corporate actions BEFORE publishing new raw bars so a get_rehab failure
-            # never exposes an unadjusted post-split bar to readers, and canonical actions replace inferred ones.
+            # or unpaired raw-only fallback never exposes an unadjusted post-split bar to readers.
             if kind == 'raw':
                 anchor = str(info.get('anchor') or meta.get('anchor') or '')
                 if hasattr(source, 'actions'):
                     got_acts = source.actions(code, raw, qfq)
                 else:
-                    got_acts = infer_actions_from_bars(code, raw, qfq)
+                    req_days = ({max(existing)} | set(add)) if add else set()
+                    got_acts = infer_actions_from_bars(code, raw, qfq, required_days=req_days)
                 sym_dirty = False
                 for a_code, ex_date, fa, fb in got_acts:
                     ex = str(ex_date)[:10]
@@ -163,7 +179,7 @@ def refresh(source=None, now=None):
                             acts[key] = val
                             sym_dirty = True
                             acts_dirty = True
-                if sym_dirty:
+                if sym_dirty or (add and not act_path.is_file()):
                     write_actions(act_path, acts)
                     acts_dirty = False
             if add:
