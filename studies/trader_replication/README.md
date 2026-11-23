@@ -25,6 +25,7 @@
 | `success.py` | P1 的 G4/G5：已平仓≥30且胜率≤35%，每年实际开仓≥52且不亏；有出处的盈亏比、持有与笔数±20%，有出处的年度财富比对数差≤0.3。随机对照与 drop_top 只作诊断，旧报告不回改 |
 | `gate.py` | 工程门禁：数据版本与区间、不看未来（截面板前后决定一致）、成交价在当日区间内、胜率 ≤ 35%（交易员档案 `scoring.hard_lines.win_rate_max` 另有上限时按它，`max_win_for`，比对 `compare.one` 用它）；单测 `tests/test_gate.py` |
 | `twin_kit.py` | 共享引擎上的 v5 孪生（`CF.Flanders` 及其子类：Minervini、Qullamaggie、Kell、Clement、Marios）：截至选择期末的偏好拟合 `fit`、选择期回放与真票漏斗 `select`、选择期诊断 `diagnose`、冻结后只许一次的 2026 回放、L1 对照、安慰剂、同面板因果前缀与留出登记 `final`（可按 frozen / live / prefix 三段分开跑）、工程门禁与 R03 出池检查 `audit`；面板都按 `update=False` 读，不取数，派生特征缓存有上限并在每次决策算完后释放。共用单测 `tests/v5_shared.py` |
+| `fast_lab.py` | 高速多旋钮实验台（只研究用，看板路径不引用）：同一进程只读一次截断到 2025-12-31 的冻结面板，按交易员缓存 build，只改 `rule_opts` 的设置经“整体重建对照”探测放行后直接复用 build 调同一个 `system.simulate`（买入当天止损恒开、不能当旋钮）；`profile` 分段计时，`verify` 与 `twin_kit.replay` 冷回放逐笔核对，`baseline` 九人选择期体检（含当天止损、敞口、真票漏斗、按通道拆分），`sweep --spec` 批量旋钮与消融。说明与实测见 [FAST_LAB_P1_BASELINE_CN](reports/FAST_LAB_P1_BASELINE_CN.md) |
 | `twin_review.py` | 没有台账可拟合的共享引擎纯正股 v5 孪生（Wave B：Evan、Zanger 及纯研究审计）：选择期回放、冻结后一次 2026 历史复核、1x 对照、同面板前缀、门禁、逐笔成交敞口审计 `exposure`（容差 1e-9，各代际一起） |
 | `replicability.py` | 全部 16 位交易员的可复刻性准入与 Master 差距矩阵（只读、离线）：档案全部通过校验、Tier C 不得登记、美股看板时点契约全部无问题、看板文档 ID 与登记一致。`python -m studies.trader_replication.replicability [--format md\|json\|both]` |
 | `compare.py` | 各交易员当前配置在统一数据层上的三市场横向比对与门禁，写 `reports/compare.json`、`reports/COMPARISON_CN.md`：`python -m studies.trader_replication.compare run [us,hk,cn] [交易员 ...]` |
