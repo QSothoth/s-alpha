@@ -254,6 +254,20 @@ def safe_subpath(root, *parts):
     return target
 
 
+def safe_study_module(root, trader, module='replicate'):
+    """Ensure `studies/<trader>/<module>.py` is a non-symlinked file and not shadowed by a `<module>/` package."""
+    from pathlib import Path
+    safe_subpath(root, 'studies', '__init__.py')
+    safe_subpath(root, 'studies', trader, '__init__.py')
+    target = safe_subpath(root, 'studies', trader, f'{module}.py')
+    shadow = Path(root) / 'studies' / trader / module
+    if shadow.is_symlink() or shadow.exists():
+        raise ValueError(f'study module {module!r} must be a single .py file, not shadowed by package {shadow}')
+    if not target.is_file():
+        raise FileNotFoundError(f'missing study module {target}')
+    return target
+
+
 def ensure_no_symlink_under(anchor_dir, path):
     """Verify `path` sits lexically under `anchor_dir` with zero symlink components from `anchor_dir` down to `path`."""
     from pathlib import Path

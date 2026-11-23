@@ -559,6 +559,32 @@ class OnboardScaffoldTests(unittest.TestCase):
         self.assertFalse(res_p['checks']['invariants_ok'])
         m_inv.assert_not_called()
 
+        # 7) Shadowing replicate/ package (symlinked or real dir) alongside replicate.py MUST be rejected by
+        #    admit_trader, fit_trader, SY.load_study, and compare.code_digest!
+        OB.init_trader('shadow_bot', name='Shadow Bot', tier='A', root=self.root)
+        shbase = self.root / 'studies/shadow_bot'
+        (shbase / 'replicate.py').write_text(
+            "from studies.trader_replication import study\nclass S(study.Study):\n    id = 'shadow_bot'\nSTUDY = S()\n",
+            encoding='utf-8',
+        )
+        (shbase / 'reports/V5_TWIN_CN.md').write_text('# report\n', encoding='utf-8')
+        shspec = json.loads((shbase / 'reports/v5_chosen.json').read_text(encoding='utf-8'))
+        shspec['fit'] = {'start': '2024-01-02', 'end': '2025-12-31'}
+        (shbase / 'reports/v5_chosen.json').write_text(json.dumps(shspec), encoding='utf-8')
+        (shbase / 'replicate').mkdir()
+        (shbase / 'replicate/__init__.py').write_text('STUDY = None\n', encoding='utf-8')
+        a_sh = OB.admit_trader('shadow_bot', root=self.root)
+        self.assertFalse(a_sh['admissible'])
+        self.assertFalse(a_sh['checks']['has_replicate'])
+        with self.assertRaises(ValueError):
+            OB.fit_trader('shadow_bot', dry_run=True, root=self.root)
+        with mock.patch.object(SY, 'ROOT', self.root):
+            with self.assertRaises(ValueError):
+                SY.load_study('shadow_bot')
+        with mock.patch.object(compare, 'ROOT', self.root):
+            with self.assertRaises(ValueError):
+                compare.code_digest('shadow_bot')
+
     def test_fit_validates_before_writing_and_ablation_rejects_unwired_pref_model(self):
         from unittest import mock
         from types import SimpleNamespace

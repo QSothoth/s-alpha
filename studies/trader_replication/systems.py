@@ -274,9 +274,12 @@ def load_study(trader, module='replicate'):
     """Load studies.<trader>.<module>.STUDY from the single registry assembly boundary."""
     import importlib
     from . import preference as P
-    P.safe_subpath(ROOT, 'studies', trader, f'{module}.py')
-    P.safe_subpath(ROOT, 'studies', trader, '__init__.py')
-    return importlib.import_module(f'studies.{trader}.{module}').STUDY
+    expected = P.safe_study_module(ROOT, trader, module)
+    mod = importlib.import_module(f'studies.{trader}.{module}')
+    mod_file = getattr(mod, '__file__', None)
+    if not mod_file or Path(mod_file).resolve() != expected.resolve():
+        raise ValueError(f'studies.{trader}.{module} resolved to {mod_file!r}, expected {expected}')
+    return mod.STUDY
 
 
 def _twin(module, era=None, study='replicate'):

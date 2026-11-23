@@ -570,9 +570,8 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
         if window_bad:
             raise ValueError(f'{trader_id}: ablation window leak: {"; ".join(window_bad)}')
 
-    # Guard replicate.py and notes/trades.csv against symlinks BEFORE importing or fitting any empirical preference model.
-    P.safe_subpath(root, 'studies', trader_id, 'replicate.py')
-    P.safe_subpath(root, 'studies', trader_id, '__init__.py')
+    # Guard replicate.py (no symlinks, no shadowing replicate/ package) and notes/trades.csv BEFORE importing/fitting.
+    P.safe_study_module(root, trader_id, 'replicate')
     P.safe_subpath(root, 'studies', trader_id, 'notes', 'trades.csv')
     st = SY.load_study(trader_id)
     if getattr(st, 'ledger', None) is not None:
@@ -707,7 +706,7 @@ def run_stage(trader_id: str, stage: str) -> dict:
     """Unified single-process replay dispatcher for twin_kit (Tier A) and twin_review (Tier B-rule)."""
     for var in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
         os.environ[var] = '1'
-    P.safe_subpath(ROOT, 'studies', trader_id, 'replicate.py')
+    P.safe_study_module(ROOT, trader_id, 'replicate')
     spec_path = P.safe_subpath(ROOT, 'studies', trader_id, 'reports', 'v5_chosen.json')
     spec = json.loads(spec_path.read_text(encoding='utf-8'))
     has_fit = 'fit' in spec and trader_id != 'martin_luk'
@@ -762,6 +761,10 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
     chosen_path = reports_dir / 'v5_chosen.json'
     report_path = reports_dir / 'V5_TWIN_CN.md'
     rep_path = base / 'replicate.py'
+    rep_shadow = base / 'replicate'
+    shadowed = not dir_symlinked and (rep_shadow.is_symlink() or rep_shadow.exists())
+    if shadowed:
+        problems.append(f'replicate.py is shadowed by package directory {rep_shadow}')
     if dir_symlinked:
         checks['has_replicate'] = False
         checks['has_chosen_spec'] = False
@@ -770,7 +773,7 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
         checks['pref_model_ok'] = False
         chosen_readable = False
     else:
-        checks['has_replicate'] = rep_path.is_file() and not rep_path.is_symlink()
+        checks['has_replicate'] = rep_path.is_file() and not rep_path.is_symlink() and not shadowed
         checks['has_chosen_spec'] = chosen_path.is_file() and not chosen_path.is_symlink()
         checks['has_report'] = (
             report_path.is_file() and not report_path.is_symlink()
@@ -847,7 +850,7 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
 
     registered = {x.id: x for x in SY.board(versions=True)}
     any_symlink = (
-        dir_symlinked or pref_path_unsafe or rep_path.is_symlink() or chosen_path.is_symlink()
+        dir_symlinked or shadowed or pref_path_unsafe or rep_path.is_symlink() or chosen_path.is_symlink()
         or report_path.is_symlink() or (notes_dir / 'TRADER_PROFILE.json').is_symlink()
         or (notes_dir / 'trades.csv').is_symlink()
     )
