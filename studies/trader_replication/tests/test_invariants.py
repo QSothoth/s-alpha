@@ -1,5 +1,7 @@
 """Positive witnesses and mutations for the offline stock gate."""
+from copy import deepcopy
 from dataclasses import asdict, replace
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -8,7 +10,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from studies.trader_replication import funnel, invariants as I, system
+from studies.trader_replication import funnel, invariants as I, preference, system
 from studies.trader_replication.contract import Timing, hard_lines
 
 
@@ -88,6 +90,7 @@ class ArchitectureInvariants(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             for path, source in {
+                "studies/trader_replication/__init__.py": "from studies.beta import replicate\n",
                 "studies/trader_replication/system.py": "from studies.alpha import replicate\n",
                 "studies/alpha/replicate.py": "from ..beta.replicate import x\n",
                 "studies/beta/replicate.py": "x = 'option_volume'\n",
@@ -99,9 +102,17 @@ class ArchitectureInvariants(unittest.TestCase):
                 dest.write_text(source)
             issues = list(I.static_issues(root, {"alpha", "beta"}))
         self.assertEqual({(i.subject, i.check) for i in issues}, {
+            ("studies.trader_replication", "import"),
             ("studies.trader_replication.system", "import"), ("studies.alpha.replicate", "import"),
             ("studies.beta.replicate", "derivative_field"),
         })
+
+    def test_static_scan_covers_compare_shared_sources(self):
+        from studies.trader_replication import compare
+
+        covered = {I.module_path(I.ROOT, module) for module in I.SHARED | I.BOARD | I.DATA | I.PANEL_IMPORTS}
+        fingerprinted = {path for pattern in compare.SHARED_SOURCES for path in I.ROOT.glob(pattern)}
+        self.assertEqual(fingerprinted - covered, set())
 
     def test_tracked_source_fingerprinting_can_read_source_without_opening_assets(self):
         with TemporaryDirectory() as directory:
@@ -194,6 +205,74 @@ class ContractInvariants(unittest.TestCase):
         model["fit"]["panel_last_day"] = "2026-01-02"
         issues = list(I.fit_problems(model, {"tickets": True, "dates": False}))
         self.assertEqual(len(issues), 2)
+
+    def test_quote_preference_uses_the_onboard_contract(self):
+        model = preference.QuotePreference(liquidity=("turnover", 1e6)).build([
+            {"name": "adr", "low": 4., "high": 12., "source": "RULES_CN.md §1"},
+        ])
+        hints = {"tickets": False, "dates": False}
+        self.assertEqual(list(I.fit_problems(model, hints)), [])
+        self.assertEqual(list(I.fit_problems(model, dict(hints, dates=True))), ["hindsight ticket/date hints"])
+        for keys, value, expected in (
+            (("declaration", "fitted"), 0, "declaration.fitted"),
+            (("unimodal",), 1, "unimodal === true"),
+            (("features", "adr", "source"), " ", "source string"),
+            (("features", "adr", "cuts"), [12., 4.], "cuts are not sorted"),
+            (("features", "adr", "cuts"), [4., float("nan")], "strict finite JSON"),
+            (("features", "adr", "weights"), [1., 0., 1.], "weights are not unimodal"),
+            (("liquidity",), ["missing", 1.], "invalid liquidity"),
+        ):
+            with self.subTest(keys=keys, value=value):
+                bad = deepcopy(model)
+                node = bad
+                for key in keys[:-1]:
+                    node = node[key]
+                node[keys[-1]] = value
+                self.assertTrue(any(expected in problem for problem in I.fit_problems(bad, hints)))
+        with patch.object(preference, "score", side_effect=ValueError("invalid model")):
+            self.assertIn("preference.score() failed on model", next(I.fit_problems(model, hints)))
+
+    def test_registered_preference_model_must_stay_inside_reports(self):
+        model = preference.QuotePreference().build([
+            {"name": "adr", "low": 4., "high": 12., "source": "RULES_CN.md §1"},
+        ])
+        rules = I.micro_rules()
+        replay = dict(rules=asdict(rules), capital_rules=rules, events=[True], peak=0, weight=0)
+        samples = {"us": {"days": [None] * 273}}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            reports = root / "trader" / "reports"
+            reports.mkdir(parents=True)
+            outside = root / "outside.json"
+            outside.write_text(json.dumps(model))
+            (reports / "model.json").write_text(json.dumps(model))
+            (reports / "null.json").write_text("null")
+            (reports / "symlink.json").symlink_to(outside)
+            for filename, expected in (("model.json", []), ("null.json", [("causal_red", "fit")]),
+                                       ("symlink.json", [("arch_red", "pref_model_path")]),
+                                       ("../../outside.json", [("arch_red", "pref_model_path")])):
+                with self.subTest(filename=filename), patch.object(I, "strategy_replay", return_value=replay), \
+                        patch.object(I, "compare_prefix"), patch.object(I, "same_day"):
+                    registered = SimpleNamespace(id="fixture", trader="", board_run=None, instrument="stock",
+                                                 profile={"mechanisms": [], "scoring": {}},
+                                                 load=lambda: (SimpleNamespace(reports=reports), {"pref_model": filename}))
+                    issues = list(I.check_registered(registered, "us", {}, "code", "data", samples, set(), {}))
+                    self.assertEqual([(i.category, i.check) for i in issues if i.check in ("fit", "pref_model_path")],
+                                     expected)
+
+    def test_twin_fit_ignores_corporate_actions_after_cutoff(self):
+        from studies.trader_replication import twin_kit
+
+        I.verify_twin_bounded_fit()
+        load_panel = twin_kit.panel
+
+        def adjust_before_cutting(*args, **kwargs):
+            with patch.object(twin_kit, "_BOUNDED_FIT", False):
+                return load_panel(*args, **kwargs)
+
+        with patch.object(twin_kit, "panel", side_effect=adjust_before_cutting):
+            with self.assertRaisesRegex(I.Violation, "future corporate action changed the fitted model"):
+                I.verify_twin_bounded_fit()
 
     def test_funnel_conservation_from_real_measure(self):
         px = I.micro_panel()

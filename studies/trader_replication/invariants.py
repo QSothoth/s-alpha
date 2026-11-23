@@ -27,17 +27,17 @@ from .contract import hard_lines
 
 ROOT = Path(__file__).resolve().parents[2]
 PREFIX = "studies.trader_replication."
-SHARED = frozenset(PREFIX + name for name in """
+SHARED = frozenset({PREFIX.rstrip(".")}) | frozenset(PREFIX + name for name in """
     allocation common compare config execution exposure features fidelity funnel gate human ledger
-    negations panels preference preopen regime runner shorts stage standard_indicators study system
-    mainleg signal_budget
-    systems twin_kit
+    mainleg martin negations panels pipeline preference preopen regime runner shorts stage standard_indicators
+    study success system systems twin_kit twin_review
+    contract contract.hard_lines contract.holdout contract.manifest contract.profile contract.timing
 """.split())
-BOARD = frozenset("studies.trader_screens." + name for name in """
+BOARD = frozenset({"studies.trader_screens"}) | frozenset("studies.trader_screens." + name for name in """
     aggregation board confidence context data focus intraday martin_candidates scan screens
 """.split())
 DATA = frozenset("studies.trader_data" + suffix for suffix in (
-    "", ".dataset", ".live", ".panel", ".provider", ".providers", ".sources", ".symbols",
+    "", ".dataset", ".hourly", ".live", ".panel", ".providers", ".symbols",
 ))
 PANEL_IMPORTS = frozenset(("studies.trend_breakout.panel", "studies.trend_breakout.sources"))
 ASSEMBLY = PREFIX + "systems"
@@ -109,7 +109,7 @@ def local_import_allowed(source, target, private):
 
 
 def static_issues(root, private):
-    modules = SHARED | BOARD | DATA
+    modules = SHARED | BOARD | DATA | PANEL_IMPORTS
     for trader in private:
         directory = root / "studies" / trader
         if directory.is_dir():
@@ -735,7 +735,18 @@ def fit_problems(model, hints):
         yield "hindsight ticket/date hints"
     if model is None:
         return
+    if not isinstance(model, dict):
+        yield "preference JSON must be an object"
+        return
+    if model.get("mode") == "quote_intervals":
+        from .onboard import _validate_preference_model
+
+        yield from _validate_preference_model(model)
+        return
     fit = model.get("fit", {})
+    if not isinstance(fit, dict):
+        yield "empirical preference requires fit metadata object"
+        return
     start, end, last = (fit.get(k) for k in ("start", "end", "panel_last_day"))
     try:
         from datetime import date
@@ -795,8 +806,9 @@ def verify_bounded_fit(fit):
     panel = board_panel()
     panel["days"] = np.busday_offset(SELECTION_END, np.arange(3 - len(panel["days"]), 3)).astype(str)
     code = str(panel["codes"][0])
+    day = str(panel["days"][-4])
     label = SimpleNamespace(id="known", ticker=code.removeprefix("US."), side="long", dated=True,
-                            entry_date=str(panel["days"][-4]))
+                            precision="exact", entry_date=day, window_lo=day, window_hi=day)
     with TemporaryDirectory() as directory:
         root = Path(directory)
         folder = root / "data" / trader_data.DEFAULT_TAG / "us"
@@ -824,6 +836,17 @@ def verify_bounded_fit(fit):
     require(before["fit"]["data"] == digest, "fit did not use the bounded dataset digest")
     require(before["fit"]["trades"] == [label.id] and before["positives"] > 0,
             "bounded fit fixture did not train on the known label")
+
+
+def verify_twin_bounded_fit():
+    """Check twin_kit against a post-cutoff split through its normal frozen-data loader."""
+    from . import ledger, twin_kit
+
+    spec = {"fit": {"start": "2024-01-02", "end": SELECTION_END, "features": ["close"],
+                    "liquidity": ["close", 1.]}}
+    study = SimpleNamespace(feature=lambda a, name: a[name], trades=lambda: ledger.load(None))
+    with patch.object(twin_kit, "spec", return_value=spec), patch.object(twin_kit, "study_of", return_value=study):
+        verify_bounded_fit(lambda *, write: twin_kit.fit("fixture", write=write))
 
 
 def funnel_problems(report, expected_keys):
@@ -975,7 +998,7 @@ def registration_issues(registered):
 
 def check_registered(registered, market, receipts, code_digest, data_digest, samples, tracked, placebo_ranks):
     from studies import trader_data
-    from . import panels
+    from . import panels, preference
     from .contract import profile
 
     subject = f"{registered.id}/{market}"
@@ -1051,11 +1074,19 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
             yield Issue("behavior_red", subject, "active_config", problem)
     model = cfg.get("pref_model")
     if isinstance(model, str):
-        model_path = st.reports / model
         try:
-            model = json.loads(model_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            model = {}
+            model_path = preference.resolve_pref_path(st.reports, model)
+        except (OSError, ValueError) as error:
+            yield Issue("arch_red", subject, "pref_model_path", str(error))
+            model = None
+        else:
+            try:
+                model = json.loads(model_path.read_text(encoding="utf-8"))
+                if model is None:
+                    raise ValueError("preference JSON must be an object")
+            except (OSError, ValueError) as error:
+                yield Issue("causal_red", subject, "fit", f"invalid preference JSON: {error}")
+                model = None
     for problem in fit_problems(model, cfg.get("hints", {"tickets": False, "dates": False})):
         yield Issue("causal_red", subject, "fit", problem)
     if registered.id == "martin_luk":
@@ -1112,7 +1143,8 @@ def main(argv=None):
     code = main_source_digest(tracked)
     issues = registry + list(static_issues(ROOT, private))
     for check, verify in (("entry_day_stop", verify_entry_stop), ("open_first", verify_open_first),
-                          ("capital", verify_exposure), ("data_prefix", adjusted_prefix), ("fit_boundary", verify_fit_boundary)):
+                          ("capital", verify_exposure), ("data_prefix", adjusted_prefix), ("fit_boundary", verify_fit_boundary),
+                          ("bounded_twin_fit", verify_twin_bounded_fit)):
         try:
             verify()
         except Exception as error:
