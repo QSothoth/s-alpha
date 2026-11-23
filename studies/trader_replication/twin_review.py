@@ -161,13 +161,22 @@ def final(trader, stage, record=True):
         registered = SY.get(trader)
         if K.digest(registered.config) != cdig:
             raise AssertionError('systems.py does not run v5_chosen.json')
-    path = st.reports / 'v5_twin_summary.json'
+    reports_dir = st.reports
+    pdig, pinfo = K.pref_meta(reports_dir, cfg)
+    era_digs = {k: K.pref_meta(reports_dir, c)[0] for k, c in sp.get('eras', {}).items()
+                if isinstance(c, dict) and c.get('pref_model')}
+    from . import preference as P
+    path = P.resolve_pref_path(reports_dir, 'v5_twin_summary.json')
     if stage == 'frozen':
         out = dict(trader=trader, version=sp['version'], registered=registered is not None, config_digest=cdig,
-                   spec_rounds=sp.get('rounds', []))
+                   pref_digest=pdig, spec_rounds=sp.get('rounds', []))
+        if pinfo is not None:
+            out['preference'] = pinfo
+        if era_digs:
+            out['era_pref_digests'] = era_digs
     else:
         out = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
-        if out.get('config_digest') != cdig or any(s not in out for s in K.STAGES[:K.STAGES.index(stage)]):
+        if not K.summary_matches(out, reports_dir, sp) or any(s not in out for s in K.STAGES[:K.STAGES.index(stage)]):
             raise SystemExit('the earlier stages of this configuration have not run')
     if stage == 'prefix':
         out['prefix'] = K.prefix(st, cfg, 'live', K.CUTS)
@@ -182,13 +191,13 @@ def final(trader, stage, record=True):
         if record:
             look = dict(sp, legacy_id=sp.get('legacy_id') or ' '.join(sp['legacy']))
             if stage == 'frozen':
-                K.log_look(trader, look, sp['version'], cdig, HOLDOUT, K.FROZEN_END, 'trader-data-v1')
+                K.log_look(trader, look, sp['version'], cdig, HOLDOUT, K.FROZEN_END, 'trader-data-v1', pdig=pdig)
             else:
                 A = K.panel('us', 'live')
                 last = str(A['days'][-1])
                 del A
                 K.release()
-                K.log_look(trader, look, sp['version'], cdig, LIVE_START, last, 'trader-data-v1+live')
+                K.log_look(trader, look, sp['version'], cdig, LIVE_START, last, 'trader-data-v1+live', pdig=pdig)
         rows = {}
         for name, (stx, c) in reviewed(sp).items():
             info, row = replay(stx, c, stage, draws=DRAWS if stage == 'frozen' and name != 'L1' else 0)
@@ -205,9 +214,10 @@ def audit(trader):
     from . import gate as G
     sp = K.spec(trader)
     st, cfg = study(trader, sp), sp['chosen_config']
-    path = st.reports / 'v5_twin_summary.json'
+    from . import preference as P
+    path = P.resolve_pref_path(st.reports, 'v5_twin_summary.json')
     out = json.loads(path.read_text(encoding='utf-8'))
-    if out['config_digest'] != K.digest(cfg):
+    if not K.summary_matches(out, st.reports, sp):
         raise SystemExit('the spec changed since its final run')
     A = K.panel('us', 'frozen')
     run = K.replay(st, cfg, A, K.START, K.FROZEN_END, {})
@@ -280,8 +290,10 @@ def main(argv):
             raise SystemExit(f'stage {argv[3]!r}: one of {K.STAGES}')
         if cmd == 'refresh':
             sp = K.spec(trader)
-            done = json.loads((study(trader, sp).reports / 'v5_twin_summary.json').read_text(encoding='utf-8'))
-            if done['config_digest'] != K.digest(sp['chosen_config']):
+            st = study(trader, sp)
+            from . import preference as P
+            done = json.loads(P.resolve_pref_path(st.reports, 'v5_twin_summary.json').read_text(encoding='utf-8'))
+            if not K.summary_matches(done, st.reports, sp):
                 raise SystemExit('the spec changed since its final run: that is a new look, not a refresh')
         final(trader, argv[3], record=cmd == 'final')
     elif cmd == 'audit':

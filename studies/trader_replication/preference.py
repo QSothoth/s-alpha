@@ -231,10 +231,10 @@ class QuotePreference:
 
 
 def resolve_pref_path(reports_dir, pref_model):
-    """Resolve a preference JSON path strictly inside `reports_dir`.
+    """Resolve a preference JSON path strictly inside a non-symlinked `reports_dir`.
 
-    Rejects empty/padded strings, backslashes, absolute paths, `..` traversal, symlinks escaping
-    `reports_dir`, and `reports_dir` itself.
+    Rejects empty/padded strings, backslashes, absolute paths, `..` traversal, symlinked
+    `reports/` or trader directories, any symlink component along `pref_model`, and `reports_dir` itself.
     """
     from pathlib import Path
     if not isinstance(pref_model, str) or not pref_model.strip() or pref_model != pref_model.strip():
@@ -244,7 +244,20 @@ def resolve_pref_path(reports_dir, pref_model):
     rel = Path(pref_model)
     if rel.is_absolute() or '..' in rel.parts or not rel.parts:
         raise ValueError(f'pref_model must stay inside reports/: {pref_model!r}')
-    base = Path(reports_dir).resolve()
+    reports_path = Path(reports_dir)
+    if reports_path.is_symlink() or reports_path.parent.is_symlink():
+        raise ValueError(f'reports directory must not be a symlink: {reports_dir}')
+    if reports_path.parent.parent.name == 'studies' and reports_path.parent.parent.is_symlink():
+        raise ValueError(f'studies directory must not be a symlink: {reports_path.parent.parent}')
+    trader_real = reports_path.parent.resolve()
+    base = reports_path.resolve()
+    if base != trader_real / reports_path.name:
+        raise ValueError(f'reports directory resolves outside trader directory: {reports_dir}')
+    cur = base
+    for part in rel.parts:
+        cur = cur / part
+        if cur.is_symlink():
+            raise ValueError(f'pref_model must not traverse symlinks: {pref_model!r}')
     target = (base / rel).resolve()
     if target == base or not target.is_relative_to(base):
         raise ValueError(f'pref_model escapes reports/: {pref_model!r}')

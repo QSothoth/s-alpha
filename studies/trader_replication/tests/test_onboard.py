@@ -329,6 +329,92 @@ class OnboardScaffoldTests(unittest.TestCase):
             sys_esc = SimpleNamespace(id='escape_bot', trader='escape_bot', config={'pref_model': str(outside)}, comparison=cmp_path)
             self.assertIsNone(runner.reference(sys_esc, 'us'))
 
+    def test_symlinked_reports_dir_and_staged_replay_pref_digest_binding(self):
+        import shutil
+        from unittest import mock
+        from types import SimpleNamespace
+        from studies.trader_replication import preference as P, twin_kit as K, twin_review as R
+        # 1) Whole reports/ directory symlinked outside checkout MUST be refused everywhere.
+        OB.init_trader('sym_dir', name='Sym Dir', tier='A', root=self.root)
+        base = self.root / 'studies/sym_dir'
+        (base / 'replicate.py').write_text(
+            "from studies.trader_replication import study\nclass S(study.Study):\n    id = 'sym_dir'\nSTUDY = S()\n",
+            encoding='utf-8',
+        )
+        ext_dir = self.root / 'external_reports'
+        shutil.move(str(base / 'reports'), str(ext_dir))
+        (base / 'reports').symlink_to(ext_dir)
+        valid_model = {
+            'columns': ['adr'], 'unimodal': True,
+            'features': {'adr': {'cuts': [4.0], 'weights': [-0.5, 0.5]}},
+            'fit': {'start': '2024-01-02', 'end': '2025-12-31', 'panel_last_day': '2025-12-31',
+                    'bounded': True, 'data': 'a' * 32, 'trades': ['T1']},
+        }
+        (ext_dir / 'v5_preference.json').write_text(json.dumps(valid_model), encoding='utf-8')
+        (ext_dir / 'V5_TWIN_CN.md').write_text('# report\n', encoding='utf-8')
+        spec = json.loads((ext_dir / 'v5_chosen.json').read_text(encoding='utf-8'))
+        spec['fit'] = {'start': '2024-01-02', 'end': '2025-12-31'}
+        spec['chosen_config']['pref_model'] = 'v5_preference.json'
+        (ext_dir / 'v5_chosen.json').write_text(json.dumps(spec), encoding='utf-8')
+
+        with self.assertRaises(ValueError):
+            P.resolve_pref_path(base / 'reports', 'v5_preference.json')
+        a = OB.admit_trader('sym_dir', root=self.root)
+        self.assertFalse(a['admissible'])
+        self.assertFalse(a['checks']['pref_model_ok'])
+        fake_study = SimpleNamespace(reports=base / 'reports', fit=lambda write=False: valid_model)
+        with mock.patch.object(SY, 'load_study', return_value=fake_study):
+            with self.assertRaises(ValueError):
+                OB.fit_trader('sym_dir', dry_run=False, root=self.root)
+        minervini = SY.load_study('mark_minervini')
+        with mock.patch.object(minervini, 'root', base):
+            with self.assertRaises(ValueError):
+                minervini.pref_model({'pref_model': 'v5_preference.json'})
+
+        # 2) Staged replay (twin_kit.final & twin_review.final) binds to actual custom pref_model + byte digest.
+        OB.init_trader('stage_bot', name='Stage Bot', tier='A', root=self.root)
+        sbase = self.root / 'studies/stage_bot'
+        custom_path = sbase / 'reports/custom_pref.json'
+        custom_model = json.loads(json.dumps(valid_model))
+        custom_model['fit']['trades'] = ['T_CUSTOM']
+        custom_path.write_text(json.dumps(custom_model), encoding='utf-8')
+        # Note: NO v5_preference.json on disk at all!
+        self.assertFalse((sbase / 'reports/v5_preference.json').exists())
+        s_cfg = {'pref_model': 'custom_pref.json', 'rule_opts': {'max_gross': 1.5}}
+        s_sp = {'trader': 'stage_bot', 'version': 'v5', 'registered': False, 'chosen_config': s_cfg,
+                'legacy_id': 'old', 'rounds': ['R1']}
+        fake_st = SimpleNamespace(reports=sbase / 'reports')
+        fake_sys = SimpleNamespace(id='stage_bot', version='v5', config=s_cfg, study=fake_st)
+        with mock.patch.object(K, 'spec', return_value=s_sp), \
+                mock.patch.object(K, 'study_of', return_value=fake_st), \
+                mock.patch.object(K, 'legacy', return_value=(fake_st, {})), \
+                mock.patch.object(K, 'board_replay', return_value={'last_day': '2026-10-16', 'data': 'd', 'row': {'total': 0.1}}), \
+                mock.patch.object(SY, 'get', return_value=fake_sys):
+            out = K.final('stage_bot', draws=0, record=False, stages=('frozen',))
+            self.assertEqual(out['preference']['trades'], ['T_CUSTOM'])
+            self.assertIsNotNone(out['pref_digest'])
+            # Mutate custom_pref.json weights -> live continuation MUST be refused!
+            mutated = json.loads(json.dumps(custom_model))
+            mutated['features']['adr']['weights'] = [11.0, 11.0]
+            custom_path.write_text(json.dumps(mutated), encoding='utf-8')
+            with self.assertRaises(SystemExit):
+                K.final('stage_bot', draws=0, record=False, stages=('live',))
+            with self.assertRaises(SystemExit):
+                K.audit('stage_bot')
+        # Same pref_digest check in twin_review.final
+        with mock.patch.object(K, 'spec', return_value=s_sp), \
+                mock.patch.object(R, 'study', return_value=fake_st), \
+                mock.patch.object(R, 'reviewed', return_value={'v5': (fake_st, s_cfg)}), \
+                mock.patch.object(R, 'replay', return_value=({'last_day': '2026-10-16', 'data': 'd'}, {'total': 0.1})), \
+                mock.patch.object(R, 'show'):
+            out_r = R.final('stage_bot', 'frozen', record=False)
+            self.assertIsNotNone(out_r['pref_digest'])
+            mutated2 = json.loads(json.dumps(custom_model))
+            mutated2['features']['adr']['weights'] = [13.0, 13.0]
+            custom_path.write_text(json.dumps(mutated2), encoding='utf-8')
+            with self.assertRaises(SystemExit):
+                R.final('stage_bot', 'live', record=False)
+
     def test_fit_validates_before_writing_and_ablation_rejects_unwired_pref_model(self):
         from unittest import mock
         from types import SimpleNamespace

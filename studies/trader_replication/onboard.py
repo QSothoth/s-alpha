@@ -727,7 +727,11 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
         problems.append(f'instrument must be stock/stock, got {g["instrument"]}')
 
     base = root / 'studies' / trader_id
-    chosen_path = base / 'reports' / 'v5_chosen.json'
+    reports_dir = base / 'reports'
+    if base.is_symlink() or reports_dir.is_symlink():
+        checks['reports_not_symlink'] = False
+        problems.append(f'trader or reports directory must not be a symlink: {reports_dir}')
+    chosen_path = reports_dir / 'v5_chosen.json'
     report_path = base / 'reports' / 'V5_TWIN_CN.md'
     rep_path = base / 'replicate.py'
     checks['has_replicate'] = rep_path.is_file()

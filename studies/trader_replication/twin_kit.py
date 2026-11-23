@@ -171,7 +171,9 @@ def fit(trader, write=True):
     if isinstance(sel, list) and len(sel) == 2 and f['end'] > sel[1]:
         raise ValueError(f'{trader}: fit.end ({f["end"]}) extends past selection end ({sel[1]})')
     st = study_of(trader)
-    target = P.resolve_pref_path(st.reports, 'v5_preference.json') if write else None
+    pref_name = sp.get('chosen_config', {}).get('pref_model')
+    target_name = pref_name if isinstance(pref_name, str) and pref_name else 'v5_preference.json'
+    target = P.resolve_pref_path(st.reports, target_name) if write else None
     prev_bounded, _BOUNDED_FIT = _BOUNDED_FIT, True
     try:
         A = panel('us', 'frozen', upto=f['end'])
@@ -464,19 +466,54 @@ def board_replay(sp, mode, name, stx, c, draws):
     return out
 
 
-def log_look(trader, sp, version, cdig, start, end, tag):
+def pref_meta(reports_dir, cfg):
+    """Return (pref_digest, pref_info) for cfg['pref_model'], strictly inside non-symlinked reports_dir."""
+    import hashlib
+    pref_name = cfg.get('pref_model') if isinstance(cfg, dict) else None
+    if not pref_name:
+        return None, None
+    if isinstance(pref_name, dict):
+        raw = json.dumps(pref_name, sort_keys=True, ensure_ascii=False, allow_nan=False).encode('utf-8')
+        model = pref_name
+    else:
+        ppath = P.resolve_pref_path(reports_dir, pref_name)
+        raw = ppath.read_bytes()
+        model = json.loads(raw.decode('utf-8'))
+    pdig = hashlib.sha256(raw).hexdigest()
+    info = (dict(mode='quote_intervals', declaration=model.get('declaration'), columns=model.get('columns'))
+            if model.get('mode') == 'quote_intervals' else model.get('fit'))
+    return pdig, info
+
+
+def summary_matches(out, reports_dir, sp):
+    """True iff an existing v5_twin_summary.json matches both chosen_config and every referenced preference JSON."""
+    cfg = sp['chosen_config']
+    if out.get('config_digest') != digest(cfg):
+        return False
+    pdig, _ = pref_meta(reports_dir, cfg)
+    if out.get('pref_digest') != pdig:
+        return False
+    era_digs = {k: pref_meta(reports_dir, c)[0] for k, c in sp.get('eras', {}).items()
+                if isinstance(c, dict) and c.get('pref_model')}
+    if era_digs != (out.get('era_pref_digests') or {}):
+        return False
+    return True
+
+
+def log_look(trader, sp, version, cdig, start, end, tag, *, pdig=None):
     """The ledger line of a look at 2026, written before the replay that makes it; a configuration looks once at
     each range (final), later recomputations of the same configuration are `refresh`."""
     from .contract import holdout
     led = holdout.Ledger(trader)
     rows = led.entries()
-    if any(r['start'] == start and f'config {cdig[:16]}' in r['note'] for r in rows):
+    key = f'config {cdig[:16]}' + (f' pref {pdig[:12]}' if pdig else '')
+    if any(r['start'] == start and key in r['note'] for r in rows):
         raise SystemExit(f'{trader}: this configuration already had its final look from {start}: use refresh')
-    if any(f'config {cdig[:16]}' not in r['note'] for r in rows):
-        note = (f'{version} config {cdig[:16]}: 2026 had been replayed under earlier configurations in this ledger, '
+    if any(key not in r['note'] for r in rows):
+        note = (f'{version} {key}: 2026 had been replayed under earlier configurations in this ledger, '
                 f'so this is a historical review, not a first validation')
     else:
-        note = (f'{version} config {cdig[:16]} written before any 2026 replay of it, run once; the 2026 dates were '
+        note = (f'{version} {key} written before any 2026 replay of it, run once; the 2026 dates were '
                 f'shown before by the earlier board version ({sp["legacy_id"]}), so this is a historical review, not '
                 f'a first validation')
     led.record(start, end, 'historical_review', f"claude {sp.get('batch', 'batch A1')}", tag, note)
@@ -496,14 +533,19 @@ def final(trader, draws=50, record=True, stages=STAGES):
     if digest(x.config) != cdig:
         raise AssertionError('systems.py does not run v5_chosen.json')
     st = x.study
-    path = study_of(trader).reports / 'v5_twin_summary.json'
+    reports_dir = study_of(trader).reports
+    pdig, pinfo = pref_meta(reports_dir, cfg)
+    era_digs = {k: pref_meta(reports_dir, c)[0] for k, c in sp.get('eras', {}).items()
+                if isinstance(c, dict) and c.get('pref_model')}
+    path = P.resolve_pref_path(reports_dir, 'v5_twin_summary.json')
     if 'frozen' in stages:
-        out = dict(trader=trader, version=x.version, config_digest=cdig, spec_rounds=sp.get('rounds', []),
-                   preference=json.loads((study_of(trader).reports / 'v5_preference.json').read_text(
-                       encoding='utf-8'))['fit'])
+        out = dict(trader=trader, version=x.version, config_digest=cdig, pref_digest=pdig,
+                   spec_rounds=sp.get('rounds', []), preference=pinfo)
+        if era_digs:
+            out['era_pref_digests'] = era_digs
     else:
         out = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
-        if out.get('config_digest') != cdig or any(s not in out for s in STAGES[:STAGES.index(stages[0])]):
+        if not summary_matches(out, reports_dir, sp) or any(s not in out for s in STAGES[:STAGES.index(stages[0])]):
             raise SystemExit('the earlier stages of this configuration have not run')
     lst, lcfg = legacy(sp)
     l1 = dict(cfg, rule_opts={**cfg['rule_opts'], 'max_gross': 1.0, 'winner_only_leverage': False})
@@ -512,13 +554,13 @@ def final(trader, draws=50, record=True, stages=STAGES):
             continue
         if record:
             if mode == 'frozen':
-                log_look(trader, sp, x.version, cdig, '2026-01-02', FROZEN_END, 'trader-data-v1')
+                log_look(trader, sp, x.version, cdig, '2026-01-02', FROZEN_END, 'trader-data-v1', pdig=pdig)
             else:
                 A = panel('us', 'live')
                 last = str(A['days'][-1])
                 del A
                 release()
-                log_look(trader, sp, x.version, cdig, '2026-10-19', last, 'trader-data-v1+live')
+                log_look(trader, sp, x.version, cdig, '2026-10-19', last, 'trader-data-v1+live', pdig=pdig)
         res = {}
         for name, (stx, c) in (('v5', (st, cfg)), ('legacy', (lst, lcfg)), ('L1', (st, l1))):
             got = board_replay(sp, mode, name, stx, c, draws)
@@ -688,9 +730,10 @@ def audit(trader):
     from . import gate as G, systems as SY
     sp = spec(trader)
     cfg = sp['chosen_config']
-    path = study_of(trader).reports / 'v5_twin_summary.json'
+    reports_dir = study_of(trader).reports
+    path = P.resolve_pref_path(reports_dir, 'v5_twin_summary.json')
     summary = json.loads(path.read_text(encoding='utf-8'))
-    if summary['config_digest'] != digest(cfg):
+    if not summary_matches(summary, reports_dir, sp):
         raise SystemExit('the spec changed since its final run')
     if 'prefix' not in summary:
         raise SystemExit('final has not run all its stages')
@@ -745,8 +788,10 @@ def main(argv):
     elif cmd == 'audit':
         audit(trader)
     elif cmd == 'refresh':                       # the same frozen spec recomputed (no new ledger entry)
-        if digest(spec(trader)['chosen_config']) != json.loads(
-                (study_of(trader).reports / 'v5_twin_summary.json').read_text(encoding='utf-8'))['config_digest']:
+        sp = spec(trader)
+        reports_dir = study_of(trader).reports
+        done = json.loads(P.resolve_pref_path(reports_dir, 'v5_twin_summary.json').read_text(encoding='utf-8'))
+        if not summary_matches(done, reports_dir, sp):
             raise SystemExit('the spec changed since its final run: that is a new look, not a refresh')
         final(trader, record=False)
     else:
