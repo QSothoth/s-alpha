@@ -780,6 +780,52 @@ def verify_fit_boundary():
                 raise Violation("fitter accepted a panel extending past fit.end")
 
 
+def verify_bounded_fit(fit):
+    """Refit through the real folder loader before and after adding a post-cutoff split."""
+    import csv
+    import gzip
+    from tempfile import TemporaryDirectory
+
+    import numpy as np
+
+    from studies import trader_data
+    from studies.trader_data.dataset import COLUMNS
+    from . import ledger
+
+    panel = board_panel()
+    panel["days"] = np.busday_offset(SELECTION_END, np.arange(3 - len(panel["days"]), 3)).astype(str)
+    code = str(panel["codes"][0])
+    label = SimpleNamespace(id="known", ticker=code.removeprefix("US."), side="long", dated=True,
+                            entry_date=str(panel["days"][-4]))
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        folder = root / "data" / trader_data.DEFAULT_TAG / "us"
+        folder.mkdir(parents=True)
+        (folder / "universe.json").write_text(json.dumps({"stocks": [{"code": c} for c in panel["codes"]]}),
+                                              encoding="utf-8")
+        with gzip.open(folder / "bars_raw.csv.gz", "wt", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(COLUMNS)
+            writer.writerows((code, day, *values) for code, day, values in MemoryDataset(panel).rows())
+        actions = folder / "actions.csv.gz"
+        actions.write_bytes(gzip.compress(b"code,ex_date,factor_a,factor_b\n"))
+
+        with patch.object(trader_data, "ROOT", root), patch.dict(os.environ, {"TRADER_DATA_TAG": trader_data.DEFAULT_TAG}), \
+                patch.object(trader_data.panel, "CACHE", root / "cache"), \
+                patch.object(trader_data.LiveDataset, "update", side_effect=Violation("fit attempted a live update")), \
+                patch.object(ledger, "load", return_value=[label]):
+            before = fit(write=False)
+            with gzip.open(actions, "at", encoding="utf-8") as stream:
+                stream.write(f"{code},{panel['days'][-1]},0.3333333333333333,0\n")
+            after = fit(write=False)
+            digest = trader_data.frozen("us", end=SELECTION_END).digest()
+
+    require(canonical(before) == canonical(after), "future corporate action changed the fitted model")
+    require(before["fit"]["data"] == digest, "fit did not use the bounded dataset digest")
+    require(before["fit"]["trades"] == [label.id] and before["positives"] > 0,
+            "bounded fit fixture did not train on the known label")
+
+
 def funnel_problems(report, expected_keys):
     from .funnel import LAYERS
 
@@ -929,7 +975,7 @@ def registration_issues(registered):
 
 def check_registered(registered, market, receipts, code_digest, data_digest, samples, tracked, placebo_ranks):
     from studies import trader_data
-    from . import panels, system
+    from . import panels
     from .contract import profile
 
     subject = f"{registered.id}/{market}"
@@ -1001,7 +1047,7 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
         yield Issue("behavior_red", subject, "realized_concentration", f"{base['peak']} positions, max {base['weight']:.4f}")
 
     if p:
-        for problem in active_problems(p, cfg, base["rules"], asdict(system.Rules())):
+        for problem in active_problems(p, cfg, base["rules"], asdict(type(rules)())):
             yield Issue("behavior_red", subject, "active_config", problem)
     model = cfg.get("pref_model")
     if isinstance(model, str):
@@ -1012,6 +1058,11 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
             model = {}
     for problem in fit_problems(model, cfg.get("hints", {"tickets": False, "dates": False})):
         yield Issue("causal_red", subject, "fit", problem)
+    if registered.id == "martin_luk":
+        try:
+            verify_bounded_fit(st.fit)
+        except Exception as error:
+            yield Issue("causal_red", subject, "bounded_fit", f"{type(error).__name__}: {error}")
 
     identity = dict(code=code_digest, config=evidence_sha256(cfg), data=data_digest,
                     hard_lines=hard_lines.digest(), period=["2024-01-02", SELECTION_END])

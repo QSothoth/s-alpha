@@ -1,8 +1,10 @@
 """Positive witnesses and mutations for the offline stock gate."""
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -150,6 +152,39 @@ class ContractInvariants(unittest.TestCase):
         cfg = {"rule_opts": {"max_position": .30}}
         self.assertEqual(list(I.active_problems(p, cfg, {"max_position": .30}, {})), [])
         self.assertIn("effective 0.5", next(I.active_problems(p, cfg, {"max_position": .50}, {})))
+
+    def test_registered_gate_uses_the_running_rule_schema_defaults(self):
+        registered = SimpleNamespace(id="fixture", trader="", board_run=None, instrument="stock",
+                                     profile={"mechanisms": [], "scoring": {}}, load=lambda: (None, {}))
+        samples = {"us": {"days": [None] * 273}}
+
+        def active_issues(rules):
+            replay = dict(rules=asdict(rules), capital_rules=rules, events=[True], peak=0, weight=0)
+            with patch.object(I, "strategy_replay", return_value=replay), patch.object(I, "compare_prefix"), \
+                    patch.object(I, "same_day"):
+                issues = list(I.check_registered(registered, "us", {}, "code", "data", samples, set(), {}))
+            self.assertIn("real_evidence", {issue.check for issue in issues})
+            return [issue.detail for issue in issues if issue.check == "active_config"]
+
+        for rules in (system.WorkflowRules(), system.AccountRules()):
+            with self.subTest(schema=type(rules).__name__):
+                self.assertEqual(active_issues(rules), [])
+                self.assertEqual(active_issues(replace(rules, joint_confirm_days=2)),
+                                 ["Rules.joint_confirm_days: effective override has no active mechanism"])
+
+    def test_bounded_fit_catches_truncation_after_adjustment(self):
+        from studies.trader_replication import panels, systems
+
+        fit = systems.get("martin_luk").study.fit
+        I.verify_bounded_fit(fit)
+        load = panels.load
+
+        def slice_after_adjustment(market, upto=None, mode=None, *, bounded=False):
+            return load(market, upto, mode)
+
+        with patch.object(panels, "load", side_effect=slice_after_adjustment):
+            with self.assertRaisesRegex(I.Violation, "future corporate action changed the fitted model"):
+                I.verify_bounded_fit(fit)
 
     def test_fit_dates_and_hindsight(self):
         I.verify_fit_boundary()
