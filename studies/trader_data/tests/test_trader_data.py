@@ -790,6 +790,50 @@ class UnifiedBenchmarksTests(unittest.TestCase):
                 BL.refresh(RawOnlySource(), now=after_close_23)
             self.assertEqual(BL.status()['US.QQQ.csv'], '2026-11-20')
 
+        # 3) If live/actions.csv is missing when raw live files exist (e.g. IWM already has a historical split),
+        # refresh() MUST fail closed BEFORE creating a partial/empty actions.csv that would unblock unadjusted reads!
+        iwm_csv = self.root / 'live' / 'US.IWM.csv'
+        iwm_csv.write_text(
+            'time_key,open,high,low,close\n'
+            '2026-11-19,99,101,98,100\n'
+            '2026-11-20,50,51,49,50\n', encoding='utf-8')
+        (self.root / 'live' / 'metadata.json').write_text(json.dumps({
+            'anchor': '2026-11-19',
+            'basis': 'raw_plus_actions',
+            'files': {
+                'US.QQQ.csv': {'rows': 1, 'first': '2026-11-20', 'last': '2026-11-20',
+                               'anchor': '2026-11-19', 'kind': 'raw', 'sha256': BL.sha(live_csv)},
+                'US.IWM.csv': {'rows': 2, 'first': '2026-11-19', 'last': '2026-11-20',
+                               'anchor': '2026-11-19', 'kind': 'raw', 'sha256': BL.sha(iwm_csv)},
+            },
+        }), encoding='utf-8')
+        (self.root / 'live' / 'actions.csv').unlink()
+
+        class PartialMultiSource:
+            def bars(self, codes, start, end):
+                yield 'US.QQQ', [('US.QQQ', '2026-11-20', 99, 101, 98, 100),
+                                 ('US.QQQ', '2026-11-23', 100, 102, 99, 101)], [
+                                 ('US.QQQ', '2026-11-20', 99, 101, 98, 100),
+                                 ('US.QQQ', '2026-11-23', 100, 102, 99, 101)]
+                yield 'US.IWM', [('US.IWM', '2026-11-20', 50, 51, 49, 50),
+                                 ('US.IWM', '2026-11-23', 50, 52, 49, 51)], [
+                                 ('US.IWM', '2026-11-20', 50, 51, 49, 50),
+                                 ('US.IWM', '2026-11-23', 50, 52, 49, 51)]
+
+            def actions(self, code, raw=None, qfq=None):
+                if code == 'US.IWM':
+                    raise RuntimeError('transient IWM get_rehab failure')
+                return []
+
+        with mock.patch.object(BL, 'LIVE_BENCHMARKS', self.root / 'live'):
+            with self.assertRaises(FileNotFoundError):
+                BL.refresh(PartialMultiSource(), now=after_close_23)
+            self.assertFalse((self.root / 'live' / 'actions.csv').exists())
+            self.assertEqual(BL.status()['US.QQQ.csv'], '2026-11-20')
+            self.assertEqual(BL.status()['US.IWM.csv'], '2026-11-20')
+            with self.assertRaises(FileNotFoundError):
+                self.B.benchmark('US.IWM', ['2026-11-19', '2026-11-20'], mode='live')
+
 
 if __name__ == '__main__':
     unittest.main()

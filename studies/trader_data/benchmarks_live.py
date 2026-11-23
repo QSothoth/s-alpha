@@ -48,9 +48,11 @@ def sync_metadata(meta, folder):
     return meta
 
 
-def stored_actions(path):
+def stored_actions(path, *, required=False):
     """Existing corporate actions keyed by `(code, ex_date) -> (factor_a, factor_b)` (one action per symbol & ex_date)."""
     if not path.is_file():
+        if required:
+            raise FileNotFoundError(f'missing live corporate actions file: {path}; restore it before refreshing')
         return {}
     out = {}
     with path.open(encoding='utf-8') as stream:
@@ -137,6 +139,9 @@ def refresh(source=None, now=None):
     """Append every file's missing finished sessions and finished corporate actions; returns {file: rows appended}."""
     meta_path = LIVE_BENCHMARKS / 'metadata.json'
     meta = json.loads(meta_path.read_text(encoding='utf-8'))
+    act_path = LIVE_BENCHMARKS / 'actions.csv'
+    has_raw = any(info.get('kind', 'raw') == 'raw' for info in meta['files'].values())
+    acts = stored_actions(act_path, required=has_raw)
     own = source is None
     if own:
         from studies.trend_breakout.sources import OpenDSource
@@ -144,8 +149,6 @@ def refresh(source=None, now=None):
     end = last_finished(now).isoformat()
     start = (date.fromisoformat(min(status().values())) - timedelta(days=14)).isoformat()
     codes = [name[:-4] for name in meta['files']]
-    act_path = LIVE_BENCHMARKS / 'actions.csv'
-    acts = stored_actions(act_path)
     acts_dirty = False
     done = {}
     try:
@@ -179,7 +182,7 @@ def refresh(source=None, now=None):
                             acts[key] = val
                             sym_dirty = True
                             acts_dirty = True
-                if sym_dirty or (add and not act_path.is_file()):
+                if sym_dirty:
                     write_actions(act_path, acts)
                     acts_dirty = False
             if add:
