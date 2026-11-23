@@ -75,6 +75,150 @@ TRADER_SOURCES = (
 )
 SOURCES = SHARED_SOURCES + TRADER_SOURCES
 _IMPORT_ROOT = ROOT.resolve()
+_COMPILED_SIG_CACHE = {}
+
+
+def _code_sig(obj):
+    import math
+    import types
+
+    if isinstance(obj, types.CodeType):
+        return (
+            'code',
+            obj.co_argcount, obj.co_posonlyargcount, obj.co_kwonlyargcount,
+            obj.co_nlocals, obj.co_flags, obj.co_code,
+            tuple(_code_sig(c) for c in obj.co_consts),
+            obj.co_names, obj.co_varnames, obj.co_freevars, obj.co_cellvars,
+            obj.co_name, obj.co_qualname,
+        )
+    if isinstance(obj, tuple):
+        return ('tuple', tuple(_code_sig(c) for c in obj))
+    if isinstance(obj, frozenset):
+        return ('frozenset', tuple(sorted((_code_sig(c) for c in obj), key=repr)))
+    if isinstance(obj, float):
+        if math.isnan(obj):
+            return ('float', 'nan')
+        return ('float', math.copysign(1.0, obj), obj)
+    return (type(obj).__name__, obj)
+
+
+def _collect_nested_code_sigs(code, out):
+    import types
+
+    out.add(_code_sig(code))
+    for c in code.co_consts:
+        if isinstance(c, types.CodeType):
+            _collect_nested_code_sigs(c, out)
+
+
+def _compiled_sigs_for(path, src_bytes, src_sha):
+    key = (path, src_sha, sys.flags.optimize)
+    cached = _COMPILED_SIG_CACHE.get(key)
+    if cached is not None:
+        return cached
+    compiled = compile(src_bytes, str(path), 'exec', dont_inherit=True, optimize=sys.flags.optimize)
+    top_sig = _code_sig(compiled)
+    nested = set()
+    _collect_nested_code_sigs(compiled, nested)
+    val = (top_sig, nested)
+    _COMPILED_SIG_CACHE[key] = val
+    return val
+
+
+def _rel_to_module_name(rel_posix):
+    if not rel_posix.endswith('.py'):
+        return None
+    stem = rel_posix[:-3]
+    if stem.endswith('/__init__'):
+        stem = stem[:-len('/__init__')]
+    return stem.replace('/', '.')
+
+
+def _pyc_would_be_loaded(raw, src_bytes, st):
+    """True iff Python's SourceFileLoader would execute `raw` (.pyc bytes) instead of compiling `src_bytes`."""
+    import importlib.util
+    import struct
+
+    if len(raw) < 16 or raw[:4] != importlib.util.MAGIC_NUMBER:
+        return False
+    flags = struct.unpack('<I', raw[4:8])[0]
+    if flags == 0:
+        pyc_mtime, pyc_size = struct.unpack('<II', raw[8:16])
+        return pyc_mtime == (int(st.st_mtime) & 0xFFFFFFFF) and pyc_size == (st.st_size & 0xFFFFFFFF)
+    if flags & 1:
+        # Unchecked hash-based .pyc (flags & 2 == 0) is always loaded; checked hash .pyc is loaded when hash matches.
+        return (flags & 2) == 0 or raw[8:16] == importlib.util.source_hash(src_bytes)
+    return True
+
+
+def _verify_shared_bytecode(base_dir, snapshot):
+    """Verify every shared engine .py has no loadable stale/symlinked .pyc cache and every loaded module matches disk."""
+    import importlib.util
+    import inspect
+    import marshal
+    import types
+
+    for p, src_sha in snapshot.items():
+        rel = p.relative_to(base_dir).as_posix()
+        src_bytes = p.read_bytes()
+        top_sig, nested_sigs = _compiled_sigs_for(p, src_bytes, src_sha)
+
+        cache_path = Path(importlib.util.cache_from_source(str(p)))
+        if cache_path.parent.is_symlink() or cache_path.is_symlink():
+            raise RuntimeError(f'symlinked shared bytecode cache for {rel}; remove __pycache__ and restart process')
+        if cache_path.is_file():
+            raw_pyc = cache_path.read_bytes()
+            if _pyc_would_be_loaded(raw_pyc, src_bytes, p.stat()):
+                try:
+                    pyc_code = marshal.loads(raw_pyc[16:])
+                except Exception as exc:
+                    raise RuntimeError(f'corrupt shared bytecode cache for {rel}: {exc}') from exc
+                if _code_sig(pyc_code) != top_sig:
+                    raise RuntimeError(
+                        f'stale shared bytecode cache {cache_path.name} differs from source {rel}; '
+                        'remove __pycache__ and restart process'
+                    )
+
+        mod_name = _rel_to_module_name(rel)
+        mod = sys.modules.get(mod_name) if mod_name else None
+        if mod is None:
+            continue
+        mod_file = getattr(mod, '__file__', None)
+        if not mod_file or Path(mod_file).resolve() != p:
+            raise RuntimeError(f'loaded shared module {mod_name} file {mod_file!r} does not match {p}')
+
+        def _check_fn(obj):
+            try:
+                fn = inspect.unwrap(obj)
+            except Exception:
+                fn = obj
+            if not isinstance(fn, types.FunctionType):
+                return
+            if getattr(fn, '__module__', None) != mod_name:
+                return
+            co = fn.__code__
+            co_fn = co.co_filename or ''
+            if co_fn.startswith('<') or Path(co_fn).name != p.name:
+                return
+            if _code_sig(co) not in nested_sigs:
+                raise RuntimeError(
+                    f'loaded shared function {mod_name}.{co.co_qualname} bytecode differs from source {rel}; '
+                    'remove __pycache__ and restart process'
+                )
+
+        for val in list(mod.__dict__.values()):
+            if isinstance(val, types.FunctionType):
+                _check_fn(val)
+            elif isinstance(val, type) and getattr(val, '__module__', None) == mod_name:
+                for attr in list(val.__dict__.values()):
+                    if isinstance(attr, (staticmethod, classmethod)):
+                        _check_fn(attr.__func__)
+                    elif isinstance(attr, property):
+                        for acc in (attr.fget, attr.fset, attr.fdel):
+                            if acc is not None:
+                                _check_fn(acc)
+                    elif isinstance(attr, types.FunctionType):
+                        _check_fn(attr)
 
 
 def _snapshot_shared(base_dir):
@@ -90,11 +234,17 @@ def _snapshot_shared(base_dir):
 
 
 _LOADED_SHARED_SNAPSHOT = _snapshot_shared(_IMPORT_ROOT)
+try:
+    _verify_shared_bytecode(_IMPORT_ROOT, _LOADED_SHARED_SNAPSHOT)
+    _IMPORT_BYTECODE_ERROR = None
+except RuntimeError as _exc:
+    _IMPORT_BYTECODE_ERROR = str(_exc)
 
 
 def _verify_loaded_shared():
-    """Raise if any shared engine source file in the active checkout changed on disk since process import."""
-    import hashlib
+    """Raise if any shared engine source file or loaded bytecode in the active checkout disagrees with disk."""
+    if _IMPORT_BYTECODE_ERROR is not None:
+        raise RuntimeError(_IMPORT_BYTECODE_ERROR)
     current = _snapshot_shared(_IMPORT_ROOT)
     if set(current) != set(_LOADED_SHARED_SNAPSHOT):
         raise RuntimeError('shared engine source inventory changed on disk since process import; restart process')
@@ -102,6 +252,7 @@ def _verify_loaded_shared():
         if current.get(p) != expected:
             rel = p.relative_to(_IMPORT_ROOT).as_posix()
             raise RuntimeError(f'shared engine source {rel} changed on disk since process import; restart process')
+    _verify_shared_bytecode(_IMPORT_ROOT, current)
 
 
 def code_digest(trader=None, *, pref_model=None, entry_module=None, root=None):
@@ -263,7 +414,7 @@ def one(name, st, cfg, market, src, draws=DRAWS, seed=1):
     from . import systems as SY
     if TD.resolve_mode() != 'frozen':
         raise SystemExit('comparisons run on the frozen release: unset TRADER_DATA_MODE')
-    trader_id = (getattr(st, 'id', '') or getattr(getattr(st, 'long', None), 'id', '') or name).split('@')[0]
+    trader_id = (getattr(st, 'id', '') or getattr(getattr(st, 'base', None), 'id', '') or name).split('@')[0]
     origin_root = SY.study_origin_root(st)
     with SY.source_only_trader(trader_id, root=origin_root):
         st = SY.ensure_fresh_study(st)

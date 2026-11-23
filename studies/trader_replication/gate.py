@@ -106,7 +106,7 @@ def decisions(study, A, cfg, k):
     rules, the arrays the rules read by name, the signal mask and the placebo pools (the whole and each kind's)."""
     import dataclasses
     from . import systems as SY
-    tid = getattr(study, 'id', '') or getattr(getattr(study, 'long', None), 'id', '')
+    tid = getattr(study, 'id', '') or getattr(getattr(study, 'base', None), 'id', '')
     origin_root = SY.study_origin_root(study)
     with SY.source_only_trader(tid, root=origin_root):
         study = SY.ensure_fresh_study(study)
@@ -146,7 +146,7 @@ def check_lookahead(study, cfg, market, full=None, cuts=CUTS):
     whether later corporate actions change earlier adjusted prices or decisions.
     """
     from . import systems as SY
-    tid = getattr(study, 'id', '') or getattr(getattr(study, 'long', None), 'id', '')
+    tid = getattr(study, 'id', '') or getattr(getattr(study, 'base', None), 'id', '')
     origin_root = SY.study_origin_root(study)
     with SY.source_only_trader(tid, root=origin_root):
         fresh_study = SY.ensure_fresh_study(study)

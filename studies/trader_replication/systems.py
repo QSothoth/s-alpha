@@ -508,12 +508,20 @@ def load_study(trader, module='replicate', *, root=None):
     return study_obj
 
 
+def _unwrap_study(st):
+    """Unwrap any `shorts.LongShort` wrapper(s) to the underlying Study instance."""
+    from . import shorts
+    cur = st
+    while isinstance(cur, shorts.LongShort):
+        cur = cur.base
+    return cur
+
+
 def study_origin(st):
     """Return (trader, module, root_path) recorded on `st` by load_study(), or (None, None, None)."""
     if st is None:
         return None, None, None
-    from . import shorts
-    inner = st.long if isinstance(st, shorts.LongShort) else st
+    inner = _unwrap_study(st)
     origin = getattr(inner, '_entry_origin', None)
     if origin is not None and len(origin) >= 3:
         return origin[0], origin[1], origin[2]
@@ -529,8 +537,7 @@ def study_load_key(st):
     """Return the immutable closure _study_load_key stamped directly on `st` at load time, or None."""
     if st is None:
         return None
-    from . import shorts
-    inner = st.long if isinstance(st, shorts.LongShort) else st
+    inner = _unwrap_study(st)
     return getattr(inner, '_study_load_key', None)
 
 
@@ -540,7 +547,7 @@ def ensure_fresh_study(st):
     from . import shorts
 
     wrapped = isinstance(st, shorts.LongShort)
-    inner = st.long if wrapped else st
+    inner = _unwrap_study(st)
     origin = getattr(inner, '_entry_origin', None)
     if origin is not None:
         trader_id, sub = origin[0], origin[1]

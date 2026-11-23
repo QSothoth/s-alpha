@@ -1182,6 +1182,92 @@ class OnboardScaffoldTests(unittest.TestCase):
         self.assertIsInstance(R.study('christian_flanders', K.spec('christian_flanders')), shorts.LongShort)
         self.assertNotIsInstance(R.study('evan_medeiros', K.spec('evan_medeiros')), shorts.LongShort)
 
+    def test_init_trader_rejects_symlinked_trader_or_studies_dir(self):
+        outside = self.root / 'outside_escape'
+        outside.mkdir()
+        studies_dir = self.root / 'studies'
+        studies_dir.mkdir(parents=True, exist_ok=True)
+        (studies_dir / 'sym_escape').symlink_to(outside)
+        for force in (False, True):
+            with self.assertRaisesRegex(ValueError, 'symlink'):
+                OB.init_trader('sym_escape', name='Sym Escape', tier='B-rule', root=self.root, force=force)
+        self.assertEqual(list(outside.iterdir()), [])
+        # Also reject when studies/ itself is a symlink.
+        alt_root = self.root / 'alt_root'
+        alt_root.mkdir()
+        (alt_root / 'studies').symlink_to(outside)
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            OB.init_trader('sym_sub', name='Sym Sub', tier='B-rule', root=alt_root)
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_longshort_wrapped_systems_origin_load_key_and_runner_reference(self):
+        from studies.trader_replication import runner, shorts
+        for tid in ('mark_minervini', 'christian_flanders', 'qullamaggie', 'oliver_kell', 'clement_ang', 'marios_stamatoudis'):
+            reg = SY.get(tid)
+            st = reg.study
+            self.assertIsInstance(st, shorts.LongShort, tid)
+            orig = SY.study_origin(st)
+            self.assertEqual(orig[0], tid)
+            self.assertIsNotNone(SY.study_load_key(st))
+            fresh = SY.ensure_fresh_study(st)
+            self.assertIsInstance(fresh, shorts.LongShort)
+            # runner.reference must never raise AttributeError on wrapped LongShort board systems.
+            runner.reference(reg, 'us')
+
+    def test_cold_start_stale_shared_pyc_same_len_mtime_is_rejected_by_code_digest(self):
+        import os
+        import py_compile
+        import shutil
+        import subprocess
+        import sys
+        # Copy the real shared tree into a temporary checkout, compile stale system.pyc,
+        # then overwrite system.py with equal length & identical mtime; python -B must reject code_digest!
+        repo_root = Path(__file__).resolve().parents[3]
+        iso = self.root / 'iso_pyc_checkout'
+        for rel in ('studies/__init__.py', 'studies/trader_replication', 'studies/trader_data',
+                    'studies/trader_screens', 'studies/trend_breakout'):
+            src = repo_root / rel
+            dst = iso / rel
+            if not src.exists():
+                continue
+            if src.is_dir():
+                shutil.copytree(src, dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'tests', 'reports'))
+            else:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dst)
+        sys_py = iso / 'studies/trader_replication/system.py'
+        orig_txt = sys_py.read_text(encoding='utf-8')
+        # Add a tiny marker constant of fixed length, compile to .pyc, then mutate same-length with preserved mtime.
+        marker_v1 = '\n_STALE_PYC_TEST_VAL = 111111\n'
+        marker_v2 = '\n_STALE_PYC_TEST_VAL = 222222\n'
+        sys_py.write_text(orig_txt + marker_v1, encoding='utf-8')
+        pyc_path = Path(py_compile.compile(str(sys_py), doraise=True))
+        st_before = sys_py.stat()
+        sys_py.write_text(orig_txt + marker_v2, encoding='utf-8')
+        os.utime(sys_py, (st_before.st_atime, st_before.st_mtime))
+        self.assertEqual(sys_py.stat().st_size, st_before.st_size)
+        env = dict(os.environ, PYTHONPATH=str(iso), OPENBLAS_NUM_THREADS='1', PYTHONUTF8='1')
+        probe = (
+            "from studies.trader_replication import compare, system; "
+            "assert system._STALE_PYC_TEST_VAL == 111111; "
+            "compare.code_digest()"
+        )
+        proc = subprocess.run([sys.executable, '-B', '-c', probe], cwd=str(iso), env=env,
+                              capture_output=True, text=True)
+        self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn('RuntimeError', proc.stderr)
+        self.assertIn('stale shared bytecode cache', proc.stderr)
+        # Removing stale __pycache__ allows cold-start python -B to execute v2 and compute code_digest cleanly.
+        pyc_path.unlink()
+        probe_ok = (
+            "from studies.trader_replication import compare, system; "
+            "assert system._STALE_PYC_TEST_VAL == 222222; "
+            "assert len(compare.code_digest()) == 64"
+        )
+        proc_ok = subprocess.run([sys.executable, '-B', '-c', probe_ok], cwd=str(iso), env=env,
+                                 capture_output=True, text=True)
+        self.assertEqual(proc_ok.returncode, 0, proc_ok.stdout + proc_ok.stderr)
+
     def test_batch_manifest_initializes_grades_and_admits_clean_b_rule_trader(self):
         manifest = self.root / 'batch.json'
         manifest.write_text(json.dumps({

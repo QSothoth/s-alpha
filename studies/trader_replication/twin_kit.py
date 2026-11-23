@@ -218,7 +218,7 @@ def _fit_impl(trader, write=True):
 
 # ----- replay and measures -----
 def replay(st, cfg, A, start, end, track=None):
-    tid = getattr(st, 'id', '') or getattr(getattr(st, 'long', None), 'id', '')
+    tid = getattr(st, 'id', '') or getattr(getattr(st, 'base', None), 'id', '')
     origin_root = SY.study_origin_root(st)
     with SY.source_only_trader(tid, root=origin_root):
         st = SY.ensure_fresh_study(st)
@@ -617,7 +617,7 @@ def pool_check(A, run):
 def lookahead(st, cfg, cut):
     """gate.check_lookahead's comparison with one panel in memory at a time."""
     from . import gate as G
-    tid = getattr(st, 'id', '') or getattr(getattr(st, 'long', None), 'id', '')
+    tid = getattr(st, 'id', '') or getattr(getattr(st, 'base', None), 'id', '')
 
     def decided(upto):
         A = panel('us', 'frozen', upto=upto)

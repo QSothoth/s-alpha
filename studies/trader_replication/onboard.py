@@ -255,31 +255,33 @@ def init_trader(trader_id: str, *, name: str, tier: str, era_id: str = '2024-26'
     if max_gross <= 0:
         raise ValueError(f'max_gross must be positive, got {max_gross}')
 
-    base = root / 'studies' / trader_id
-    files = {
-        base / '__init__.py': '',
-        base / 'notes' / 'TRADER_PROFILE.json': json.dumps(
+    root_real = Path(root).resolve()
+    rel_files = {
+        ('__init__.py',): '',
+        ('notes', 'TRADER_PROFILE.json'): json.dumps(
             _profile_template(trader_id, name, tier, era_id, [era_start, era_end],
                               max_gross, max_open, max_position, style, has_ledger=(tier == 'A')),
             indent=1, ensure_ascii=False,
         ) + '\n',
-        base / 'notes' / 'RULES_CN.md': _rules_template(trader_id, name, tier, style),
-        base / 'notes' / 'PREREG_V5_CN.md': _prereg_template(trader_id, name, tier),
-        base / 'reports' / 'v5_chosen.json': json.dumps(
+        ('notes', 'RULES_CN.md'): _rules_template(trader_id, name, tier, style),
+        ('notes', 'PREREG_V5_CN.md'): _prereg_template(trader_id, name, tier),
+        ('reports', 'v5_chosen.json'): json.dumps(
             _chosen_template(trader_id, tier, era_id, max_gross, max_open, max_position),
             indent=1, ensure_ascii=False,
         ) + '\n',
-        base / 'replicate.py': _replicate_template(trader_id, name, tier),
-        base / 'tests' / f'test_v5_{trader_id}.py': _test_template(trader_id, tier),
+        ('replicate.py',): _replicate_template(trader_id, name, tier),
+        ('tests', f'test_v5_{trader_id}.py'): _test_template(trader_id, tier),
     }
-    existing = [str(p.relative_to(root)) for p in files if p.exists()]
+    files = {P.safe_subpath(root, 'studies', trader_id, *rel): content for rel, content in rel_files.items()}
+    base = P.safe_subpath(root, 'studies', trader_id)
+    existing = [str(p.relative_to(root_real)) for p in files if p.exists()]
     if existing and not force:
         raise FileExistsError(f'refusing to overwrite existing files (use --force): {existing}')
     created = []
     for path, content in files.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding='utf-8')
-        created.append(path.relative_to(root).as_posix())
+        created.append(path.relative_to(root_real).as_posix())
     # Verify the generated profile loads cleanly through contract.profile right away.
     profile.load(trader_id, base / 'notes' / 'TRADER_PROFILE.json')
     return dict(trader=trader_id, tier=tier, created=created, board_eligible=(tier != 'C'))
