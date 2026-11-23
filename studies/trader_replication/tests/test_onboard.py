@@ -623,6 +623,60 @@ class OnboardScaffoldTests(unittest.TestCase):
             with mock.patch.object(SY, 'ROOT', self.root):
                 loaded2 = SY.load_study('pyc_bot')
             self.assertEqual(loaded2.marker, 'NEW_INPUT')
+
+            # Case B: Parent __init__.py imports from .replicate while external symlinked __pycache__ has OLD_INPUT.
+            (pbase / '__init__.py').write_text("from .replicate import VALUE as PKG_VAL\n", encoding='utf-8')
+            init_old_rep = (
+                "from studies.trader_replication import study\n"
+                "VALUE = 'OLD_INPUT'\n"
+                "class S(study.Study):\n"
+                "    id = 'pyc_bot'\n"
+                "    @property\n"
+                "    def marker(self):\n"
+                "        import studies.pyc_bot as pkg\n"
+                "        return pkg.PKG_VAL\n"
+                "STUDY = S()\n"
+            )
+            init_new_rep = init_old_rep.replace('OLD_INPUT', 'NEW_INPUT')
+            (pbase / '__pycache__').unlink()
+            rep.write_text(init_old_rep, encoding='utf-8')
+            st_b = rep.stat()
+            py_compile.compile(str(rep), doraise=True)
+            ext_cache2 = self.root / 'ext_pycache2'
+            (pbase / '__pycache__').rename(ext_cache2)
+            (pbase / '__pycache__').symlink_to(ext_cache2)
+            rep.write_text(init_new_rep, encoding='utf-8')
+            os.utime(rep, ns=(st_b.st_atime_ns, st_b.st_mtime_ns))
+            for k in list(sys.modules):
+                if k.startswith('studies.pyc_bot'):
+                    sys.modules.pop(k, None)
+            with mock.patch.object(SY, 'ROOT', self.root):
+                loaded3 = SY.load_study('pyc_bot')
+            self.assertEqual(loaded3.marker, 'NEW_INPUT')
+
+            # Case C: Edit ONLY __init__.py after load_study already cached STUDY -> MUST reload __init__.py!
+            (pbase / '__init__.py').write_text("PKG_VAL = 'INIT_V2'\n", encoding='utf-8')
+            with mock.patch.object(SY, 'ROOT', self.root):
+                loaded4 = SY.load_study('pyc_bot')
+            self.assertEqual(loaded4.marker, 'INIT_V2')
+
+            # Case D: Pre-imported module (no .pyc, no _load_key) followed by editing replicate.py -> MUST reload!
+            (pbase / '__pycache__').unlink()
+            (pbase / '__init__.py').unlink()
+            rep.write_text(old_src, encoding='utf-8')
+            import importlib.util
+            for k in list(sys.modules):
+                if k.startswith('studies.pyc_bot'):
+                    sys.modules.pop(k, None)
+            spec = importlib.util.spec_from_file_location('studies.pyc_bot.replicate', str(rep))
+            pre_mod = importlib.util.module_from_spec(spec)
+            sys.modules['studies.pyc_bot.replicate'] = pre_mod
+            spec.loader.exec_module(pre_mod)
+            self.assertEqual(pre_mod.STUDY.marker, 'OLD_INPUT')
+            rep.write_text(new_src, encoding='utf-8')
+            with mock.patch.object(SY, 'ROOT', self.root):
+                loaded5 = SY.load_study('pyc_bot')
+            self.assertEqual(loaded5.marker, 'NEW_INPUT')
         finally:
             for k in list(sys.modules):
                 if k.startswith('studies.pyc_bot'):
