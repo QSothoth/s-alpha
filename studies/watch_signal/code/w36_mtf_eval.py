@@ -328,7 +328,7 @@ def _iter_multi_symbol_cn_files(
     if max_symbols is not None and max_symbols <= 0:
         return
     # Lightweight symbol-only pass on bars_15m_path so max_symbols counts only
-    # symbols present in BOTH 15m and 60m without buffering 15m bars in RAM.
+    # symbols with >= 1 valid parsed 15m bar without buffering 15m bars in RAM.
     avail_15m: set[str] = set()
     with _open_text(bars_15m_path) as fh15:
         r15 = csv.DictReader(fh15)
@@ -337,11 +337,12 @@ def _iter_multi_symbol_cn_files(
             if not raw_c:
                 continue
             c = _canonical_for_market(raw_c, 'CN')
-            if c == index_code:
+            if c in avail_15m or c == index_code:
                 continue
             if sym_filter is not None and c not in sym_filter:
                 continue
-            avail_15m.add(c)
+            if _parse_csv_row(row) is not None:
+                avail_15m.add(c)
     if not avail_15m:
         return
 
