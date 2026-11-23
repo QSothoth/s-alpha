@@ -38,7 +38,7 @@
 | `board_run` 旁路引擎、`twin_v5.py`、`v5_verify.py`、`v5_export.py` | 违反“零旁路” | `systems.System.board_run` 恒为 `None`；`runner` 和 `scan` 不再分发（M2） |
 | 期权线：Holguin 期权版、看板 IV / 财报刷新、`martin_candidates` 的期权成交量、Evan 的 `trader_options` 导入 | 用户拍板“弃期权”；全部按正股算 | M1b；门禁静态查衍生字段（`standard_indicators` 的字段名仍报，属既有红项） |
 | 11 MB `refs.npz` + 37 列冻结逻辑回归（U-nb-11） | 私有大文件、不进 git | 先由 6 项单峰替代（M2）；M3.5 由 34 KB 秩-逻辑模型替代（见第三节） |
-| lab 的 10 只 ETF 文件（`martin-luk-benchmarks-v1`） | 私有路径、门禁禁读 | 只救回 QQQ / IWM 两条，走官方 `trader_data` 基准（第三节）；其余 ETF 特征（`etf_stage`、`beta60`、`rs5_vs_qqq`）未迁 |
+| lab 私有路径 ETF 文件（`martin-luk-benchmarks-*`） | 私有命名路径、门禁禁读 | 10 只已有纯日 K ETF 已离线统一收编进 `data/trader-benchmarks-v1` / `-live`（`studies/trader_data/benchmarks.py`）；Martin 当前取用 `QQQ/IWM` 档位与 `rs5_vs_qqq_pct`，其余重度特征（`etf_stage`、`beta60`）未迁 |
 | lab 买入当天不判止损（`entry_day_stop_off`） | 诚实红线 | 档案中退役；`same_bar_stop` 恢复生效（M2） |
 | 面板两条指数替 QQQ / IWM（`panel_index_tier`） | M3.5 有官方基准后改回原话指数 | 档案中退役；`index_source='panel'` 只作 M2 对照 |
 | 6 项单峰偏好作看板排序 | M3.5 C4 胜出 | 模型文件已换；C0 / C1 作对照留在 `v5_twin_summary.json` |

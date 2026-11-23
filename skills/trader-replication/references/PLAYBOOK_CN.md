@@ -1,6 +1,6 @@
-# 交易员纯正股批量复刻极简手册（v5.4）
+# 交易员纯正股批量复刻极简手册（v5.5）
 
-配合 [SKILL.md](../SKILL.md) 使用。原则：**100% 统一纯正股底座（零 `board_run`、零期权/私有外挂），前复权前硬截断拟合 + 单变量消融，严格 `open → intraday → close → next_open` 因果撮合与强制当天止损，可执行门禁过线后再盲审上板**。
+配合 [SKILL.md](../SKILL.md) 使用。原则：**100% 统一纯正股日 K 与官方公共基准底座（零 `board_run`、零期权/私有 `.npz` 外挂），前复权前硬截断偏好建模（`UnimodalPreference` / `QuotePreference` / `RankLogisticPreference`，`< 50 KB` JSON）+ 同引擎单变量消融，严格 `open → intraday → close → next_open` 因果撮合与强制当天止损，可执行门禁过线后再盲审上板**。
 
 ---
 
@@ -37,8 +37,8 @@ $PY -m studies.trader_replication.onboard batch manifest.json --steps grade,admi
 
 ## 2. 装配六要点（写 `studies/<id>/replicate.py` 时逐条核对）
 
-1. **零私有依赖与纯正股边界**：`replicate.py` 只 `import studies.trader_replication`，只读 `trader_data` 日 K 面板与 `< 50 KB` 仓库 JSON 偏好文件；不碰 `.npz`/`.npy`、外部 ETF、期权字段或 `data/martin-luk-cache`。
-2. **前复权前截断拟合 + 连续破平局**：Tier A 用 `twin_kit.fit` / `panels.arrays(..., bounded=True)` 在 `FolderDataset(end=fit.end)` 上拟合 `UnimodalPreference`（记录 `fit.bounded=true`）；Tier B-rule 无台账时可用 `preference.QuotePreference` 声明带一手出处的区间分。5 箱离散分统一叠加 `d-1` RS 微小破平局项（如 `+ 0.05 * lag(rs)`）。
+1. **零私有依赖与纯正股边界**：`replicate.py` 只 `import studies.trader_replication`，只读 `trader_data` 日 K 面板（含自动挂载的官方公共基准 `A['benchmarks']` / `RG.benchmark_tier` / `RG.benchmark_close`）与 `< 50 KB` 仓库 JSON 偏好文件；不碰 `.npz`/`.npy`、私有 `martin-luk-*`/`-etf-`、期权字段或 `data/martin-luk-cache`。
+2. **前复权前截断偏好建模 + 连续破平局**：Tier A 可用 `UnimodalPreference`（轻量 5 档单峰）或 `RankLogisticPreference`（`mode='rank_logistic'`，紧凑分位节点 + 多维纯日 K 二次秩逻辑回归 + 可选阶段项与单峰 NB 混合覆盖，严格在 `FolderDataset(end=fit.end)` 上拟合、记录 `fit.bounded=true`）；Tier B-rule 无台账时可用 `preference.QuotePreference` 声明带一手出处的区间分。离散/粗分统一叠加 `d-1` RS 微小破平局项（如 `+ 0.05 * lag(rs)`）。
 3. **日内分阶段因果 + 强制买入当天止损**：开盘已触价单优先于盘中后触价单；EP 必带严格正开盘区间缓冲（`trigger > F.o`）；禁止关闭公共引擎的 `entry_day_stop`；`d-1` 准入条件同步写入 `kind_pools`。
 4. **动态呼吸敞口与成交当下零越界**：优先复用 `exposure.py`（`ExposureEnvelope` + `DrawdownDefence`）；信号加码设明确次数上限；`max_gross` 按开仓/加码当下 0 越界核验，不私加收盘强平。
 5. **行为硬线对齐 `contract/hard_lines.py`**：默认胜率 `≤ 35%`（仅 Minervini `≤ 55%`、Evan Medeiros `≤ 78%`），单票 `≤ 30%`，同时持仓 `≤ 15`，每年 `≥ 52` 笔，每日有开仓上限，选择期两年不亏；**同池随机排位仅作诊断，不作硬门槛**。

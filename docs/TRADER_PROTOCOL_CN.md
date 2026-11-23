@@ -13,6 +13,7 @@
 | 固定 | `studies/trader_replication/DATA_PIN.json` 记录各市场的源摘要；比对时实际读入面板的摘要必须与它相同（`python -m studies.trader_replication.panels pin us,hk` 在发布数据后写入） |
 | 股票池 | 美股 3433 只（现价 ≥ 1 美元、20 日均成交额 ≥ 200 万美元）；港股 505 只（20 日均成交额 ≥ 2000 万港元）；A 股 1697 只（市值 ≥ 100 亿元，不含北交所）。名单按 2026-10 的快照，期间退市的不在内；他们的台账里有些票不在名单里（ETF、后来不在池里的股票），比对表逐个列出。各交易员在此之上按自己的规则再筛 |
 | 公共区间 | 数据都从 2023-01-03 开始；2023 年只作指标暖机，评测统一为 2024-01-02 → 2026-10-16（`panels.WINDOW`） |
+| 公共日 K 基准 | `data/trader-benchmarks-v1`（严格 `<= 2026-10-16`，10 只美股指数与行业 ETF 日 K）与 `data/trader-benchmarks-live`（`> 2026-10-16`，手动追加、不定时采集），由 `studies/trader_data/benchmarks.py` 统一提供并经 `panels.arrays('us', ...)` 挂载为 `A['benchmarks']`（严格按 `end=` 截断，frozen 绝不读 live，缺日为 `NaN`）；所有纯正股交易员可共用，继续严禁 `martin-luk-*`、`-etf-`、期权/IV 与 `.npz` |
 | 新数据 | 发新 tag（`trader-data-v2` …），旧 tag 不改；换数据集后所有人重跑比对 |
 
 看板默认用 live 模式（第 4 节），名单与研究相同；`--folder` 读其他目录时原样读取。

@@ -344,7 +344,15 @@ ZIP SHA256 `94b137be27757635c4271a299c59d14b0750580610435d7b6ccb8ae29c2488e7`；
 - 公共评测区间 2024-01-02 → 2026-10-16，2023 年只作指标暖机。名单是 2026-10 快照，期间退市的不在内。
 
 - `data/trader-data-v2`（2026-10-19 取数，2026-10-25 随 `trader-pack-20261025` 发布）：名单放宽的对照版本。美股 4462 只（不限价格、20 日均成交额 ≥ 50 万美元，2026-10-19 快照；含 v1 全部 3433 只，取到 4451），港股 758 只（≥ 500 万港元，含 v1 全部 505 只）；v1 已有股票的日 K 直接复制，其余同窗口补取，不扣额度。比对结果见 `studies/trader_replication/reports/VERSIONS_CN.md`。
-- `data/trader-options-v1`（2026-10-25 取数，用户同意，随 `trader-pack-20261025` 发布）：v1 美股名单 3,433 只的每日 30 天 IV / HV（`us/iv/`）、期权成交量与持仓（`us/stat/`），2023-06 → 2026-10-23；财报日历 45,867 条（`us/earnings.csv`）。OpenD 只读接口，不扣历史 K 线额度。没有期权报价，期权收益用正股加 IV 近似（`studies/trader_options/pricing.py`）。
+- `data/trader-options-v1`（2026-10-25 取数，用户同意，随 `trader-pack-20261025` 发布）：v1 美股名单 3,433 只的每日 30 天 IV / HV（`us/iv/`）、期权成交量与持仓（`us/stat/`），2023-06 → 2026-10-23；财报日历 45,867 条（`us/earnings.csv`）。OpenD 只读接口，不扣历史 K 线额度。没有期权报价，期权收益用正股加 IV 近似（`studies/trader_options/pricing.py`）。纯正股看板已放弃期权线，本目录仅留历史研究归档。
+
+### 统一日 K 公共基准 ETF：`trader-benchmarks-v1` 与 `trader-benchmarks-live`（2026-11-23 用户批准收编，本机未发布）
+
+经用户 2026-11-22 / 11-23 明确批准，将已有的 10 只纯日 K 公共基准 ETF（`US.QQQ`、`US.IWM`、`US.SPY`、`US.SMH`、`US.XLF`、`US.XLE`、`US.XLU`、`US.GDX`、`US.JETS`、`US.IBIT`）去私有化收编进 `studies/trader_data` 统一日 K 数据底座，供所有纯正股交易员系统共用（接口 `studies/trader_data/benchmarks.py`、`TD.benchmark` / `TD.benchmark_ohlc` / `TD.load_benchmarks`，并由 `panels.arrays('us', ...)` 自动挂载到 `A['benchmarks']`）：
+
+- **`data/trader-benchmarks-v1`**（冻结底座，严格 `<= 2026-10-16`）：从本地既有日 K 文件离线汇总（0 历史额度、0 网络请求），10 个 CSV + `metadata.json` + `CHECKSUMS.sha256`（`CHECKSUMS.sha256` 的 SHA256：`099aa8df4971e010d07a19c46802edf9116a7188406c85227232c85ec8ec2fb3`）。其中 `US.QQQ`/`US.IWM` 各 1,202 行（2022-01-03 → 2026-10-16，QFQ）；`US.SPY` 972 行（2022-12-01 → 2026-10-16，RAW）；`US.SMH`/`XLF`/`XLE`/`XLU`/`GDX`/`JETS` 各 1,017 行（2022-09-28 → 2026-10-16，QFQ）；`US.IBIT` 694 行（2024-01-11 → 2026-10-16，QFQ）。`frozen` 模式只读本目录，绝不打开 live 目录。
+- **`data/trader-benchmarks-live`**（追加增量，严格 `> 2026-10-16`）：10 只 ETF 各 25 行（2026-10-19 → 2026-11-20，锚点 `2026-10-16`，`frozen_rows_included: false`）。仅在 `live` 模式叠加且冻结行优先，缺失/盘中临时日返回 `NaN`（不前向填充）；传入 `end=` 时严格忽略 `> end` 的行（数组与因果摘要均不受未来追加影响）。手动更新命令为 `python -m studies.trader_data.benchmarks_live refresh`（OpenD `get_cur_kline`，0 历史额度），**严禁接入任何定时采集任务**。
+- 原 `data/martin-luk-benchmarks-v1` / `data/martin-luk-benchmarks-live` 保留于本机仅供历史研究脚本复现，不再允许任何上板交易员读取。
 
 ### 交易员数据总包 trader-pack-20261025
 

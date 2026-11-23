@@ -4,17 +4,19 @@
 
 | 文件 | 内容 |
 |---|---|
-| `__init__.py` | 入口：`load(market, mode=…)` 返回面板，`dataset(market, mode=…)` 返回数据集；开关 `TRADER_DATA_MODE=frozen\|live`（默认 frozen）、版本 `TRADER_DATA_TAG`（默认 `trader-data-v1`） |
-| `dataset.py` | `Dataset` 抽象：固定名单与规则、不复权日 K、复权因子、摘要；`FolderDataset` 读 fetch 格式的目录（冻结 Release） |
+| `__init__.py` | 入口：`load(market, mode=…)` 返回股票面板，`dataset(market, mode=…)` 返回数据集，`benchmark` / `benchmark_ohlc` / `load_benchmarks` 读取统一日 K 公共基准 ETF；开关 `TRADER_DATA_MODE=frozen\|live`（默认 frozen）、版本 `TRADER_DATA_TAG`（默认 `trader-data-v1`） |
+| `benchmarks.py` | 统一纯日 K 公共基准 ETF 接口（`data/trader-benchmarks-v1` 严格 `<= 2026-10-16` + `data/trader-benchmarks-live` 追加行；10 只美股指数与行业 ETF）；frozen 绝不读 live，支持 `end=` 严格因果截断（数组与摘要均不看 `> end`），缺日/盘中临时日返回 `NaN`，无自动拉数 |
+| `benchmarks_live.py` | 手动向 `data/trader-benchmarks-live` 追加已收盘日 K 的 CLI（`status` / `refresh`，OpenD `get_cur_kline` 不扣历史额度，校验锚点收盘价），绝不接入任何定时任务 |
+| `dataset.py` | `Dataset` 抽象：固定名单与规则、不复权日 K、复权因子、摘要；`FolderDataset` 读 fetch 格式的目录（冻结 Release，支持 `end=` 前复权前硬截断） |
 | `live.py` | `LiveDataset`：冻结底座 + `data/trader-live/<版本>/<市场>/` 只追加的增量；`update()` 只补缺的已收盘交易日（缺一天且今天未开盘：一次快照；否则重读历史）；`Provisional`：盘中快照当临时收盘，不写盘 |
 | `providers.py` | `Provider` 抽象：交易日历、全名单快照（含交易所昨收价）、历史重读；`OpenDProvider`（美股、港股）、`SinaProvider`（A 股）。新数据源加一个子类 |
 | `hourly.py` | 小时线：`HourlyDataset`（冻结 Release `trader-hourly-v1`）、`LiveHourly`（订阅接口只追加，核对重叠）、逐根前复权的面板与 `daily()` 重建日 K、`fetch`（`request_history_kline`，扣历史额度，先问用户）；入口 `TD.load_hourly`，规范见 TRADER_PROTOCOL 第 6 节 |
 | `panel.py` | 唯一的面板构建：按复权因子前复权、修正开收盘落在高低之外的坏 K 线；按数据集摘要缓存在 `data/trader-data/cache/` |
 | `symbols.py` | 台账标的到数据集代码的唯一匹配：只按完整代码（`U` → `US.U`，港股补足 5 位，A 股必须带 `SH.` / `SZ.`），不按最后一个点切分 |
-| `supplemental.py` | 只读既有 QQQ 基准收盘和每日股票期权统计，供 IE47 使用；frozen 只读底座，live 额外读取已存期权增量；缺日期保留缺失，不补旧值、不发请求，返回各输入文件 SHA256 |
+| `supplemental.py` | 历史研究归档兼容层（旧 `martin-luk-benchmarks-*` 与期权统计），不再供上板纯正股系统使用 |
 
 ```bash
-PY="nice -n 19 env OPENBLAS_NUM_THREADS=1 PYTHONUTF8=1 /opt/futu-opend/venv/bin/python"
+PY="nice -n 19 env OPENBLAS_NUM_THREADS=1 PYTHONUTF8=1 /opt/opend-us-options/.venv/bin/python -B"
 $PY -c "from studies import trader_data as TD; print(TD.dataset('cn', 'live').update())"   # 补到最新收盘
 $PY -m unittest discover -s studies/trader_data/tests -t .
 ```
