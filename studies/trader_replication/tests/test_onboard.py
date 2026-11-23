@@ -585,6 +585,49 @@ class OnboardScaffoldTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compare.code_digest('shadow_bot')
 
+    def test_load_study_always_executes_disk_py_source_ignoring_stale_pyc_even_with_same_mtime_and_size(self):
+        import os
+        import py_compile
+        import sys
+        from unittest import mock
+        OB.init_trader('pyc_bot', name='Pyc Bot', tier='A', root=self.root)
+        pbase = self.root / 'studies/pyc_bot'
+        rep = pbase / 'replicate.py'
+        old_src = (
+            "from studies.trader_replication import study\n"
+            "class S(study.Study):\n"
+            "    id = 'pyc_bot'\n"
+            "    marker = 'OLD_INPUT'\n"
+            "STUDY = S()\n"
+        )
+        new_src = old_src.replace('OLD_INPUT', 'NEW_INPUT')
+        self.assertEqual(len(old_src), len(new_src))
+        rep.write_text(old_src, encoding='utf-8')
+        st_old = rep.stat()
+        py_compile.compile(str(rep), doraise=True)
+        # Overwrite replicate.py with equal-length NEW_INPUT and preserve the EXACT mtime of OLD_INPUT!
+        rep.write_text(new_src, encoding='utf-8')
+        os.utime(rep, ns=(st_old.st_atime_ns, st_old.st_mtime_ns))
+        for k in list(sys.modules):
+            if k.startswith('studies.pyc_bot'):
+                sys.modules.pop(k, None)
+        try:
+            with mock.patch.object(SY, 'ROOT', self.root):
+                loaded = SY.load_study('pyc_bot')
+            self.assertEqual(loaded.marker, 'NEW_INPUT')
+            # Even if __pycache__ is a symlink to an external stale pyc directory, load_study STILL runs disk .py!
+            ext_cache = self.root / 'ext_pycache'
+            (pbase / '__pycache__').rename(ext_cache)
+            (pbase / '__pycache__').symlink_to(ext_cache)
+            sys.modules.pop('studies.pyc_bot.replicate', None)
+            with mock.patch.object(SY, 'ROOT', self.root):
+                loaded2 = SY.load_study('pyc_bot')
+            self.assertEqual(loaded2.marker, 'NEW_INPUT')
+        finally:
+            for k in list(sys.modules):
+                if k.startswith('studies.pyc_bot'):
+                    sys.modules.pop(k, None)
+
     def test_fit_validates_before_writing_and_ablation_rejects_unwired_pref_model(self):
         from unittest import mock
         from types import SimpleNamespace

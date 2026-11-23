@@ -89,6 +89,7 @@ def code_digest(trader=None, *, pref_model=None):
         if shadow.is_symlink() or shadow.exists():
             raise ValueError(f'study module replicate must not be shadowed by package {shadow}')
         glob_patterns = list(SHARED_SOURCES)
+        literal_files.append(P.safe_subpath(root_real, 'studies', base_id, '__init__.py'))
         literal_files.append(P.safe_subpath(root_real, 'studies', base_id, 'replicate.py'))
         literal_files.append(P.resolve_pref_path(reports_dir, 'v5_preference.json'))
         if isinstance(pref_model, str) and pref_model:

@@ -573,7 +573,7 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
     # Guard replicate.py (no symlinks, no shadowing replicate/ package) and notes/trades.csv BEFORE importing/fitting.
     P.safe_study_module(root, trader_id, 'replicate')
     P.safe_subpath(root, 'studies', trader_id, 'notes', 'trades.csv')
-    st = SY.load_study(trader_id)
+    st = SY.load_study(trader_id) if root == ROOT else SY.load_study(trader_id, root=root)
     if getattr(st, 'ledger', None) is not None:
         P.ensure_no_symlink_under(root, st.ledger)
     target = P.resolve_pref_path(st.reports, pref_name if isinstance(pref_name, str) and pref_name else 'v5_preference.json')

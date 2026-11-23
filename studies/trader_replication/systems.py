@@ -270,15 +270,95 @@ def all_(versions=False):
     return result
 
 
-def load_study(trader, module='replicate'):
-    """Load studies.<trader>.<module>.STUDY from the single registry assembly boundary."""
-    import importlib
+def load_study(trader, module='replicate', *, root=None):
+    """Load studies.<trader>.<module>.STUDY directly from verified .py source bytes (never trusting .pyc caches)."""
+    import hashlib
+    import importlib.util
+    import sys
+    import types
     from . import preference as P
-    expected = P.safe_study_module(ROOT, trader, module)
-    mod = importlib.import_module(f'studies.{trader}.{module}')
-    mod_file = getattr(mod, '__file__', None)
-    if not mod_file or Path(mod_file).resolve() != expected.resolve():
-        raise ValueError(f'studies.{trader}.{module} resolved to {mod_file!r}, expected {expected}')
+
+    base_root = ROOT if root is None else Path(root)
+    expected = P.safe_study_module(base_root, trader, module)
+    src = expected.read_bytes()
+    src_sha = hashlib.sha256(src).hexdigest()
+    pkg_name = f'studies.{trader}'
+    full_name = f'{pkg_name}.{module}'
+
+    def _pyc_matches_source(py_path, py_bytes):
+        cache_p = Path(importlib.util.cache_from_source(str(py_path)))
+        pycache = py_path.parent / '__pycache__'
+        if pycache.is_symlink() or cache_p.is_symlink():
+            return False
+        if not cache_p.exists():
+            return True
+        import marshal
+        import struct
+        try:
+            raw = cache_p.read_bytes()
+            if len(raw) <= 16:
+                return False
+            magic, flags, field1, field2 = struct.unpack('<4sIII', raw[:16])
+            if magic != importlib.util.MAGIC_NUMBER:
+                return True
+            if flags == 0:
+                st = py_path.stat()
+                if field1 != (int(st.st_mtime) & 0xFFFFFFFF) or field2 != (st.st_size & 0xFFFFFFFF):
+                    return True  # Python's loader ignored this stale .pyc and compiled the .py source directly
+            return marshal.loads(raw[16:]) == compile(py_bytes, str(py_path), 'exec')
+        except Exception:
+            return False
+
+    existing = sys.modules.get(full_name)
+    if existing is not None:
+        ex_file = getattr(existing, '__file__', None)
+        if ex_file and Path(ex_file).resolve() == expected.resolve():
+            ex_sha = getattr(existing, '_source_sha256', None)
+            if ex_sha == src_sha:
+                return existing.STUDY
+            if ex_sha is None and _pyc_matches_source(expected, src):
+                existing._source_sha256 = src_sha
+                return existing.STUDY
+
+    # Ensure parent package studies.<trader> is loaded safely from source (never stale .pyc).
+    pkg = sys.modules.get(pkg_name)
+    init_path = P.safe_subpath(base_root, 'studies', trader, '__init__.py')
+    init_bytes = init_path.read_bytes() if init_path.is_file() else None
+    init_sha = hashlib.sha256(init_bytes).hexdigest() if init_bytes is not None else None
+    pkg_ok = (
+        pkg is not None
+        and list(getattr(pkg, '__path__', ())) == [str(expected.parent)]
+        and (
+            init_sha is None
+            or getattr(pkg, '_source_sha256', None) == init_sha
+            or (getattr(pkg, '_source_sha256', None) is None and _pyc_matches_source(init_path, init_bytes))
+        )
+    )
+    if not pkg_ok:
+        pkg = types.ModuleType(pkg_name)
+        pkg.__package__ = pkg_name
+        pkg.__path__ = [str(expected.parent)]
+        if init_bytes is not None:
+            pkg.__file__ = str(init_path)
+            pkg._source_sha256 = init_sha
+            sys.modules[pkg_name] = pkg
+            exec(compile(init_bytes, str(init_path), 'exec'), pkg.__dict__)
+        else:
+            sys.modules[pkg_name] = pkg
+        if 'studies' in sys.modules:
+            setattr(sys.modules['studies'], trader, pkg)
+
+    mod = types.ModuleType(full_name)
+    mod.__file__ = str(expected)
+    mod.__package__ = pkg_name
+    mod._source_sha256 = src_sha
+    sys.modules[full_name] = mod
+    setattr(pkg, module, mod)
+    try:
+        exec(compile(src, str(expected), 'exec'), mod.__dict__)
+    except Exception:
+        sys.modules.pop(full_name, None)
+        raise
     return mod.STUDY
 
 
