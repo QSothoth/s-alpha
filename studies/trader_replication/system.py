@@ -1587,6 +1587,13 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             if signal and rules.probe_hard_mult:
                 q.sig_adds -= 1
             return
+        raised = stop_after_add(q, price, val, d, signal, early, stop_price)
+        if early and not preopen and (price - raised) * q.side <= 0:
+            # the open already trades at or through the stop this add would set: no add, the position keeps its
+            # own stop (which the open's gap check has already applied)
+            if signal and rules.probe_hard_mult:
+                q.sig_adds -= 1
+            return
         if execution_audit is not None:
             execution_audit.record(str(px['codes'][q.j]), 'add', d, 'open' if early else 'close',
                                    'close', known_day=q.add_signal_day if early else d)
@@ -1605,19 +1612,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         record_fill('add', q.j, price, d, early, add_gross)
         record_phase('add', q, d, price, val / price,
                      'close' if not early else 'open' if price == o[d, q.j] else 'intraday')
-        if stop_price is not None:
-            q.stop = max(q.stop, stop_price)
-        elif not signal:
-            q.stop = max(q.stop, q.avg if rules.add_stop == 'cost' else q.fill)
-        elif rules.add_signal_stop == 'fill':
-            q.stop = max(q.stop, q.fill)
-        elif rules.add_signal_stop == 'low':
-            known = q.add_signal_day if early and q.add_signal_day >= 0 else d     # never the open's own bar
-            if np.isfinite(l[known, q.j]):
-                q.stop = max(q.stop, l[known, q.j])
-        if rules.added_risk_1r and q.side > 0:
-            q.stop = max(q.stop, risk_limited_stop(q.cash, q.size,
-                q.size0 * abs(q.fill-q.stop0), rules.sell_cost))
+        q.stop = raised
         if rules.probe_hard_mult or rules.proof_risk:
             if not q.confirmed:
                 q.confirmed, q.confirmed_day = True, d
@@ -1625,6 +1620,25 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 q.executions[-1].update(stop=float(q.stop), risk_budget=q.risk_budget,
                                        risk_at_stop=float(-(q.cash + q.size*q.stop*(1-rules.sell_cost))))
         return True
+
+    def stop_after_add(q, price, val, d, signal, early, stop_price):
+        """The position's stop once val more is bought at price (computed before the add is booked)."""
+        avg = ((q.avg or q.fill) * q.size + val) / (q.size + val / price)
+        stop = q.stop
+        if stop_price is not None:
+            stop = max(stop, stop_price)
+        elif not signal:
+            stop = max(stop, avg if rules.add_stop == 'cost' else q.fill)
+        elif rules.add_signal_stop == 'fill':
+            stop = max(stop, q.fill)
+        elif rules.add_signal_stop == 'low':
+            known = q.add_signal_day if early and q.add_signal_day >= 0 else d     # never the open's own bar
+            if np.isfinite(l[known, q.j]):
+                stop = max(stop, l[known, q.j])
+        if rules.added_risk_1r and q.side > 0:
+            stop = max(stop, risk_limited_stop(q.cash - val * (1 + rules.buy_cost), q.size + val / price,
+                                               q.size0 * abs(q.fill-q.stop0), rules.sell_cost))
+        return stop
 
     def try_proof(q, d):
         policy = q.management if rules.joint_search else rules

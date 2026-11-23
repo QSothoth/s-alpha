@@ -754,6 +754,39 @@ class AuditFixTests(unittest.TestCase):
         run = replay(px, free(add_signal='sig', add_signal_stop='low', next_open_actions=('add',)), rows, {'sig': sig})
         self.assertEqual(fills(run.trades[0])[-1], ('stop', DAYS[5], 101.))     # ... and holds from the next bar
 
+    def gapped_add(self, opening, **options):
+        px = market()
+        bar(px, 1, 0, 100., 101., 99., 100.)
+        bar(px, 2, 0, 102., 104., 101., 103.)                       # the add signal: its low is 101
+        px['open'][3, 0] = np.nan
+        bar(px, 4, 0, opening, max(opening, 100.), 98., 99.5)       # resumes under the signal day's low
+        sig = np.zeros((6, 3), bool)
+        sig[2, 0] = True
+        rows = book(px, (1, (0, 0, 1, 100., 95., 'at_close', None)))
+        rules = free(**dict(dict(add_signal='sig', add_signal_stop='low', next_open_actions=('add',)), **options))
+        run = replay(px, rules, rows, {'sig': sig}, end=DAYS[4])
+        I.executions_in_range(px, run.trades)
+        return run.trades[0]
+
+    def test_deferred_add_is_cancelled_by_an_open_through_its_stop(self):
+        for opening in (99., 101.):                                 # under the stop it would set, and at it
+            with self.subTest(opening=opening):
+                trade = self.gapped_add(opening)
+                self.assertEqual([x[0] for x in fills(trade)], ['entry'])
+                self.assertEqual(trade['why'], 'end')               # kept on its own stop, 95
+                self.assertEqual(trade['state']['stop'], 95.)
+
+    def test_deferred_r_add_is_cancelled_when_the_open_is_at_its_new_stop(self):
+        px = market()
+        bar(px, 1, 0, 100., 101., 99., 100.)
+        bar(px, 2, 0, 106., 107., 105., 106.)                       # a 1R close: add at the next open, stop to 100
+        px['open'][3, 0] = np.nan
+        bar(px, 4, 0, 100., 101., 98., 99.)
+        rows = book(px, (1, (0, 0, 1, 100., 95., 'at_close', None)))
+        run = replay(px, free(add_r=1., next_open_actions=('add',)), rows, end=DAYS[4])
+        I.executions_in_range(px, run.trades)
+        self.assertEqual([x[0] for x in fills(run.trades[0])], ['entry'])
+
     def test_deferred_entry_keeps_the_close_it_was_confirmed_on(self):
         px = market()
         px['open'][2:4, 0] = np.nan
