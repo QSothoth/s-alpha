@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from . import m1_research as M, replicate as R, t1_research as T
+from . import legacy as R, m1_research as M, t1_research as T
 from studies.trader_replication import system as Y
 
 

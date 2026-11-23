@@ -312,7 +312,7 @@ def with_confidence(market, mode, days, only, panel=None, seconds=None):
     t0 = time.perf_counter()
     hhmm = intraday.market_now(market).strftime('%H:%M')
     systems = [x for x in SY.board(market, versions=bool(only))
-               if not getattr(x, 'board_run', None) and (not only or x.id in only)]
+               if not only or x.id in only]
     try:
         c = CF.live(panel, market, hhmm, model, systems=systems)
     except Exception as e:                          # the direct board stands on its own

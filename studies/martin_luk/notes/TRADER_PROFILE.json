@@ -1,8 +1,8 @@
 {
  "trader": "martin_luk",
- "version": "P3-v5",
- "updated": "2026-11-21",
- "note": "复刻档案：每个生效机制都要有出处；没有出处的只能留在探索分支。status=active 只标 twin_v5（看板 martin_luk，v5 MW-b+SKWC，只做多、ep=False、funded_prefix 挂单）实际执行的机制，params 是代码里的冻结取值（test_v5_components 逐项核对）。2024–25 是拟合期，2026 已看过三次（HOLDOUT_LEDGER.jsonl），只能作历史复核。",
+ "version": "P4-v5-shared",
+ "updated": "2026-11-22",
+ "note": "复刻档案：status=active 只标统一底座 martin_luk（studies/martin_luk/replicate.py，v5 MW-b+SKWC，只做多）实际执行的机制，params 与 reports/v5_chosen.json 和实跑 Rules 双向一致（invariants active_config）。2024–25 拟合；2026 已多次看过，只作历史复核。",
  "instrument": {
   "own": "stock",
   "replicated_as": "stock"
@@ -23,10 +23,11 @@
   "user_directives": "/root/replication-jobs/USER_DIRECTIVES_CN.md"
  },
  "versions": {
-  "board": "v5 MW-b+SKWC (L2.8)（studies/trader_replication/systems.py martin_luk，研究版，freeze 2026-11-20、登记 2026-11-21；SK+WC 在看过 2026 结果后选出，用户未批准替代冻结版；studies/martin_luk/reports/V5_TWIN_CN.md）",
+  "board": "v5 MW-b+SKWC 统一底座 (L2.8)（systems.py martin_luk，研究版，freeze 2025-12-31、登记 2026-11-22；studies/martin_luk/reports/V5_TWIN_CN.md）",
   "research_baseline": "v5 / L2.8（studies/martin_luk/flow，v4 得分 57.57）",
   "fast_control": "M（CAL8 / MH1 快工具全池对照，49.95；与 v5 不同口径，只在同口径下比较）",
-  "legacy_board": "R74 + S7（systems.py martin_luk_r74，研究版，2026-10-19 至 2026-11-20 的看板版本）"
+  "legacy_board": "R74 + S7（systems.py martin_luk_r74，研究版，2026-10-19 至 2026-11-20 的看板版本）",
+  "lab_v5": "flow/lab 版 MW-b+SKWC（2026-11-21 至 11-22 的看板版本，旁路引擎，已退役；git 历史）"
  },
  "scoring": {
   "standard": "v4",
@@ -169,8 +170,9 @@
    ],
    "implementation": "日 K 执行为观察池 ADR 4%–12%、前 20 日均额 ≥ 3000 万（E2E1 Features.eligible），再叠 v5_pool_floor；ADR ≥ 5% 未按原数执行（拟合区间下限 4%）",
    "params": {
-    "adr_low": 0.04,
-    "adr_high": 0.12
+    "universe.adr_low": 0.04,
+    "universe.adr_high": 0.12,
+    "universe.turnover": 30000000.0
    }
   },
   {
@@ -187,7 +189,9 @@
    "note": "盘前跳空扫描只能在开盘时点知道；前夜排名用不到它（manifest timing.rank_inputs）",
    "implementation": "日 K 只执行“近 60 / 126 日强势（strength 0.45）或放量且 JS1 个股 / 题材分 ≥ −0.5”；盘前跳空扫描未执行（ep=False）",
    "params": {
-    "strength": 0.45
+    "universe.strength": 0.45,
+    "universe.volume_pickup": 1.2,
+    "universe.weak": -0.5
    }
   },
   {
@@ -220,7 +224,13 @@
      "note": "精选样本，比例不稳"
     }
    ],
-   "implementation": "只执行突破 / 回调：近 5 天有内包、回踩或缩量形态（recent_setup），离 9 EMA −0.8 ~ +0.6 ADR；EP 见 ep_channel（未执行）"
+   "implementation": "只执行突破 / 回调：近 5 天有内包、回踩或缩量形态（recent_setup），离 9 EMA −0.8 ~ +0.6 ADR；EP 见 ep_channel（未执行）",
+   "params": {
+    "universe.near": [
+     -0.8,
+     0.6
+    ]
+   }
   },
   {
    "id": "entry_trigger",
@@ -261,8 +271,12 @@
    ],
    "implementation": "≥ 3R 后放量冲顶（3 倍量、20 日新高、收在下部 40%）或收盘高于 9 EMA 3 个 ADR，各减 15%、各一次，次日开盘执行；小时线伸展不可得",
    "params": {
-    "trim_r": 3.0,
-    "trim_fraction": 0.15
+    "rule_opts.winner_trim_r": 3.0,
+    "rule_opts.winner_trim_frac": 0.15,
+    "rule_opts.winner_trims": [
+     "climax",
+     "extended"
+    ]
    }
   },
   {
@@ -276,7 +290,10 @@
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ VKNE@2:29:01"
     }
    ],
-   "implementation": "收盘跌破 9 EMA 次日开盘清仓；浮盈 ≥ 2R 后改 21 EMA（ema21_switch）"
+   "implementation": "收盘跌破 9 EMA 次日开盘清仓；浮盈 ≥ 2R 后改 21 EMA（ema21_switch）",
+   "params": {
+    "rule_opts.close_trail": "e9"
+   }
   },
   {
    "id": "early_exit_ex14",
@@ -372,7 +389,7 @@
    ],
    "implementation": "账户过去三个日历月 ≥ +50% 且从高点回撤 ≥ 15% 时，证实仓改 9 EMA 离场、暂停加码（engine ScaledDrawdown，L2.8 时阈值不缩放）",
    "params": {
-    "drawdown_defence": true
+    "rule_opts.defence_line": "e9"
    }
   },
   {
@@ -397,8 +414,8 @@
    "note": "2% 止损 × 1.5% 试仓 ≈ 0.03% 风险；用足 0.5% 会反推出 25% 首仓（评审第 4 点）",
    "implementation": "首仓 = min(0.5% 风险 / 止损宽度, 15% 权益)（EntryQueueHook.trial_weight）",
    "params": {
-    "risk": 0.005,
-    "trial_weight": 0.15
+    "rule_opts.risk": 0.005,
+    "rule_opts.trial_weight": 0.15
    }
   },
   {
@@ -432,7 +449,7 @@
    "note": "“证实”的具体条件（收盘 ≥ 1R / 2R）尚无原话或台账依据，取值要标为工程值",
    "implementation": "证实（winner_confirmation）后次日开盘加码到单只 30%，一次（proof_targets）",
    "params": {
-    "proof_targets": [
+    "rule_opts.proof_targets": [
      0.3
     ]
    }
@@ -482,7 +499,7 @@
    ],
    "implementation": "单只 ≤ 30%（account_rules max_position）；小盘 ≤ 20% 未单独执行",
    "params": {
-    "max_position": 0.3
+    "rule_opts.max_position": 0.3
    }
   },
   {
@@ -498,7 +515,7 @@
    ],
    "implementation": "MW-b 加码后总仓位 ≤ 2.8x（L2.8，上限不是常态）",
    "params": {
-    "leverage": "L2.8"
+    "rule_opts.max_gross": 2.8
    }
   },
   {
@@ -518,7 +535,7 @@
    ],
    "implementation": "硬上限 15 只（account_rules max_open）；MW-b 再按 7 / 8 / 5 只分档",
    "params": {
-    "max_open": 15
+    "rule_opts.max_open": 15
    }
   },
   {
@@ -540,7 +557,8 @@
    ],
    "implementation": "MW-b：每天 ≤ 3 笔（有确认赢家且反馈正常 ≤ 4、两指数都在 50 EMA 下 ≤ 2）；account_rules 硬上限 5",
    "params": {
-    "max_new_all": 5
+    "rule_opts.max_new_all": 5,
+    "rule_opts.max_new_long": 5
    }
   },
   {
@@ -554,7 +572,7 @@
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@3:47:36"
     }
    ],
-   "implementation": "MW-b：最近 10 笔反馈（feedback_window）+ QQQ / IWM 收盘相对 50 EMA 定档"
+   "implementation": "MW-b：最近 10 笔反馈（feedback_window）+ 面板双指数（panel_index_tier）收盘相对 50 EMA 定档"
   },
   {
    "id": "short_first_rally",
@@ -588,7 +606,7 @@
    "id": "same_bar_stop",
    "layer": "execution",
    "rule": "入场当根也触及止损时按止损计并标“路径未知”",
-   "status": "retired",
+   "status": "active",
    "evidence": [
     {
      "kind": "exec_assumption",
@@ -597,7 +615,7 @@
      "impact": "保守：低估他入场当日的存活"
     }
    ],
-   "note": "v5 入场当天不判止损（entry_day_stop_off），执行时序审计要求 path_unknown 为空；“当根触及止损按止损计”只属于收盘代理的研究版"
+   "note": "2026-11-22 M2：统一底座恢复为生效机制，由引擎执行"
   },
   {
    "id": "slot_priority_rotation",
@@ -630,9 +648,60 @@
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑦ VKNE@3:47:36（最看重自己新仓的反馈）"
     }
    ],
-   "implementation": "studies/martin_luk/flow/lab/ar4.py Exposure(\"MW-b\") + BudgetQueue；studies/martin_luk/twin_v5.py",
+   "implementation": "studies/trader_replication/exposure.py ExposureEnvelope + system.py simulate；studies/martin_luk/replicate.py",
    "params": {
-    "exposure": "MW-b"
+    "rule_opts.exposure": {
+     "trial_gross": 1.0,
+     "warm_gross": 1.8,
+     "max_gross": 2.8,
+     "open_slots": [
+      5,
+      7,
+      8
+     ],
+     "daily_slots": [
+      3,
+      3,
+      4
+     ],
+     "index_gross": [
+      2.8,
+      1.8,
+      1.0
+     ],
+     "index_daily": [
+      5,
+      5,
+      2
+     ],
+     "index": "tier",
+     "fast": "e9"
+    },
+    "rule_opts.exposure.trial_gross": 1.0,
+    "rule_opts.exposure.warm_gross": 1.8,
+    "rule_opts.exposure.max_gross": 2.8,
+    "rule_opts.exposure.open_slots": [
+     5,
+     7,
+     8
+    ],
+    "rule_opts.exposure.daily_slots": [
+     3,
+     3,
+     4
+    ],
+    "rule_opts.exposure.index_gross": [
+     2.8,
+     1.8,
+     1.0
+    ],
+    "rule_opts.exposure.index_daily": [
+     5,
+     5,
+     2
+    ],
+    "rule_opts.exposure.index": "tier",
+    "rule_opts.exposure.fast": "e9"
    }
   },
   {
@@ -654,7 +723,7 @@
    ],
    "implementation": "即 liquidity_floor_65m：UniverseHook(liquidity_floor=65M) 与打分行同口径（cache.prior_liquidity）",
    "params": {
-    "liquidity_floor": 65000000.0
+    "universe.liquidity": 65000000.0
    }
   },
   {
@@ -717,26 +786,27 @@
     }
    ],
    "params": {
-    "queue": "funded_prefix",
-    "open_then_intraday": true
+    "rule_opts.resting": "funded_prefix",
+    "rule_opts.phase_by_kind": {
+     "pdh_break": "resting"
+    },
+    "rule_opts.phase_by_kind.pdh_break": "resting"
    }
   },
   {
    "id": "entry_day_stop_off",
    "layer": "execution",
-   "status": "active",
+   "status": "retired",
    "rule": "挂单成交当天不按日 K 判断是否先触及止损；次日起计划止损生效",
    "evidence": [
     {
      "kind": "exec_assumption",
-     "ref": "studies/martin_luk/twin_v5.py recipe()；studies/martin_luk/flow/lab/engine.py（stop_for：d == d0 时 entry_day_stop=False 返回 −inf）",
-     "proxy": "日 K 不知道成交与触及止损的先后，买入当天不卖",
-     "impact": "偏乐观：他盘中会在当日低点止损；执行时序审计要求 path_unknown 为空"
+     "ref": "studies/trader_replication/system.py simulate entry_day_stop",
+     "proxy": "日 K 不知道盘中成交与触及止损的先后",
+     "impact": "保守：2024–25 L2 级 60 笔当天止损，见 V5_TWIN_CN.md"
     }
    ],
-   "params": {
-    "entry_day_stop": false
-   }
+   "note": "2026-11-22 M2 退役：统一底座由引擎执行买入当天止损（system.simulate entry_day_stop，配置不能关）；盘中买入当天触及止损时先后未知，按止损计并记 path_unknown"
   },
   {
    "id": "keep_planned_stop",
@@ -756,7 +826,7 @@
     }
    ],
    "params": {
-    "keep_planned_stop": true
+    "rule_opts.confirmed_stop": "entry_low"
    }
   },
   {
@@ -778,7 +848,7 @@
     }
    ],
    "params": {
-    "stale_days": 5
+    "rule_opts.stale_days": 5
    }
   },
   {
@@ -799,7 +869,8 @@
     }
    ],
    "params": {
-    "ema_switch_r": 2.0
+    "rule_opts.close_trail_wide": "e21",
+    "rule_opts.close_trail_wide_r": 2.0
    }
   },
   {
@@ -820,7 +891,8 @@
     }
    ],
    "params": {
-    "confirm_r": 1.0
+    "rule_opts.confirm_r": 1.0,
+    "rule_opts.confirm_line": "e9"
    }
   },
   {
@@ -840,8 +912,91 @@
      "impact": "亏损期自动降敞口"
     }
    ],
+   "implementation": "exposure.ExposureEnvelope window=10（MW-b 默认），不单独配置"
+  },
+  {
+   "id": "preference_ranking",
+   "layer": "ranking",
+   "status": "active",
+   "rule": "每晚挂单按偏好区间分（六项五档单峰，2024–25 拟合）从高到低预留资金，同分看前一日 RS",
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 核心 1（选股是拟合他的偏好区间，11-18）"
+    },
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/martin_luk/reports/v5_preference.json fit.trades",
+     "n": 27
+    }
+   ],
    "params": {
-    "feedback_window": 10
+    "pref_model": "v5_preference.json",
+    "tiebreak": "rs",
+    "unimodal": true
+   },
+   "implementation": "studies/trader_replication/preference.py；取代 U-nb-11 + refs.npz（M2 L4b）"
+  },
+  {
+   "id": "panel_index_tier",
+   "layer": "regime",
+   "status": "active",
+   "rule": "市况档位：面板等权指数（替 IWM）与按前一日 20 日成交额加权指数（替 QQQ）收盘低于 50 EMA 的条数",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md（QQQ / IWM 在 50 EMA 下方时减仓）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/notes/PREREG_M2_SHARED_BASE_CN.md L3",
+     "proxy": "面板内两条指数替代 QQQ / IWM",
+     "impact": "L3 级：2024 不变，2025 +8.8% → +1.6%"
+    }
+   ],
+   "params": {
+    "rule_opts.exposure.index": "tier"
+   }
+  },
+  {
+   "id": "next_open_execution",
+   "layer": "execution",
+   "status": "active",
+   "rule": "收盘确认的离场、分批在下一个有效开盘执行；证实加码在次日开盘",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/flow/lab/engine.py（lab 同口径）",
+     "proxy": "收盘后确认、次日开盘成交",
+     "impact": "相对收盘成交略差，诚实可执行"
+    }
+   ],
+   "params": {
+    "rule_opts.next_open_actions": [
+     "trim",
+     "exit"
+    ]
+   }
+  },
+  {
+   "id": "account_costs",
+   "layer": "execution",
+   "status": "active",
+   "rule": "含费的仓位上限、同批按成交价计敞口、维持保证金 30%、融券费 3%",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/martin_luk/flow/lab/replay.py account_rules（lab 同值）",
+     "proxy": "统一账户成本",
+     "impact": "与 lab 相同"
+    }
+   ],
+   "params": {
+    "rule_opts.gross_cost": true,
+    "rule_opts.strict_batch_gross": true,
+    "rule_opts.maintenance": 0.3,
+    "rule_opts.borrow_rate": 0.03,
+    "rule_opts.min_order": 0.001
    }
   }
  ],

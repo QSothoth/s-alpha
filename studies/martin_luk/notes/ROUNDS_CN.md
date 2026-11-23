@@ -1,6 +1,6 @@
 # 轮次总表（按环节计数，每个环节最多 20 轮）
 
-2026-10-17 起。用户要求：没用完所有轮次、没尽可能逼近他的结果之前不要停。每轮先写 `PREREG_R*.md`，R42 起每轮的候选写在 `rounds/R*.json`，用 `python -m studies.martin_luk.replicate round R42` 运行，结果在 `reports/r42.json`。
+2026-10-17 起。用户要求：没用完所有轮次、没尽可能逼近他的结果之前不要停。每轮先写 `PREREG_R*.md`，R42 起每轮的候选写在 `rounds/R*.json`，用 `python -m studies.martin_luk.legacy round R42` 运行，结果在 `reports/r42.json`。
 
 目标：R31–R34 按 2024 年收益；R35–R39 按三年最差一年；**R40 起按 min(2024, 2025)，要求 2026 > 0**，都要求跑赢同池随机入场、命中率不低于参照。整段 2024-01 → 2026-10 是样本内。
 

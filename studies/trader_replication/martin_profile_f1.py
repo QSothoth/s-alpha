@@ -109,7 +109,7 @@ def protected():
 def stock_core(arrays, days):
     """Small one-stock vectors, with master U4's full-window liquidity rules."""
     from studies.martin_luk import luk
-    from studies.martin_luk.replicate import weekly_ema
+    from studies.martin_luk.legacy import weekly_ema
     c, h, l = (np.asarray(arrays[k], float) for k in ('c', 'h', 'l'))
     e9, e21 = (luk.ema(c[:, None], n)[:, 0] for n in (9, 21))
     to20 = SI.roll(arrays['t'], 20)

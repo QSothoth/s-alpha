@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.martin_luk import luk, replicate
+from studies.martin_luk import luk, legacy as replicate
 from studies.martin_luk.workflow import capital
 from studies.trader_replication import shorts
 from studies.trader_replication.martin_continue_bv import level_z15

@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from studies.trader_replication.martin_continue_dn import first_retest, z1_chunks
-from studies.martin_luk import replicate
+from studies.martin_luk import legacy as replicate
 
 
 class FirstRetestTest(unittest.TestCase):

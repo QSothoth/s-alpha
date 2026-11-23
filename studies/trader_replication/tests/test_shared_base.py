@@ -523,14 +523,13 @@ class StageTests(unittest.TestCase):
                 np.testing.assert_array_equal(ours, theirs)
 
     def test_stock_and_theme_equal_the_lab_implementation(self):
-        from studies.martin_luk import twin_v5
-        panel = twin_v5.prepare(self.panel)
-        n = len(panel['days'])
-        steady = np.linspace(100., 130., n)
-        index = dict(close=steady, high=steady * 1.01, low=steady * .99)
-        stock, theme = twin_v5.build_regime(panel, dict(QQQ=index, IWM=index), log=lambda *_: None)
-        np.testing.assert_array_equal(self.scores.stock, stock)
-        np.testing.assert_array_equal(self.scores.theme, theme)
+        """The lab twin (studies/martin_luk/twin_v5.py build_regime, removed in M2) gave exactly these scores on this
+        panel: the comparison ran at ce6a2003 / bacd5ab9, where the lab still existed; on the frozen release the
+        two agree cell for cell (m1c/stages_parity.py)."""
+        import hashlib
+        digest = hashlib.sha256(np.ascontiguousarray(self.scores.stock).tobytes()
+                                + np.ascontiguousarray(self.scores.theme).tobytes()).hexdigest()
+        self.assertEqual(digest, '8f378a09c1767af3b41e0d4de774d72ac5f7a308354222562500b4b4f78a9a08')
         self.assertTrue(np.any(self.scores.theme != self.scores.stock))
 
     def test_no_future_bar_reaches_a_score(self):

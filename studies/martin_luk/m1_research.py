@@ -152,7 +152,7 @@ def pools(A):
 
 
 def prepare_master(directory, upto=TRAIN[1], perturb=False):
-    from . import replicate as R
+    from . import legacy as R
     from studies.trader_replication import systems
     directory.mkdir(parents=True, exist_ok=True)
     p = panel(upto)

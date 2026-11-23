@@ -9,7 +9,7 @@ import resource
 
 import numpy as np
 
-from studies.martin_luk import p3_research as p3, replicate, rflow_evaluator, wf05_engine
+from studies.martin_luk import p3_research as p3, legacy as replicate, rflow_evaluator, wf05_engine
 from studies.trader_replication.rflow import rounds
 
 

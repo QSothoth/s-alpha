@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from studies.trader_replication.martin_continue_bv import extra_names, selected_families, level_z15, daily_name_score, daily_pool_book
-from studies.martin_luk.replicate import setup_families, level_shorts
+from studies.martin_luk.legacy import setup_families, level_shorts
 from studies.trader_replication.martin_strong_scan import name_score, pool_book2
 
 

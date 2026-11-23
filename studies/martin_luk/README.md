@@ -10,7 +10,8 @@
 |---|---|
 | `flow/` | 复刻流程的用户档案、数据锁、事件日志、派生状态、[版本总表](flow/VERSIONS_CN.md)与 v1/v2 G1 核对；旧 `workflow/` 保留历史凭据 |
 | `notes/trades.csv`、`notes/RULES_CN.md` | 他的交易台账（访谈逐笔复盘 + 本人直播，2026-10-17 冻结）、按环节整理的原话与出处 |
-| `replicate.py` | R19–R74：股票池、强度、名单、形态、入场（含 5 分钟随机样本）、离场、仓位市况、空头、三市场完整系统；`round R42`… 运行 `notes/rounds/` 里的轮次，`diagnose` / `robust` / `final` 做逐笔诊断、稳健性和三市场复算；通用部分在 `studies/trader_replication/` |
+| `replicate.py` | 2026-11-22 起统一纯正股底座的 `martin_luk`（v5 MW-b+SKWC，研究版）：只读 `trader_data` 日 K 面板与 `reports/v5_preference.json`，走公共 `system.py` + `exposure.py` + `stage.py` + `regime.py` + `preference.py` |
+| `legacy.py` | 原 `replicate.py`（R19–R74 + S7，对应 `martin_luk_r74`）：股票池、强度、名单、形态、入场（含 5 分钟随机样本）、离场、仓位市况、空头、三市场完整系统；`round R42`… 运行 `notes/rounds/` 里的轮次，`diagnose` / `robust` / `final` 做逐笔诊断、稳健性和三市场复算 |
 | `luk.py` | 日 K 引擎与 R1 / R4-B 规则（三市场） |
 | `r1.py`、`checks.py` | R1 选择 / 验证与安慰剂 |
 | `intraday.py` | 5 分钟引擎：美股 84 只（本地 5 分钟数据）与港股 138 只（本地 1 分钟聚合），R2–R7 候选（含 145 只 30 分钟名单 `prepare_k30`）；`prepare_r8` 读 R8 随机抽样的 200 只 |
@@ -26,9 +27,9 @@
 | `e1_board_smoke.py` | 只读现有 frozen / live 数据的单系统看板冒烟，禁止网络取数与工作区外写入；结果留在工作区，不发布或推送 |
 | `e5_research.py` | [E5 预登记](notes/PREREG_E5_CN.md)的单一收盘确认候选：说明段、一次验证、独立比较记录、看板及测试；保护 E1–E4 旧结果 |
 
-2026-11-21 看板版本换成 v5 孪生系统 `twin_v5.py`（研究版，未经用户批准冻结；MW-b + SK+WC，L2.8 动态上限；冻结模型 `reports/v5_mw_b_skwc_asset.json`，精确参考分布在 `data/martin-luk-v5-model/refs.npz`，由 `v5_export.py` 导出、`v5_verify.py` 核对），报告 [V5_TWIN_CN](reports/V5_TWIN_CN.md)；R74 + S7 保留为 `martin_luk_r74`。
+2026-11-22（M2）起看板版本迁至统一纯正股底座 `replicate.py`（`v5 MW-b+SKWC shared base (L2.8)`，研究版，未经用户批准冻结；配置 `reports/v5_chosen.json`，偏好模型 `reports/v5_preference.json`；原旁路引擎 `twin_v5.py`、`v5_export.py`、`v5_verify.py` 已删除，git 历史保留），报告与逐层消融见 [V5_TWIN_CN](reports/V5_TWIN_CN.md)；R74 + S7 保留在 `legacy.py` 并登记为 `martin_luk_r74`。
 
-2026-11-05 研究版登记为 `martin_luk_ie47`（属于 `martin_luk`），按 [E5 任务书](notes/PLAN_E5_CN.md)改为 `IE47 + E5`：三日观察内首次收盘高于昨高，收盘买入，买入日低点止损，宽于 min(5%、前一收盘半个 ADR) 跳过，从次日起管理。原 E3 选择与 E1–E4 结果仍保留，见 [E1 报告](reports/E1_CN.md)；E5 完整结果见 [E5 报告](reports/E5_CN.md)。画像在 `reports/ie47_profile.json`，逐晚移植核对在 `reports/e1_selection.json`。新研究版尚未冻结，也没有替换 R74 + S7；默认整板沿用原登记，指定新编号才查看此版。live 补充数据有缺口时如实拒绝，冻结期复放不等于实盘成功。
+2026-11-05 的研究版 `martin_luk_ie47`（`IE47 + E5`）与期权量候选池已于 2026-11-22 退出看板登记（`systems.py` 不再注册），仅保留历史脚本与报告：[E1 报告](reports/E1_CN.md)、[E5 报告](reports/E5_CN.md)。
 
 ```bash
 PY="nice -n 10 env OPENBLAS_NUM_THREADS=1 PYTHONUTF8=1 /opt/opend-us-options/.venv/bin/python"
@@ -47,11 +48,11 @@ $PY -m studies.martin_luk.e5_research checks
 ```bash
 PY="nice -n 19 /opt/opend-us-options/.venv/bin/python"
 $PY -m unittest studies.martin_luk.tests.test_luk studies.martin_luk.tests.test_intraday studies.martin_luk.tests.test_replicate
-$PY -m studies.martin_luk.replicate r19   # 之后按顺序：r20 … r28（第一阶段）、r29 … r41（第二阶段前半）
-$PY -m studies.martin_luk.replicate round R42   # R42 … R74：读 notes/rounds/R*.json，写 reports/r42.json …
-$PY -m studies.martin_luk.replicate diagnose r74.json   # 他的每笔有日期多头卡在哪一步、头部交易
-$PY -m studies.martin_luk.replicate robust r74.json     # 稳健性（只报告）
-$PY -m studies.martin_luk.replicate final r74.json      # 美 / 港 / A 股完整结果
+$PY -m studies.martin_luk.legacy r19   # 之后按顺序：r20 … r28（第一阶段）、r29 … r41（第二阶段前半）
+$PY -m studies.martin_luk.legacy round R42   # R42 … R74：读 notes/rounds/R*.json，写 reports/r42.json …
+$PY -m studies.martin_luk.legacy diagnose r74.json   # 他的每笔有日期多头卡在哪一步、头部交易
+$PY -m studies.martin_luk.legacy robust r74.json     # 稳健性（只报告）
+$PY -m studies.martin_luk.legacy final r74.json      # 美 / 港 / A 股完整结果
 $PY -m studies.martin_luk.r3 J4            # 区间内检验（单进程约 50 分钟）
 ```
 

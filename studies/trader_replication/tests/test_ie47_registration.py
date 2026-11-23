@@ -12,12 +12,11 @@ from studies.martin_luk import ie47_e1 as M
 class RegistrationTests(unittest.TestCase):
     def test_research_version_keeps_frozen_martin_and_default_board_unchanged(self):
         master = systems.get('martin_luk')
-        self.assertEqual((master.version, master.status), ('v5 MW-b+SKWC (L2.8)', 'research'))
+        self.assertEqual((master.version, master.status), ('v5 MW-b+SKWC shared base (L2.8)', 'research'))
         self.assertEqual((master.markets, master.era, master.replicability_tier), (('us',), '2025-26', 'A'))
-        self.assertTrue(master.board_run and not master.skip_provisional)
-        self.assertEqual(master.comparison.name, 'v5_compare.json')
+        self.assertTrue(master.board_run is None and not master.skip_provisional)
+        self.assertIsNone(master.comparison)
         self.assertIn(master.id, {s.id for s in systems.board('us')})
-        self.assertNotIn(master.id, {s.id for s in systems.all_(versions=True)})     # not in the stock comparison
         legacy = systems.get('martin_luk_r74')
         self.assertEqual((legacy.trader, legacy.version, legacy.status), ('martin_luk', 'R74 + S7', 'research'))
         self.assertNotIn(legacy.id, {s.id for s in systems.board('us')})

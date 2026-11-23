@@ -21,8 +21,8 @@ class Twin(TwinChecks, unittest.TestCase):
         self.assertNotIn('breakeven_r', ro)
         self.assertEqual(ro['risk_scale'], 'lighthalf')
         self.assertEqual(self.cfg['filter'], '')
-        self.assertEqual(G.max_win_for('qullamaggie'), .42)
-        self.assertEqual(G.max_win_for('qullamaggie', 'qullamaggie'), .42)
+        self.assertEqual(G.max_win_for('qullamaggie'), .35)      # M1-gate-sync: back to his own 25% era, the default
+        self.assertEqual(G.max_win_for('qullamaggie', 'qullamaggie'), .35)
         self.assertEqual(G.max_win_for('qullamaggie', 'qullamaggie_r11'), G.MAX_WIN)     # a legacy id keeps 0.35
 
     def test_era_resolves(self):

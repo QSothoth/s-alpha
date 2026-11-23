@@ -26,7 +26,6 @@ class System:
                                       # and before this day are a continued replay, not observations kept day by day
     markets: tuple = ('us', 'hk', 'cn')  # the markets the board runs it on
     wrap: bool = True                 # False: the study's own `short` key is its own short side, not a short round
-    board_run: object = field(default=None, repr=False)  # a non-stock engine's runner (runner.run's result shape)
     trader: str = ''                  # another registered version of this trader; comparison name selects both
     comparison: Path | None = None   # independent research record, preserving earlier versions' saved results
     instrument: str = 'stock'         # what the account trades: 'stock', 'option' (his own tool), 'stock_proxy'
@@ -34,6 +33,11 @@ class System:
     era: str = ''                     # the trader's era this version replicates (TRADER_PROFILE.json eras), e.g. '2025-26'
     replicability_tier: str = ''      # contract/profile.TIERS: how far daily bars reach his rules; '' = not graded
     skip_provisional: bool = False    # True: not run on the provisional (pre-close) panel, e.g. it trades at the open
+
+    @property
+    def board_run(self):
+        """Every registered system runs on the shared engine through runner.run: there is no other runner."""
+        return None
 
     @property
     def style(self):
@@ -111,7 +115,7 @@ def with_short(*short_paths):
 
 
 REGISTERED_TIMING = {
-    'martin_luk': RESTING,
+    'martin_luk': dict(paths=(RESTING, OPEN)),        # buy-stops over the prior high: at the open print or later
     'martin_luk_r74': with_short(RESTING),
     # C1C puts the same-day EP (including its completed volume) ahead of other close signals.
     'christian_flanders': dict(paths=(RESTING, EP_ORH)),
@@ -266,23 +270,6 @@ def all_(versions=False):
     return result
 
 
-def _martin_v5():
-    """The v5 twin is its own engine (studies/martin_luk/twin_v5.py); its configuration is the frozen asset's
-    account section, with the account costs in rule_opts for the manifest."""
-    def load():
-        from types import SimpleNamespace
-        asset = json.loads((ROOT / 'studies/martin_luk/reports/v5_mw_b_skwc_asset.json').read_text(encoding='utf-8'))
-        cfg = dict(asset['account'], rule_opts=dict(buy_cost=.0005, sell_cost=.0005, margin_rate=.07,
-                                                    borrow_rate=.03))
-        return SimpleNamespace(name='Martin Luk', id='martin_luk'), cfg
-    return load
-
-
-def _martin_v5_run(system, market, mode=None, days=1, A=None):
-    from studies.martin_luk.twin_v5 import run
-    return run(system, market, mode, days, A)
-
-
 def _twin(module, era=None, study='replicate'):
     """A v5 twin: the study and the frozen configuration of studies/<module>/reports/v5_chosen.json (twin_kit.py,
     twin_review.py), or the configuration that spec carries for another era of the trader."""
@@ -295,13 +282,13 @@ def _twin(module, era=None, study='replicate'):
 
 
 def primary_us():
-    """2026-11-21: Martin Luk's board system is the v5 twin MW-b + SK+WC at L2.8 (studies/martin_luk/reports/
-    V5_TWIN_CN.md), US only, as a research version: SK+WC was chosen after the 2026 results were seen and the user
-    has not approved it to replace a frozen version; R74 + S7 stays as martin_luk_r74 (versions=True)."""
-    return [System('martin_luk', 'v5 MW-b+SKWC (L2.8)', 'research', _martin_v5(), freeze='2026-11-20',
-                   registered='2026-11-21', markets=('us',), wrap=False, board_run=_martin_v5_run,
-                   comparison=ROOT / 'studies/martin_luk/reports/v5_compare.json', timing=RESTING,
-                   era='2025-26', replicability_tier='A'),
+    """2026-11-22 (M2): Martin Luk's board system is MW-b + SK+WC on the shared base (studies/martin_luk/replicate.py,
+    reports/V5_TWIN_CN.md): the trader_data panel alone, the shared engine's own entry-day stop, panel indexes for the
+    market and his preference intervals in a JSON model.  US only, long only, a research version chosen on 2024-25;
+    2026 was looked at before (HOLDOUT_LEDGER.jsonl).  R74 + S7 stays as martin_luk_r74 (versions=True)."""
+    return [System('martin_luk', 'v5 MW-b+SKWC shared base (L2.8)', 'research', _twin('martin_luk'),
+                   freeze='2025-12-31', registered='2026-11-22', markets=('us',), wrap=False,
+                   timing=dict(paths=(RESTING, OPEN)), era='2025-26', replicability_tier='A'),
             # 2026-11-21 Batch A1 (research): causal resting buy-stops, preference ranking, breathing exposure;
             # configuration written before any replay and 2026 run once (studies/mark_minervini/reports/V5_TWIN_CN.md)
             System('mark_minervini', 'v5 VCP-C (L1.25)', 'research', _twin('mark_minervini'), registered='2026-11-21',
@@ -378,20 +365,18 @@ STYLE = {'martin_luk': '动量波段', 'martin_luk_r74': '动量波段',
 
 
 STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, 仓位与市况); hand-written from each configuration
-    'martin_luk': ('v5 MW-b+SKWC (L2.8)（研究版）',
-                   '流动池（前 20 日日均成交额 ≥ 6500 万美元、ADR 4%–12%、量能放大或 60 / 126 日强势、JS1 个股或题材阶段向好）里，'
-                   '离 9 EMA 不远（-0.8 ~ +0.6 ADR）、近 5 天有内包 / 回踩 / 缩量形态的票；按 2024–25 拟合的 U-nb-11 '
-                   '偏好区间分（ADR、成交额、离 9 / 50 EMA、1 / 3 月涨幅的五档区间 + 37 个日 K 因子；冻结的原始比值不做单峰投影，'
-                   'ADR、1 月、3 月涨幅三项不是单峰）排序，分数只用前一天收盘的数据；不做 EP 跳空（ep=False）',
-                   '前一晚按分数从高到低预留资金（不够就停），次日挂在前一天高点上方的买入止损单：盘中越过前高按前高成交，'
-                   '开盘就高于前高按开盘价；止损在前一天低点，买入当天不按日 K 判止损；每笔风险 0.5%、首仓不超过 15%',
-                   '止损保持计划位（收盘 ≥ 1R 且站上 9 EMA 证实后才上移到买入日低点，SK）；不做弱收盘卖出（WC off）；'
-                   '收盘跌破 9 EMA 次日开盘卖，浮盈 ≥ 2R 后改为跌破 21 EMA；5 天没证实且不赚钱就卖；≥ 3R 放量冲顶或远离 9 EMA 各减 15%',
-                   'MW-b 动态杠杆：新开仓后总仓位 ≤ 1.0x、最多 7 只、每天 ≤ 3 笔；有已确认赢家（收盘 ≥ 1R 且在 9 EMA 上方）'
-                   '且最近 10 笔正常时 ≤ 1.8x、8 只、4 笔；最近 10 笔转差时 ≤ 1.0x、5 只。赢家收盘 ≥ 1R 且在 9 EMA 上方，'
-                   '次日开盘加码到单只 30%，加码后总仓位 ≤ 2.8x（2.8x 是上限不是常态）；QQQ、IWM 一只在 50 EMA 下方时上限 1.8x，'
-                   '两只都在下方时 1.0x、每天 ≤ 2 笔；账户从高点回撤防守时改用 9 EMA 离场、暂停加码；只做美股多头，没有空头。'
-                   '研究版：SK+WC 在看过 2026 年结果后选出，未经用户批准替代冻结版，前向记录从 2026-11-20 起算'),
+    'martin_luk': ('v5 MW-b+SKWC 统一底座 (L2.8)（研究版）',
+                   '流动池（前 20 日日均成交额 ≥ 3000 万、之前 20 日 ≥ 6500 万美元，ADR 4%–12%，量能放大且个股或题材阶段不弱，'
+                   '或 60 / 126 日涨幅居前 55%）里，离 9 EMA 不远（-0.8 ~ +0.6 ADR）、近 5 天有内包 / 回踩 / 缩量形态的票；'
+                   '按 2024–25 拟合的偏好区间分（ADR、成交额、离 9 / 50 EMA、1 / 3 月涨幅，五档单峰）排序，同分看前一日 RS；'
+                   '个股与题材阶段只用日 K 面板计算',
+                   '前一晚按分数从高到低给挂单预留资金（不够就停），次日挂在前一天高点的买入止损单：开盘已到前高按开盘价，'
+                   '盘中触到按前高；止损在前一天低点，买入当天触及就按止损卖（盘中买入的先后未知，按保守算）；每笔风险 0.5%、首仓 ≤ 15%',
+                   '止损保持计划位，收盘 ≥ 1R 且站上 9 EMA 后才上移到买入日低点；收盘跌破 9 EMA 次日开盘卖，浮盈到过 2R 后改为'
+                   '21 EMA；5 天没证实且不赚钱就卖；≥ 3R 放量冲顶或远离 9 EMA 各减 15%',
+                   'MW-b 动态仓位：新开仓总仓位 ≤ 1.0x、7 只、每天 3 笔；有已证实赢家且最近 10 笔正常时 ≤ 1.8x、8 只、4 笔；'
+                   '最近 10 笔转差时 ≤ 1.0x、5 只；赢家次日开盘加到单只 30%，总仓位 ≤ 2.8x；面板等权指数与成交额加权指数'
+                   '一条在 50 EMA 下方时上限 1.8x，两条都在下方时 1.0x、每天 ≤ 2 笔；账户高位回撤时改用 9 EMA、暂停加码；只做美股多头'),
     'martin_luk_r74': ('R74 + S7（研究版，原冻结看板版）',
                    '流动池里 1 / 3 / 6 月涨幅前 10%（近 5 天出现过）进观察名单；突破、内包、周线突破、基底路径，加 EP 跳空（≥ max(5%, 1 ADR)、2 倍量、收在开盘上方）',
                    '收盘买，当日低点止损，宽度 1% ~ min(5%, 0.5 ADR)，宽了就上移到上限',

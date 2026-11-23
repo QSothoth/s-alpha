@@ -360,7 +360,7 @@ def native_master():
     from studies.trader_data import panel
     from studies.trader_replication import systems, system
     from studies.trader_replication.config import Config
-    from .. import replicate as MR
+    from .. import legacy as MR
     opened = set()
     def record(event, args):
         if event == 'open' and not isinstance(args[0], int):

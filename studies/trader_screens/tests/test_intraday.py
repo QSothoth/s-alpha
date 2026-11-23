@@ -120,35 +120,21 @@ class ProvisionalTests(Base):
         for _, values in seen:
             np.testing.assert_array_equal(values, seen[0][1])
 
-    def test_one_trader_with_stale_benchmarks_does_not_stop_the_board(self):
-        """Martin's v5 twin stops on benchmark ETFs one session behind with no prebuilt cache, or two sessions
-        behind; the other traders (mark_minervini among them) still run and he is listed as unavailable."""
-        from studies.martin_luk import twin_v5 as V
+    def test_one_trader_with_missing_inputs_does_not_stop_the_board(self):
+        """A trader whose inputs are missing (RuntimeError / FileNotFoundError) is listed as unavailable; the others
+        (mark_minervini among them) still run."""
         from studies.trader_replication import panels, runner, systems
         from studies.trader_screens import board, scan
-        real = runner.run
 
-        def replay(system, market, mode, days):
-            if system.id == 'martin_luk':
-                return real(system, market, mode, days)                 # the real twin, on the shared panel
-            p = panels.load(market, mode=mode)
-            return dict(id=system.id, name=system.id, last_day=str(p['days'][-1]),
-                        buys=[], sells=[], holdings=[], wanted=[])
-
-        def stale(behind):
-            def bars(days, asset):
-                n = len(days)
-                ok = np.r_[np.ones(n - behind), np.full(behind, np.nan)]
-                return {s: {k: ok * 100. for k in ('close', 'high', 'low')} for s in V.ETFS}, {}
-            return bars
         stock = {s.id for s in systems.board('us') if not s.skip_provisional}
-        for behind, message in ((1, 'no cached inputs'), (2, 'has no bar')):
-            with self.subTest(behind=behind), tempfile.TemporaryDirectory() as empty, \
-                    mock.patch.object(V, 'CACHE', Path(empty)), \
-                    mock.patch.object(V, 'load_asset', return_value=(None, None)), \
-                    mock.patch.object(V, 'benchmark_bars', side_effect=stale(behind)), \
-                    mock.patch.object(V, 'build_regime', side_effect=AssertionError('no rebuild')), \
-                    mock.patch.object(runner, 'run', side_effect=replay), \
+        for error in (RuntimeError('no cached inputs'), FileNotFoundError('has no bar')):
+            def replay(system, market, mode, days):
+                if system.id == 'martin_luk':
+                    raise error
+                p = panels.load(market, mode=mode)
+                return dict(id=system.id, name=system.id, last_day=str(p['days'][-1]),
+                            buys=[], sells=[], holdings=[], wanted=[])
+            with self.subTest(error=type(error).__name__), mock.patch.object(runner, 'run', side_effect=replay), \
                     mock.patch.object(scan.data, 'industries', return_value={}):
                 result = I.run('us', now=ny(TODAY, 15, 50), provider=Fake(SESS, snap={
                     c: quote(LAST[c] + 1, LAST[c]) for c in CODES}), calendar=calendar(), board=scan.run,
@@ -157,10 +143,10 @@ class ProvisionalTests(Base):
                 self.assertIn('mark_minervini', ids)
                 self.assertEqual(ids, stock - {'martin_luk'})
                 self.assertEqual([u['id'] for u in result['unavailable']], ['martin_luk'])
-                self.assertIn(message, result['unavailable'][0]['error'])
+                self.assertIn(str(error), result['unavailable'][0]['error'])
                 self.assertTrue(any('Martin Luk' in line and '不可用' in line
                                     for line in board.unavailable_lines(result)))
-                with self.assertRaisesRegex(RuntimeError, message):       # an explicit request still stops
+                with self.assertRaises(type(error)):                # an explicit request still stops
                     scan.run('us', 'live', 1, only={'martin_luk'}, panel=TD.dataset('us', 'live').panel())
 
     def test_systems_see_the_stored_sessions_and_the_snapshot_only(self):

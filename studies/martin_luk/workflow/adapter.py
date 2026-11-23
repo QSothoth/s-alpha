@@ -118,7 +118,7 @@ def master_books(A):
 
 def execution_inputs(A):
     """Causal market inputs of the existing executions, no evaluation tables."""
-    from .. import replicate as MR, ie47_e1 as M
+    from .. import ie47_e1 as M, legacy as MR
     from studies.trader_data import supplemental
     liquidity = np.load(REPORTS/'d1_work/master_liquidity.npy', mmap_mode='r')
     short_pool = MR.pool_for(A, 'U7')
@@ -180,7 +180,7 @@ def run(name, A=None):
     picks = indexed(A, ROOT/cfg['systems'][name]['picks'])
     raw, filtered, offered = B['raw'], B['filtered'], B['book']
     if name in ('X1_OPEN', 'S1_NOBLOCK', 'S2_CLOSESTOP', 'S3_BOTH'):
-        from .. import p4_policy as P4, p5_policy as P5, replicate as MR
+        from .. import legacy as MR, p4_policy as P4, p5_policy as P5
         liquid = np.load(REPORTS/'d1_work/master_liquidity.npy', mmap_mode='r')
         ok = MR.ew_index_up(A, liquid, 50)
         if name != 'X1_OPEN':

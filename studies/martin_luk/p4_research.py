@@ -326,7 +326,7 @@ def preregister():
 
 
 def strategy_inputs():
-    from . import replicate as MR
+    from . import legacy as MR
     own_short_rows = read(HOME / 'reports/d1_work/master_short_entries.json')
     with strategy_only():
         A = market()
@@ -344,7 +344,7 @@ def strategy_inputs():
 
 
 def summarize(record):
-    from .replicate import HIS
+    from .legacy import HIS
     facts = P3.P.account_facts(record['curve']['equity'], record['curve']['days'], record['trades'])
     annual = {}
     for y, ret in facts['years'].items():

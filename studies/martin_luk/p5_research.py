@@ -286,7 +286,7 @@ def preregister():
 
 
 def strategy_inputs():
-    from . import replicate as MR
+    from . import legacy as MR
     short_rows = read(HOME / 'reports/d1_work/master_short_entries.json')
     with strategy_only():
         A = P3.market()

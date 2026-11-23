@@ -562,7 +562,7 @@ def decode_book(rows, A):
 
 
 def account_inputs(A):
-    from . import replicate as MR
+    from . import legacy as MR
     metadata = read(HOME/'reports/d1_work/master_metadata.json')
     assert metadata['days'] == list(A['days']) and metadata['codes'] == list(A['codes'])
     known = {f.name for f in fields(Y.Rules)}
@@ -608,7 +608,7 @@ def first_short_entries(A, entries, first):
 
 def paired_shorts(A, short_pool, config):
     """Original Z15 before the old index/cap, then first-retest and weekly filters."""
-    from . import replicate as MR
+    from . import legacy as MR
     from studies.trader_replication import shorts
     A['rank_pool'] = (A['raw'] >= 1) & (A['to20'] >= 2e6)
     for hz in (21, 63, 126):
@@ -691,7 +691,7 @@ def short_coverage(trades, public, A):
 
 
 def account_summary(curve, dates, trades):
-    from .replicate import HIS
+    from .legacy import HIS
     facts = P.account_facts(curve, dates, trades)
     annual = {}
     for year in YEARS:

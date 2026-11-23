@@ -275,3 +275,17 @@ def market_stage(panel, to20, spans=(50,), options=None):
     for span in spans:
         tier += c < ema(c, span)
     return score, tier
+
+
+def weighted_index(A, s):
+    """Closes of the liquid pool's index weighted by each name's 20-day turnover as of the prior close (the large,
+    liquid names lead it, as they lead the QQQ); the pool is index_prices' own, as of the prior close."""
+    c = np.ones(len(A['days']))
+    for t in range(1, len(c)):
+        valid = _eligible(A, t, s) & np.isfinite(A['close'][t]) & (A['close'][t] > 0) & np.isfinite(A['to20'][t-1])
+        if not valid.any():
+            c[t] = c[t-1]
+            continue
+        weight = A['to20'][t-1, valid].astype(float)
+        c[t] = c[t-1] * float(np.sum(weight * A['close'][t, valid] / A['close'][t-1, valid]) / np.sum(weight))
+    return c

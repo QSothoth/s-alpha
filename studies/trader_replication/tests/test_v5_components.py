@@ -233,10 +233,10 @@ class SystemResolutionTests(unittest.TestCase):
     def test_martin_board_version_is_an_honest_research_version(self):
         from studies.trader_replication import systems as SY
         x = SY.get('martin_luk')
-        self.assertEqual((x.status, x.freeze), ('research', '2026-11-20'))
-        self.assertEqual(x.label, 'v5 MW-b+SKWC (L2.8)（研究版）')
+        self.assertEqual((x.status, x.freeze), ('research', '2025-12-31'))
+        self.assertEqual(x.label, 'v5 MW-b+SKWC shared base (L2.8)（研究版）')
         text = ''.join(SY.STRATEGY['martin_luk'])
-        for words in ('研究版', 'ep=False', '只做美股多头', 'SK', 'WC off', 'MW-b'):
+        for words in ('研究版', '只做美股多头', '买入当天触及就按止损卖', 'MW-b', '偏好区间分'):
             self.assertIn(words, text)
         self.assertNotIn('已冻结', text)
 

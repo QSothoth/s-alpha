@@ -98,11 +98,21 @@ def scorecard(summary):
     if not summary:
         return {}
     out = {}
-    if 'accounts' in summary:                           # Martin Luk's own engine
+    if 'accounts' in summary:                           # legacy Martin Luk lab summary
         fn = summary['funnel_2024_25']
         out['tickets'] = [fn['bought'], fn['measurable']]
         for mode in ('frozen', 'live'):
             out[mode] = summary['accounts'][mode]['by_year']
+        return out
+    if 'ladder' in summary and 'L4b' in summary['ladder']:  # M2 unified-base ladder summary
+        row = summary['ladder']['L4b']
+        out['tickets'] = [row['his_bought'], row['his_testable']]
+        out['win'] = row.get('win_rate')
+        out['median_gross'] = row.get('exposure', {}).get('median')
+        years = dict(row.get('years', {}))
+        for mode in ('frozen', 'live'):
+            fwd = summary.get('runner', {}).get(mode, {}).get('forward', {})
+            out[mode] = dict(years, **({'2026': fwd['ret']} if 'ret' in fwd else {}))
         return out
     for mode in ('frozen', 'live'):
         row = summary.get(mode, {}).get('v5')

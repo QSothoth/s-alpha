@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from . import panels, system, ticket_t4, watchlist
-from studies.martin_luk import replicate as martin_rules
+from studies.martin_luk import legacy as martin_rules
 from .martin_continue_a import required_fields
 from .martin_continue_bq import _ROLL_MEAN, activity_ranks, chunked_roll_mean
 from .martin_continue_bt import fidelity

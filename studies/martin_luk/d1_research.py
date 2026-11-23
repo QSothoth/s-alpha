@@ -139,7 +139,7 @@ def freeze():
 
 def master():
     from studies.trader_replication import systems, system as Y
-    from studies.martin_luk import replicate as R
+    from studies.martin_luk import legacy as R
     s = next(s for s in systems.all_() if s.id == 'martin_luk')
     st, cfg = s.load()
     p = panel()
@@ -275,7 +275,7 @@ def trace():
 
 def paths():
     """Identify all simultaneous entry routes; do not pretend a union has a unique cause."""
-    from studies.martin_luk import replicate as R
+    from studies.martin_luk import legacy as R
     A = R.market_arrays('us', panel())
     cfg = read(OUT/'master_metadata.json')['config']
     pool = R.pool_for(A, cfg.get('pool'))

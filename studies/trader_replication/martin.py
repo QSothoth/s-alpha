@@ -30,7 +30,7 @@ class Martin(study.Study):
 
     @property
     def R(self):
-        from studies.martin_luk import replicate
+        from studies.martin_luk import legacy as replicate
         return replicate
 
     @property

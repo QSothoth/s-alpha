@@ -115,7 +115,7 @@ def source_book(A, directory, picks):
     """F2 replaces the scan/watch gate; master's completed-day trigger union and stop remain."""
     key = '_m2_master_trigger'
     if key not in A:
-        from . import replicate as R
+        from . import legacy as R
         c, h, l = (A[n].astype(float) for n in ('close', 'high', 'low'))
         with np.errstate(all='ignore'):
             tight = ((h <= R.prev(h)) & (l >= R.prev(l))) | ((h/l-1)*100 <= .5*A['adr'])

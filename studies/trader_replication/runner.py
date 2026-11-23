@@ -131,8 +131,6 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None, pend
     """pending: list the study's orders for the next session (a second pass over the setups).  The default is yes,
     except on the provisional pre-close panel (trader_screens.intraday.shared): its last bar is unfinished and
     there is no time for it.  Everything else is reported either way."""
-    if getattr(system, 'board_run', None):                 # a non-stock engine (systems.new_styles)
-        return system.board_run(system, market, mode, days, A)
     st, cfg = system.study, system.config
     if pending is None:
         pending = not getattr(panels.load, 'provisional', False)
@@ -140,6 +138,7 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None, pend
     A = dict(st.arrays(market, mode=mode)) if owned else A      # our own dict: a study may share the one it returns
     if owned and getattr(A.get('F'), '_c', None) is not None:
         kept, A['F']._c = A['F']._c, FeatureCache(CACHE_BYTES)      # bounded: only what is kept changes
+        A['F'].p = {}                           # Feat holds its own float copies; the loaded panel can go
         for key in list(kept):
             A['F']._c[key] = kept.pop(key)
     trace = {}

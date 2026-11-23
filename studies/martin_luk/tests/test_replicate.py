@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from studies.martin_luk import replicate as R
+from studies.martin_luk import legacy as R
 from studies.martin_luk.intraday import NB
 
 
