@@ -47,4 +47,4 @@ description: 版本 v5.4（2026-11-22，统一纯正股底座 + 批量接入流�
 3. **`fit --ablate` · 前复权前截断拟合与单变量消融**：`$PY -m studies.trader_replication.onboard fit <id> --ablate` 在 `FolderDataset(end=fit.end)` 上生成 `< 50 KB` JSON 偏好模型，并在同一干净引擎上对比偏好 ON vs OFF。
 4. **`run` · 选择期回放与一次性留出验证**：`$PY -m studies.trader_replication.onboard run <id> --stage select|final-frozen|final-live|prefix|audit|exposure` 统一调度 `twin_kit` / `twin_review`，自动落盘留出账本与逐笔敞口审计。
 5. **`gate` · 一键可执行硬门禁 + 五维差距卡**：`$PY -m studies.trader_replication.onboard gate [<id> ... | --all]` 联动运行 `replicability.py` 与 `invariants.py`（静态架构 + 运行时审计 + 真实因果扰动 + 行为硬线），输出五维 Master 差距卡。
-6. **`admit` / `batch` · 上板准入清单与批量处理**：`$PY -m studies.trader_replication.onboard admit <id> --with-invariants` 或 `batch <manifest.json>` 逐项核验准入条件，输出 `systems.py` 登记片段；交 **Codex 独立盲审（PASS/REJECT）** 后合入看板。
+6. **`admit` / `batch` · 上板准入清单与批量处理**：`$PY -m studies.trader_replication.onboard admit <id> --with-invariants` 或 `batch <manifest.json>` 逐项核验准入条件（档案、纯正股、`replicate.py` AST 非占位且无硬编码票名/禁导、`v5_chosen.json` 无硬编码、偏好 JSON 严格格式与截断标记；未在 `systems.py` 登记前 `--with-invariants` 明确拦截不放行），输出 `systems.py` 登记片段；登记并交 **Codex 独立盲审（PASS/REJECT）** 后上看板。

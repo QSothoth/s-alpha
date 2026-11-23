@@ -46,6 +46,8 @@ def legacy(trader, sp):
     """(study, configuration) of the version this one replaces or is compared with."""
     if sp.get('legacy_id'):
         return K.legacy(sp)
+    if isinstance(sp.get('legacy'), str):
+        return K.legacy(dict(sp, legacy_id=sp['legacy']))
     report, key = sp['legacy']
     st = study(trader, dict(sp, study=sp.get('legacy_study', sp.get('study', 'replicate'))))
     return st, st.config(report, key)

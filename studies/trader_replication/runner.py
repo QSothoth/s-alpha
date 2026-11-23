@@ -82,11 +82,11 @@ def reference(system, market):
     entry = rows.get(system.id) or rows.get(getattr(system, 'trader', '') or system.id, {})
     r = entry.get('markets', {}).get(market)
     trader_key = getattr(system, 'trader', '') or system.id
-    expected = {code_digest()}
+    pref_model = system.config.get('pref_model') if isinstance(system.config, dict) else None
     try:
-        expected.add(code_digest(trader_key))
+        expected = {code_digest(trader_key, pref_model=pref_model), code_digest()}
     except TypeError:                                   # tests that patch code_digest with a 0-arg mock
-        pass
+        expected = {code_digest()}
     if not r or r['run']['config_digest'] != config_digest(system.config) \
             or r['run'].get('code_digest') not in expected:
         return None

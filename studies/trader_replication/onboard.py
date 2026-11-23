@@ -16,12 +16,16 @@ All runs stay offline (no network fetches, no custody access) and single-process
 from __future__ import annotations
 
 import argparse
+import ast
 from datetime import date
 import json
+import math
 import os
 from pathlib import Path
 import re
 import sys
+
+import numpy as np
 
 from . import ledger as L, preference as P, replicability as REP, systems as SY
 from .contract import hard_lines, profile
@@ -358,34 +362,160 @@ def grade_trader(trader_id: str, *, root: Path = ROOT) -> dict:
     )
 
 
-def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False) -> dict:
-    """Bounded pre-adjustment preference fit (+ optional same-engine ON vs OFF selection ablation)."""
+def _validate_preference_model(model: dict, size_bytes: int | None = None) -> list[str]:
+    """Strictly validate a preference JSON model (empirical bounded fit or declarative QuotePreference)."""
+    problems = []
+    if not isinstance(model, dict):
+        return ['preference JSON must be an object']
+    try:
+        encoded = json.dumps(model, indent=1, sort_keys=True, ensure_ascii=False, allow_nan=False) + '\n'
+    except (TypeError, ValueError) as exc:
+        return [f'preference JSON is not strict finite JSON: {exc}']
+    actual_size = len(encoded.encode('utf-8')) if size_bytes is None else size_bytes
+    if actual_size >= MAX_PREF_BYTES:
+        problems.append(f'preference JSON size {actual_size} bytes >= {MAX_PREF_BYTES} limit')
+
+    cols = model.get('columns')
+    feats = model.get('features')
+    if not isinstance(cols, list) or not cols or not isinstance(feats, dict) or not feats:
+        problems.append('preference JSON requires non-empty columns and features')
+    else:
+        for fname, fspec in feats.items():
+            if fname not in cols:
+                problems.append(f'feature {fname!r} missing from columns')
+            cuts = fspec.get('cuts') if isinstance(fspec, dict) else None
+            weights = fspec.get('weights') if isinstance(fspec, dict) else None
+            if not isinstance(cuts, list) or not isinstance(weights, list) or len(weights) != len(cuts) + 1:
+                problems.append(f'feature {fname!r}: invalid cuts/weights length')
+                continue
+            if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in cuts + weights):
+                problems.append(f'feature {fname!r}: non-finite cut or weight')
+                continue
+            if any(cuts[i] > cuts[i + 1] for i in range(len(cuts) - 1)):
+                problems.append(f'feature {fname!r}: cuts are not sorted')
+            if model.get('unimodal') is True and not P.is_unimodal(weights):
+                problems.append(f'feature {fname!r}: weights are not unimodal')
+
+    if model.get('mode') == 'quote_intervals':
+        decl = model.get('declaration')
+        if not isinstance(decl, dict) or decl.get('fitted') is not False:
+            problems.append('quote_intervals preference requires declaration.fitted === false')
+        if isinstance(feats, dict):
+            for fname, fspec in feats.items():
+                src = fspec.get('source') if isinstance(fspec, dict) else None
+                if not isinstance(src, str) or not src.strip():
+                    problems.append(f'quote_intervals feature {fname!r}: missing primary source string')
+    else:
+        fit = model.get('fit')
+        if not isinstance(fit, dict):
+            problems.append('empirical preference requires fit metadata object')
+        else:
+            if fit.get('bounded') is not True:
+                problems.append(f'empirical preference requires fit.bounded === true, got {fit.get("bounded")!r}')
+            try:
+                start = date.fromisoformat(fit['start'])
+                end = date.fromisoformat(fit['end'])
+                last = date.fromisoformat(fit['panel_last_day'])
+                if not (start <= last <= end <= date(2025, 12, 31)):
+                    problems.append('fit dates must satisfy start <= panel_last_day <= end <= 2025-12-31')
+            except (KeyError, TypeError, ValueError):
+                problems.append('fit metadata requires valid ISO start, end, and panel_last_day')
+            if not isinstance(fit.get('data'), str) or len(fit['data']) < 16:
+                problems.append('fit metadata requires bounded dataset digest in fit.data')
+            if not isinstance(fit.get('trades'), list) or not fit['trades']:
+                problems.append('fit metadata requires non-empty fit.trades list')
+    return problems
+
+
+def _check_replicate_source(rep_path: Path, trader_id: str, root: Path) -> list[str]:
+    """Static AST checks on replicate.py: implemented (no NotImplementedError), no ticker literals, clean imports."""
+    problems = []
+    try:
+        src = rep_path.read_text(encoding='utf-8')
+        tree = ast.parse(src, filename=str(rep_path))
+    except (OSError, SyntaxError) as exc:
+        return [f'replicate.py failed to parse: {exc}']
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == 'NotImplementedError':
+            problems.append(f'replicate.py:{node.lineno}: still contains NotImplementedError stub')
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if REP.TICKER.fullmatch(node.value):
+                problems.append(f'replicate.py:{node.lineno}: hardcoded ticker literal {node.value!r}')
+            elif node.value.lower().endswith(('.npz', '.npy')):
+                problems.append(f'replicate.py:{node.lineno}: private binary asset {node.value!r}')
+            elif node.value.lower() in ('iv', 'option_volume', 'call_volume', 'put_volume', 'option_open_interest'):
+                problems.append(f'replicate.py:{node.lineno}: derivative field {node.value!r}')
+        elif isinstance(node, ast.Attribute):
+            if node.attr.lower() in ('iv', 'option_volume', 'call_volume', 'put_volume', 'option_open_interest'):
+                problems.append(f'replicate.py:{node.lineno}: derivative attribute {node.attr!r}')
+
+    from . import invariants as INV
+    package = f'studies.{trader_id}'
+    has_mod = lambda name: INV.module_path(root, name).is_file() or INV.module_path(ROOT, name).is_file()
+    for line, target in INV.imports(tree, package, has_mod):
+        if target == 'studies':
+            continue
+        if not INV.local_import_allowed(f'studies.{trader_id}.replicate', target, {trader_id}):
+            problems.append(f'replicate.py:{line}: forbidden import {target or "unresolved dynamic import"}')
+    return problems
+
+
+def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, root: Path = ROOT) -> dict:
+    """Bounded pre-adjustment preference fit (+ optional same-engine ON vs OFF selection ablation).
+
+    Validates the generated model strictly BEFORE writing anything to disk.
+    """
     for var in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
         os.environ[var] = '1'
-    st = SY.load_study(trader_id)
-    spec_path = ROOT / 'studies' / trader_id / 'reports' / 'v5_chosen.json'
+    spec_path = root / 'studies' / trader_id / 'reports' / 'v5_chosen.json'
     if not spec_path.exists():
         raise FileNotFoundError(f'missing {spec_path}')
     spec = json.loads(spec_path.read_text(encoding='utf-8'))
-    cfg = spec['chosen_config']
+    cfg = spec.get('chosen_config', {})
     pref_name = cfg.get('pref_model')
+
+    # Tier B-rule declarative QuotePreference mode: validate existing JSON, no empirical fitting required.
+    if isinstance(pref_name, str) and 'fit' not in spec:
+        ppath = root / 'studies' / trader_id / 'reports' / pref_name
+        if not ppath.is_file():
+            raise FileNotFoundError(f'missing declarative preference JSON {ppath}')
+        model = json.loads(ppath.read_text(encoding='utf-8'))
+        if model.get('mode') != 'quote_intervals':
+            raise ValueError(f'{trader_id}: pref_model {pref_name!r} has no spec.fit and is not quote_intervals mode')
+        bad = _validate_preference_model(model, ppath.stat().st_size)
+        if bad:
+            raise ValueError(f'{trader_id}: invalid quote_intervals model: {"; ".join(bad)}')
+        out = dict(trader=trader_id, mode='quote_intervals', size_bytes=ppath.stat().st_size,
+                   columns=model['columns'], dry_run=dry_run, warnings=[])
+        if ablate:
+            out['ablation'] = _ablate_preference(trader_id, spec)
+        return out
+
     if not pref_name and 'fit' not in spec:
+        if ablate:
+            raise ValueError(f'{trader_id}: no pref_model or fit spec configured to ablate')
         return dict(trader=trader_id, mode='no_empirical_fit',
                     note='Tier B-rule / no empirical preference fit configured (use QuotePreference if needed)')
 
+    st = SY.load_study(trader_id)
     if hasattr(st, 'fit') and callable(st.fit):
-        model = st.fit(write=not dry_run)
+        model = st.fit(write=False)
     else:
         from . import twin_kit as K
-        model = K.fit(trader_id, write=not dry_run)
+        model = K.fit(trader_id, write=False)
 
-    encoded = json.dumps(model, indent=1, sort_keys=True, ensure_ascii=False) + '\n'
+    bad = _validate_preference_model(model)
+    if bad:
+        raise ValueError(f'{trader_id}: fitted preference failed validation (nothing written): {"; ".join(bad)}')
+    encoded = json.dumps(model, indent=1, sort_keys=True, ensure_ascii=False, allow_nan=False) + '\n'
     size_bytes = len(encoded.encode('utf-8'))
+    if not dry_run:
+        target = st.reports / (pref_name if isinstance(pref_name, str) and pref_name else 'v5_preference.json')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(encoded, encoding='utf-8')
+
     warnings = []
-    if size_bytes >= MAX_PREF_BYTES:
-        raise ValueError(f'{trader_id}: preference JSON is {size_bytes} bytes (>= {MAX_PREF_BYTES} limit)')
-    if not model.get('fit', {}).get('bounded'):
-        raise ValueError(f'{trader_id}: preference fit is not marked bounded=True')
     if model.get('positives', 0) < MIN_FIT_POSITIVES_WARN:
         warnings.append(f'small positive sample (n={model.get("positives", 0)} < {MIN_FIT_POSITIVES_WARN})')
 
@@ -407,12 +537,16 @@ def _ablate_preference(trader_id: str, spec: dict) -> dict:
     """Single-variable selection-period ablation: Preference ON vs OFF on the exact same bounded panel and engine."""
     from . import twin_kit as K
     sel_start, sel_end = spec.get('selection', ['2024-01-02', '2025-12-31'])
-    cfg_on = spec['chosen_config']
+    cfg_on = spec.get('chosen_config', {})
+    if not cfg_on.get('pref_model'):
+        raise ValueError(f'{trader_id}: chosen_config.pref_model is not enabled; wire pref_model before running --ablate')
     cfg_off = dict(cfg_on)
     cfg_off.pop('pref_model', None)
     cfg_off.pop('pref_min', None)
     if cfg_off.get('priority') == 'pref':
         cfg_off['priority'] = cfg_off.get('tiebreak', 'rs') or 'rs'
+    if cfg_off == cfg_on and trader_id != 'martin_luk':
+        raise ValueError(f'{trader_id}: ablation ON and OFF configs are identical')
 
     from studies import trader_data as TD
     from studies.trader_screens import screens as S
@@ -430,6 +564,7 @@ def _ablate_preference(trader_id: str, spec: dict) -> dict:
 
     rows = {}
     for label, cfg in (('pref_on', cfg_on), ('pref_off', cfg_off)):
+        A['F']._c.clear()
         if trader_id == 'martin_luk' and label == 'pref_off':
             # Martin ranks by RS alone when preference model is turned off.
             from unittest import mock
@@ -456,13 +591,15 @@ def run_stage(trader_id: str, stage: str) -> dict:
     spec = json.loads(spec_path.read_text(encoding='utf-8'))
     has_fit = 'fit' in spec and trader_id != 'martin_luk'
     if has_fit:
-        from . import twin_kit as K
+        from . import twin_kit as K, twin_review as R
         if stage == 'select':
             return K.select(trader_id)
         if stage in ('final-frozen', 'final-live', 'prefix'):
-            return K.final(trader_id, stage.removeprefix('final-'))
+            return K.final(trader_id, stages=(stage.removeprefix('final-'),))
         if stage == 'audit':
             return K.audit(trader_id)
+        if stage == 'exposure':
+            return R.exposure_audit(trader_id)
         raise ValueError(f'unsupported twin_kit stage {stage!r}')
     from . import twin_review as R
     if stage == 'select':
@@ -496,17 +633,27 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
     rep_path = base / 'replicate.py'
     checks['has_replicate'] = rep_path.is_file()
     checks['has_chosen_spec'] = chosen_path.is_file()
-    checks['has_report'] = report_path.is_file()
+    checks['has_report'] = report_path.is_file() and bool(report_path.read_text(encoding='utf-8').strip())
     for key, label in (('has_replicate', 'replicate.py'), ('has_chosen_spec', 'reports/v5_chosen.json'),
-                       ('has_report', 'reports/V5_TWIN_CN.md')):
+                       ('has_report', 'non-empty reports/V5_TWIN_CN.md')):
         if not checks[key]:
             problems.append(f'missing {label}')
+
+    if rep_path.is_file():
+        src_bad = _check_replicate_source(rep_path, trader_id, root)
+        checks['replicate_clean'] = not src_bad
+        problems.extend(src_bad)
+    else:
+        checks['replicate_clean'] = False
 
     cfg = {}
     if chosen_path.is_file():
         spec = json.loads(chosen_path.read_text(encoding='utf-8'))
         cfg = spec.get('chosen_config', {})
         hc = REP.hardcoded(cfg)
+        for section in ('eras', 'variants'):
+            if isinstance(spec.get(section), dict):
+                hc += REP.hardcoded(spec[section], section)
         checks['no_hardcoded_picks'] = not hc
         for item in hc:
             problems.append(f'hardcoded pick/date in v5_chosen.json: {item}')
@@ -517,21 +664,14 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
                 checks['pref_model_ok'] = False
                 problems.append(f'missing preference JSON reports/{pref_file}')
             else:
-                size = ppath.stat().st_size
-                model = json.loads(ppath.read_text(encoding='utf-8'))
-                if model.get('mode') == 'quote_intervals':
-                    pref_ok = size < MAX_PREF_BYTES and bool(model.get('features'))
-                else:
-                    fit = model.get('fit', {})
-                    pref_ok = (size < MAX_PREF_BYTES and bool(fit.get('bounded'))
-                               and str(fit.get('end', '9999')) <= '2025-12-31'
-                               and str(fit.get('panel_last_day', '9999')) <= '2025-12-31')
-                checks['pref_model_ok'] = pref_ok
-                if not pref_ok:
-                    problems.append(
-                        f'preference JSON reports/{pref_file} failed size/bounded/cutoff check '
-                        f'(size={size}, bounded={model.get("fit", {}).get("bounded")})'
-                    )
+                try:
+                    model = json.loads(ppath.read_text(encoding='utf-8'))
+                    pbad = _validate_preference_model(model, ppath.stat().st_size)
+                except (OSError, ValueError) as exc:
+                    pbad = [f'unreadable preference JSON: {exc}']
+                checks['pref_model_ok'] = not pbad
+                for item in pbad:
+                    problems.append(f'preference JSON reports/{pref_file}: {item}')
         else:
             checks['pref_model_ok'] = True
 
@@ -561,6 +701,9 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
                 problems.append(f'invariants {item["category"]} ({item["check"]}): {item["detail"]}')
     else:
         checks['registered_on_board'] = False
+        if run_invariants:
+            checks['invariants_checked'] = False
+            problems.append('unregistered in systems.py: cannot run runtime/causality invariants until registered')
 
     admissible = not problems
     return dict(

@@ -30,6 +30,8 @@ model fits in a few kilobytes.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
+import math
 
 import numpy as np
 
@@ -173,20 +175,37 @@ class QuotePreference:
     def build(self, intervals, *, trader='', note=''):
         if not intervals:
             raise ValueError('QuotePreference requires at least one declared interval')
+        if self.liquidity is not None:
+            liq_name, liq_floor = self.liquidity
+            if not isinstance(liq_name, str) or not liq_name.strip():
+                raise ValueError('liquidity feature name must be a non-empty string')
+            liq_floor = float(liq_floor)
+            if not math.isfinite(liq_floor):
+                raise ValueError(f'liquidity floor must be finite, got {liq_floor!r}')
         columns, features = [], {}
         for item in intervals:
-            name = str(item['name'])
+            name = item.get('name')
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError(f'interval name must be a non-empty string, got {name!r}')
+            name = name.strip()
             if name in features:
                 raise ValueError(f'duplicate feature {name!r}')
             low = None if item.get('low') is None else float(item['low'])
             high = None if item.get('high') is None else float(item['high'])
-            source = str(item.get('source', '')).strip()
-            if not source:
-                raise ValueError(f'{name}: quote interval requires a primary source citation')
+            source = item.get('source')
+            if not isinstance(source, str) or not source.strip():
+                raise ValueError(f'{name}: quote interval requires a non-empty string primary source citation')
+            source = source.strip()
             if low is None and high is None:
                 raise ValueError(f'{name}: at least one of low/high must be set')
+            if low is not None and not math.isfinite(low):
+                raise ValueError(f'{name}: low bound must be finite, got {low!r}')
+            if high is not None and not math.isfinite(high):
+                raise ValueError(f'{name}: high bound must be finite, got {high!r}')
             inside = float(item.get('inside', 1.0))
             outside = float(item.get('outside', -0.5))
+            if not (math.isfinite(inside) and math.isfinite(outside)):
+                raise ValueError(f'{name}: inside/outside weights must be finite')
             if inside <= outside:
                 raise ValueError(f'{name}: inside weight ({inside}) must exceed outside weight ({outside})')
             if low is not None and high is not None:
@@ -203,10 +222,12 @@ class QuotePreference:
             features[name] = dict(cuts=cuts, weights=weights, peak_bin=peak, sweet_spot=[low, high], source=source)
         if self.liquidity is not None and self.liquidity[0] not in features:
             columns.append(str(self.liquidity[0]))
-        return dict(version=QUOTE_VERSION, mode='quote_intervals', unimodal=True,
-                    liquidity=None if self.liquidity is None else [str(self.liquidity[0]), float(self.liquidity[1])],
-                    columns=columns, features=features, missing_contribution=0.,
-                    declaration=dict(trader=str(trader), note=str(note), fitted=False))
+        out = dict(version=QUOTE_VERSION, mode='quote_intervals', unimodal=True,
+                   liquidity=None if self.liquidity is None else [str(self.liquidity[0]), float(self.liquidity[1])],
+                   columns=columns, features=features, missing_contribution=0.,
+                   declaration=dict(trader=str(trader), note=str(note), fitted=False))
+        json.dumps(out, allow_nan=False)
+        return out
 
 
 def pass_rate(scores, pos_mask, threshold):

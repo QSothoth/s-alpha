@@ -63,20 +63,30 @@ SHARED_SOURCES = (
 )
 TRADER_SOURCES = (
     'studies/martin_luk/replicate.py', 'studies/martin_luk/legacy.py',
-    'studies/christian_flanders/replicate.py', 'studies/clement_ang/replicate.py',
-    'studies/qullamaggie/replicate.py', 'studies/oliver_kell/replicate.py',
-    'studies/mark_minervini/replicate.py', 'studies/marios_stamatoudis/replicate.py',
-    'studies/dan_zanger/replicate.py', 'studies/evan_medeiros/replicate.py',
+    'studies/martin_luk/reports/v5_preference.json',
+    'studies/christian_flanders/replicate.py', 'studies/christian_flanders/reports/v5_preference.json',
+    'studies/clement_ang/replicate.py', 'studies/clement_ang/reports/v5_preference.json',
+    'studies/qullamaggie/replicate.py', 'studies/qullamaggie/reports/v5_preference.json',
+    'studies/oliver_kell/replicate.py', 'studies/oliver_kell/reports/v5_preference.json',
+    'studies/mark_minervini/replicate.py', 'studies/mark_minervini/reports/v5_preference.json',
+    'studies/marios_stamatoudis/replicate.py', 'studies/marios_stamatoudis/reports/v5_preference.json',
+    'studies/dan_zanger/replicate.py', 'studies/dan_zanger/reports/v5_preference.json',
+    'studies/evan_medeiros/replicate.py', 'studies/evan_medeiros/reports/v5_preference.json',
 )
 SOURCES = SHARED_SOURCES + TRADER_SOURCES
 
 
-def code_digest(trader=None):
-    """SHA-256 over the shared pure-stock base (and either the target trader's study or all registered stock studies)."""
+def code_digest(trader=None, *, pref_model=None):
+    """SHA-256 over the shared pure-stock base plus the target trader's study & preference asset (or all registered)."""
     import hashlib
     if trader:
         base_id = trader.split('@')[0]
-        patterns = list(SHARED_SOURCES) + [f'studies/{base_id}/replicate.py']
+        patterns = list(SHARED_SOURCES) + [
+            f'studies/{base_id}/replicate.py',
+            f'studies/{base_id}/reports/v5_preference.json',
+        ]
+        if isinstance(pref_model, str) and pref_model:
+            patterns.append(f'studies/{base_id}/reports/{pref_model}')
         if base_id == 'martin_luk':
             patterns.append('studies/martin_luk/legacy.py')
     else:
@@ -227,9 +237,12 @@ def one(name, st, cfg, market, src, draws=DRAWS, seed=1):
                   win_rate=G.check_win(tr, G.max_win_for(getattr(st, 'id', name), name)), fills=G.check_fills(A, tr),
                   lookahead=G.check_lookahead(st, cfg, market, full=A))
     out['gate'] = G.verdict(checks)
+    trader_key = getattr(st, 'id', name)
+    pref_model = cfg.get('pref_model') if isinstance(cfg, dict) else None
     out['run'] = dict(source=src, config=cfg, config_digest=config_digest(cfg), data=panels.TAG,
                       data_digest=A.get('digest'), window=list(panels.WINDOW), span=span, placebo_seed=seed,
-                      draws=draws, code_digest=code_digest(), numpy=np.__version__, seconds=round(time.time() - t0))
+                      draws=draws, code_digest=code_digest(trader_key, pref_model=pref_model),
+                      numpy=np.__version__, seconds=round(time.time() - t0))
     print(name, market, f"total {out['total']:+.3f} dd {out['maxdd']:.2f} win {out['win']} rank "
           f"{out['placebo']['rank']:.2f} ew {out['ew']:+.3f} gate {out['gate']['ok']}",
           {k: v['ok'] for k, v in checks.items()}, f"{out['run']['seconds']}s", flush=True)
@@ -249,13 +262,15 @@ def run(names=None, markets=MARKETS):
     all_ = traders()
     from . import systems
     registered = {x.id: x for x in systems.all_(versions=True)}
-    code = code_digest()
     for m in markets:
         for name, (st, cfg, src) in all_.items():
             if names and name not in names and registered[name].trader not in names:
                 continue
             if m not in registered[name].markets:
                 continue
+            trader_key = registered[name].trader or name
+            pref_model = cfg.get('pref_model') if isinstance(cfg, dict) else None
+            code = code_digest(trader_key, pref_model=pref_model)
             row = res.setdefault(name, {})
             row.update(name=st.name, his=st.his, his_behaviour=st.his_behaviour)
             kept = {k: v for k, v in row.get('markets', {}).items()

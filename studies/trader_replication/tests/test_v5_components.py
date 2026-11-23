@@ -115,6 +115,12 @@ class PreferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             qp.build([dict(name='adr', low=4.0, high=12.0, source='')])
         with self.assertRaises(ValueError):
+            qp.build([dict(name='adr', low=4.0, high=12.0, source=None)])
+        with self.assertRaises(ValueError):
+            qp.build([dict(name='adr', low=float('nan'), high=12.0, source='RULES')])
+        with self.assertRaises(ValueError):
+            qp.build([dict(name='adr', low=4.0, high=float('inf'), source='RULES')])
+        with self.assertRaises(ValueError):
             qp.build([dict(name='adr', low=12.0, high=4.0, source='RULES')])
 
 
