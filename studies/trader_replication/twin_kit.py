@@ -220,6 +220,7 @@ def _fit_impl(trader, write=True):
 def replay(st, cfg, A, start, end, track=None):
     tid = getattr(st, 'id', '') or getattr(getattr(st, 'long', None), 'id', '')
     with SY.source_only_trader(tid):
+        st = SY.ensure_fresh_study(st)
         entries, rules, mask, pool = st.build(A, cfg)
         ema = st.ema_inputs(A, pool, rules)
         px = st.px(A)

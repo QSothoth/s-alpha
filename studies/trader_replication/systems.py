@@ -83,10 +83,8 @@ class System:
         cur_key = _trader_closure_key(ROOT, trader_id) if trader_id else None
         if hasattr(self, '_loaded') and trader_id:
             stale = not _trader_modules_verified(trader_id)
-            if cur_key is not None and (
-                getattr(self, '_loaded_key', None) != cur_key
-                or f'studies.{trader_id}' not in sys.modules
-            ):
+            prev_key = getattr(self, '_loaded_key', None)
+            if prev_key != cur_key or (cur_key is not None and f'studies.{trader_id}' not in sys.modules):
                 stale = True
             if stale:
                 delattr(self, '_loaded')
@@ -502,6 +500,32 @@ def load_study(trader, module='replicate', *, root=None):
         raise ValueError(f'{full_name} resolved to {mod_file!r}, expected {expected}')
     mod._load_key = load_key
     return mod.STUDY
+
+
+def ensure_fresh_study(st):
+    """Return `st` if its trader module closure still matches disk; otherwise reload strictly from verified source."""
+    import sys
+    from . import shorts
+
+    wrapped = isinstance(st, shorts.LongShort)
+    inner = st.long if wrapped else st
+    mod_name = getattr(type(inner), '__module__', '')
+    parts = mod_name.split('.')
+    if len(parts) != 3 or parts[0] != 'studies' or parts[1] in ('trader_replication', 'trader_screens', 'trader_data'):
+        return st
+    trader_id, sub = parts[1], parts[2]
+    cur_key = _trader_closure_key(ROOT, trader_id, sub)
+    mod = sys.modules.get(mod_name)
+    if (
+        mod is not None
+        and cur_key is not None
+        and getattr(mod, '_load_key', None) == cur_key
+        and getattr(mod, type(inner).__name__, None) is type(inner)
+        and _trader_modules_verified(trader_id)
+    ):
+        return st
+    fresh = load_study(trader_id, sub)
+    return shorts.wrap(fresh) if wrapped else fresh
 
 
 def _twin(module, era=None, study='replicate'):

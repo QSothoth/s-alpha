@@ -219,6 +219,7 @@ def one(name, st, cfg, market, src, draws=DRAWS, seed=1):
         raise SystemExit('comparisons run on the frozen release: unset TRADER_DATA_MODE')
     trader_id = (getattr(st, 'id', '') or getattr(getattr(st, 'long', None), 'id', '') or name).split('@')[0]
     with SY.source_only_trader(trader_id):
+        st = SY.ensure_fresh_study(st)
         return _one_impl(name, st, cfg, market, src, draws=draws, seed=seed)
 
 

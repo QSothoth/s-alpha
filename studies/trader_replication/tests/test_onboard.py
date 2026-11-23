@@ -927,6 +927,43 @@ class OnboardScaffoldTests(unittest.TestCase):
                     j_model = K.fit('pyc_bot', write=False)
                 # SCALE=2.0 doubles values [1..10] -> [2..20], so first quantile cut > 4.0 (SCALE=1.0 gives ~2.8)
                 self.assertGreater(j_model['features']['adr']['cuts'][0], 4.0)
+
+                # Case K: Holding a stale `st = SY.load_study(...)`, editing signals.py, then calling compare.one()
+                #         MUST execute the fresh code (US.B, not US.A); deleting replicate.py MUST fail reused System!
+                (pbase / '__pycache__').unlink()
+                rep.write_text(
+                    "from pathlib import Path\nimport numpy as np\n"
+                    "from studies.trader_replication import panels, study, system as Y\n"
+                    "from .signals import PICK\n"
+                    "class S(study.Study):\n"
+                    "    id = 'pyc_bot'\n    name = 'Pyc Bot'\n    home = ('us',)\n"
+                    "    root = Path(__file__).resolve().parent\n"
+                    "    def arrays(self, market, upto=None, mode=None): return panels.arrays(market, upto, mode)\n"
+                    "    def build(self, A, cfg, trace=None):\n"
+                    "        return [[], [(0, PICK, 1, 10.0, 9.0, 't')], []], Y.Rules(max_position=0.25, max_open=5, max_gross=1.0), np.ones((3, 3), bool), np.ones((3, 3), bool)\n"
+                    "    def ema_inputs(self, A, pool, rules): return {}\n"
+                    "    def market_gate(self, A, cfg): return np.ones(len(A['days']), bool)\n"
+                    "STUDY = S()\n",
+                    encoding='utf-8',
+                )
+                sig.write_text("PICK = 0\n", encoding='utf-8')
+                stale_st = SY.load_study('pyc_bot')
+                reused_del_sys = SY.System('pyc_bot', 'v5', 'research', lambda: (SY.load_study('pyc_bot'), {}),
+                                           freeze='2024-01-04', markets=('us',), wrap=False)
+                self.assertEqual([b['code'] for b in runner.run(reused_del_sys, 'us', mode='frozen', days=3, A=A_tiny, pending=False)['buys']], ['US.A'])
+                sig.write_text("PICK = 1\n", encoding='utf-8')
+                with mock.patch.object(compare, 'ROOT', self.root), \
+                        mock.patch.object(compare.panels, 'WINDOW', ('2024-01-02', '2024-01-04')), \
+                        mock.patch.object(compare.panels, 'arrays', return_value=A_tiny), \
+                        mock.patch.object(compare.panels, 'pinned', return_value={'tag': 't', 'markets': {'us': 'd' * 32}}), \
+                        mock.patch.object(compare.G, 'check_lookahead', return_value={'ok': True}):
+                    cmp_fresh = compare.one('pyc_bot', stale_st, {}, 'us', 'test', draws=1)
+                self.assertIn('US.B', cmp_fresh['by_code'])
+                self.assertNotIn('US.A', cmp_fresh['by_code'])
+                # Delete replicate.py -> reusing reused_del_sys MUST raise FileNotFoundError (never trade stale code!)
+                rep.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    runner.run(reused_del_sys, 'us', mode='frozen', days=3, A=A_tiny, pending=False)
         finally:
             for k in list(sys.modules):
                 if k.startswith('studies.pyc_bot'):
