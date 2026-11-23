@@ -164,6 +164,11 @@ def fit(trader, write=True):
     longs entered in [fit.start, fit.end], measured on the session before entry; the reference rows are the other names
     of the research rank pool on those same sessions.  Threshold (pre-registered): pref_min = 0 when >= 75% of the
     positives score >= 0, else the largest multiple of 0.25 at or below the positives' 25th percentile."""
+    with SY.source_only_trader(trader):
+        return _fit_impl(trader, write=write)
+
+
+def _fit_impl(trader, write=True):
     global _BOUNDED_FIT
     sp = spec(trader)
     f = sp['fit']
@@ -610,12 +615,14 @@ def pool_check(A, run):
 def lookahead(st, cfg, cut):
     """gate.check_lookahead's comparison with one panel in memory at a time."""
     from . import gate as G
+    tid = getattr(st, 'id', '') or getattr(getattr(st, 'long', None), 'id', '')
 
     def decided(upto):
         A = panel('us', 'frozen', upto=upto)
         days = A['days']
         k = int(np.searchsorted(days, cut, side='right')) - 1
-        ent, rules, arrays, mask, pool = G.decisions(st, A, cfg, k)
+        with SY.source_only_trader(tid):
+            ent, rules, arrays, mask, pool = G.decisions(st, A, cfg, k)
         release(A)
         out = ent, rules, {n: np.array(v) for n, v in arrays.items()}, np.array(mask), np.array(pool)
         return days, out

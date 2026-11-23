@@ -78,13 +78,23 @@ class System:
     def load(self):
         """(study, configuration); the study is wrapped by shorts.LongShort, which adds the short side when the
         configuration has a 'short' dict and otherwise calls the study's own build unchanged."""
+        import sys
         trader_id = (self.trader or self.id).split('@')[0]
-        if hasattr(self, '_loaded') and trader_id and not _trader_modules_verified(trader_id):
-            delattr(self, '_loaded')
+        cur_key = _trader_closure_key(ROOT, trader_id) if trader_id else None
+        if hasattr(self, '_loaded') and trader_id:
+            stale = not _trader_modules_verified(trader_id)
+            if cur_key is not None and (
+                getattr(self, '_loaded_key', None) != cur_key
+                or f'studies.{trader_id}' not in sys.modules
+            ):
+                stale = True
+            if stale:
+                delattr(self, '_loaded')
         if not hasattr(self, '_loaded'):
             from .shorts import wrap
             st, cfg = self.loader()
             self._loaded = (wrap(st) if self.wrap else st), cfg
+            self._loaded_key = _trader_closure_key(ROOT, trader_id) if trader_id else None
         return self._loaded
 
     @property
@@ -365,6 +375,23 @@ def _make_trader_source_finder(base_root, trader, *, reuse_map=None):
     return _SourceOnlyFinder()
 
 
+def _trader_closure_key(base_root, trader, module='replicate'):
+    """Hash of the trader's static import closure under `base_root`, or None if no study file exists there."""
+    import hashlib
+    from . import preference as P
+
+    rep = Path(base_root) / 'studies' / trader / f'{module}.py'
+    shadow = Path(base_root) / 'studies' / trader / module
+    if not (rep.exists() or rep.is_symlink() or shadow.exists() or shadow.is_symlink()):
+        return None
+    expected = P.safe_study_module(base_root, trader, module)
+    closure = P.trader_module_closure(base_root, trader, (module,))
+    return (
+        expected.resolve(),
+        tuple((p.resolve(), hashlib.sha256(p.read_bytes()).hexdigest()) for p in closure),
+    )
+
+
 def _is_module_verified(mod):
     """True iff `mod` was loaded by _SourceOnlyLoader and its backing .py file still matches _source_sha256."""
     import hashlib
@@ -381,17 +408,37 @@ def _is_module_verified(mod):
     return True
 
 
-def _trader_modules_verified(trader):
-    """True iff every currently loaded studies.<trader>.* module was loaded by _SourceOnlyLoader and matches disk."""
+def _trader_modules_verified(trader, *, root=None):
+    """True iff every loaded studies.<trader>.* module was loaded by _SourceOnlyLoader and its closure matches disk."""
     import sys
 
+    base_root = ROOT if root is None else Path(root)
     pkg_name = f'studies.{trader}'
     for name, mod in list(sys.modules.items()):
         if name != pkg_name and not name.startswith(pkg_name + '.'):
             continue
         if not _is_module_verified(mod):
             return False
+        lk = getattr(mod, '_load_key', None)
+        if lk is not None:
+            sub = name[len(pkg_name) + 1:]
+            if '.' not in sub:
+                if _trader_closure_key(base_root, trader, sub) != lk:
+                    return False
     return True
+
+
+def _evict_trader_modules(trader):
+    """Remove `studies.<trader>` and all its submodules (and stale parent attribute) from sys.modules."""
+    import sys
+
+    pkg_name = f'studies.{trader}'
+    for k in list(sys.modules):
+        if k == pkg_name or k.startswith(pkg_name + '.'):
+            sys.modules.pop(k, None)
+    studies_pkg = sys.modules.get('studies')
+    if studies_pkg is not None and hasattr(studies_pkg, trader):
+        delattr(studies_pkg, trader)
 
 
 def source_only_trader(trader, *, root=None, reuse_map=None):
@@ -405,10 +452,8 @@ def source_only_trader(trader, *, root=None, reuse_map=None):
             yield
             return
         base_root = ROOT if root is None else Path(root)
-        pkg_name = f'studies.{trader}'
-        for k, mod in list(sys.modules.items()):
-            if k.startswith(pkg_name + '.') and not _is_module_verified(mod):
-                sys.modules.pop(k, None)
+        if not _trader_modules_verified(trader, root=base_root):
+            _evict_trader_modules(trader)
         finder = _make_trader_source_finder(base_root, trader, reuse_map=reuse_map)
         sys.meta_path.insert(0, finder)
         try:
@@ -426,24 +471,19 @@ def load_study(trader, module='replicate', *, root=None):
     Hashes the entire static import closure inside `studies.<trader>` so editing replicate.py, __init__.py, or any
     helper module (e.g. signals.py) forces a clean source-only reload, and never reads .pyc caches.
     """
-    import hashlib
     import importlib
     import sys
     from . import preference as P
 
     base_root = ROOT if root is None else Path(root)
     expected = P.safe_study_module(base_root, trader, module)
-    closure = P.trader_module_closure(base_root, trader, (module,))
-    load_key = (
-        expected.resolve(),
-        tuple((p.resolve(), hashlib.sha256(p.read_bytes()).hexdigest()) for p in closure),
-    )
+    load_key = _trader_closure_key(base_root, trader, module)
     pkg_name = f'studies.{trader}'
     full_name = f'{pkg_name}.{module}'
 
     existing = sys.modules.get(full_name)
     if existing is not None and getattr(existing, '_load_key', None) == load_key:
-        if pkg_name in sys.modules and _trader_modules_verified(trader):
+        if pkg_name in sys.modules and _trader_modules_verified(trader, root=base_root):
             return existing.STUDY
 
     reuse_map = {}
@@ -452,9 +492,7 @@ def load_study(trader, module='replicate', *, root=None):
         if ex_file and Path(ex_file).resolve() == expected.resolve():
             reuse_map[full_name] = existing
 
-    for k in list(sys.modules):
-        if k == pkg_name or k.startswith(pkg_name + '.'):
-            sys.modules.pop(k, None)
+    _evict_trader_modules(trader)
 
     with source_only_trader(trader, root=base_root, reuse_map=reuse_map):
         mod = importlib.import_module(full_name)

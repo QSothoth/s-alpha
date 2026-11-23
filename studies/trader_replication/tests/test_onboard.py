@@ -855,6 +855,78 @@ class OnboardScaffoldTests(unittest.TestCase):
                 self.assertEqual([b['code'] for b in out_reused['buys']], ['US.C'])
                 fit_after = OB.fit_trader('pyc_bot', dry_run=True, root=self.root)
                 self.assertEqual(fit_after['fit']['trades'], ['PICK_2'])
+
+                # Case I: Module-level `from .signals import PICK` AND function-level `from . import signals` both
+                #         refresh cleanly on a REUSED SY.System after signals.py changes!
+                for style_src in (
+                    "from pathlib import Path\nimport numpy as np\n"
+                    "from studies.trader_replication import study, system as Y\n"
+                    "from .signals import PICK\n"
+                    "class S(study.Study):\n"
+                    "    id = 'pyc_bot'\n    name = 'Pyc Bot'\n    root = Path(__file__).resolve().parent\n"
+                    "    def build(self, A, cfg, trace=None):\n"
+                    "        return [[], [(0, PICK, 1, 10.0, 9.0, 't')], []], Y.Rules(max_position=0.25, max_open=5, max_gross=1.0), np.ones((3, 3), bool), np.ones((3, 3), bool)\n"
+                    "    def ema_inputs(self, A, pool, rules): return {}\n"
+                    "    def market_gate(self, A, cfg): return np.ones(len(A['days']), bool)\n"
+                    "STUDY = S()\n",
+                    "from pathlib import Path\nimport numpy as np\n"
+                    "from studies.trader_replication import study, system as Y\n"
+                    "class S(study.Study):\n"
+                    "    id = 'pyc_bot'\n    name = 'Pyc Bot'\n    root = Path(__file__).resolve().parent\n"
+                    "    def build(self, A, cfg, trace=None):\n"
+                    "        from . import signals\n"
+                    "        return [[], [(0, signals.PICK, 1, 10.0, 9.0, 't')], []], Y.Rules(max_position=0.25, max_open=5, max_gross=1.0), np.ones((3, 3), bool), np.ones((3, 3), bool)\n"
+                    "    def ema_inputs(self, A, pool, rules): return {}\n"
+                    "    def market_gate(self, A, cfg): return np.ones(len(A['days']), bool)\n"
+                    "STUDY = S()\n",
+                ):
+                    sig.write_text("PICK = 0\n", encoding='utf-8')
+                    rep.write_text(style_src, encoding='utf-8')
+                    reused_sys = SY.System('pyc_bot', 'v5', 'research', lambda: (SY.load_study('pyc_bot'), {}),
+                                           freeze='2024-01-04', markets=('us',), wrap=False)
+                    self.assertEqual([b['code'] for b in runner.run(reused_sys, 'us', mode='frozen', days=3, A=A_tiny, pending=False)['buys']], ['US.A'])
+                    sig.write_text("PICK = 1\n", encoding='utf-8')
+                    self.assertEqual([b['code'] for b in runner.run(reused_sys, 'us', mode='frozen', days=3, A=A_tiny, pending=False)['buys']], ['US.B'])
+
+                # Case J: Direct twin_kit.fit() protects lazy `from .signals import SCALE` inside st.feature()!
+                sig.write_text("SCALE = 1.0\n", encoding='utf-8')
+                st_j = sig.stat()
+                py_compile.compile(str(sig), doraise=True)
+                ext_jcache = self.root / 'ext_j_pycache'
+                (pbase / '__pycache__').rename(ext_jcache)
+                (pbase / '__pycache__').symlink_to(ext_jcache)
+                sig.write_text("SCALE = 2.0\n", encoding='utf-8')
+                os.utime(sig, ns=(st_j.st_atime_ns, st_j.st_mtime_ns))
+                rep.write_text(
+                    "from pathlib import Path\nimport numpy as np\n"
+                    "from studies.trader_replication import study\n"
+                    "class S(study.Study):\n"
+                    "    id = 'pyc_bot'\n    root = Path(__file__).resolve().parent\n"
+                    "    def feature(self, A, name):\n"
+                    "        from .signals import SCALE\n"
+                    "        return A['base_feat'] * SCALE\n"
+                    "STUDY = S()\n",
+                    encoding='utf-8',
+                )
+                for k in list(sys.modules):
+                    if k.startswith('studies.pyc_bot'):
+                        sys.modules.pop(k, None)
+                f_days = np.array(['2024-01-02', '2024-01-03'])
+                f_codes = np.array([f'US.S{i}' for i in range(10)])
+                f_vals = np.tile(np.arange(1.0, 11.0), (2, 1))
+                f_A = dict(days=f_days, codes=f_codes, market='us', digest='d' * 32,
+                           base_feat=f_vals, F=SimpleNamespace(c=np.ones((2, 10)), rank_pool=np.ones((2, 10), bool)))
+                fake_loc = [(SimpleNamespace(id='T1'), 9, 1, 1, 1)]
+                with mock.patch.object(K, 'ROOT', self.root), \
+                        mock.patch.object(K, 'spec', return_value={'selection': ['2024-01-02', '2024-01-03'],
+                                                                   'fit': {'start': '2024-01-02', 'end': '2024-01-03',
+                                                                           'features': ['adr'], 'liquidity': ['adr', 0.0]},
+                                                                   'chosen_config': {}}), \
+                        mock.patch.object(K, 'panel', return_value=f_A), \
+                        mock.patch.object(K, 'located', return_value=fake_loc):
+                    j_model = K.fit('pyc_bot', write=False)
+                # SCALE=2.0 doubles values [1..10] -> [2..20], so first quantile cut > 4.0 (SCALE=1.0 gives ~2.8)
+                self.assertGreater(j_model['features']['adr']['cuts'][0], 4.0)
         finally:
             for k in list(sys.modules):
                 if k.startswith('studies.pyc_bot'):
