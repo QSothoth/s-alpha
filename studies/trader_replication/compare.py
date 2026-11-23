@@ -47,21 +47,28 @@ SHARED_SOURCES = (
     'studies/trader_replication/execution.py', 'studies/trader_replication/exposure.py',
     'studies/trader_replication/features.py', 'studies/trader_replication/fidelity.py',
     'studies/trader_replication/gate.py', 'studies/trader_replication/human.py',
-    'studies/trader_replication/ledger.py', 'studies/trader_replication/panels.py',
-    'studies/trader_replication/preference.py', 'studies/trader_replication/regime.py',
-    'studies/trader_replication/runner.py', 'studies/trader_replication/shorts.py',
-    'studies/trader_replication/stage.py', 'studies/trader_replication/study.py',
-    'studies/trader_replication/system.py', 'studies/trader_replication/systems.py',
-    'studies/trader_replication/twin_kit.py', 'studies/trader_replication/twin_review.py',
+    'studies/trader_replication/ledger.py', 'studies/trader_replication/mainleg.py',
+    'studies/trader_replication/martin.py', 'studies/trader_replication/negations.py',
+    'studies/trader_replication/panels.py', 'studies/trader_replication/pipeline.py',
+    'studies/trader_replication/preference.py', 'studies/trader_replication/preopen.py',
+    'studies/trader_replication/regime.py', 'studies/trader_replication/runner.py',
+    'studies/trader_replication/shorts.py', 'studies/trader_replication/stage.py',
+    'studies/trader_replication/standard_indicators.py', 'studies/trader_replication/study.py',
+    'studies/trader_replication/success.py', 'studies/trader_replication/system.py',
+    'studies/trader_replication/systems.py', 'studies/trader_replication/twin_kit.py',
+    'studies/trader_replication/twin_review.py',
     'studies/trader_replication/contract/*.py',
     'studies/trader_data/__init__.py', 'studies/trader_data/dataset.py',
-    'studies/trader_data/live.py', 'studies/trader_data/panel.py',
-    'studies/trader_data/provider.py', 'studies/trader_data/providers.py',
-    'studies/trader_data/sources.py', 'studies/trader_data/symbols.py',
+    'studies/trader_data/hourly.py', 'studies/trader_data/live.py',
+    'studies/trader_data/panel.py', 'studies/trader_data/providers.py',
+    'studies/trader_data/symbols.py',
     'studies/trader_screens/__init__.py',
-    'studies/trader_screens/screens.py', 'studies/trader_screens/data.py',
-    'studies/trader_screens/scan.py', 'studies/trader_screens/intraday.py',
-    'studies/trend_breakout/panel.py',
+    'studies/trader_screens/aggregation.py', 'studies/trader_screens/board.py',
+    'studies/trader_screens/confidence.py', 'studies/trader_screens/context.py',
+    'studies/trader_screens/data.py', 'studies/trader_screens/focus.py',
+    'studies/trader_screens/intraday.py', 'studies/trader_screens/scan.py',
+    'studies/trader_screens/screens.py',
+    'studies/trend_breakout/panel.py', 'studies/trend_breakout/sources.py',
 )
 TRADER_SOURCES = (
     'studies/martin_luk/replicate.py', 'studies/martin_luk/legacy.py',
@@ -483,39 +490,64 @@ _SHARED_PKG_NAMES = ('studies.trader_replication', 'studies.trader_data', 'studi
 
 
 def _verify_package_import_snapshots(base_dir, current):
-    """Compare package-import-time SHA-256 snapshots (taken before any submodule executed) against `current`."""
+    """Compare package-import-time SHA-256 snapshots (taken before any submodule executed) against disk & `current`."""
+    import hashlib
     for pkg_name in _SHARED_PKG_NAMES:
         pkg = sys.modules.get(pkg_name)
         pkg_snap = getattr(pkg, '_IMPORT_SOURCE_SNAPSHOT', None)
         if not isinstance(pkg_snap, dict):
             continue
         for p, expected in pkg_snap.items():
-            if p in current and current[p] != expected:
-                rel = p.relative_to(base_dir).as_posix()
+            rel = p.relative_to(base_dir).as_posix() if p.is_relative_to(base_dir) else str(p)
+            if p.is_symlink() or not p.is_file():
+                raise RuntimeError(
+                    f'shared engine source {rel} was removed from disk since {pkg_name} was imported; restart process'
+                )
+            disk_hash = current[p] if p in current else hashlib.sha256(p.read_bytes()).hexdigest()
+            if disk_hash != expected:
                 raise RuntimeError(
                     f'shared engine source {rel} changed on disk since {pkg_name} was imported; restart process'
                 )
+        pkg_file = getattr(pkg, '__file__', None)
+        if pkg_file:
+            pkg_dir = Path(pkg_file).resolve().parent
+            for p in current:
+                if p.is_relative_to(pkg_dir) and p not in pkg_snap:
+                    rel = p.relative_to(base_dir).as_posix() if p.is_relative_to(base_dir) else str(p)
+                    raise RuntimeError(
+                        f'shared engine source {rel} appeared on disk since {pkg_name} was imported; restart process'
+                    )
 
 
 def _snapshot_shared(base_dir):
     import hashlib
     snap = {}
     for pat in SHARED_SOURCES:
-        matches = sorted(base_dir.glob(pat)) if ('*' in pat or '?' in pat) else [base_dir / pat]
+        if '*' in pat or '?' in pat:
+            matches = sorted(base_dir.glob(pat))
+            if not matches:
+                raise RuntimeError(f'shared engine source glob {pat!r} matched no files under {base_dir}')
+        else:
+            f = base_dir / pat
+            if f.is_symlink() or not f.is_file():
+                raise RuntimeError(f'missing shared engine source {pat} under {base_dir}; restart process')
+            matches = [f]
         for f in matches:
-            if f.is_file():
-                p = f.resolve()
-                snap[p] = hashlib.sha256(p.read_bytes()).hexdigest()
+            if f.is_symlink() or not f.is_file():
+                raise RuntimeError(f'shared engine source {f} is missing or a symlink; restart process')
+            p = f.resolve()
+            snap[p] = hashlib.sha256(p.read_bytes()).hexdigest()
     return snap
 
 
-_LOADED_SHARED_SNAPSHOT = _snapshot_shared(_IMPORT_ROOT)
 try:
+    _LOADED_SHARED_SNAPSHOT = _snapshot_shared(_IMPORT_ROOT)
     _verify_package_import_snapshots(_IMPORT_ROOT, _LOADED_SHARED_SNAPSHOT)
     _verify_shared_bytecode(_IMPORT_ROOT, _LOADED_SHARED_SNAPSHOT)
     _verify_loaded_shared_constants(_IMPORT_ROOT, _LOADED_SHARED_SNAPSHOT)
     _IMPORT_BYTECODE_ERROR = None
 except RuntimeError as _exc:
+    _LOADED_SHARED_SNAPSHOT = {}
     _IMPORT_BYTECODE_ERROR = str(_exc)
 
 

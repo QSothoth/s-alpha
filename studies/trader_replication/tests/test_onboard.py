@@ -1318,6 +1318,45 @@ class OnboardScaffoldTests(unittest.TestCase):
                                  capture_output=True, text=True)
         self.assertNotEqual(proc_hl.returncode, 0, proc_hl.stdout + proc_hl.stderr)
         self.assertIn('RuntimeError', proc_hl.stderr)
+        # Round-25 regressions: removing a loaded shared source file (study.py or trend_breakout/panel.py) on disk
+        # AFTER importing it and BEFORE importing compare MUST cause code_digest() to raise RuntimeError.
+        shutil.copy2(repo_root / 'studies/trader_replication/contract/hard_lines.py',
+                     iso / 'studies/trader_replication/contract/hard_lines.py')
+        probe_del = (
+            "from pathlib import Path; "
+            "from studies.trader_replication import study; "
+            "Path('studies/trader_replication/study.py').unlink(); "
+            "from studies.trader_replication import compare; "
+            "compare.code_digest()"
+        )
+        proc_del = subprocess.run([sys.executable, '-B', '-c', probe_del], cwd=str(iso), env=env,
+                                  capture_output=True, text=True)
+        self.assertNotEqual(proc_del.returncode, 0, proc_del.stdout + proc_del.stderr)
+        self.assertIn('RuntimeError', proc_del.stderr)
+        shutil.copy2(repo_root / 'studies/trader_replication/study.py', iso / 'studies/trader_replication/study.py')
+        probe_del_tb = (
+            "from pathlib import Path; "
+            "from studies.trend_breakout import panel; "
+            "Path('studies/trend_breakout/panel.py').unlink(); "
+            "from studies.trader_replication import compare; "
+            "compare.code_digest()"
+        )
+        proc_del_tb = subprocess.run([sys.executable, '-B', '-c', probe_del_tb], cwd=str(iso), env=env,
+                                     capture_output=True, text=True)
+        self.assertNotEqual(proc_del_tb.returncode, 0, proc_del_tb.stdout + proc_del_tb.stderr)
+        self.assertIn('RuntimeError', proc_del_tb.stderr)
+        shutil.copy2(repo_root / 'studies/trend_breakout/panel.py', iso / 'studies/trend_breakout/panel.py')
+        probe_del_glob = (
+            "from pathlib import Path; "
+            "from studies.trader_replication.contract import hard_lines; "
+            "Path('studies/trader_replication/contract/hard_lines.py').unlink(); "
+            "from studies.trader_replication import compare; "
+            "compare.code_digest()"
+        )
+        proc_del_glob = subprocess.run([sys.executable, '-B', '-c', probe_del_glob], cwd=str(iso), env=env,
+                                       capture_output=True, text=True)
+        self.assertNotEqual(proc_del_glob.returncode, 0, proc_del_glob.stdout + proc_del_glob.stderr)
+        self.assertIn('RuntimeError', proc_del_glob.stderr)
 
     def test_batch_manifest_initializes_grades_and_admits_clean_b_rule_trader(self):
         manifest = self.root / 'batch.json'
