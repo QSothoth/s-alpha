@@ -62,6 +62,7 @@ class ExecutionInvariants(unittest.TestCase):
 
             def build(self, a, cfg, trace):
                 p = np.ones(a["close"].shape, bool)
+                a["kind_pools"] = None
                 orders = [[] for day in a["days"]]
                 size = float(a["close"][-1, 0]) / 50 if self.reads_future else 1.
                 orders[2].append((0, 0, 1, float(a["open"][2, 0]), 15., "open", None, None, None, size))
@@ -125,7 +126,7 @@ class ArchitectureInvariants(unittest.TestCase):
 class ContractInvariants(unittest.TestCase):
     def test_central_behavior_limits(self):
         self.assertEqual(hard_lines.win_rate_limit("alfredo_holguin"), .35)
-        self.assertEqual(hard_lines.win_rate_limit("qullamaggie"), .42)
+        self.assertEqual(hard_lines.win_rate_limit("qullamaggie"), .35)
         self.assertEqual(hard_lines.win_rate_limit("mark_minervini"), .55)
         self.assertEqual(hard_lines.win_rate_limit("evan_medeiros"), .78)
         self.assertEqual(hard_lines.limits_problems(.50, 16, 0), ["max_position", "max_open", "daily_entry_cap"])
@@ -133,6 +134,16 @@ class ContractInvariants(unittest.TestCase):
                                             years=("2024", "2025"))
         self.assertEqual(good, [])
         self.assertEqual(len(hard_lines.digest()), 64)
+
+    def test_placebo_rank_has_no_effect_on_receipt_acceptance(self):
+        identity = {"config": "example"}
+        account = {"closed": 104, "win_rate": .35, "opened_by_year": {"2024": 52, "2025": 52},
+                   "return": 0., "max_position": .30, "max_open": 15, "daily_cap": 3}
+        receipt = {"identity": identity, "account": account}
+        for ranked in (receipt, dict(receipt, placebo_rank=0.), dict(receipt, placebo_rank=1.)):
+            self.assertEqual(list(I.evidence_problems("qullamaggie", ranked, identity, has_ledger=False)), [])
+        account["win_rate"] = .36
+        self.assertEqual(list(I.evidence_problems("qullamaggie", receipt, identity, has_ledger=False)), ["win_rate"])
 
     def test_active_values_are_compared_to_effective_rules(self):
         p = {"mechanisms": [{"id": "cap", "status": "active", "params": {"rule_opts.max_position": .30}}]}

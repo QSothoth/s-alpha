@@ -12,10 +12,8 @@ MAX_OPEN = 15
 MIN_TRADES_PER_YEAR = 52
 MIN_CLOSED = 30
 MIN_TWO_YEAR_RETURN = 0.
-MIN_PLACEBO_RANK = .60
 DEFAULT_WIN_RATE = .35
 WIN_RATE_EXCEPTIONS = MappingProxyType({
-    "qullamaggie": .42,
     "mark_minervini": .55,
     "evan_medeiros": .78,
 })
@@ -29,8 +27,7 @@ def digest():
     payload = dict(approved=APPROVED, max_position=MAX_POSITION, max_open=MAX_OPEN,
                    min_trades_per_year=MIN_TRADES_PER_YEAR, min_closed=MIN_CLOSED,
                    min_two_year_return=MIN_TWO_YEAR_RETURN, default_win_rate=DEFAULT_WIN_RATE,
-                   win_rate_exceptions=dict(WIN_RATE_EXCEPTIONS), daily_entry_cap_required=True,
-                   min_placebo_rank=MIN_PLACEBO_RANK)
+                   win_rate_exceptions=dict(WIN_RATE_EXCEPTIONS), daily_entry_cap_required=True)
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 

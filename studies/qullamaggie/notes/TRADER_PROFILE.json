@@ -58,11 +58,11 @@
  "scoring": {
   "standard": "v5.1 五维差距卡（skills/trader-replication/references/PLAYBOOK_CN.md 第 4 节）",
   "hard_lines": {
-   "win_rate_max": 0.42,
+   "win_rate_max": 0.35,
    "entries_per_year_min": 52,
    "annual_return_min": 0.0
   },
-  "note": "胜率上限 0.42 是任务书给的数（恢复第 3 天保本后），他本人说的是 2019 年 25%（S03）"
+  "note": "胜率上限沿用中央契约默认 0.35。本人在 FAQ 披露 2019 年胜率为 25%（https://qullamaggie.com/faq/，另见 S03）。"
  },
  "targets": {
   "win_2019": {

@@ -95,7 +95,7 @@ class GateTests(unittest.TestCase):
 
     def test_max_win_for_follows_central_hard_lines(self):
         self.assertEqual(G.max_win_for('martin_luk'), .35)
-        self.assertEqual(G.max_win_for('qullamaggie'), .42)
+        self.assertEqual(G.max_win_for('qullamaggie'), .35)
         self.assertEqual(G.max_win_for('mark_minervini'), .55)
         self.assertEqual(G.max_win_for('evan_medeiros'), .78)
         self.assertEqual(G.max_win_for('alfredo_holguin'), .35)

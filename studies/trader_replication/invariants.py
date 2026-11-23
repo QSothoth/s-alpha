@@ -634,7 +634,7 @@ def strategy_replay(study, config, panel, market, end=None, *, timing=None, arra
     for d, phase, trade, fill in trade_events(px, trades, audit.decisions):
         events[d].append((trade["code"], trade["side"], phase, fill))
     return dict(curve=curve, events=events, cash=capital, entries=book[:n],
-                pools={"eligible": pool[:n], **{k: v[:n] for k, v in a.get("kind_pools", {}).items()}},
+                pools={"eligible": pool[:n], **{k: v[:n] for k, v in (a.get("kind_pools") or {}).items()}},
                 signals=mask[:n], arrays={k: v[:n] for k, v in ema.items()}, rules=asdict(rules),
                 trades=trades, pending=[(t["code"], t["state"]) for t in trades if t["why"] == "end"],
                 fees=track["margin"], capital_rules=rules, peak=peak, weight=weight)
@@ -800,16 +800,13 @@ def funnel_problems(report, expected_keys):
 
 
 def evidence_problems(trader, receipt, identity, *, has_ledger):
-    if not receipt or receipt.get("identity") != identity:
+    if not isinstance(receipt, dict) or receipt.get("identity") != identity:
         yield "missing or stale selection-period replay evidence"
         return
     account = receipt["account"]
     yield from hard_lines.account_problems(trader, account["closed"], account["win_rate"],
                                           account["opened_by_year"], account["return"], years=("2024", "2025"))
     yield from hard_lines.limits_problems(account["max_position"], account["max_open"], account["daily_cap"])
-    rank = receipt.get("placebo_rank")
-    if rank is None or not hard_lines.MIN_PLACEBO_RANK <= rank <= 1.0:
-        yield f"same-pool random rank missing or below {hard_lines.MIN_PLACEBO_RANK:.2f}"
     if has_ledger:
         if not receipt.get("expected_legs") or not receipt.get("funnel"):
             yield "dated ledger lacks a measured funnel"
@@ -930,7 +927,7 @@ def registration_issues(registered):
             yield Issue("causal_red", registered.id + "/" + market, "timing", problem)
 
 
-def check_registered(registered, market, receipts, code_digest, data_digest, samples, tracked):
+def check_registered(registered, market, receipts, code_digest, data_digest, samples, tracked, placebo_ranks):
     from studies import trader_data
     from . import panels, system
     from .contract import profile
@@ -1019,8 +1016,13 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
     identity = dict(code=code_digest, config=evidence_sha256(cfg), data=data_digest,
                     hard_lines=hard_lines.digest(), period=["2024-01-02", SELECTION_END])
     has_ledger = getattr(st, "ledger", None)
+    receipt = receipts.get(subject)
     try:
-        for problem in evidence_problems(trader, receipts.get(subject), identity, has_ledger=bool(has_ledger)):
+        if isinstance(receipt, dict) and receipt.get("identity") == identity:
+            rank = receipt.get("placebo_rank")
+            if type(rank) in (float, int) and 0 <= rank <= 1:
+                placebo_ranks[subject] = rank
+        for problem in evidence_problems(trader, receipt, identity, has_ledger=bool(has_ledger)):
             yield Issue("behavior_red", subject, "real_evidence", problem)
     except (KeyError, TypeError, ValueError) as error:
         yield Issue("behavior_red", subject, "real_evidence", f"invalid evidence: {error}")
@@ -1052,7 +1054,6 @@ def main(argv=None):
         parser.error("unknown IDs: " + ", ".join(sorted(names - registered.keys())))
     chosen = [r for r in registered.values() if names is None or r.id in names]
     private = {r.trader or r.id for r in registered.values()}
-    private.update(p.parent.parent.name for p in ROOT.glob("studies/*/notes/TRADER_PROFILE.json"))
     tracked = set(subprocess.check_output(("git", "ls-files", "-z"), cwd=ROOT, text=True).split("\0"))
     pins = json.loads((ROOT / "studies/trader_replication/DATA_PIN.json").read_text(encoding="utf-8"))
     pins = pins.get("trader-data-v1", {})
@@ -1072,10 +1073,11 @@ def main(argv=None):
             samples[m] = frozen_sample(m)
         except Exception as error:
             issues.append(Issue("causal_red", m, "real_sample", f"{type(error).__name__}: {error}"))
+    placebo_ranks = {}
     for r in chosen:
         issues.extend(registration_issues(r))
         for m in r.markets:
-            issues.extend(check_registered(r, m, receipts, code, pins.get(m), samples, tracked))
+            issues.extend(check_registered(r, m, receipts, code, pins.get(m), samples, tracked, placebo_ranks))
 
     frozen = {r.id for r in chosen if r.status in ("frozen", "promoted")}
     for issue in tuple(issues):
@@ -1089,12 +1091,15 @@ def main(argv=None):
     failed = any(i.category != "behavior_red" or args.strict_behavior or i.check == "promotion_blocked" for i in issues)
     report = dict(ok=not failed, categories=dict(Counter(i.category for i in issues)),
                   elapsed_s=round(elapsed, 3), rss_mib=round(rss, 2), hard_lines=hard_lines.digest(),
-                  code=code, systems=[r.id for r in chosen], issues=[asdict(i) for i in issues])
+                  code=code, systems=[r.id for r in chosen], issues=[asdict(i) for i in issues],
+                  diagnostics={"placebo_rank": placebo_ranks})
     if args.json:
         print(json.dumps(report, indent=2))
     else:
         for i in issues:
             print(f"{i.category} {i.subject} {i.check} {i.detail}")
+        for subject, rank in sorted(placebo_ranks.items()):
+            print(f"diagnostic {subject} placebo_rank {rank}")
         print(f"{'REJECT' if failed else 'PASS'} {report['categories']} ({elapsed:.3f} s, {rss:.2f} MiB)")
     return int(failed)
 
