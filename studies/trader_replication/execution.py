@@ -30,7 +30,8 @@ class ExecutionAudit:
         if problems := self.timing.problems():
             raise ValueError('; '.join(problems))
 
-    def entry(self, code, day, phase, *, previous_close=False):
+    def entry(self, code, day, phase, *, previous_close=False, known_day=None):
+        """known_day: the close an order filled at a later open was confirmed on (default the prior session)."""
         scope = self.timing
         if scope.paths:
             scope = next((candidate for candidate in scope.paths if candidate.fill == phase), None)
@@ -39,7 +40,7 @@ class ExecutionAudit:
         rank_before_fill('prior_close' if previous_close else scope.rank_inputs, phase)
         self.record(code, 'open', day, phase,
                     'close' if previous_close else 'prior_close' if phase != 'close' else scope.signal_inputs,
-                    known_day=day - 1 if previous_close else None)
+                    known_day=(day - 1 if known_day is None else known_day) if previous_close else None)
 
     def record(self, code, action, day, phase, known, *, known_day=None):
         signal = Moment(day if known_day is None else known_day, known)

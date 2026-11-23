@@ -737,6 +737,41 @@ class AuditFixTests(unittest.TestCase):
                        rows, {'out': out}, end=DAYS[5], track=dict(positions=[])).track['positions']
         self.assertEqual(held['exit_pending'][0]['at'], 'next_open')
 
+    def test_deferred_add_at_the_open_takes_the_signal_days_low(self):
+        px = market()
+        bar(px, 1, 0, 100., 101., 99., 100.)
+        bar(px, 2, 0, 102., 104., 101., 103.)                       # the add signal: its low is 101
+        px['open'][3, 0] = np.nan
+        bar(px, 4, 0, 104., 106., 101.5, 105.)                      # the open fills it; the day's low comes later
+        sig = np.zeros((6, 3), bool)
+        sig[2, 0] = True
+        rows = book(px, (1, (0, 0, 1, 100., 95., 'at_close', None)))
+        run = replay(px, free(add_signal='sig', add_signal_stop='low', next_open_actions=('add',)), rows, {'sig': sig},
+                     end=DAYS[4])
+        self.assertEqual([x[:2] for x in fills(run.trades[0])], [('entry', DAYS[1]), ('add', DAYS[4])])
+        self.assertEqual(run.trades[0]['why'], 'end')               # the stop is 101, not that day's own 101.5 ...
+        bar(px, 5, 0, 103., 104., 100.8, 101.)
+        run = replay(px, free(add_signal='sig', add_signal_stop='low', next_open_actions=('add',)), rows, {'sig': sig})
+        self.assertEqual(fills(run.trades[0])[-1], ('stop', DAYS[5], 101.))     # ... and holds from the next bar
+
+    def test_deferred_entry_keeps_the_close_it_was_confirmed_on(self):
+        px = market()
+        px['open'][2:4, 0] = np.nan
+        bar(px, 4, 0, 101., 102., 100., 101.)
+        rows = book(px, (1, (0, 0, 1, 100., 95., 'at_close', None)))
+        run = replay(px, free(next_open_actions=('entry',)), rows)
+        decision = run.audit.decisions[0]
+        self.assertEqual((decision.known.session, decision.order.session, decision.fill.session), (1, 1, 4))
+        self.assertEqual((decision.known.phase, decision.fill.phase), ('close', 'open'))
+
+    def test_capital_trace_states_the_declared_phase(self):
+        px = market()
+        bar(px, 1, 0, 100., 103., 99., 102.)
+        rows = book(px, (1, (0, 0, 1, 100., 98., 'touch', None)))
+        track = dict(entry_attempts=[], capital_trace=[])
+        replay(px, free(intraday_kinds=(), phase_by_kind={'touch': 'intraday'}), rows, track=track)
+        self.assertEqual(track['entry_attempts'][0]['phase'], 'intraday')
+
     def test_provisional_lists_no_reserved_orders(self):
         from studies.trader_replication import panels
         cfg = dict(IntentTests.CFG, rule_opts=dict(trail='ema10', trims=[], resting='funded_prefix', trial_weight=.1))
