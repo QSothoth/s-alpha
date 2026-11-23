@@ -270,42 +270,15 @@ def all_(versions=False):
     return result
 
 
-def load_study(trader, module='replicate', *, root=None):
-    """Load studies.<trader>.<module>.STUDY directly from verified .py source bytes via a source-only finder.
-
-    Never reads .pyc caches (even when __init__.py imports .replicate or a submodule), never trusts a pre-imported
-    module without a matching (resolved_path, source_sha256, init_sha256) key, and reloads cleanly when either
-    __init__.py or <module>.py changes on disk.
-    """
-    import hashlib
-    import importlib
+def _make_trader_source_finder(base_root, trader, *, reuse_map=None):
+    """Build a source-only MetaPathFinder for `studies.<trader>` (never reads .pyc or symlinked files)."""
     import importlib.abc
     import importlib.machinery
-    import sys
     from . import preference as P
 
-    base_root = ROOT if root is None else Path(root)
-    expected = P.safe_study_module(base_root, trader, module)
-    src = expected.read_bytes()
-    src_sha = hashlib.sha256(src).hexdigest()
-    init_path = P.safe_subpath(base_root, 'studies', trader, '__init__.py')
-    init_bytes = init_path.read_bytes() if init_path.is_file() else None
-    init_sha = hashlib.sha256(init_bytes).hexdigest() if init_bytes is not None else None
     pkg_name = f'studies.{trader}'
-    full_name = f'{pkg_name}.{module}'
-    load_key = (expected.resolve(), src_sha, init_sha)
-
-    existing = sys.modules.get(full_name)
-    if existing is not None and getattr(existing, '_load_key', None) == load_key:
-        pkg = sys.modules.get(pkg_name)
-        if pkg is not None and getattr(pkg, '_init_sha256', None) == init_sha:
-            return existing.STUDY
-
-    reuse_mod = None
-    if existing is not None:
-        ex_file = getattr(existing, '__file__', None)
-        if ex_file and Path(ex_file).resolve() == expected.resolve():
-            reuse_mod = existing
+    pkg_dir = base_root / 'studies' / trader
+    reuse_map = reuse_map or {}
 
     class _SourceOnlyLoader(importlib.abc.Loader):
         def __init__(self, path, raw_bytes, *, is_pkg=False, reuse=None):
@@ -325,29 +298,39 @@ def load_study(trader, module='replicate', *, root=None):
         def exec_module(self, mod):
             if self.path is not None:
                 mod.__file__ = str(self.path)
-            if self.is_pkg:
-                mod._init_sha256 = init_sha
             if self.raw_bytes is not None:
                 exec(compile(self.raw_bytes, str(self.path), 'exec'), mod.__dict__)
 
     class _SourceOnlyFinder(importlib.abc.MetaPathFinder):
         def find_spec(self, fullname, path, target=None):
             if fullname == pkg_name:
-                loader = _SourceOnlyLoader(init_path if init_bytes is not None else None, init_bytes, is_pkg=True)
+                init_p = P.safe_subpath(base_root, 'studies', trader, '__init__.py')
+                raw = init_p.read_bytes() if init_p.is_file() else None
+                loader = _SourceOnlyLoader(init_p if raw is not None else None, raw, is_pkg=True)
                 spec = importlib.machinery.ModuleSpec(
                     fullname, loader,
-                    origin=str(init_path) if init_bytes is not None else None,
+                    origin=str(init_p) if raw is not None else None,
                     is_package=True,
                 )
-                spec.submodule_search_locations = [str(expected.parent)]
+                spec.submodule_search_locations = [str(pkg_dir.resolve())]
                 return spec
             if not fullname.startswith(pkg_name + '.'):
                 return None
             parts = fullname[len(pkg_name) + 1:].split('.')
             if len(parts) == 1:
+                sub_dir = pkg_dir / parts[0]
+                sub_py_raw = pkg_dir / f'{parts[0]}.py'
+                if (sub_dir.is_symlink() or sub_dir.is_dir()) and not (sub_py_raw.is_symlink() or sub_py_raw.exists()):
+                    sub_init = P.safe_subpath(base_root, 'studies', trader, parts[0], '__init__.py')
+                    raw = sub_init.read_bytes() if sub_init.is_file() else None
+                    loader = _SourceOnlyLoader(sub_init if raw is not None else None, raw, is_pkg=True)
+                    spec = importlib.machinery.ModuleSpec(
+                        fullname, loader, origin=str(sub_init) if raw is not None else None, is_package=True,
+                    )
+                    spec.submodule_search_locations = [str(sub_dir.resolve())]
+                    return spec
                 sub_path = P.safe_study_module(base_root, trader, parts[0])
-                raw = src if parts[0] == module else sub_path.read_bytes()
-                loader = _SourceOnlyLoader(sub_path, raw, reuse=reuse_mod if fullname == full_name else None)
+                loader = _SourceOnlyLoader(sub_path, sub_path.read_bytes(), reuse=reuse_map.get(fullname))
                 return importlib.machinery.ModuleSpec(fullname, loader, origin=str(sub_path), is_package=False)
             pkg_init = P.safe_subpath(base_root, 'studies', trader, *parts, '__init__.py')
             if pkg_init.is_file():
@@ -357,21 +340,70 @@ def load_study(trader, module='replicate', *, root=None):
                 return spec
             sub_py = P.safe_subpath(base_root, 'studies', trader, *parts[:-1], f'{parts[-1]}.py')
             if sub_py.is_file():
-                loader = _SourceOnlyLoader(sub_py, sub_py.read_bytes())
+                loader = _SourceOnlyLoader(sub_py, sub_py.read_bytes(), reuse=reuse_map.get(fullname))
                 return importlib.machinery.ModuleSpec(fullname, loader, origin=str(sub_py), is_package=False)
             return None
+
+    return _SourceOnlyFinder()
+
+
+def source_only_trader(trader, *, root=None, reuse_map=None):
+    """Context manager keeping source-only .py loading active for `studies.<trader>.*` (including lazy runtime imports)."""
+    from contextlib import contextmanager
+    import sys
+
+    @contextmanager
+    def _ctx():
+        base_root = ROOT if root is None else Path(root)
+        finder = _make_trader_source_finder(base_root, trader, reuse_map=reuse_map)
+        sys.meta_path.insert(0, finder)
+        try:
+            yield
+        finally:
+            if finder in sys.meta_path:
+                sys.meta_path.remove(finder)
+
+    return _ctx()
+
+
+def load_study(trader, module='replicate', *, root=None):
+    """Load studies.<trader>.<module>.STUDY directly from verified .py source bytes via a source-only finder.
+
+    Hashes the entire static import closure inside `studies.<trader>` so editing replicate.py, __init__.py, or any
+    helper module (e.g. signals.py) forces a clean source-only reload, and never reads .pyc caches.
+    """
+    import hashlib
+    import importlib
+    import sys
+    from . import preference as P
+
+    base_root = ROOT if root is None else Path(root)
+    expected = P.safe_study_module(base_root, trader, module)
+    closure = P.trader_module_closure(base_root, trader, (module,))
+    load_key = (
+        expected.resolve(),
+        tuple((p.resolve(), hashlib.sha256(p.read_bytes()).hexdigest()) for p in closure),
+    )
+    pkg_name = f'studies.{trader}'
+    full_name = f'{pkg_name}.{module}'
+
+    existing = sys.modules.get(full_name)
+    if existing is not None and getattr(existing, '_load_key', None) == load_key:
+        if pkg_name in sys.modules:
+            return existing.STUDY
+
+    reuse_map = {}
+    if existing is not None:
+        ex_file = getattr(existing, '__file__', None)
+        if ex_file and Path(ex_file).resolve() == expected.resolve():
+            reuse_map[full_name] = existing
 
     for k in list(sys.modules):
         if k == pkg_name or k.startswith(pkg_name + '.'):
             sys.modules.pop(k, None)
 
-    finder = _SourceOnlyFinder()
-    sys.meta_path.insert(0, finder)
-    try:
+    with source_only_trader(trader, root=base_root, reuse_map=reuse_map):
         mod = importlib.import_module(full_name)
-    finally:
-        if finder in sys.meta_path:
-            sys.meta_path.remove(finder)
 
     mod_file = getattr(mod, '__file__', None)
     if not mod_file or Path(mod_file).resolve() != expected.resolve():

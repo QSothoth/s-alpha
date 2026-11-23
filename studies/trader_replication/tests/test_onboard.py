@@ -677,6 +677,55 @@ class OnboardScaffoldTests(unittest.TestCase):
             with mock.patch.object(SY, 'ROOT', self.root):
                 loaded5 = SY.load_study('pyc_bot')
             self.assertEqual(loaded5.marker, 'NEW_INPUT')
+
+            # Case E: Lazy `from .signals import INPUT` INSIDE fit() with symlinked external stale .pyc AND editing
+            #         signals.py MUST update BOTH fit() output and compare.code_digest()!
+            sig = pbase / 'signals.py'
+            sig_old = "INPUT = 'OLD_INPUT'\n"
+            sig_new = "INPUT = 'NEW_INPUT'\n"
+            sig.write_text(sig_old, encoding='utf-8')
+            st_sig = sig.stat()
+            py_compile.compile(str(sig), doraise=True)
+            ext_sig_cache = self.root / 'ext_sig_pycache'
+            (pbase / '__pycache__').rename(ext_sig_cache)
+            (pbase / '__pycache__').symlink_to(ext_sig_cache)
+            sig.write_text(sig_new, encoding='utf-8')
+            os.utime(sig, ns=(st_sig.st_atime_ns, st_sig.st_mtime_ns))
+            rep.write_text(
+                "from pathlib import Path\n"
+                "from studies.trader_replication import study\n"
+                "class S(study.Study):\n"
+                "    id = 'pyc_bot'\n"
+                "    root = Path(__file__).resolve().parent\n"
+                "    def fit(self, write=False):\n"
+                "        from .signals import INPUT\n"
+                "        return {\n"
+                "            'columns': ['adr'], 'unimodal': True,\n"
+                "            'features': {'adr': {'cuts': [4.0], 'weights': [-0.5, 0.5]}},\n"
+                "            'fit': {'start': '2024-01-02', 'end': '2025-12-31', 'panel_last_day': '2025-12-31',\n"
+                "                    'bounded': True, 'data': 'a' * 32, 'trades': [INPUT]},\n"
+                "        }\n"
+                "STUDY = S()\n",
+                encoding='utf-8',
+            )
+            pspec = json.loads((pbase / 'reports/v5_chosen.json').read_text(encoding='utf-8'))
+            pspec['fit'] = {'start': '2024-01-02', 'end': '2025-12-31'}
+            pspec['chosen_config']['pref_model'] = 'v5_preference.json'
+            (pbase / 'reports/v5_chosen.json').write_text(json.dumps(pspec), encoding='utf-8')
+            for k in list(sys.modules):
+                if k.startswith('studies.pyc_bot'):
+                    sys.modules.pop(k, None)
+            fit_res1 = OB.fit_trader('pyc_bot', dry_run=True, root=self.root)
+            self.assertEqual(fit_res1['fit']['trades'], ['NEW_INPUT'])
+            with mock.patch.object(compare, 'ROOT', self.root):
+                dig_v2 = compare.code_digest('pyc_bot')
+            (pbase / '__pycache__').unlink()
+            sig.write_text("INPUT = 'SOURCE_V3'\n", encoding='utf-8')
+            fit_res2 = OB.fit_trader('pyc_bot', dry_run=True, root=self.root)
+            self.assertEqual(fit_res2['fit']['trades'], ['SOURCE_V3'])
+            with mock.patch.object(compare, 'ROOT', self.root):
+                dig_v3 = compare.code_digest('pyc_bot')
+            self.assertNotEqual(dig_v2, dig_v3)
         finally:
             for k in list(sys.modules):
                 if k.startswith('studies.pyc_bot'):

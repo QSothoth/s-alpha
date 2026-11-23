@@ -463,41 +463,54 @@ def _validate_preference_model(model: dict, size_bytes: int | None = None) -> li
 
 
 def _check_replicate_source(rep_path: Path, trader_id: str, root: Path) -> list[str]:
-    """Static AST checks on replicate.py: implemented (no NotImplementedError), no ticker or in-function date
-    literals, no private assets/derivative fields, and clean shared-layer imports."""
+    """Static AST checks on replicate.py and every local helper module it imports inside studies/<trader_id>:
+    implemented (no NotImplementedError), no ticker or in-function date literals, no private assets/derivative fields,
+    and clean shared-layer imports."""
     problems = []
     try:
-        src = rep_path.read_text(encoding='utf-8')
-        tree = ast.parse(src, filename=str(rep_path))
-    except (OSError, SyntaxError) as exc:
-        return [f'replicate.py failed to parse: {exc}']
-
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and node.id == 'NotImplementedError':
-            problems.append(f'replicate.py:{node.lineno}: still contains NotImplementedError stub')
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-            for inner in ast.walk(node):
-                if isinstance(inner, ast.Constant) and isinstance(inner.value, str) and REP.DATE.fullmatch(inner.value):
-                    problems.append(f'replicate.py:{inner.lineno}: hardcoded date literal {inner.value!r} inside function')
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if REP.TICKER.fullmatch(node.value):
-                problems.append(f'replicate.py:{node.lineno}: hardcoded ticker literal {node.value!r}')
-            elif node.value.lower().endswith(('.npz', '.npy')):
-                problems.append(f'replicate.py:{node.lineno}: private binary asset {node.value!r}')
-            elif node.value.lower() in ('iv', 'option_volume', 'call_volume', 'put_volume', 'option_open_interest'):
-                problems.append(f'replicate.py:{node.lineno}: derivative field {node.value!r}')
-        elif isinstance(node, ast.Attribute):
-            if node.attr.lower() in ('iv', 'option_volume', 'call_volume', 'put_volume', 'option_open_interest'):
-                problems.append(f'replicate.py:{node.lineno}: derivative attribute {node.attr!r}')
+        mod_paths = P.trader_module_closure(root, trader_id, ('replicate',))
+    except (OSError, ValueError) as exc:
+        return [f'replicate.py module closure invalid: {exc}']
+    if rep_path not in mod_paths:
+        mod_paths = [rep_path] + mod_paths
 
     from . import invariants as INV
-    package = f'studies.{trader_id}'
     has_mod = lambda name: INV.module_path(root, name).is_file() or INV.module_path(ROOT, name).is_file()
-    for line, target in INV.imports(tree, package, has_mod):
-        if target == 'studies':
+    for mpath in mod_paths:
+        rel_label = mpath.relative_to(root / 'studies' / trader_id).as_posix()
+        try:
+            src = mpath.read_text(encoding='utf-8')
+            tree = ast.parse(src, filename=str(mpath))
+        except (OSError, SyntaxError) as exc:
+            problems.append(f'{rel_label} failed to parse: {exc}')
             continue
-        if not INV.local_import_allowed(f'studies.{trader_id}.replicate', target, {trader_id}):
-            problems.append(f'replicate.py:{line}: forbidden import {target or "unresolved dynamic import"}')
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id == 'NotImplementedError':
+                problems.append(f'{rel_label}:{node.lineno}: still contains NotImplementedError stub')
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                for inner in ast.walk(node):
+                    if isinstance(inner, ast.Constant) and isinstance(inner.value, str) and REP.DATE.fullmatch(inner.value):
+                        problems.append(f'{rel_label}:{inner.lineno}: hardcoded date literal {inner.value!r} inside function')
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if REP.TICKER.fullmatch(node.value):
+                    problems.append(f'{rel_label}:{node.lineno}: hardcoded ticker literal {node.value!r}')
+                elif node.value.lower().endswith(('.npz', '.npy')):
+                    problems.append(f'{rel_label}:{node.lineno}: private binary asset {node.value!r}')
+                elif node.value.lower() in ('iv', 'option_volume', 'call_volume', 'put_volume', 'option_open_interest'):
+                    problems.append(f'{rel_label}:{node.lineno}: derivative field {node.value!r}')
+            elif isinstance(node, ast.Attribute):
+                if node.attr.lower() in ('iv', 'option_volume', 'call_volume', 'put_volume', 'option_open_interest'):
+                    problems.append(f'{rel_label}:{node.lineno}: derivative attribute {node.attr!r}')
+
+        mod_dotted = 'studies.' + trader_id + '.' + rel_label[:-3].replace('/', '.')
+        if mod_dotted.endswith('.__init__'):
+            mod_dotted = mod_dotted[:-len('.__init__')]
+        package = mod_dotted if mpath.name == '__init__.py' else mod_dotted.rpartition('.')[0]
+        for line, target in INV.imports(tree, package, has_mod):
+            if target == 'studies':
+                continue
+            if not INV.local_import_allowed(mod_dotted, target, {trader_id}):
+                problems.append(f'{rel_label}:{line}: forbidden import {target or "unresolved dynamic import"}')
     return sorted(set(problems))
 
 
@@ -573,15 +586,16 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
     # Guard replicate.py (no symlinks, no shadowing replicate/ package) and notes/trades.csv BEFORE importing/fitting.
     P.safe_study_module(root, trader_id, 'replicate')
     P.safe_subpath(root, 'studies', trader_id, 'notes', 'trades.csv')
-    st = SY.load_study(trader_id) if root == ROOT else SY.load_study(trader_id, root=root)
-    if getattr(st, 'ledger', None) is not None:
-        P.ensure_no_symlink_under(root, st.ledger)
-    target = P.resolve_pref_path(st.reports, pref_name if isinstance(pref_name, str) and pref_name else 'v5_preference.json')
-    if hasattr(st, 'fit') and callable(st.fit):
-        model = st.fit(write=False)
-    else:
-        from . import twin_kit as K
-        model = K.fit(trader_id, write=False)
+    with SY.source_only_trader(trader_id, root=root):
+        st = SY.load_study(trader_id) if root == ROOT else SY.load_study(trader_id, root=root)
+        if getattr(st, 'ledger', None) is not None:
+            P.ensure_no_symlink_under(root, st.ledger)
+        target = P.resolve_pref_path(st.reports, pref_name if isinstance(pref_name, str) and pref_name else 'v5_preference.json')
+        if hasattr(st, 'fit') and callable(st.fit):
+            model = st.fit(write=False)
+        else:
+            from . import twin_kit as K
+            model = K.fit(trader_id, write=False)
 
     bad = _validate_preference_model(model)
     if bad:
@@ -666,36 +680,37 @@ def _ablate_preference(trader_id: str, spec: dict, *, model: dict | None = None,
              open=F.o, high=F.h, low=F.l, close=F.c, turnover=F.turnover, raw=F.raw, volume=F.v,
              to20=F.to20, adr=F.adr, has=np.isfinite(F.c), digest=p['digest'])
 
-    st = R.study(trader_id, spec)
+    with SY.source_only_trader(trader_id, root=root):
+        st = R.study(trader_id, spec)
 
-    orig_score = P.score
-    score_calls = {'pref_on': 0, 'pref_off': 0}
-    rows = {}
-    for label, cfg in (('pref_on', cfg_on), ('pref_off', cfg_off)):
-        A['F']._c.clear()
+        orig_score = P.score
+        score_calls = {'pref_on': 0, 'pref_off': 0}
+        rows = {}
+        for label, cfg in (('pref_on', cfg_on), ('pref_off', cfg_off)):
+            A['F']._c.clear()
 
-        def _counted_score(*args, _lbl=label, **kwargs):
-            score_calls[_lbl] += 1
-            return orig_score(*args, **kwargs)
+            def _counted_score(*args, _lbl=label, **kwargs):
+                score_calls[_lbl] += 1
+                return orig_score(*args, **kwargs)
 
-        with mock.patch.object(P, 'score', side_effect=_counted_score):
-            if trader_id == 'martin_luk' and label == 'pref_off':
-                # Martin ranks by RS alone when preference model is turned off.
-                rs_only = lambda self, arr, c: np.vstack([np.zeros((1, arr['F'].c.shape[1])),
-                                                          np.nan_to_num(self.rs(arr))])
-                with mock.patch.object(type(st), 'ranking', rs_only):
-                    run = K.replay(st, cfg_on, A, sel_start, sel_end)
-            else:
-                run = K.replay(st, cfg, A, sel_start, sel_end)
-        if label == 'pref_on' and score_calls['pref_on'] <= 0:
-            raise ValueError(f'{trader_id}: preference.score() was called 0 times during pref_on ablation; '
-                             f'pref_model is not wired into priority="pref" or pref_min')
-        if label == 'pref_off' and score_calls['pref_off'] != 0:
-            raise ValueError(f'{trader_id}: preference.score() was still called {score_calls["pref_off"]} times '
-                             f'during pref_off ablation; OFF path did not disable preference')
-        m = K.metrics(A, run, sel_start, sel_end)
-        rows[label] = dict(total=m['total'], by_year=m['by_year'], maxdd=m['maxdd'],
-                           trades=m['trades'], win=m['win'], payoff=m['payoff'])
+            with mock.patch.object(P, 'score', side_effect=_counted_score):
+                if trader_id == 'martin_luk' and label == 'pref_off':
+                    # Martin ranks by RS alone when preference model is turned off.
+                    rs_only = lambda self, arr, c: np.vstack([np.zeros((1, arr['F'].c.shape[1])),
+                                                              np.nan_to_num(self.rs(arr))])
+                    with mock.patch.object(type(st), 'ranking', rs_only):
+                        run = K.replay(st, cfg_on, A, sel_start, sel_end)
+                else:
+                    run = K.replay(st, cfg, A, sel_start, sel_end)
+            if label == 'pref_on' and score_calls['pref_on'] <= 0:
+                raise ValueError(f'{trader_id}: preference.score() was called 0 times during pref_on ablation; '
+                                 f'pref_model is not wired into priority="pref" or pref_min')
+            if label == 'pref_off' and score_calls['pref_off'] != 0:
+                raise ValueError(f'{trader_id}: preference.score() was still called {score_calls["pref_off"]} times '
+                                 f'during pref_off ablation; OFF path did not disable preference')
+            m = K.metrics(A, run, sel_start, sel_end)
+            rows[label] = dict(total=m['total'], by_year=m['by_year'], maxdd=m['maxdd'],
+                               trades=m['trades'], win=m['win'], payoff=m['payoff'])
     delta_total = rows['pref_on']['total'] - rows['pref_off']['total']
     delta_dd = rows['pref_on']['maxdd'] - rows['pref_off']['maxdd']
     return dict(period=[sel_start, sel_end], data=A['digest'], score_calls=score_calls, **rows,
@@ -710,27 +725,28 @@ def run_stage(trader_id: str, stage: str) -> dict:
     spec_path = P.safe_subpath(ROOT, 'studies', trader_id, 'reports', 'v5_chosen.json')
     spec = json.loads(spec_path.read_text(encoding='utf-8'))
     has_fit = 'fit' in spec and trader_id != 'martin_luk'
-    if has_fit:
-        from . import twin_kit as K, twin_review as R
+    with SY.source_only_trader(trader_id, root=ROOT):
+        if has_fit:
+            from . import twin_kit as K, twin_review as R
+            if stage == 'select':
+                return K.select(trader_id)
+            if stage in ('final-frozen', 'final-live', 'prefix'):
+                return K.final(trader_id, stages=(stage.removeprefix('final-'),))
+            if stage == 'audit':
+                return K.audit(trader_id)
+            if stage == 'exposure':
+                return R.exposure_audit(trader_id)
+            raise ValueError(f'unsupported twin_kit stage {stage!r}')
+        from . import twin_review as R
         if stage == 'select':
-            return K.select(trader_id)
+            return R.select(trader_id)
         if stage in ('final-frozen', 'final-live', 'prefix'):
-            return K.final(trader_id, stages=(stage.removeprefix('final-'),))
+            return R.final(trader_id, stage.removeprefix('final-'))
         if stage == 'audit':
-            return K.audit(trader_id)
+            return R.audit(trader_id)
         if stage == 'exposure':
             return R.exposure_audit(trader_id)
-        raise ValueError(f'unsupported twin_kit stage {stage!r}')
-    from . import twin_review as R
-    if stage == 'select':
-        return R.select(trader_id)
-    if stage in ('final-frozen', 'final-live', 'prefix'):
-        return R.final(trader_id, stage.removeprefix('final-'))
-    if stage == 'audit':
-        return R.audit(trader_id)
-    if stage == 'exposure':
-        return R.exposure_audit(trader_id)
-    raise ValueError(f'unsupported twin_review stage {stage!r}')
+        raise ValueError(f'unsupported twin_review stage {stage!r}')
 
 
 def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = False) -> dict:

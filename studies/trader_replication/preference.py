@@ -268,6 +268,98 @@ def safe_study_module(root, trader, module='replicate'):
     return target
 
 
+def trader_module_closure(root, trader, entry_modules=('replicate',)):
+    """Return sorted non-symlinked .py paths reachable via static imports inside `studies.<trader>` from `entry_modules`.
+
+    Also rejects any shadowing package directory (e.g. `replicate/` alongside `replicate.py`) and any symlink along
+    every reachable module path.
+    """
+    import ast
+    from pathlib import Path
+
+    root_path = Path(root)
+    pkg_prefix = f'studies.{trader}'
+    queue = []
+    init_p = safe_subpath(root_path, 'studies', trader, '__init__.py')
+    if init_p.is_file():
+        queue.append((pkg_prefix, init_p))
+    for mod in entry_modules:
+        candidate = root_path / 'studies' / trader / f'{mod}.py'
+        shadow = root_path / 'studies' / trader / mod
+        if shadow.is_symlink() or shadow.exists() or candidate.is_symlink() or candidate.is_file():
+            queue.append((f'{pkg_prefix}.{mod}', safe_study_module(root_path, trader, mod)))
+
+    visited = {}
+
+    def _resolve_target(fullname):
+        if fullname == pkg_prefix:
+            p = safe_subpath(root_path, 'studies', trader, '__init__.py')
+            return p if p.is_file() else None
+        if not fullname.startswith(pkg_prefix + '.'):
+            return None
+        parts = fullname[len(pkg_prefix) + 1:].split('.')
+        if len(parts) == 1:
+            cand_py = root_path / 'studies' / trader / f'{parts[0]}.py'
+            cand_dir = root_path / 'studies' / trader / parts[0]
+            if cand_dir.is_symlink() or cand_dir.is_dir():
+                sub_init = safe_subpath(root_path, 'studies', trader, parts[0], '__init__.py')
+                if cand_py.is_symlink() or cand_py.exists():
+                    raise ValueError(f'study module {parts[0]!r} is shadowed by package {cand_dir}')
+                return sub_init if sub_init.is_file() else None
+            p = safe_subpath(root_path, 'studies', trader, f'{parts[0]}.py')
+            return p if p.is_file() else None
+        sub_init = safe_subpath(root_path, 'studies', trader, *parts, '__init__.py')
+        if sub_init.is_file():
+            return sub_init
+        sub_py = safe_subpath(root_path, 'studies', trader, *parts[:-1], f'{parts[-1]}.py')
+        return sub_py if sub_py.is_file() else None
+
+    while queue:
+        fullname, path = queue.pop(0)
+        if fullname in visited:
+            continue
+        visited[fullname] = path
+        # Ensure ancestor package __init__.py files inside studies.<trader> are included.
+        parts = fullname.split('.')
+        for i in range(2, len(parts)):
+            anc = '.'.join(parts[:i])
+            if anc not in visited:
+                ap = _resolve_target(anc)
+                if ap is not None:
+                    queue.append((anc, ap))
+        try:
+            tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+        except (OSError, SyntaxError):
+            continue
+        is_pkg = path.name == '__init__.py'
+        cur_pkg = fullname if is_pkg else fullname.rpartition('.')[0]
+        for node in ast.walk(tree):
+            targets = []
+            if isinstance(node, ast.Import):
+                targets = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                if node.level:
+                    pkg_parts = cur_pkg.split('.')
+                    base_parts = pkg_parts[:len(pkg_parts) - node.level + 1]
+                    base = '.'.join(base_parts)
+                    if node.module:
+                        base = f'{base}.{node.module}' if base else node.module
+                else:
+                    base = node.module or ''
+                if base:
+                    targets.append(base)
+                    for alias in node.names:
+                        if alias.name != '*':
+                            targets.append(f'{base}.{alias.name}')
+            for t in targets:
+                if t == pkg_prefix or t.startswith(pkg_prefix + '.'):
+                    if t not in visited:
+                        tp = _resolve_target(t)
+                        if tp is not None:
+                            queue.append((t, tp))
+    return sorted(set(visited.values()), key=lambda p: p.as_posix())
+
+
 def ensure_no_symlink_under(anchor_dir, path):
     """Verify `path` sits lexically under `anchor_dir` with zero symlink components from `anchor_dir` down to `path`."""
     from pathlib import Path

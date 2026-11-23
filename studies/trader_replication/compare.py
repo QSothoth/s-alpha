@@ -85,17 +85,12 @@ def code_digest(trader=None, *, pref_model=None):
         from . import preference as P
         base_id = trader.split('@')[0]
         reports_dir = root_real / 'studies' / base_id / 'reports'
-        shadow = root_real / 'studies' / base_id / 'replicate'
-        if shadow.is_symlink() or shadow.exists():
-            raise ValueError(f'study module replicate must not be shadowed by package {shadow}')
+        entry_mods = ('replicate', 'legacy') if base_id == 'martin_luk' else ('replicate',)
         glob_patterns = list(SHARED_SOURCES)
-        literal_files.append(P.safe_subpath(root_real, 'studies', base_id, '__init__.py'))
-        literal_files.append(P.safe_subpath(root_real, 'studies', base_id, 'replicate.py'))
+        literal_files.extend(P.trader_module_closure(root_real, base_id, entry_mods))
         literal_files.append(P.resolve_pref_path(reports_dir, 'v5_preference.json'))
         if isinstance(pref_model, str) and pref_model:
             literal_files.append(P.resolve_pref_path(reports_dir, pref_model))
-        if base_id == 'martin_luk':
-            literal_files.append(root_real / 'studies/martin_luk/legacy.py')
     else:
         glob_patterns = list(SOURCES)
     h = hashlib.sha256()
