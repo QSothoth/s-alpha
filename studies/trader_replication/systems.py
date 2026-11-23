@@ -501,10 +501,20 @@ def load_study(trader, module='replicate', *, root=None):
     mod._load_key = load_key
     study_obj = mod.STUDY
     try:
-        study_obj._entry_origin = (trader, module)
+        study_obj._entry_origin = (trader, module, base_root.resolve())
     except Exception:
         pass
     return study_obj
+
+
+def study_origin_root(st):
+    """Return the explicit checkout root recorded on `st` by load_study(), or None to use default ROOT."""
+    from . import shorts
+    inner = st.long if isinstance(st, shorts.LongShort) else st
+    origin = getattr(inner, '_entry_origin', None)
+    if origin is not None and len(origin) >= 3:
+        return origin[2]
+    return None
 
 
 def ensure_fresh_study(st):
@@ -516,7 +526,8 @@ def ensure_fresh_study(st):
     inner = st.long if wrapped else st
     origin = getattr(inner, '_entry_origin', None)
     if origin is not None:
-        trader_id, sub = origin
+        trader_id, sub = origin[0], origin[1]
+        origin_root = origin[2] if len(origin) >= 3 else ROOT
     else:
         mod_name = getattr(type(inner), '__module__', '')
         parts = mod_name.split('.')
@@ -524,18 +535,19 @@ def ensure_fresh_study(st):
             return st
         trader_id = parts[1]
         sub = parts[2] if parts[2] in ('replicate', 'legacy') else 'replicate'
+        origin_root = ROOT
     entry_mod_name = f'studies.{trader_id}.{sub}'
-    cur_key = _trader_closure_key(ROOT, trader_id, sub)
+    cur_key = _trader_closure_key(origin_root, trader_id, sub)
     mod = sys.modules.get(entry_mod_name)
     if (
         mod is not None
         and cur_key is not None
         and getattr(mod, '_load_key', None) == cur_key
         and getattr(mod, 'STUDY', None) is inner
-        and _trader_modules_verified(trader_id)
+        and _trader_modules_verified(trader_id, root=origin_root)
     ):
         return st
-    fresh = load_study(trader_id, sub)
+    fresh = load_study(trader_id, sub, root=origin_root)
     return shorts.wrap(fresh) if wrapped else fresh
 
 

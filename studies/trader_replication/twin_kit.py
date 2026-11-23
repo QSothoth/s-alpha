@@ -219,7 +219,8 @@ def _fit_impl(trader, write=True):
 # ----- replay and measures -----
 def replay(st, cfg, A, start, end, track=None):
     tid = getattr(st, 'id', '') or getattr(getattr(st, 'long', None), 'id', '')
-    with SY.source_only_trader(tid):
+    origin_root = SY.study_origin_root(st)
+    with SY.source_only_trader(tid, root=origin_root):
         st = SY.ensure_fresh_study(st)
         entries, rules, mask, pool = st.build(A, cfg)
         ema = st.ema_inputs(A, pool, rules)
@@ -622,7 +623,8 @@ def lookahead(st, cfg, cut):
         A = panel('us', 'frozen', upto=upto)
         days = A['days']
         k = int(np.searchsorted(days, cut, side='right')) - 1
-        with SY.source_only_trader(tid):
+        origin_root = SY.study_origin_root(st)
+        with SY.source_only_trader(tid, root=origin_root):
             fresh_st = SY.ensure_fresh_study(st)
             ent, rules, arrays, mask, pool = G.decisions(fresh_st, A, cfg, k)
         release(A)

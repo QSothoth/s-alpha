@@ -107,7 +107,8 @@ def decisions(study, A, cfg, k):
     import dataclasses
     from . import systems as SY
     tid = getattr(study, 'id', '') or getattr(getattr(study, 'long', None), 'id', '')
-    with SY.source_only_trader(tid):
+    origin_root = SY.study_origin_root(study)
+    with SY.source_only_trader(tid, root=origin_root):
         study = SY.ensure_fresh_study(study)
         trace = {}
         entries, rules, mask, pool = study.build(A, cfg, trace)
@@ -144,17 +145,22 @@ def check_lookahead(study, cfg, market, full=None, cuts=CUTS):
     With the shared daily loader, `upto` slices after forward adjustment; this does not test
     whether later corporate actions change earlier adjusted prices or decisions.
     """
-    A = full if full is not None else study.arrays(market)
-    out = []
-    for cut in cuts:
-        k = int(np.searchsorted(A['days'], cut, side='right')) - 1
-        e1, r1, x1, m1, p1 = decisions(study, A, cfg, k)
-        B = study.arrays(market, upto=cut)
-        e2, r2, x2, m2, p2 = decisions(study, B, cfg, k)
-        del B
-        diff = differences(A['days'], (e1, r1, x1, m1, p1), (e2, r2, x2, m2, p2))
-        out.append(dict(cut=cut, ok=not diff, diff=diff))
-    return dict(ok=all(x['ok'] for x in out), cuts=out)
+    from . import systems as SY
+    tid = getattr(study, 'id', '') or getattr(getattr(study, 'long', None), 'id', '')
+    origin_root = SY.study_origin_root(study)
+    with SY.source_only_trader(tid, root=origin_root):
+        study = SY.ensure_fresh_study(study)
+        A = full if full is not None else study.arrays(market)
+        out = []
+        for cut in cuts:
+            k = int(np.searchsorted(A['days'], cut, side='right')) - 1
+            e1, r1, x1, m1, p1 = decisions(study, A, cfg, k)
+            B = study.arrays(market, upto=cut)
+            e2, r2, x2, m2, p2 = decisions(study, B, cfg, k)
+            del B
+            diff = differences(A['days'], (e1, r1, x1, m1, p1), (e2, r2, x2, m2, p2))
+            out.append(dict(cut=cut, ok=not diff, diff=diff))
+        return dict(ok=all(x['ok'] for x in out), cuts=out)
 
 
 def check_data(tag, digest, span, expect_tag, expect_digest, window, days):

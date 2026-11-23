@@ -218,7 +218,8 @@ def one(name, st, cfg, market, src, draws=DRAWS, seed=1):
     if TD.resolve_mode() != 'frozen':
         raise SystemExit('comparisons run on the frozen release: unset TRADER_DATA_MODE')
     trader_id = (getattr(st, 'id', '') or getattr(getattr(st, 'long', None), 'id', '') or name).split('@')[0]
-    with SY.source_only_trader(trader_id):
+    origin_root = SY.study_origin_root(st)
+    with SY.source_only_trader(trader_id, root=origin_root):
         st = SY.ensure_fresh_study(st)
         return _one_impl(name, st, cfg, market, src, draws=draws, seed=seed)
 

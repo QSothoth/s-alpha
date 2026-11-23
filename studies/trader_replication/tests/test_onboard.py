@@ -1009,6 +1009,52 @@ class OnboardScaffoldTests(unittest.TestCase):
                     la = K.lookahead(impl_st, {}, '2024-01-03')
                 self.assertFalse(la['ok'])
                 self.assertTrue(any('2024-01-02' in d for d in la['diff']))
+
+                # Case M: gate.check_lookahead() catches lookahead introduced ONLY in arrays() on a stale Study,
+                #         AND load_study(..., root=root_b) preserves root_b during twin_kit.replay() even when SY.ROOT=root_a!
+                from studies.trader_replication import gate as G
+                impl.write_text(
+                    "from pathlib import Path\nimport numpy as np\n"
+                    "from studies.trader_replication import study, system as Y\n"
+                    "ARR_LEAK = False\n"
+                    "class Impl(study.Study):\n"
+                    "    id = 'pyc_bot'\n    name = 'Pyc Bot'\n    home = ('us',)\n"
+                    "    root = Path(__file__).resolve().parent\n"
+                    "    def arrays(self, market, upto=None, mode=None):\n"
+                    "        days = np.array(['2024-01-02', '2024-01-03', '2024-01-04'])\n"
+                    "        n = 2 if upto == '2024-01-03' else 3\n"
+                    "        px = np.full((n, 3), 10.0)\n"
+                    "        pick = 1 if (ARR_LEAK and n > 2) else 0\n"
+                    "        return dict(days=days[:n], codes=np.array(['US.A', 'US.B', 'US.C']), open=px, high=px*1.02, low=px*0.98, close=px, pick=pick)\n"
+                    "    def build(self, A, cfg, trace=None):\n"
+                    "        entries = [[(0, A['pick'], 1, 10.0, 9.0, 't')]] + [[] for _ in range(len(A['days']) - 1)]\n"
+                    "        return entries, Y.Rules(max_position=0.25, max_open=5, max_gross=1.0), np.ones((len(A['days']), 3), bool), np.ones((len(A['days']), 3), bool)\n"
+                    "    def ema_inputs(self, A, pool, rules): return {}\n",
+                    encoding='utf-8',
+                )
+                stale_arr_st = SY.load_study('pyc_bot')
+                impl.write_text(impl.read_text(encoding='utf-8').replace('ARR_LEAK = False', 'ARR_LEAK = True'), encoding='utf-8')
+                cla = G.check_lookahead(stale_arr_st, {}, 'us', cuts=('2024-01-03',))
+                self.assertFalse(cla['ok'])
+                self.assertTrue(any('2024-01-02' in d for d in cla['cuts'][0]['diff']))
+
+                # Explicit alternate checkout root_b must stay bound to root_b through twin_kit.replay()
+                root_b = self.root / 'alt_checkout_b'
+                OB.init_trader('pyc_bot', name='Pyc Bot B', tier='A', root=root_b)
+                (root_b / 'studies/pyc_bot/replicate.py').write_text(
+                    "from pathlib import Path\nimport numpy as np\n"
+                    "from studies.trader_replication import study, system as Y\n"
+                    "class SB(study.Study):\n"
+                    "    id = 'pyc_bot'\n    name = 'Pyc Bot B'\n    root = Path(__file__).resolve().parent\n"
+                    "    def build(self, A, cfg, trace=None):\n"
+                    "        return [[], [(0, 1, 1, 10.0, 9.0, 't')], []], Y.Rules(max_position=0.25, max_open=5, max_gross=1.0), np.ones((3, 3), bool), np.ones((3, 3), bool)\n"
+                    "    def ema_inputs(self, A, pool, rules): return {}\n"
+                    "STUDY = SB()\n",
+                    encoding='utf-8',
+                )
+                st_b = SY.load_study('pyc_bot', root=root_b)
+                run_b = K.replay(st_b, {}, A_tiny, '2024-01-02', '2024-01-04')
+                self.assertEqual([t['code'] for t in run_b['trades']], ['US.B'])
         finally:
             for k in list(sys.modules):
                 if k.startswith('studies.pyc_bot'):
