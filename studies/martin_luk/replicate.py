@@ -157,7 +157,8 @@ class Martin(study.Study):
 
     def ranking(self, A, cfg):
         """(days + 1) x names: the score of each name for session d from the close of d - 1; higher first."""
-        model = json.loads((self.root / 'reports' / cfg['pref_model']).read_text(encoding='utf-8'))
+        spec = cfg['pref_model']
+        model = spec if isinstance(spec, dict) else json.loads((self.root / 'reports' / spec).read_text(encoding='utf-8'))
         values = self.features(A)
         T, m = A['F'].c.shape
         out = np.full((T + 1, m), np.nan)

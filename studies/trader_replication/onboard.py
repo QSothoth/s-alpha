@@ -397,6 +397,8 @@ def _validate_preference_model(model: dict, size_bytes: int | None = None) -> li
                 problems.append(f'feature {fname!r}: weights are not unimodal')
 
     if model.get('mode') == 'quote_intervals':
+        if model.get('unimodal') is not True:
+            problems.append('quote_intervals preference requires unimodal === true')
         decl = model.get('declaration')
         if not isinstance(decl, dict) or decl.get('fitted') is not False:
             problems.append('quote_intervals preference requires declaration.fitted === false')
@@ -405,6 +407,11 @@ def _validate_preference_model(model: dict, size_bytes: int | None = None) -> li
                 src = fspec.get('source') if isinstance(fspec, dict) else None
                 if not isinstance(src, str) or not src.strip():
                     problems.append(f'quote_intervals feature {fname!r}: missing primary source string')
+                weights = fspec.get('weights') if isinstance(fspec, dict) else None
+                if isinstance(weights, list) and all(
+                    isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in weights
+                ) and not P.is_unimodal(weights):
+                    problems.append(f'quote_intervals feature {fname!r}: weights are not unimodal')
     else:
         fit = model.get('fit')
         if not isinstance(fit, dict):
@@ -424,11 +431,25 @@ def _validate_preference_model(model: dict, size_bytes: int | None = None) -> li
                 problems.append('fit metadata requires bounded dataset digest in fit.data')
             if not isinstance(fit.get('trades'), list) or not fit['trades']:
                 problems.append('fit metadata requires non-empty fit.trades list')
+
+    liq = model.get('liquidity')
+    if liq is not None:
+        if not (isinstance(liq, list) and len(liq) == 2 and isinstance(liq[0], str)
+                and isinstance(cols, list) and liq[0] in cols
+                and isinstance(liq[1], (int, float)) and not isinstance(liq[1], bool) and math.isfinite(liq[1])):
+            problems.append(f'invalid liquidity specification: {liq!r}')
+
+    if not problems and isinstance(cols, list):
+        try:
+            P.score(np.zeros((1, len(cols)), dtype=float), model)
+        except Exception as exc:
+            problems.append(f'preference.score() failed on model: {type(exc).__name__}: {exc}')
     return problems
 
 
 def _check_replicate_source(rep_path: Path, trader_id: str, root: Path) -> list[str]:
-    """Static AST checks on replicate.py: implemented (no NotImplementedError), no ticker literals, clean imports."""
+    """Static AST checks on replicate.py: implemented (no NotImplementedError), no ticker or in-function date
+    literals, no private assets/derivative fields, and clean shared-layer imports."""
     problems = []
     try:
         src = rep_path.read_text(encoding='utf-8')
@@ -439,6 +460,10 @@ def _check_replicate_source(rep_path: Path, trader_id: str, root: Path) -> list[
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and node.id == 'NotImplementedError':
             problems.append(f'replicate.py:{node.lineno}: still contains NotImplementedError stub')
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            for inner in ast.walk(node):
+                if isinstance(inner, ast.Constant) and isinstance(inner.value, str) and REP.DATE.fullmatch(inner.value):
+                    problems.append(f'replicate.py:{inner.lineno}: hardcoded date literal {inner.value!r} inside function')
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             if REP.TICKER.fullmatch(node.value):
                 problems.append(f'replicate.py:{node.lineno}: hardcoded ticker literal {node.value!r}')
@@ -458,7 +483,7 @@ def _check_replicate_source(rep_path: Path, trader_id: str, root: Path) -> list[
             continue
         if not INV.local_import_allowed(f'studies.{trader_id}.replicate', target, {trader_id}):
             problems.append(f'replicate.py:{line}: forbidden import {target or "unresolved dynamic import"}')
-    return problems
+    return sorted(set(problems))
 
 
 def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, root: Path = ROOT) -> dict:
@@ -489,7 +514,7 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
         out = dict(trader=trader_id, mode='quote_intervals', size_bytes=ppath.stat().st_size,
                    columns=model['columns'], dry_run=dry_run, warnings=[])
         if ablate:
-            out['ablation'] = _ablate_preference(trader_id, spec)
+            out['ablation'] = _ablate_preference(trader_id, spec, model=model)
         return out
 
     if not pref_name and 'fit' not in spec:
@@ -529,18 +554,23 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
         warnings=warnings,
     )
     if ablate:
-        out['ablation'] = _ablate_preference(trader_id, spec)
+        out['ablation'] = _ablate_preference(trader_id, spec, model=model)
     return out
 
 
-def _ablate_preference(trader_id: str, spec: dict) -> dict:
-    """Single-variable selection-period ablation: Preference ON vs OFF on the exact same bounded panel and engine."""
-    from . import twin_kit as K
+def _ablate_preference(trader_id: str, spec: dict, *, model: dict | None = None) -> dict:
+    """Single-variable selection-period ablation: Preference ON vs OFF on the exact same bounded panel and engine.
+
+    When `model` is passed (e.g. from `fit_trader(..., dry_run=True)`), the ON path evaluates that exact in-memory
+    model rather than re-reading an older JSON from disk.
+    """
+    from . import twin_kit as K, twin_review as R
     sel_start, sel_end = spec.get('selection', ['2024-01-02', '2025-12-31'])
-    cfg_on = spec.get('chosen_config', {})
-    if not cfg_on.get('pref_model'):
+    base_cfg = spec.get('chosen_config', {})
+    if not base_cfg.get('pref_model'):
         raise ValueError(f'{trader_id}: chosen_config.pref_model is not enabled; wire pref_model before running --ablate')
-    cfg_off = dict(cfg_on)
+    cfg_on = dict(base_cfg, pref_model=model) if model is not None else dict(base_cfg)
+    cfg_off = dict(base_cfg)
     cfg_off.pop('pref_model', None)
     cfg_off.pop('pref_min', None)
     if cfg_off.get('priority') == 'pref':
@@ -557,10 +587,7 @@ def _ablate_preference(trader_id: str, spec: dict) -> dict:
              open=F.o, high=F.h, low=F.l, close=F.c, turnover=F.turnover, raw=F.raw, volume=F.v,
              to20=F.to20, adr=F.adr, has=np.isfinite(F.c), digest=p['digest'])
 
-    st = SY.load_study(trader_id)
-    if spec.get('wrap', True) and trader_id != 'martin_luk':
-        from .shorts import wrap
-        st = wrap(st)
+    st = R.study(trader_id, spec)
 
     rows = {}
     for label, cfg in (('pref_on', cfg_on), ('pref_off', cfg_off)):
@@ -657,21 +684,37 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
         checks['no_hardcoded_picks'] = not hc
         for item in hc:
             problems.append(f'hardcoded pick/date in v5_chosen.json: {item}')
-        pref_file = cfg.get('pref_model')
-        if isinstance(pref_file, str):
-            ppath = base / 'reports' / pref_file
-            if not ppath.is_file():
-                checks['pref_model_ok'] = False
-                problems.append(f'missing preference JSON reports/{pref_file}')
-            else:
+        pref_refs = []
+        raw_pref = cfg.get('pref_model')
+        if raw_pref is not None:
+            pref_refs.append(('chosen_config', raw_pref))
+        for section in ('eras', 'variants'):
+            if isinstance(spec.get(section), dict):
+                for key, subcfg in spec[section].items():
+                    if isinstance(subcfg, dict) and subcfg.get('pref_model') is not None:
+                        pref_refs.append((f'{section}.{key}', subcfg['pref_model']))
+        if pref_refs:
+            all_pref_ok = True
+            for where, pref_file in pref_refs:
+                if not isinstance(pref_file, str) or not pref_file.strip():
+                    all_pref_ok = False
+                    problems.append(f'{where}: pref_model must be a relative JSON filename string, got {pref_file!r}')
+                    continue
+                ppath = base / 'reports' / pref_file
+                if not ppath.is_file():
+                    all_pref_ok = False
+                    problems.append(f'{where}: missing preference JSON reports/{pref_file}')
+                    continue
                 try:
                     model = json.loads(ppath.read_text(encoding='utf-8'))
                     pbad = _validate_preference_model(model, ppath.stat().st_size)
                 except (OSError, ValueError) as exc:
                     pbad = [f'unreadable preference JSON: {exc}']
-                checks['pref_model_ok'] = not pbad
-                for item in pbad:
-                    problems.append(f'preference JSON reports/{pref_file}: {item}')
+                if pbad:
+                    all_pref_ok = False
+                    for item in pbad:
+                        problems.append(f'{where} preference JSON reports/{pref_file}: {item}')
+            checks['pref_model_ok'] = all_pref_ok
         else:
             checks['pref_model_ok'] = True
 
@@ -691,14 +734,15 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
             with redirect_stdout(buf):
                 INV.main(['--traders', trader_id, '--json'])
             inv = json.loads(buf.getvalue())
-            own_arch = [i for i in inv['issues'] if i['category'] == 'arch_red'
-                        and (i['subject'].startswith(trader_id) or i['subject'].startswith(f'studies.{trader_id}.'))]
-            own_causal = [i for i in inv['issues'] if i['category'] == 'causal_red'
-                          and i['subject'].startswith(trader_id)]
-            checks['invariants_arch_zero'] = not own_arch
-            checks['invariants_causal_zero'] = not own_causal
-            for item in own_arch + own_causal:
-                problems.append(f'invariants {item["category"]} ({item["check"]}): {item["detail"]}')
+            all_arch = [i for i in inv['issues'] if i['category'] == 'arch_red']
+            all_causal = [i for i in inv['issues'] if i['category'] == 'causal_red']
+            checks['invariants_arch_zero'] = not all_arch
+            checks['invariants_causal_zero'] = not all_causal
+            checks['invariants_ok'] = bool(inv['ok'])
+            for item in all_arch + all_causal:
+                problems.append(f'invariants {item["category"]} ({item["subject"]} {item["check"]}): {item["detail"]}')
+            if not inv['ok'] and not (all_arch or all_causal):
+                problems.append('invariants returned ok=False')
     else:
         checks['registered_on_board'] = False
         if run_invariants:

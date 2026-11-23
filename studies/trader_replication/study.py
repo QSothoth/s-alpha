@@ -1023,7 +1023,10 @@ class SetupStudy(Study):
 
     def pref_model(self, cfg):
         import json
-        return json.loads((self.reports / cfg['pref_model']).read_text(encoding='utf-8'))
+        spec = cfg['pref_model']
+        if isinstance(spec, dict):
+            return spec
+        return json.loads((self.reports / spec).read_text(encoding='utf-8'))
 
     def pref_raw(self, A, cfg):
         """The preference score of each (row, name) from bars <= that row (preference.score on the model's columns,
@@ -1031,6 +1034,7 @@ class SetupStudy(Study):
         from . import preference as P
         F = A['F']
         model = self.pref_model(cfg)
+        label = '<inline>' if isinstance(cfg['pref_model'], dict) else cfg['pref_model']
 
         def f():
             cols = [self.feature(A, n) for n in model['columns']]
@@ -1040,7 +1044,7 @@ class SetupStudy(Study):
                 X = np.stack([c[a:a + 64].reshape(-1) for c in cols], axis=1)
                 out[a:a + 64] = P.score(X, model).reshape(-1, N)
             return out
-        return F.get(('v5_pref', cfg['pref_model'], json_digest(model)), f)
+        return F.get(('v5_pref', label, json_digest(model)), f)
 
     def strength_ok(self, A, cfg):
         F, s = A['F'], cfg.get('strength', '')

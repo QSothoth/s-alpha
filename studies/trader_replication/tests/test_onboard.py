@@ -53,22 +53,109 @@ class OnboardScaffoldTests(unittest.TestCase):
         self.assertFalse(stub_res['checks']['replicate_clean'])
         self.assertFalse(stub_res['checks']['invariants_checked'])
 
-        # 2) Hardcoded ticker inside replicate.py + string bounded='false' + missing trades MUST fail.
-        (base / 'replicate.py').write_text("from studies.trader_replication import study\nBAD = 'US.NVDA'\n", encoding='utf-8')
+        # 2) Hardcoded ticker or in-function date inside replicate.py + string bounded='false' + bad era model MUST fail.
+        (base / 'replicate.py').write_text(
+            "from studies.trader_replication import study\n"
+            "def f(d):\n    return d == '2025-03-14'\n"
+            "BAD = 'US.NVDA'\n",
+            encoding='utf-8',
+        )
         chosen = json.loads((base / 'reports/v5_chosen.json').read_text(encoding='utf-8'))
         chosen['chosen_config']['pref_model'] = 'v5_preference.json'
         chosen['chosen_config']['skip'] = ['US.NVDA']
+        chosen['eras'] = {'alt': {'pref_model': 'era_bad.json'}}
         (base / 'reports/v5_chosen.json').write_text(json.dumps(chosen), encoding='utf-8')
         (base / 'reports/v5_preference.json').write_text(json.dumps({
             'columns': ['adr'],
             'features': {'adr': {'cuts': [4.0], 'weights': [-0.5, 0.5]}},
             'fit': {'start': '2024-01-02', 'end': '2025-12-31', 'panel_last_day': '2025-12-31', 'bounded': 'false'},
         }), encoding='utf-8')
+        (base / 'reports/era_bad.json').write_text(json.dumps({
+            'columns': ['adr'],
+            'features': {'adr': {'cuts': [4.0], 'weights': [-0.5, 0.5]}},
+            'fit': {'start': '2024-01-02', 'end': '2025-12-31', 'panel_last_day': '2025-12-31',
+                    'bounded': False, 'data': 'a' * 32, 'trades': ['T1']},
+        }), encoding='utf-8')
         a = OB.admit_trader('leaky_bot', root=self.root)
         self.assertFalse(a['admissible'])
         self.assertFalse(a['checks']['replicate_clean'])
+        self.assertTrue(any('hardcoded date literal' in p for p in a['problems']))
+        self.assertTrue(any('eras.alt' in p for p in a['problems']))
         self.assertFalse(a['checks']['no_hardcoded_picks'])
         self.assertFalse(a['checks']['pref_model_ok'])
+
+    def test_validate_preference_blocks_bimodal_quote_and_non_numeric_liquidity(self):
+        bad_bimodal = {
+            'mode': 'quote_intervals', 'unimodal': False, 'columns': ['adr'],
+            'features': {'adr': {'cuts': [4.0, 8.0], 'weights': [1.0, -1.0, 1.0], 'source': 'RULES'}},
+            'declaration': {'fitted': False},
+        }
+        self.assertTrue(OB._validate_preference_model(bad_bimodal))
+        bad_liq = {
+            'mode': 'quote_intervals', 'unimodal': True, 'columns': ['adr', 'to20'],
+            'liquidity': ['to20', '20M'],
+            'features': {'adr': {'cuts': [4.0], 'weights': [-0.5, 0.5], 'source': 'RULES'}},
+            'declaration': {'fitted': False},
+        }
+        self.assertTrue(OB._validate_preference_model(bad_liq))
+
+    def test_dry_run_ablation_uses_fresh_in_memory_model_not_stale_disk_file(self):
+        from unittest import mock
+        from types import SimpleNamespace
+        import numpy as np
+        OB.init_trader('mem_ablate', name='Mem Ablate', tier='A', root=self.root)
+        base = self.root / 'studies/mem_ablate'
+        spec = json.loads((base / 'reports/v5_chosen.json').read_text(encoding='utf-8'))
+        spec['chosen_config']['pref_model'] = 'v5_preference.json'
+        (base / 'reports/v5_chosen.json').write_text(json.dumps(spec), encoding='utf-8')
+        disk_model = {
+            'columns': ['adr'], 'unimodal': True,
+            'features': {'adr': {'cuts': [4.0], 'weights': [-1.0, -1.0]}},
+            'fit': {'start': '2024-01-02', 'end': '2025-12-31', 'panel_last_day': '2025-12-31',
+                    'bounded': True, 'data': 'a' * 32, 'trades': ['T1']},
+        }
+        fresh_model = json.loads(json.dumps(disk_model))
+        fresh_model['features']['adr']['weights'] = [9.0, 9.0]
+        (base / 'reports/v5_preference.json').write_text(json.dumps(disk_model), encoding='utf-8')
+        seen_on = []
+        fake_study = SimpleNamespace(reports=base / 'reports', fit=lambda write=False: fresh_model)
+        with mock.patch.object(SY, 'load_study', return_value=fake_study), \
+                mock.patch.object(OB, '_ablate_preference', side_effect=lambda tid, sp, *, model=None: seen_on.append(model) or {'ok': True}):
+            res = OB.fit_trader('mem_ablate', ablate=True, dry_run=True, root=self.root)
+        self.assertEqual(seen_on[0]['features']['adr']['weights'], [9.0, 9.0])
+        self.assertEqual(json.loads((base / 'reports/v5_preference.json').read_text())['features']['adr']['weights'], [-1.0, -1.0])
+        self.assertTrue(res['dry_run'])
+        # Also verify SetupStudy.pref_raw and Martin.ranking really score an inline dict model without reading disk.
+        minervini = SY.load_study('mark_minervini')
+        cache = {}
+        fake_F = SimpleNamespace(c=np.ones((2, 2)), get=lambda k, fn: cache.setdefault(k, fn()))
+        A_fake = {'F': fake_F}
+        with mock.patch.object(minervini, 'feature', return_value=np.array([[5.0, 2.0], [5.0, 2.0]])):
+            s_disk = minervini.pref_raw(A_fake, {'pref_model': disk_model})
+            s_fresh = minervini.pref_raw(A_fake, {'pref_model': fresh_model})
+        self.assertTrue(np.allclose(s_disk, -1.0))
+        self.assertTrue(np.allclose(s_fresh, 9.0))
+        martin = SY.load_study('martin_luk')
+        with mock.patch.object(martin, 'features', return_value={'adr': np.array([[5.0, 2.0], [5.0, 2.0]])}):
+            r_fresh = martin.ranking({'F': SimpleNamespace(c=np.ones((2, 2)))}, {'pref_model': fresh_model})
+        self.assertTrue(np.allclose(r_fresh[1:], 9.0))
+
+    def test_admit_with_invariants_does_not_filter_shared_red_issues(self):
+        from unittest import mock
+        from studies.trader_replication import invariants as INV
+        fake_inv = {
+            'ok': False,
+            'issues': [
+                {'category': 'arch_red', 'subject': 'studies.trader_replication.shared_x',
+                 'check': 'static_import', 'detail': 'shared red must block admission'},
+            ],
+        }
+        with mock.patch.object(INV, 'main', side_effect=lambda argv: print(json.dumps(fake_inv))):
+            res = OB.admit_trader('mark_minervini', run_invariants=True)
+        self.assertFalse(res['admissible'])
+        self.assertFalse(res['checks']['invariants_arch_zero'])
+        self.assertFalse(res['checks']['invariants_ok'])
+        self.assertTrue(any('shared_x' in p for p in res['problems']))
 
     def test_fit_validates_before_writing_and_ablation_rejects_unwired_pref_model(self):
         from unittest import mock
@@ -106,13 +193,16 @@ class OnboardScaffoldTests(unittest.TestCase):
 
     def test_run_stage_passes_stages_keyword_to_twin_kit_and_handles_string_legacy(self):
         from unittest import mock
-        from studies.trader_replication import twin_kit as K, twin_review as R
+        from studies.trader_replication import shorts, twin_kit as K, twin_review as R
         with mock.patch.object(K, 'final', return_value={'ok': True}) as m_final:
             OB.run_stage('mark_minervini', 'prefix')
             m_final.assert_called_once_with('mark_minervini', stages=('prefix',))
         with mock.patch.object(K, 'legacy', return_value=('st', 'cfg')) as m_leg:
             self.assertEqual(R.legacy('martin_luk', {'legacy': 'martin_luk_r74'}), ('st', 'cfg'))
             m_leg.assert_called_once()
+        # Exposure audit must preserve the LongShort wrapper for registered Tier A long-short systems.
+        self.assertIsInstance(R.study('christian_flanders', K.spec('christian_flanders')), shorts.LongShort)
+        self.assertNotIsInstance(R.study('evan_medeiros', K.spec('evan_medeiros')), shorts.LongShort)
 
     def test_batch_manifest_initializes_grades_and_admits_clean_b_rule_trader(self):
         manifest = self.root / 'batch.json'
@@ -169,7 +259,14 @@ class RealInventoryOnboardTests(unittest.TestCase):
                 before = compare.code_digest('demo')
                 (root / 'studies/demo/reports/v5_preference.json').write_text('{"w":[2]}\n', encoding='utf-8')
                 after = compare.code_digest('demo')
+                # Bracketed filenames like model[1].json must be hashed literally, never as glob patterns.
+                bracket = root / 'studies/demo/reports/model[1].json'
+                bracket.write_text('{"w":[1]}\n', encoding='utf-8')
+                b1 = compare.code_digest('demo', pref_model='model[1].json')
+                bracket.write_text('{"w":[2]}\n', encoding='utf-8')
+                b2 = compare.code_digest('demo', pref_model='model[1].json')
             self.assertNotEqual(before, after)
+            self.assertNotEqual(b1, b2)
 
 
 if __name__ == '__main__':

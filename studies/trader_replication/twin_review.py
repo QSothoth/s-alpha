@@ -36,7 +36,13 @@ KEEP = ('total', 'by_year', 'maxdd', 'trades', 'per_year', 'win', 'payoff', 'avg
 
 def study(trader, sp):
     st = SY.load_study(trader, sp.get('study', 'replicate'))
-    if sp.get('wrap', False):
+    wrap_flag = sp.get('wrap')
+    if wrap_flag is None:
+        try:
+            wrap_flag = SY.get(trader).wrap
+        except KeyError:
+            wrap_flag = bool(sp.get('chosen_config', {}).get('short'))
+    if wrap_flag:
         from .shorts import wrap
         return wrap(st)
     return st

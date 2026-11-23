@@ -94,7 +94,12 @@ def code_digest(trader=None, *, pref_model=None):
     h = hashlib.sha256()
     seen = set()
     for pat in patterns:
-        for f in sorted(ROOT.glob(pat)):
+        if '*' in pat or '?' in pat:
+            matches = sorted(ROOT.glob(pat))
+        else:
+            candidate = ROOT / pat
+            matches = [candidate] if candidate.is_file() else []
+        for f in matches:
             rel = f.relative_to(ROOT).as_posix()
             if rel in seen:
                 continue
