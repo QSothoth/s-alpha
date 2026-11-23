@@ -10,8 +10,8 @@
 
 ## 改信号
 
-- 任何信号改动（触发、标记、阈值、加粗）先在 `studies/watch_signal/` 预登记并通过验证；看板上的每个标记都要能在看板说明找到验证数字。
-- 港股 1m 按每根跨几个价位（`tpb`）分层评估，用下一根收盘入场。
+- 任何信号改动（触发、标记、阈值、加粗）先在 `studies/watch_signal/` 预登记并通过验证；自 W37 起所有盯盘与多周期组合信号评测一律遵守 [盯盘信号评测标准](../docs/WATCH_EVAL_STANDARD_CN.md)（`watch-eval-v1`，实现于 `studies/watch_signal/code/watch_eval.py`），禁止再使用存在对撞偏差的同日安慰剂或同日跨形态价差配对；看板上的每个标记都要能在看板说明找到验证数字。
+- 单独研究港股 `1m` `smc_watch.py` 信号时仍按每根跨几个价位（`tpb`）分层评估并沿用下一根 1m 收盘入场；多周期 `watch-eval-v1` 的 `1m` 对比轨同步输出全量 `portfolio.legacy_1m` 与分桶独立组合 `portfolio.legacy_1m_tpb2`（`tpb>=2`）及 `portfolio.legacy_1m_tpb_lt2`（`tpb<2`），并附 `noise_ratio_vs_legacy_1m_tpb2`。
 - 不隐藏标注：只降级（暗色、`~`）或加标记（`D+`/`D-`）。
 - 2026-10-14 用户要求普通 B/S 保留，组合验证有效后以强 B/S 突出显示。组合的入场、持有和退出用途分开预登记，固定期限事件收益不能代替持仓策略评价；原失败结论不改写。后续方法见 [统一版本与组合评价](../docs/STRATEGY_MODES_AND_SIGNALS.md)，当前未启用强 B/S。
 - 回测不了的数据（资金流、盘口、逐笔）只能做可选评分，取不到时标注照出。
