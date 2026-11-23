@@ -964,6 +964,51 @@ class OnboardScaffoldTests(unittest.TestCase):
                 rep.unlink()
                 with self.assertRaises(FileNotFoundError):
                     runner.run(reused_del_sys, 'us', mode='frozen', days=3, A=A_tiny, pending=False)
+
+                # Case L: Study class defined in helper module `implementation.py` (instantiated in replicate.py)
+                #         works cleanly in compare.one() / twin_kit.replay(), AND twin_kit.lookahead() catches newly
+                #         introduced lookahead even when called with a stale Study object!
+                impl = pbase / 'implementation.py'
+                impl.write_text(
+                    "from pathlib import Path\nimport numpy as np\n"
+                    "from studies.trader_replication import panels, study, system as Y\n"
+                    "LEAK = False\n"
+                    "class Impl(study.Study):\n"
+                    "    id = 'pyc_bot'\n    name = 'Pyc Bot'\n    home = ('us',)\n"
+                    "    root = Path(__file__).resolve().parent\n"
+                    "    def arrays(self, market, upto=None, mode=None): return panels.arrays(market, upto, mode)\n"
+                    "    def build(self, A, cfg, trace=None):\n"
+                    "        pick = 1 if (LEAK and len(A['days']) > 2) else 0\n"
+                    "        entries = [[(0, pick, 1, 10.0, 9.0, 't')]] + [[] for _ in range(len(A['days']) - 1)]\n"
+                    "        return entries, Y.Rules(max_position=0.25, max_open=5, max_gross=1.0), np.ones((len(A['days']), 3), bool), np.ones((len(A['days']), 3), bool)\n"
+                    "    def ema_inputs(self, A, pool, rules): return {}\n"
+                    "    def market_gate(self, A, cfg): return np.ones(len(A['days']), bool)\n",
+                    encoding='utf-8',
+                )
+                rep.write_text("from .implementation import Impl\nSTUDY = Impl()\n", encoding='utf-8')
+                for k in list(sys.modules):
+                    if k.startswith('studies.pyc_bot'):
+                        sys.modules.pop(k, None)
+                impl_st = SY.load_study('pyc_bot')
+                # Unchanged helper-class study MUST succeed in twin_kit.replay() & compare.one() without AttributeError!
+                self.assertEqual(len(K.replay(impl_st, {}, A_tiny, '2024-01-02', '2024-01-04')['trades']), 1)
+                with mock.patch.object(compare, 'ROOT', self.root), \
+                        mock.patch.object(compare.panels, 'WINDOW', ('2024-01-02', '2024-01-04')), \
+                        mock.patch.object(compare.panels, 'arrays', return_value=A_tiny), \
+                        mock.patch.object(compare.panels, 'pinned', return_value={'tag': 't', 'markets': {'us': 'd' * 32}}), \
+                        mock.patch.object(compare.G, 'check_lookahead', return_value={'ok': True}):
+                    cmp_impl = compare.one('pyc_bot', impl_st, {}, 'us', 'test', draws=1)
+                self.assertIn('US.A', cmp_impl['by_code'])
+                # Introduce lookahead in implementation.py, then call twin_kit.lookahead() with STALE impl_st -> ok=False!
+                impl.write_text(impl.read_text(encoding='utf-8').replace('LEAK = False', 'LEAK = True'), encoding='utf-8')
+                def _cut_panel(market='us', mode='frozen', upto=None):
+                    n = 2 if upto == '2024-01-03' else 3
+                    return dict(days=days3[:n], codes=A_tiny['codes'], open=px3[:n], high=px3[:n] * 1.02,
+                                low=px3[:n] * 0.98, close=px3[:n], F=SimpleNamespace(_c={}))
+                with mock.patch.object(K, 'panel', side_effect=_cut_panel):
+                    la = K.lookahead(impl_st, {}, '2024-01-03')
+                self.assertFalse(la['ok'])
+                self.assertTrue(any('2024-01-02' in d for d in la['diff']))
         finally:
             for k in list(sys.modules):
                 if k.startswith('studies.pyc_bot'):

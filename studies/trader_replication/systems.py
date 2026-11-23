@@ -499,7 +499,12 @@ def load_study(trader, module='replicate', *, root=None):
     if not mod_file or Path(mod_file).resolve() != expected.resolve():
         raise ValueError(f'{full_name} resolved to {mod_file!r}, expected {expected}')
     mod._load_key = load_key
-    return mod.STUDY
+    study_obj = mod.STUDY
+    try:
+        study_obj._entry_origin = (trader, module)
+    except Exception:
+        pass
+    return study_obj
 
 
 def ensure_fresh_study(st):
@@ -509,18 +514,24 @@ def ensure_fresh_study(st):
 
     wrapped = isinstance(st, shorts.LongShort)
     inner = st.long if wrapped else st
-    mod_name = getattr(type(inner), '__module__', '')
-    parts = mod_name.split('.')
-    if len(parts) != 3 or parts[0] != 'studies' or parts[1] in ('trader_replication', 'trader_screens', 'trader_data'):
-        return st
-    trader_id, sub = parts[1], parts[2]
+    origin = getattr(inner, '_entry_origin', None)
+    if origin is not None:
+        trader_id, sub = origin
+    else:
+        mod_name = getattr(type(inner), '__module__', '')
+        parts = mod_name.split('.')
+        if len(parts) < 3 or parts[0] != 'studies' or parts[1] in ('trader_replication', 'trader_screens', 'trader_data'):
+            return st
+        trader_id = parts[1]
+        sub = parts[2] if parts[2] in ('replicate', 'legacy') else 'replicate'
+    entry_mod_name = f'studies.{trader_id}.{sub}'
     cur_key = _trader_closure_key(ROOT, trader_id, sub)
-    mod = sys.modules.get(mod_name)
+    mod = sys.modules.get(entry_mod_name)
     if (
         mod is not None
         and cur_key is not None
         and getattr(mod, '_load_key', None) == cur_key
-        and getattr(mod, type(inner).__name__, None) is type(inner)
+        and getattr(mod, 'STUDY', None) is inner
         and _trader_modules_verified(trader_id)
     ):
         return st

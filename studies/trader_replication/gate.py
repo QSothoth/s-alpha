@@ -105,9 +105,13 @@ def decisions(study, A, cfg, k):
     """Everything the engine consumes up to row k: the entries in their order with every field, the account
     rules, the arrays the rules read by name, the signal mask and the placebo pools (the whole and each kind's)."""
     import dataclasses
-    trace = {}
-    entries, rules, mask, pool = study.build(A, cfg, trace)
-    ema = study.ema_inputs(A, pool, rules)
+    from . import systems as SY
+    tid = getattr(study, 'id', '') or getattr(getattr(study, 'long', None), 'id', '')
+    with SY.source_only_trader(tid):
+        study = SY.ensure_fresh_study(study)
+        trace = {}
+        entries, rules, mask, pool = study.build(A, cfg, trace)
+        ema = study.ema_inputs(A, pool, rules)
     ent = [[_norm(tuple(e)) for e in lst] for lst in entries[:k + 1]]
     kinds = A.get('kind_pools') or {}
     ema = dict(ema, **{f'kind_pool:{n}': v for n, v in kinds.items()})      # each kind's placebo pool

@@ -623,7 +623,8 @@ def lookahead(st, cfg, cut):
         days = A['days']
         k = int(np.searchsorted(days, cut, side='right')) - 1
         with SY.source_only_trader(tid):
-            ent, rules, arrays, mask, pool = G.decisions(st, A, cfg, k)
+            fresh_st = SY.ensure_fresh_study(st)
+            ent, rules, arrays, mask, pool = G.decisions(fresh_st, A, cfg, k)
         release(A)
         out = ent, rules, {n: np.array(v) for n, v in arrays.items()}, np.array(mask), np.array(pool)
         return days, out
