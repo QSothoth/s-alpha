@@ -359,9 +359,15 @@ class OnboardScaffoldTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             P.resolve_pref_path(base / 'reports', 'v5_preference.json')
+        # Even if external v5_chosen.json is corrupted JSON, admit/grade MUST refuse symlink WITHOUT opening it!
+        (ext_dir / 'v5_chosen.json').write_text('{broken-json', encoding='utf-8')
+        g = OB.grade_trader('sym_dir', root=self.root)
+        self.assertFalse(g['ok'])
         a = OB.admit_trader('sym_dir', root=self.root)
         self.assertFalse(a['admissible'])
         self.assertFalse(a['checks']['pref_model_ok'])
+        self.assertFalse(a['checks']['reports_not_symlink'])
+        (ext_dir / 'v5_chosen.json').write_text(json.dumps(spec), encoding='utf-8')
         fake_study = SimpleNamespace(reports=base / 'reports', fit=lambda write=False: valid_model)
         with mock.patch.object(SY, 'load_study', return_value=fake_study):
             with self.assertRaises(ValueError):
@@ -371,7 +377,19 @@ class OnboardScaffoldTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 minervini.pref_model({'pref_model': 'v5_preference.json'})
 
-        # 2) Staged replay (twin_kit.final & twin_review.final) binds to actual custom pref_model + byte digest.
+        # 2) Legacy HOLDOUT_LEDGER rows (without 'pref' tag) MUST block duplicate looks even when pdig is supplied.
+        from studies.trader_replication.contract import holdout
+        leg_ledger = self.root / 'HOLDOUT_LEDGER.jsonl'
+        shutil.copy2(OB.ROOT / 'studies/mark_minervini/notes/HOLDOUT_LEDGER.jsonl', leg_ledger)
+        min_cdig = K.digest(K.spec('mark_minervini')['chosen_config'])
+        orig_ledger = holdout.Ledger
+        with mock.patch.object(holdout, 'Ledger', side_effect=lambda tid: orig_ledger(tid, leg_ledger)):
+            with self.assertRaises(SystemExit):
+                K.log_look('mark_minervini', {'legacy_id': 'old'}, 'v5', min_cdig,
+                           '2026-01-02', '2026-10-16', 'trader-data-v1', pdig='deadbeef12345678')
+
+        # 3) Staged replay (twin_kit.final & twin_review.final) binds to actual custom pref_model + byte digest
+        #    AND every era's config digest (changing era risk 0.005 -> 0.009 MUST block live continuation!).
         OB.init_trader('stage_bot', name='Stage Bot', tier='A', root=self.root)
         sbase = self.root / 'studies/stage_bot'
         custom_path = sbase / 'reports/custom_pref.json'
@@ -382,6 +400,7 @@ class OnboardScaffoldTests(unittest.TestCase):
         self.assertFalse((sbase / 'reports/v5_preference.json').exists())
         s_cfg = {'pref_model': 'custom_pref.json', 'rule_opts': {'max_gross': 1.5}}
         s_sp = {'trader': 'stage_bot', 'version': 'v5', 'registered': False, 'chosen_config': s_cfg,
+                'eras': {'era1': {'pref_model': 'custom_pref.json', 'risk': 0.005}},
                 'legacy_id': 'old', 'rounds': ['R1']}
         fake_st = SimpleNamespace(reports=sbase / 'reports')
         fake_sys = SimpleNamespace(id='stage_bot', version='v5', config=s_cfg, study=fake_st)
@@ -401,7 +420,8 @@ class OnboardScaffoldTests(unittest.TestCase):
                 K.final('stage_bot', draws=0, record=False, stages=('live',))
             with self.assertRaises(SystemExit):
                 K.audit('stage_bot')
-        # Same pref_digest check in twin_review.final
+        # Same pref_digest & era config check in twin_review.final
+        custom_path.write_text(json.dumps(custom_model), encoding='utf-8')
         with mock.patch.object(K, 'spec', return_value=s_sp), \
                 mock.patch.object(R, 'study', return_value=fake_st), \
                 mock.patch.object(R, 'reviewed', return_value={'v5': (fake_st, s_cfg)}), \
@@ -409,6 +429,12 @@ class OnboardScaffoldTests(unittest.TestCase):
                 mock.patch.object(R, 'show'):
             out_r = R.final('stage_bot', 'frozen', record=False)
             self.assertIsNotNone(out_r['pref_digest'])
+            # Change ONLY era risk (0.005 -> 0.009) while keeping preference bytes unchanged -> MUST refuse!
+            s_sp_era_changed = json.loads(json.dumps(s_sp))
+            s_sp_era_changed['eras']['era1']['risk'] = 0.009
+            with mock.patch.object(K, 'spec', return_value=s_sp_era_changed):
+                with self.assertRaises(SystemExit):
+                    R.final('stage_bot', 'live', record=False)
             mutated2 = json.loads(json.dumps(custom_model))
             mutated2['features']['adr']['weights'] = [13.0, 13.0]
             custom_path.write_text(json.dumps(mutated2), encoding='utf-8')

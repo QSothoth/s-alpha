@@ -295,7 +295,9 @@ def grade_trader(trader_id: str, *, root: Path = ROOT) -> dict:
     prof_path = base / 'notes' / 'TRADER_PROFILE.json'
     problems, warnings = [], []
     p = None
-    if not prof_path.exists():
+    if base.is_symlink() or (base / 'notes').is_symlink() or prof_path.is_symlink():
+        problems.append(f'notes directory or TRADER_PROFILE.json must not be a symlink: {prof_path}')
+    elif not prof_path.exists():
         problems.append('missing notes/TRADER_PROFILE.json')
     else:
         try:
@@ -323,14 +325,19 @@ def grade_trader(trader_id: str, *, root: Path = ROOT) -> dict:
                 problems.append(f'active mechanism {m["id"]}: {bad}')
 
     ledger_path = base / 'notes' / 'trades.csv'
-    chosen_path = base / 'reports' / 'v5_chosen.json'
+    reports_dir = base / 'reports'
+    chosen_path = reports_dir / 'v5_chosen.json'
     fit_start, fit_end = '2023-01-01', '2025-12-31'
-    if chosen_path.is_file():
+    if base.is_symlink() or reports_dir.is_symlink() or chosen_path.is_symlink():
+        problems.append(f'reports directory or v5_chosen.json must not be a symlink: {chosen_path}')
+    elif chosen_path.is_file():
         fit_cfg = json.loads(chosen_path.read_text(encoding='utf-8')).get('fit', {})
         fit_start = fit_cfg.get('start', fit_start)
         fit_end = fit_cfg.get('end', fit_end)
     ledger_info = dict(exists=ledger_path.exists(), total=0, dated_longs_fit=0, fit_window=[fit_start, fit_end])
-    if ledger_path.exists():
+    if base.is_symlink() or (base / 'notes').is_symlink() or ledger_path.is_symlink():
+        problems.append(f'notes directory or trades.csv must not be a symlink: {ledger_path}')
+    elif ledger_path.exists():
         try:
             trades = L.load(ledger_path)
             dated_fit = [t for t in trades if t.side == 'long' and t.dated
@@ -517,13 +524,13 @@ def fit_trader(trader_id: str, *, ablate: bool = False, dry_run: bool = False, r
     """
     for var in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
         os.environ[var] = '1'
-    spec_path = root / 'studies' / trader_id / 'reports' / 'v5_chosen.json'
+    reports_dir = root / 'studies' / trader_id / 'reports'
+    spec_path = P.resolve_pref_path(reports_dir, 'v5_chosen.json')
     if not spec_path.exists():
         raise FileNotFoundError(f'missing {spec_path}')
     spec = json.loads(spec_path.read_text(encoding='utf-8'))
     cfg = spec.get('chosen_config', {})
     pref_name = cfg.get('pref_model')
-    reports_dir = root / 'studies' / trader_id / 'reports'
 
     # Tier B-rule declarative QuotePreference mode: validate existing JSON, no empirical fitting required.
     if isinstance(pref_name, str) and 'fit' not in spec:
@@ -728,29 +735,42 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
 
     base = root / 'studies' / trader_id
     reports_dir = base / 'reports'
-    if base.is_symlink() or reports_dir.is_symlink():
+    dir_symlinked = base.is_symlink() or reports_dir.is_symlink()
+    if dir_symlinked:
         checks['reports_not_symlink'] = False
         problems.append(f'trader or reports directory must not be a symlink: {reports_dir}')
     chosen_path = reports_dir / 'v5_chosen.json'
-    report_path = base / 'reports' / 'V5_TWIN_CN.md'
+    report_path = reports_dir / 'V5_TWIN_CN.md'
     rep_path = base / 'replicate.py'
-    checks['has_replicate'] = rep_path.is_file()
-    checks['has_chosen_spec'] = chosen_path.is_file()
-    checks['has_report'] = report_path.is_file() and bool(report_path.read_text(encoding='utf-8').strip())
-    for key, label in (('has_replicate', 'replicate.py'), ('has_chosen_spec', 'reports/v5_chosen.json'),
-                       ('has_report', 'non-empty reports/V5_TWIN_CN.md')):
-        if not checks[key]:
-            problems.append(f'missing {label}')
-
-    if rep_path.is_file():
-        src_bad = _check_replicate_source(rep_path, trader_id, root)
-        checks['replicate_clean'] = not src_bad
-        problems.extend(src_bad)
-    else:
+    if dir_symlinked:
+        checks['has_replicate'] = False
+        checks['has_chosen_spec'] = False
+        checks['has_report'] = False
         checks['replicate_clean'] = False
+        checks['pref_model_ok'] = False
+        chosen_readable = False
+    else:
+        checks['has_replicate'] = rep_path.is_file() and not rep_path.is_symlink()
+        checks['has_chosen_spec'] = chosen_path.is_file() and not chosen_path.is_symlink()
+        checks['has_report'] = (
+            report_path.is_file() and not report_path.is_symlink()
+            and bool(report_path.read_text(encoding='utf-8').strip())
+        )
+        for key, label in (('has_replicate', 'replicate.py'), ('has_chosen_spec', 'reports/v5_chosen.json'),
+                           ('has_report', 'non-empty reports/V5_TWIN_CN.md')):
+            if not checks[key]:
+                problems.append(f'missing {label}')
+
+        if checks['has_replicate']:
+            src_bad = _check_replicate_source(rep_path, trader_id, root)
+            checks['replicate_clean'] = not src_bad
+            problems.extend(src_bad)
+        else:
+            checks['replicate_clean'] = False
+        chosen_readable = checks['has_chosen_spec']
 
     cfg = {}
-    if chosen_path.is_file():
+    if chosen_readable:
         spec = json.loads(chosen_path.read_text(encoding='utf-8'))
         cfg = spec.get('chosen_config', {})
         hc = REP.hardcoded(cfg)

@@ -486,12 +486,15 @@ def pref_meta(reports_dir, cfg):
 
 
 def summary_matches(out, reports_dir, sp):
-    """True iff an existing v5_twin_summary.json matches both chosen_config and every referenced preference JSON."""
+    """True iff an existing v5_twin_summary.json matches chosen_config, every era config, and every preference JSON."""
     cfg = sp['chosen_config']
     if out.get('config_digest') != digest(cfg):
         return False
     pdig, _ = pref_meta(reports_dir, cfg)
     if out.get('pref_digest') != pdig:
+        return False
+    era_cfgs = {k: digest(c) for k, c in sp.get('eras', {}).items() if isinstance(c, dict)}
+    if era_cfgs != (out.get('era_config_digests') or {}):
         return False
     era_digs = {k: pref_meta(reports_dir, c)[0] for k, c in sp.get('eras', {}).items()
                 if isinstance(c, dict) and c.get('pref_model')}
@@ -506,10 +509,15 @@ def log_look(trader, sp, version, cdig, start, end, tag, *, pdig=None):
     from .contract import holdout
     led = holdout.Ledger(trader)
     rows = led.entries()
-    key = f'config {cdig[:16]}' + (f' pref {pdig[:12]}' if pdig else '')
-    if any(r['start'] == start and key in r['note'] for r in rows):
+    base_key = f'config {cdig[:16]}'
+    key = base_key + (f' pref {pdig[:12]}' if pdig else '')
+
+    def _same_config(note):
+        return key in note or (base_key in note and ' pref ' not in note)
+
+    if any(r['start'] == start and _same_config(r['note']) for r in rows):
         raise SystemExit(f'{trader}: this configuration already had its final look from {start}: use refresh')
-    if any(key not in r['note'] for r in rows):
+    if any(not _same_config(r['note']) for r in rows):
         note = (f'{version} {key}: 2026 had been replayed under earlier configurations in this ledger, '
                 f'so this is a historical review, not a first validation')
     else:
@@ -535,12 +543,15 @@ def final(trader, draws=50, record=True, stages=STAGES):
     st = x.study
     reports_dir = study_of(trader).reports
     pdig, pinfo = pref_meta(reports_dir, cfg)
+    era_cfgs = {k: digest(c) for k, c in sp.get('eras', {}).items() if isinstance(c, dict)}
     era_digs = {k: pref_meta(reports_dir, c)[0] for k, c in sp.get('eras', {}).items()
                 if isinstance(c, dict) and c.get('pref_model')}
     path = P.resolve_pref_path(reports_dir, 'v5_twin_summary.json')
     if 'frozen' in stages:
         out = dict(trader=trader, version=x.version, config_digest=cdig, pref_digest=pdig,
                    spec_rounds=sp.get('rounds', []), preference=pinfo)
+        if era_cfgs:
+            out['era_config_digests'] = era_cfgs
         if era_digs:
             out['era_pref_digests'] = era_digs
     else:

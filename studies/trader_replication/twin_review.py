@@ -163,6 +163,7 @@ def final(trader, stage, record=True):
             raise AssertionError('systems.py does not run v5_chosen.json')
     reports_dir = st.reports
     pdig, pinfo = K.pref_meta(reports_dir, cfg)
+    era_cfgs = {k: K.digest(c) for k, c in sp.get('eras', {}).items() if isinstance(c, dict)}
     era_digs = {k: K.pref_meta(reports_dir, c)[0] for k, c in sp.get('eras', {}).items()
                 if isinstance(c, dict) and c.get('pref_model')}
     from . import preference as P
@@ -172,6 +173,8 @@ def final(trader, stage, record=True):
                    pref_digest=pdig, spec_rounds=sp.get('rounds', []))
         if pinfo is not None:
             out['preference'] = pinfo
+        if era_cfgs:
+            out['era_config_digests'] = era_cfgs
         if era_digs:
             out['era_pref_digests'] = era_digs
     else:
