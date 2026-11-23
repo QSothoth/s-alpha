@@ -1,4 +1,4 @@
-"""Martin Luk's board system on the shared stock base (M2): registration, inputs, causality and the account."""
+"""Martin Luk's board system on the shared stock base (M2, M3.5 C4): registration, inputs, causality and the account."""
 import ast
 import json
 from pathlib import Path
@@ -50,7 +50,14 @@ class RegistrationTests(unittest.TestCase):
         self.assertTrue(model['fit'].get('bounded'))
         pins = json.loads((ROOT / 'studies/trader_replication/DATA_PIN.json').read_text(encoding='utf-8'))
         self.assertNotEqual(model['fit']['data'], pins['trader-data-v1']['us'])
-        self.assertEqual(model['columns'], list(M.FEATURES))
+        self.assertEqual(model['mode'], 'rank_logistic')
+        self.assertEqual(model['columns'], list(M.EXTENDED_FEATURES))
+        for name, spec in model['rank_features'].items():        # no flat (unobserved) column in the real fit
+            self.assertGreaterEqual(len(spec['knots']), 2, name)
+        self.assertEqual(model['stage_columns'], list(M.STAGE_FEATURES))
+        self.assertEqual(SPEC['fit']['mode'], 'rank_logistic')
+        self.assertEqual(SPEC['fit']['features'], list(M.EXTENDED_FEATURES))
+        self.assertEqual(CFG.get('index_source'), 'benchmark')
         self.assertTrue(model['fit']['trades'])
 
     def test_fit_uses_bounded_pre_adjustment_panel_and_ignores_future_actions(self):
@@ -61,8 +68,8 @@ class RegistrationTests(unittest.TestCase):
             root = Path(tmp)
             sub = root / 'us'
             sub.mkdir(parents=True)
-            days = [f'2024-{m:02d}-{d:02d}' for m in range(1, 10) for d in range(1, 21)][:160]
-            cut = days[149]
+            days = [str(x) for x in np.busday_offset('2023-01-02', np.arange(260))]
+            cut = days[249]                     # 126 warm-up sessions, then anchors with 60 sessions after them
             codes = [f'US.S{i:02d}' for i in range(12)]
             (sub / 'universe.json').write_text(json.dumps({'stocks': [{'code': c, 'name': c} for c in codes]}))
             rng = np.random.default_rng(7)
@@ -71,6 +78,8 @@ class RegistrationTests(unittest.TestCase):
                 px = 20.0 + j
                 for idx, day in enumerate(days):
                     px = px * (1.0 + 0.002 * (j % 3) + float(rng.normal(0, 0.015)))
+                    if j < 3 and 141 <= idx <= 180:
+                        px *= 1.01                                          # a main leg (+48%) after the anchors
                     o, c = px, px * 1.01
                     h, l = max(o, c) * 1.03, min(o, c) * 0.97
                     vol = 5e6
@@ -78,7 +87,7 @@ class RegistrationTests(unittest.TestCase):
             (sub / 'bars_raw.csv.gz').write_bytes(gzip.compress(('\n'.join(bar_lines) + '\n').encode()))
             (sub / 'actions.csv.gz').write_bytes(gzip.compress(b'code,ex_date,factor_a,factor_b\n'))
             fake_trades = [
-                L.Trade(f'T{k}', f'S{k:02d}', 'long', days[135 + k], days[135 + k], days[135 + k],
+                L.Trade(f'T{k}', f'S{k:02d}', 'long', days[140 + k], days[140 + k], days[140 + k],
                         'exact', 'breakout', '', None, '', None, 'test', '')
                 for k in range(3)
             ]
@@ -87,10 +96,14 @@ class RegistrationTests(unittest.TestCase):
                     mock.patch.dict(M.FIT, fit_window), \
                     mock.patch.object(L, 'load', return_value=fake_trades):
                 before = M.STUDY.fit(write=False)
+                self.assertEqual(before['mode'], 'rank_logistic')          # the registered (M3.5 C4) fit mode
+                leg = before['fit']['mainleg']                              # the main-leg expansion really ran
+                self.assertGreater(leg['legs'], 0)
+                self.assertGreater(leg['added_stock_days'], 0)
                 self.assertEqual(before['fit']['panel_last_day'], cut)
                 self.assertEqual(before['fit']['data'], TD.FolderDataset(root, 'us', end=cut).digest())
                 # Append a future split after cut: bounded fit must remain bit-for-bit identical.
-                act = f'code,ex_date,factor_a,factor_b\nUS.S00,{days[155]},0.5,0\nUS.S01,{days[156]},0.25,0\n'
+                act = f'code,ex_date,factor_a,factor_b\nUS.S00,{days[255]},0.5,0\nUS.S01,{days[256]},0.25,0\n'
                 (sub / 'actions.csv.gz').write_bytes(gzip.compress(act.encode()))
                 after = M.STUDY.fit(write=False)
             self.assertEqual(after, before)
@@ -136,6 +149,32 @@ class CausalityTests(unittest.TestCase):
         f_part = M.STUDY.features(part_b, columns=M.EXTENDED_FEATURES)
         for k in M.EXTENDED_FEATURES:
             np.testing.assert_allclose(f_full[k][:270], f_part[k], rtol=1e-12, atol=1e-12, equal_nan=True, err_msg=k)
+
+    def test_rank_logistic_book_with_benchmarks_reads_the_prior_close_alone(self):
+        full = sample()
+        T = len(full['days'])
+        qqq = 400.0 + 60.0 * np.sin(np.arange(T) / 23.0)
+        iwm = 220.0 - 0.15 * np.arange(T) + 8.0 * np.cos(np.arange(T) / 11.0)
+
+        def attach(A, n):
+            return dict(A, benchmarks={'US.QQQ': {'close': qqq[:n]}, 'US.IWM': {'close': iwm[:n]}})
+
+        model = json.loads(M.P.resolve_pref_path(ROOT / 'studies/martin_luk/reports', CFG['pref_model'])
+                           .read_text(encoding='utf-8'))
+        self.assertEqual(model['mode'], 'rank_logistic')
+        orders, pool = M.STUDY.book(attach(full, T), CFG)
+        self.assertTrue(any(orders))
+        for cut in (262, 284):
+            got, got_pool = M.STUDY.book(attach(sample(cut), cut), CFG)
+            self.assertEqual(got[:cut + 1], orders[:cut + 1])
+            np.testing.assert_array_equal(got_pool, pool[:cut])
+        # The preference score of an armed cell is a function of its prior close only.
+        days = np.array([200, 250, 262, 262], np.intp)
+        cols = np.array([0, 3, 5, 7], np.intp)
+        a = M.STUDY.cell_scores(attach(full, T), CFG, days, cols)
+        b = M.STUDY.cell_scores(attach(sample(263), 263), CFG, days, cols)
+        np.testing.assert_allclose(a, b, rtol=0, atol=1e-12)
+        self.assertTrue(np.isfinite(a).all())
 
     def test_every_fill_is_inside_its_bar_and_the_entry_day_stop_runs(self):
         A = sample()

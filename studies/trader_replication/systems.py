@@ -588,12 +588,13 @@ def _twin(module, era=None, study='replicate'):
 
 
 def primary_us():
-    """2026-11-22 (M2): Martin Luk's board system is MW-b + SK+WC on the shared base (studies/martin_luk/replicate.py,
-    reports/V5_TWIN_CN.md): the trader_data panel alone, the shared engine's own entry-day stop, panel indexes for the
-    market and his preference intervals in a JSON model.  US only, long only, a research version chosen on 2024-25;
-    2026 was looked at before (HOLDOUT_LEDGER.jsonl).  R74 + S7 stays as martin_luk_r74 (versions=True)."""
+    """2026-11-22 (M2), 2026-11-23 (M3.5): Martin Luk's board system is MW-b + SK+WC on the shared base (studies/martin_luk/replicate.py,
+    reports/V5_TWIN_CN.md): the trader_data panel alone, the shared engine's own entry-day stop, the official daily-K
+    QQQ / IWM for the market tier and his preference intervals in a rank-logistic JSON model (M3.5 C4, 2026-11-23).
+    US only, long only, a research version chosen on 2024-25; 2026 was looked at before (HOLDOUT_LEDGER.jsonl).
+    R74 + S7 stays as martin_luk_r74 (versions=True)."""
     return [System('martin_luk', 'v5 MW-b+SKWC shared base (L2.8)', 'research', _twin('martin_luk'),
-                   freeze='2025-12-31', registered='2026-11-22', markets=('us',), wrap=False,
+                   freeze='2025-12-31', registered='2026-11-23', markets=('us',), wrap=False,
                    timing=dict(paths=(RESTING, OPEN)), era='2025-26', replicability_tier='A'),
             # 2026-11-21 Batch A1 (research): causal resting buy-stops, preference ranking, breathing exposure;
             # configuration written before any replay and 2026 run once (studies/mark_minervini/reports/V5_TWIN_CN.md)
@@ -674,14 +675,15 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
     'martin_luk': ('v5 MW-b+SKWC 统一底座 (L2.8)（研究版）',
                    '流动池（前 20 日日均成交额 ≥ 3000 万、之前 20 日 ≥ 6500 万美元，ADR 4%–12%，量能放大且个股或题材阶段不弱，'
                    '或 60 / 126 日涨幅居前 55%）里，离 9 EMA 不远（-0.8 ~ +0.6 ADR）、近 5 天有内包 / 回踩 / 缩量形态的票；'
-                   '按 2024–25 拟合的偏好区间分（ADR、成交额、离 9 / 50 EMA、1 / 3 月涨幅，五档单峰）排序，同分看前一日 RS；'
+                   '按 2024–25 截断面板拟合的偏好区间分（25 项日 K 特征的秩-逻辑模型，含个股 / 题材阶段与交互，'
+                   '混合六项单峰分）排序，同分看前一日 RS；'
                    '个股与题材阶段只用日 K 面板计算',
                    '前一晚按分数从高到低给挂单预留资金（不够就停），次日挂在前一天高点的买入止损单：开盘已到前高按开盘价，'
                    '盘中触到按前高；止损在前一天低点，买入当天触及就按止损卖（盘中买入的先后未知，按保守算）；每笔风险 0.5%、首仓 ≤ 15%',
                    '止损保持计划位，收盘 ≥ 1R 且站上 9 EMA 后才上移到买入日低点；收盘跌破 9 EMA 次日开盘卖，浮盈到过 2R 后改为'
                    '21 EMA；5 天没证实且不赚钱就卖；≥ 3R 放量冲顶或远离 9 EMA 各减 15%',
                    'MW-b 动态仓位：新开仓总仓位 ≤ 1.0x、7 只、每天 3 笔；有已证实赢家且最近 10 笔正常时 ≤ 1.8x、8 只、4 笔；'
-                   '最近 10 笔转差时 ≤ 1.0x、5 只；赢家次日开盘加到单只 30%，总仓位 ≤ 2.8x；面板等权指数与成交额加权指数'
+                   '最近 10 笔转差时 ≤ 1.0x、5 只；赢家次日开盘加到单只 30%，总仓位 ≤ 2.8x；QQQ 与 IWM 日 K'
                    '一条在 50 EMA 下方时上限 1.8x，两条都在下方时 1.0x、每天 ≤ 2 笔；账户高位回撤时改用 9 EMA、暂停加码；只做美股多头'),
     'martin_luk_r74': ('R74 + S7（研究版，原冻结看板版）',
                    '流动池里 1 / 3 / 6 月涨幅前 10%（近 5 天出现过）进观察名单；突破、内包、周线突破、基底路径，加 EP 跳空（≥ max(5%, 1 ADR)、2 倍量、收在开盘上方）',

@@ -1,7 +1,7 @@
 {
  "trader": "martin_luk",
- "version": "P4-v5-shared",
- "updated": "2026-11-22",
+ "version": "P5-v5-m35",
+ "updated": "2026-11-23",
  "note": "复刻档案：status=active 只标统一底座 martin_luk（studies/martin_luk/replicate.py，v5 MW-b+SKWC，只做多）实际执行的机制，params 与 reports/v5_chosen.json 和实跑 Rules 双向一致（invariants active_config）。2024–25 拟合；2026 已多次看过，只作历史复核。",
  "instrument": {
   "own": "stock",
@@ -23,7 +23,7 @@
   "user_directives": "/root/replication-jobs/USER_DIRECTIVES_CN.md"
  },
  "versions": {
-  "board": "v5 MW-b+SKWC 统一底座 (L2.8)（systems.py martin_luk，研究版，freeze 2025-12-31、登记 2026-11-22；studies/martin_luk/reports/V5_TWIN_CN.md）",
+  "board": "v5 MW-b+SKWC 统一底座 (L2.8) + QQQ/IWM 日 K 档 + 秩-逻辑偏好（M3.5 C4；systems.py martin_luk，研究版，freeze 2025-12-31、登记 2026-11-23；studies/martin_luk/reports/V5_TWIN_CN.md）",
   "research_baseline": "v5 / L2.8（studies/martin_luk/flow，v4 得分 57.57）",
   "fast_control": "M（CAL8 / MH1 快工具全池对照，49.95；与 v5 不同口径，只在同口径下比较）",
   "legacy_board": "R74 + S7（systems.py martin_luk_r74，研究版，2026-10-19 至 2026-11-20 的看板版本）",
@@ -918,7 +918,7 @@
    "id": "preference_ranking",
    "layer": "ranking",
    "status": "active",
-   "rule": "每晚挂单按偏好区间分（六项五档单峰，2024–25 拟合）从高到低预留资金，同分看前一日 RS",
+   "rule": "每晚挂单按偏好分（25 项特征的秩-逻辑模型，含个股/题材阶段项与交互、朴素贝叶斯单峰混合；2024–25 截断面板拟合）从高到低预留资金，同分看前一日 RS",
    "evidence": [
     {
      "kind": "user_directive",
@@ -926,21 +926,20 @@
     },
     {
      "kind": "ledger_stat",
-     "ref": "studies/martin_luk/reports/v5_preference.json fit.trades",
-     "n": 27
+     "ref": "studies/martin_luk/reports/v5_preference.json fit.trades / fit.mainleg（他 2024–25 带日期多头 38 笔作锚；按主升浪（60 日内涨 ≥30%）扩展 28 段、新增 338 个股票日，8 个锚点距 2025-12-31 不足 60 个交易日不扩展；共 356 个正样本标签行，不是 356 笔交易）",
+     "n": 38
     }
    ],
    "params": {
     "pref_model": "v5_preference.json",
-    "tiebreak": "rs",
-    "unimodal": true
+    "tiebreak": "rs"
    },
-   "implementation": "studies/trader_replication/preference.py；取代 U-nb-11 + refs.npz（M2 L4b）"
+   "implementation": "studies/trader_replication/preference.py RankLogisticPreference（mode rank_logistic）；M3.5 预登记 C4 胜出（两年 +122.7% 的 C1 → +416.3%，PREREG_M35_BENCHMARK_AND_PREF_CN.md），取代 M2 六项单峰"
   },
   {
    "id": "panel_index_tier",
    "layer": "regime",
-   "status": "active",
+   "status": "retired",
    "rule": "市况档位：面板等权指数（替 IWM）与按前一日 20 日成交额加权指数（替 QQQ）收盘低于 50 EMA 的条数",
    "evidence": [
     {
@@ -955,8 +954,26 @@
     }
    ],
    "params": {
+    "index_source": "panel"
+   },
+   "retired": "2026-11-23 M3.5：官方日 K QQQ / IWM 可用后改回原话指数（benchmark_index_tier）；index_source=panel 只作 M2 对照"
+  },
+  {
+   "id": "benchmark_index_tier",
+   "layer": "regime",
+   "status": "active",
+   "rule": "市况档位：官方日 K QQQ 与 IWM（studies/trader_data/benchmarks.py）收盘低于 50 EMA 的条数，沿用 MW-b 的 2.8 / 1.8 / 1.0 倍和 5 / 5 / 2 笔",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/martin_luk/notes/RULES_CN.md（QQQ / IWM 在 50 EMA 下方时减仓）"
+    }
+   ],
+   "params": {
+    "index_source": "benchmark",
     "rule_opts.exposure.index": "tier"
-   }
+   },
+   "implementation": "studies/trader_data/benchmarks.py → panels.arrays A[\"benchmarks\"] → regime.benchmark_tier；M3.5 C0 → C1 两年 +112.2% → +122.7%"
   },
   {
    "id": "next_open_execution",

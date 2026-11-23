@@ -44,6 +44,7 @@ NUMERIC_FEATURES = (
 )
 EXTENDED_FEATURES = NUMERIC_FEATURES + STAGE_FEATURES
 FIT = dict(start='2024-01-02', end='2025-12-31')
+SCORE_CACHE_BYTES = 96 << 20      # derived arrays kept while the preference columns are computed
 TIE_RS = .05            # the prior close's RS percentile breaks the coarse preference ties (the v5 convention)
 BLOCK = 256
 UNIVERSE = dict(turnover=30e6, liquidity=65e6, adr_low=.04, adr_high=.12, strength=.45, near=(-.8, .6),
@@ -301,13 +302,37 @@ class Martin(study.Study):
             out[1:] += TIE_RS * np.nan_to_num(rs)
         return out
 
+    def cell_scores(self, A, cfg, days, cols):
+        """ranking()[days, cols] for those cells alone: each feature is computed, read at the cells' prior close
+        and let go before the next one, so the panel never holds every feature at once (same values)."""
+        spec = cfg.get('pref_model')
+        days, cols = np.asarray(days, np.intp), np.asarray(cols, np.intp)
+        out = np.zeros(len(days))
+        if spec is not None and len(days):
+            model = spec if isinstance(spec, dict) else json.loads(
+                P.resolve_pref_path(self.root / 'reports', spec).read_text(encoding='utf-8'))
+            X = np.empty((len(days), len(model['columns'])))
+            cache = A['F']._c
+            limit = getattr(cache, 'limit', None)
+            if limit is not None:               # each column builds full panels: keep less while they are alive
+                cache.limit = min(limit, SCORE_CACHE_BYTES)
+            try:
+                for k, name in enumerate(model['columns']):
+                    X[:, k] = self.features(A, columns=(name,), cfg=cfg)[name][days - 1, cols]
+            finally:
+                if limit is not None:
+                    cache.limit = limit
+            out = P.score(X, model)
+        if cfg.get('tiebreak') == 'rs':
+            out = out + TIE_RS * np.nan_to_num(self.rs(A)[days - 1, cols])
+        return out
+
     # ----- the night's book
     def book(self, A, cfg):
         """(resting orders for sessions 0 .. days, eligible pool as of each prior close)."""
         o = dict(UNIVERSE, **cfg.get('universe', {}))
         b = self.bars(A)
         stock, theme = self.stages(A)
-        score = self.ranking(A, cfg)
         T, m = b.c.shape
         codes = [str(c) for c in A['codes']]
         orders, pool = [[] for _ in range(T + 1)], np.zeros((T, m), bool)
@@ -325,8 +350,15 @@ class Martin(study.Study):
                 if d < T:
                     pool[d] = watch
                 for j in np.flatnonzero(armed):
-                    rank = -score[d, j] if np.isfinite(score[d, j]) else np.inf
-                    orders[d].append(((rank, codes[j]), int(j), 1, float(b.h[p, j]), float(b.l[p, j]), KIND))
+                    orders[d].append((None, int(j), 1, float(b.h[p, j]), float(b.l[p, j]), KIND))
+        cells = [(d, e[1]) for d, row in enumerate(orders) for e in row]
+        scores = self.cell_scores(A, cfg, [c[0] for c in cells], [c[1] for c in cells]) if cells else []
+        k = 0
+        for d, row in enumerate(orders):
+            for i, e in enumerate(row):
+                rank = -scores[k] if np.isfinite(scores[k]) else np.inf
+                row[i] = ((rank, codes[e[1]]),) + e[1:]
+                k += 1
         return orders, pool
 
     def named(self, A, pool, name):

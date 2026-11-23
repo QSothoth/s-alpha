@@ -166,8 +166,8 @@ def score(feature_matrix, model_dict, feature_names=None):
 def _fit_knots(ref, n_knots):
     ref = np.sort(np.asarray(ref, dtype=float))
     ref = ref[np.isfinite(ref)]
-    if len(ref) < 2:
-        raise ValueError('too few finite reference values to fit rank knots')
+    if len(ref) < 2:                    # nothing to rank against: a flat column (rank 0 wherever it is observed)
+        return [float(f'{float(ref[0]):.6g}') if len(ref) else 0.0], [0.0]
     raw = np.quantile(ref, np.linspace(0.0, 1.0, int(n_knots)))
     n = len(ref)
     knots, ranks = [], []
@@ -221,6 +221,17 @@ def _logistic_eval(base, ids, weights, labels, params, penalty, stage_interactio
     for start in range(0, len(base), _LOGISTIC_BLOCK):
         sl = slice(start, start + _LOGISTIC_BLOCK)
         x = base[sl]
+        if scores is not None:              # row by row: a cell's score must not depend on how many are scored with it
+            z = (x * params[:dim]).sum(axis=1)
+            if ids is not None:
+                if stage_interactions:
+                    basis = x[:, :width]
+                    for k in range(ids.shape[1]):
+                        z = z + (basis * inter[ids[sl][:, k]]).sum(axis=1)
+                else:
+                    z = z + stage_add[ids[sl]].sum(axis=1)
+            scores[sl] = z
+            continue
         z = x @ params[:dim]
         if ids is not None:
             ids_sl = ids[sl]
@@ -230,9 +241,6 @@ def _logistic_eval(base, ids, weights, labels, params, penalty, stage_interactio
                 z = z + np.take_along_axis(prod, ids_sl, axis=1).sum(axis=1)
             else:
                 z = z + stage_add[ids_sl].sum(axis=1)
-        if scores is not None:
-            scores[sl] = z
-            continue
         y = labels[sl]
         w = weights[sl]
         value += float(w @ np.logaddexp(0.0, np.where(y, -z, z)))

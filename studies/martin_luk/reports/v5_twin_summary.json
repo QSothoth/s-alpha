@@ -1,5 +1,5 @@
 {
- "chosen_ranking": "L4b (unimodal): 2 of his dated longs bought vs 1 for raw ratios",
+ "chosen_ranking": "M3.5 C4: highest 2024-25 return among C0-C4 passing all six gates; +293.6pp over C1 (rule needs +15pp)",
  "ladder": {
   "L0": {
    "avg_loss": -0.06068263803292986,
@@ -396,22 +396,7 @@
    }
   }
  },
- "period": [
-  "2024-01-02",
-  "2025-12-31"
- ],
- "prereg": "studies/martin_luk/notes/PREREG_M2_SHARED_BASE_CN.md",
- "preference_fit": {
-  "bounded": true,
-  "data": "9067d3fcdfbc83f130ddad846ad2611cc757dd2bb1f48bbdb84d3aaf4ab0e9fa",
-  "end": "2025-12-31"
- },
- "r74_same_panel_2024_25": {
-  "final_equity": 13.651408569684047,
-  "source": "m1c baseline_hashes_05488944.json",
-  "trades": 630
- },
- "runner": {
+ "m2_runner": {
   "frozen": {
    "forward": {
     "days": 199,
@@ -500,8 +485,475 @@
    "win": 0.17834394904458598
   }
  },
- "scripts": "/root/replication-jobs/unified-base-20261122/m2/ (ladder.py, l5.py, coin.py, firstdiff.py)",
+ "m35": {
+  "c4_over_c1_pp": 293.6,
+  "candidates": {
+   "C0": {
+    "closed": 314,
+    "executions": {
+     "add": 83,
+     "defence": 22,
+     "gap_stop": 14,
+     "stale": 2,
+     "stop": 86,
+     "stop_day0": 62,
+     "trail": 92,
+     "trail_wide": 36,
+     "winner_trim": 9
+    },
+    "exposure": {
+     "above_1x_frac": 0.26693227091633465,
+     "above_2x_frac": 0.00796812749003984,
+     "at_ceiling_frac": 0.0,
+     "max": 2.3673133956261943,
+     "max_gross": 2.8,
+     "mean": 0.7404859816576315,
+     "median": 0.7521193590225712,
+     "min": 0.0,
+     "n": 502,
+     "p25": 0.42312221596422595,
+     "p75": 1.017940133499361,
+     "p90": 1.2574817918362537,
+     "zero_days_frac": 0.04183266932270916
+    },
+    "final_equity": 2.1215911433387253,
+    "fit_and_research_replay_peak_rss_mib": 789,
+    "fit_seconds": 81.1,
+    "his_bought": 2,
+    "his_bought_tickers": [
+     "ASTS",
+     "SMCI"
+    ],
+    "his_testable": 32,
+    "index_source": "panel",
+    "maxdd": 0.3699673562430714,
+    "path_unknown": 62,
+    "payoff": 3.265997107878713,
+    "pref_bytes": 4908,
+    "runner_replay_final_code": {
+     "rss": 722,
+     "wall": 82.9
+    },
+    "trades": 318,
+    "trades_sha256": "4c6abccf504f4789d99620f36e19d8bc850b5c8b5f9e2d2343277eb758196053",
+    "win_rate": 0.17834394904458598,
+    "years": {
+     "2024": 0.3971641664334955,
+     "2025": 0.5184981080315392
+    }
+   },
+   "C1": {
+    "closed": 312,
+    "executions": {
+     "add": 82,
+     "defence": 18,
+     "gap_stop": 15,
+     "stale": 3,
+     "stop": 83,
+     "stop_day0": 67,
+     "trail": 90,
+     "trail_wide": 36,
+     "winner_trim": 9
+    },
+    "exposure": {
+     "above_1x_frac": 0.26294820717131473,
+     "above_2x_frac": 0.00796812749003984,
+     "at_ceiling_frac": 0.0,
+     "max": 2.367313395885834,
+     "max_gross": 2.8,
+     "mean": 0.7371620627462233,
+     "median": 0.7521193590225712,
+     "min": 0.0,
+     "n": 502,
+     "p25": 0.4242584191281725,
+     "p75": 1.0125886666145811,
+     "p90": 1.2235147578273817,
+     "zero_days_frac": 0.037848605577689244
+    },
+    "final_equity": 2.2272361538858565,
+    "fit_and_research_replay_peak_rss_mib": 789,
+    "fit_seconds": 77.4,
+    "his_bought": 3,
+    "his_bought_tickers": [
+     "ASTS",
+     "RIVN",
+     "SMCI"
+    ],
+    "his_testable": 32,
+    "index_source": "benchmark",
+    "maxdd": 0.3699673562430714,
+    "path_unknown": 67,
+    "payoff": 3.284377587999279,
+    "pref_bytes": 4908,
+    "runner_replay_final_code": {
+     "rss": 722,
+     "wall": 85.9
+    },
+    "trades": 317,
+    "trades_sha256": "0d3a97e877327a8a9c5e433d12d21f3d8946df101443d6e03b15720c8ad60578",
+    "win_rate": 0.16987179487179488,
+    "years": {
+     "2024": 0.3971641664334955,
+     "2025": 0.5941119929888155
+    }
+   },
+   "C2": {
+    "closed": 350,
+    "executions": {
+     "add": 71,
+     "defence": 20,
+     "gap_stop": 10,
+     "stale": 2,
+     "stop": 80,
+     "stop_day0": 83,
+     "trail": 120,
+     "trail_wide": 35,
+     "winner_trim": 7
+    },
+    "exposure": {
+     "above_1x_frac": 0.20717131474103587,
+     "above_2x_frac": 0.0,
+     "at_ceiling_frac": 0.0,
+     "max": 1.8153486543142527,
+     "max_gross": 2.8,
+     "mean": 0.6892073081516628,
+     "median": 0.7344842858234469,
+     "min": 0.0,
+     "n": 502,
+     "p25": 0.3579890738789872,
+     "p75": 0.9859033179551749,
+     "p90": 1.1916689995316003,
+     "zero_days_frac": 0.043824701195219126
+    },
+    "final_equity": 2.1993109308970276,
+    "fit_and_research_replay_peak_rss_mib": 1388,
+    "fit_seconds": 111.4,
+    "his_bought": 4,
+    "his_bought_tickers": [
+     "COIN",
+     "RGTI",
+     "RIVN",
+     "SMCI"
+    ],
+    "his_testable": 32,
+    "index_source": "benchmark",
+    "maxdd": 0.4911836751846941,
+    "path_unknown": 83,
+    "payoff": 3.7676084526059133,
+    "pref_bytes": 25862,
+    "runner_replay_final_code": {
+     "rss": 698,
+     "wall": 102.8
+    },
+    "trades": 354,
+    "trades_sha256": "af1a384a5eff08b0aa093f6b7ab0069a6480ab47b762120fc08a87513c83f834",
+    "win_rate": 0.15428571428571428,
+    "years": {
+     "2024": 1.4880365200164323,
+     "2025": -0.11604555913733039
+    }
+   },
+   "C3": {
+    "closed": 306,
+    "executions": {
+     "add": 83,
+     "defence": 27,
+     "gap_stop": 9,
+     "stale": 1,
+     "stop": 67,
+     "stop_day0": 55,
+     "trail": 103,
+     "trail_wide": 44,
+     "winner_trim": 9
+    },
+    "exposure": {
+     "above_1x_frac": 0.37649402390438247,
+     "above_2x_frac": 0.00398406374501992,
+     "at_ceiling_frac": 0.0,
+     "max": 2.376843625876582,
+     "max_gross": 2.8,
+     "mean": 0.8518371833326238,
+     "median": 0.8600787656375521,
+     "min": 0.0,
+     "n": 502,
+     "p25": 0.45757954836666664,
+     "p75": 1.237389220271002,
+     "p90": 1.4945730377256508,
+     "zero_days_frac": 0.029880478087649404
+    },
+    "final_equity": 3.782158499851096,
+    "fit_and_research_replay_peak_rss_mib": 1391,
+    "fit_seconds": 94.9,
+    "his_bought": 3,
+    "his_bought_tickers": [
+     "HOOD",
+     "QBTS",
+     "SMCI"
+    ],
+    "his_testable": 32,
+    "index_source": "benchmark",
+    "maxdd": 0.4333834969245578,
+    "path_unknown": 55,
+    "payoff": 3.2503426455603996,
+    "pref_bytes": 25975,
+    "runner_replay_final_code": {
+     "rss": 703,
+     "wall": 99.8
+    },
+    "trades": 312,
+    "trades_sha256": "133421ce3a16e2601c4a033c50515f7938333659a7c31ae9708fc86ac6870627",
+    "win_rate": 0.20588235294117646,
+    "years": {
+     "2024": 1.1628802897978847,
+     "2025": 0.7486675141898531
+    }
+   },
+   "C4": {
+    "closed": 309,
+    "executions": {
+     "add": 75,
+     "defence": 34,
+     "gap_stop": 12,
+     "stale": 2,
+     "stop": 81,
+     "stop_day0": 49,
+     "trail": 105,
+     "trail_wide": 26,
+     "winner_trim": 8
+    },
+    "exposure": {
+     "above_1x_frac": 0.3207171314741036,
+     "above_2x_frac": 0.017928286852589643,
+     "at_ceiling_frac": 0.0,
+     "max": 2.1350276299709035,
+     "max_gross": 2.8,
+     "mean": 0.8158113785461163,
+     "median": 0.9234697001186174,
+     "min": 0.0,
+     "n": 502,
+     "p25": 0.45406916352492943,
+     "p75": 1.070399449857271,
+     "p90": 1.3534225580217598,
+     "zero_days_frac": 0.027888446215139442
+    },
+    "final_equity": 5.163290266498816,
+    "fit_and_research_replay_peak_rss_mib": 1391,
+    "fit_seconds": 99.0,
+    "his_bought": 2,
+    "his_bought_tickers": [
+     "COIN",
+     "SOFI"
+    ],
+    "his_testable": 32,
+    "index_source": "benchmark",
+    "maxdd": 0.4128377193882079,
+    "path_unknown": 49,
+    "payoff": 4.2287380912017625,
+    "pref_bytes": 34128,
+    "runner_replay_final_code": {
+     "rss": 699,
+     "wall": 107.2
+    },
+    "trades": 312,
+    "trades_sha256": "9cb4af4ec46863710667f7ddcadbb1b6289f1ddff50c3a972f2ab70366f455ee",
+    "win_rate": 0.18122977346278318,
+    "years": {
+     "2024": 1.5775011079251113,
+     "2025": 1.0032155371817724
+    }
+   },
+   "OFF": {
+    "closed": 349,
+    "executions": {
+     "add": 88,
+     "defence": 26,
+     "gap_stop": 15,
+     "stale": 2,
+     "stop": 87,
+     "stop_day0": 73,
+     "trail": 109,
+     "trail_wide": 37,
+     "winner_trim": 15
+    },
+    "exposure": {
+     "above_1x_frac": 0.23107569721115537,
+     "above_2x_frac": 0.00199203187250996,
+     "at_ceiling_frac": 0.0,
+     "max": 2.246141370060903,
+     "max_gross": 2.8,
+     "mean": 0.7425145709997876,
+     "median": 0.7253381037858688,
+     "min": 0.0,
+     "n": 502,
+     "p25": 0.3996709750103823,
+     "p75": 0.9991501041939443,
+     "p90": 1.3005561359565743,
+     "zero_days_frac": 0.0199203187250996
+    },
+    "final_equity": 1.776752851066708,
+    "fit_and_research_replay_peak_rss_mib": 634,
+    "fit_seconds": 0.0,
+    "his_bought": 2,
+    "his_bought_tickers": [
+     "QBTS",
+     "RGTI"
+    ],
+    "his_testable": 32,
+    "index_source": "benchmark",
+    "maxdd": 0.4690232859287645,
+    "path_unknown": 73,
+    "payoff": 3.9035536883964643,
+    "pref_bytes": null,
+    "runner_replay_final_code": {
+     "rss": 561,
+     "wall": 80.3
+    },
+    "trades": 352,
+    "trades_sha256": "5e508ee2b45d70da3c3ebf01c09c09f4f858ea41bcbc74cb3949684b86809882",
+    "win_rate": 0.14326647564469913,
+    "years": {
+     "2024": 0.06100696582783338,
+     "2025": 0.6745911273828684
+    }
+   }
+  },
+  "gates": "all six passed by C0-C4 (OFF is the ablation control)",
+  "note": "gate 6 is measured on runner.run (cold truncated panel, single process); fit_and_research_replay is the selection harness (fit + replay in one process); C4 refit alone 96.8 s / 1345 MiB reproduces v5_preference.json byte-identically",
+  "winner": "C4"
+ },
+ "period": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "preference_fit": {
+  "anchor_trades": 38,
+  "benchmarks_digest": "a6c778fd36920bc0172e78fb8462494f114133acbe70d51dcf7920b1a61719ef",
+  "bounded": true,
+  "columns": 25,
+  "data": "9067d3fcdfbc83f130ddad846ad2611cc757dd2bb1f48bbdb84d3aaf4ab0e9fa",
+  "end": "2025-12-31",
+  "mainleg": {
+   "added_stock_days": 338,
+   "big": 0.3,
+   "censored_anchors": 8,
+   "horizon": 60,
+   "legs": 28
+  },
+  "mode": "rank_logistic",
+  "panel_last_day": "2025-12-31",
+  "positives": 356,
+  "reference_rows": 23234,
+  "sessions": 182,
+  "start": "2024-01-02"
+ },
+ "prereg": [
+  "studies/martin_luk/notes/PREREG_M2_SHARED_BASE_CN.md",
+  "studies/martin_luk/notes/PREREG_M35_BENCHMARK_AND_PREF_CN.md"
+ ],
+ "r74_same_panel_2024_25": {
+  "final_equity": 13.651408569684047,
+  "source": "m1c baseline_hashes_05488944.json",
+  "trades": 630
+ },
+ "runner": {
+  "frozen": {
+   "forward": {
+    "days": 199,
+    "maxdd": 0.3607858817194255,
+    "ret": -0.13725210512688024,
+    "since": "2025-12-31",
+    "trades": 110
+   },
+   "holdings": 3,
+   "last_day": "2026-10-16",
+   "next_budget": {
+    "add_gross": 1.0,
+    "entry_gross": 1.0,
+    "index_gross": 1.0,
+    "max_new_all": 2,
+    "max_open": 5,
+    "state": "contract"
+   },
+   "pending": 2,
+   "ret": 3.454617964525678,
+   "rss": 860,
+   "scope": {
+    "conditional": [],
+    "listed": true,
+    "source": "engine"
+   },
+   "trades": 419,
+   "wall": 78.2,
+   "win": 0.16706443914081145
+  },
+  "live": {
+   "forward": {
+    "days": 224,
+    "maxdd": 0.36078585260628204,
+    "ret": -0.2701070335420239,
+    "since": "2025-12-31",
+    "trades": 125
+   },
+   "holdings": 1,
+   "last_day": "2026-11-20",
+   "next_budget": {
+    "add_gross": 1.0,
+    "entry_gross": 1.0,
+    "index_gross": 1.0,
+    "max_new_all": 2,
+    "max_open": 5,
+    "state": "trial"
+   },
+   "pending": 2,
+   "ret": 2.7686494467989364,
+   "rss": 919,
+   "scope": {
+    "conditional": [],
+    "listed": true,
+    "source": "engine"
+   },
+   "trades": 436,
+   "wall": 83.5,
+   "win": 0.1651376146788991
+  },
+  "selection_note": "same result in every run; an intermediate variant that cleared the feature cache after every column took 118.9-119.1 s and was dropped",
+  "selection_runner_wall_range_s": [
+   107.2,
+   109.5
+  ],
+  "truncated": {
+   "forward": {
+    "days": 0,
+    "maxdd": 0.0,
+    "ret": 0.0,
+    "since": "2025-12-31",
+    "trades": 0
+   },
+   "holdings": 3,
+   "last_day": "2025-12-31",
+   "next_budget": {
+    "add_gross": 2.8,
+    "entry_gross": 1.0,
+    "index_gross": 2.8,
+    "max_new_all": 3,
+    "max_open": 5,
+    "state": "contract"
+   },
+   "pending": 0,
+   "ret": 4.163290266498816,
+   "rss": 699,
+   "scope": {
+    "conditional": [],
+    "listed": true,
+    "source": "engine"
+   },
+   "trades": 309,
+   "wall": 109.5,
+   "win": 0.18122977346278318
+  }
+ },
+ "scripts": "/root/replication-jobs/unified-base-20261122/m2/ (M2 ladder) and m35/ (m35.py, l5.py, refit.py, probe.py, inv_fallback.py)",
  "seed": 0,
  "trader": "martin_luk",
- "version": "v5 MW-b+SKWC shared base (L2.8)"
+ "version": "v5 MW-b+SKWC shared base (L2.8) + QQQ/IWM daily-K tier + rank-logistic preference (M3.5 C4)"
 }

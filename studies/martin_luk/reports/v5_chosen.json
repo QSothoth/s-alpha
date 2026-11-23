@@ -1,29 +1,151 @@
 {
  "trader": "martin_luk",
- "version": "v5 MW-b+SKWC on the shared base (L2.8)",
+ "version": "v5 MW-b+SKWC shared base (L2.8), QQQ/IWM daily-K tier, rank-logistic preference (M3.5 C4)",
  "chosen_config": {
   "pref_model": "v5_preference.json",
   "tiebreak": "rs",
-  "unimodal": true,
-  "universe": {"turnover": 30000000.0, "liquidity": 65000000.0, "adr_low": 0.04, "adr_high": 0.12,
-               "strength": 0.45, "near": [-0.8, 0.6], "volume_pickup": 1.2, "weak": -0.5},
+  "universe": {
+   "turnover": 30000000.0,
+   "liquidity": 65000000.0,
+   "adr_low": 0.04,
+   "adr_high": 0.12,
+   "strength": 0.45,
+   "near": [
+    -0.8,
+    0.6
+   ],
+   "volume_pickup": 1.2,
+   "weak": -0.5
+  },
   "rule_opts": {
-   "risk": 0.005, "max_position": 0.3, "max_gross": 2.8, "trims": [], "trail": "", "max_open": 15,
-   "max_new_long": 5, "max_new_all": 5, "borrow_rate": 0.03, "gross_cost": true, "strict_batch_gross": true,
+   "risk": 0.005,
+   "max_position": 0.3,
+   "max_gross": 2.8,
+   "trims": [],
+   "trail": "",
+   "max_open": 15,
+   "max_new_long": 5,
+   "max_new_all": 5,
+   "borrow_rate": 0.03,
+   "gross_cost": true,
+   "strict_batch_gross": true,
    "maintenance": 0.3,
-   "trial_weight": 0.15, "resting": "funded_prefix", "phase_by_kind": {"pdh_break": "resting"},
-   "exposure": {"trial_gross": 1.0, "warm_gross": 1.8, "max_gross": 2.8, "open_slots": [5, 7, 8],
-                "daily_slots": [3, 3, 4], "index_gross": [2.8, 1.8, 1.0], "index_daily": [5, 5, 2],
-                "index": "tier", "fast": "e9"},
-   "confirm_r": 1.0, "confirmed_stop": "entry_low", "proof_targets": [0.3], "stale_days": 5,
-   "close_trail": "e9", "close_trail_wide": "e21", "close_trail_wide_r": 2.0,
-   "winner_trim_r": 3.0, "winner_trim_frac": 0.15, "winner_trims": ["climax", "extended"],
-   "defence_line": "e9", "next_open_actions": ["trim", "exit"]
-  }
+   "trial_weight": 0.15,
+   "resting": "funded_prefix",
+   "phase_by_kind": {
+    "pdh_break": "resting"
+   },
+   "exposure": {
+    "trial_gross": 1.0,
+    "warm_gross": 1.8,
+    "max_gross": 2.8,
+    "open_slots": [
+     5,
+     7,
+     8
+    ],
+    "daily_slots": [
+     3,
+     3,
+     4
+    ],
+    "index_gross": [
+     2.8,
+     1.8,
+     1.0
+    ],
+    "index_daily": [
+     5,
+     5,
+     2
+    ],
+    "index": "tier",
+    "fast": "e9"
+   },
+   "confirm_r": 1.0,
+   "confirmed_stop": "entry_low",
+   "proof_targets": [
+    0.3
+   ],
+   "stale_days": 5,
+   "close_trail": "e9",
+   "close_trail_wide": "e21",
+   "close_trail_wide_r": 2.0,
+   "winner_trim_r": 3.0,
+   "winner_trim_frac": 0.15,
+   "winner_trims": [
+    "climax",
+    "extended"
+   ],
+   "defence_line": "e9",
+   "next_open_actions": [
+    "trim",
+    "exit"
+   ]
+  },
+  "index_source": "benchmark"
  },
- "fit": {"features": ["adr20_pct", "dollar_vol20_M", "ext_ema9_adr", "ext_ema50_adr", "perf21_pct", "perf63_pct"],
-         "liquidity": ["dollar_vol20_M", 65.0], "start": "2024-01-02", "end": "2025-12-31"},
- "selection": ["2024-01-02", "2025-12-31"],
+ "fit": {
+  "mode": "rank_logistic",
+  "features": [
+   "adr20_pct",
+   "dollar_vol20_M",
+   "ext_ema9_adr",
+   "ext_ema50_adr",
+   "perf21_pct",
+   "perf63_pct",
+   "ema_stack",
+   "ema21_slope10_pct",
+   "sma200_slope10_pct",
+   "from_high252_pct",
+   "from_high20_pct",
+   "low252_distance_pct",
+   "best_prior60_gain_pct",
+   "ibd_rs_percentile",
+   "contract3_adr",
+   "inside_day",
+   "nr7",
+   "cloc",
+   "vol_ratio_5_20",
+   "gap_pct",
+   "rs5_vs_qqq_pct",
+   "theme_stage_score",
+   "stock_stage",
+   "theme_stage",
+   "market_stage"
+  ],
+  "start": "2024-01-02",
+  "end": "2025-12-31",
+  "liquidity": [
+   "dollar_vol20_M",
+   65.0
+  ],
+  "mainleg_expand": true,
+  "mainleg_horizon": 60,
+  "mainleg_big": 0.3,
+  "penalty": 0.05,
+  "n_knots": 41,
+  "stage_interactions": true,
+  "nb_features": [
+   "adr20_pct",
+   "dollar_vol20_M",
+   "ext_ema9_adr",
+   "ext_ema50_adr",
+   "perf21_pct",
+   "perf63_pct"
+  ],
+  "nb_unimodal": true,
+  "stage_columns": [
+   "stock_stage",
+   "theme_stage",
+   "market_stage"
+  ]
+ },
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
  "legacy": "martin_luk_r74",
- "ladder": "studies/martin_luk/notes/PREREG_M2_SHARED_BASE_CN.md"
+ "ladder": "studies/martin_luk/notes/PREREG_M2_SHARED_BASE_CN.md",
+ "m35": "studies/martin_luk/notes/PREREG_M35_BENCHMARK_AND_PREF_CN.md (C4 chosen on 2024-25)"
 }
