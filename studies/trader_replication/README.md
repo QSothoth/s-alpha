@@ -7,7 +7,7 @@
 | `contract/` | 所有结果在比较、汇报、晋升、上看板前共用的规矩（[TRADER_PROTOCOL_CN 第 7–10 节](../../docs/TRADER_PROTOCOL_CN.md)）：`hard_lines` 中央行为硬线（单票、持仓、胜率流派特例与纯正股口径）；`manifest` 结果口径与唯一的比较入口 `compare`；`holdout` 每人一份留出账本；`timing` 决策的可知 / 下单 / 成交时刻；`profile` 交易员档案与机制出处校验 |
 | `invariants.py` | 离线纯正股可执行不变量硬门禁 CLI（`python -m studies.trader_replication.invariants [--traders ...] [--json]`）：静态 AST 架构边界、运行时文件/网络/衍生品审计、真实行情前缀与 HLCVT 因果扰动、买入当天止损与开盘优先证明、未来拆股拟合边界检验与配置/档案双向一致性 |
 | `onboard.py` | 面向新纯正股交易员的批量接入流水线 CLI：`init`（标准目录与档案脚手架）、`grade`（第 0 步定级与样本检查）、`fit --ablate`（前复权前截断偏好拟合 + 单变量 ON/OFF 消融）、`run`（统一调度选择期与留出回放）、`gate`（联动 `replicability` + `invariants` 与五维差距卡）、`admit` / `batch`（上板准入清单与批处理） |
-| `preference.py` | 轻量化纯 JSON 偏好打分组件（`< 50 KB`）：Tier A 经验单峰五箱拟合 `UnimodalPreference` 与 Tier B-rule 零台账原话区间 `QuotePreference` 共用 `score()` |
+| `preference.py` | 轻量化纯 JSON 偏好打分组件（`< 50 KB`）：Tier A 单峰五箱 `UnimodalPreference`、纯日 K 多维二次秩逻辑回归 `RankLogisticPreference` 与 Tier B-rule 零台账原话区间 `QuotePreference` 共用 `score()` |
 | `exposure.py` | 呼吸式动态敞口状态机 `ExposureEnvelope`（`defence / trial / contract / warm / peak`）、回撤防守 `DrawdownDefence` 与实现敞口统计 `summarize_exposure` |
 | `rflow/` | Martin 复刻流程的事件日志、档案拆分、选择年摘要和轮次命令；运行方式及限制见[说明](rflow/README_CN.md)，重构进度见[状态报告](rflow/REFACTOR_STATUS_CN.md) |
 | `ledger.py` | 交易台账 CSV 的读取、校验（日期精度 exact / chart / window）、按日期切选择段 / 验证段 |

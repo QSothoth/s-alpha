@@ -1,13 +1,13 @@
 ---
 name: trader-screens
-description: 交易员看板：假设研究过的交易员此刻在美股 / 港股 / A 股里交易，每人用研究里登记的同一套系统（systems.py），今天买了什么（只有他按自己的节奏真会下单的几笔）、卖了什么、手里拿着什么、持仓的离场线在哪，以及几个人之间的交集（同一天都买、同时持有、持仓集中的行业）。目前有 Martin Luk、Christian Flanders、Qullamaggie、Mark Minervini、Oliver Kell、Clement Ang、Marios Stamatoudis（v5 研究版，只美股，未冻结）、Dan Zanger（v5 研究版，三市场），以及只在美股的 v5 研究版 Evan Medeiros（均值回归）和 Alfredo Holguin（每周卖 Put）；概览表按流派标注。用于“看看这些交易员今天在做什么”“更新看板”“这周他们买了什么”“几个人都在拿哪些票”；研究、逼近和冻结新交易员用 trader-replication；不做单股技术判断、不下单、不接 custody。
+description: 交易员看板：假设研究过的交易员此刻在美股 / 港股 / A 股里交易，每人用研究里登记的同一套纯正股系统（systems.py），今天买了什么（只有他按自己的节奏真会下单的几笔）、卖了什么、手里拿着什么、持仓的离场线在哪，以及几个人之间的交集（同一天都买、同时持有、持仓集中的行业）。当前默认看板全部在统一纯正股日 K 底座上运行：美股有 Martin Luk、Mark Minervini、Christian Flanders、Qullamaggie、Oliver Kell、Clement Ang、Marios Stamatoudis、Dan Zanger 与 Evan Medeiros（均值回归）共 9 位研究版，港股与 A 股有 Dan Zanger；概览表按流派标注。用于“看看这些交易员今天在做什么”“更新看板”“这周他们买了什么”“几个人都在拿哪些票”；研究、逼近和冻结新交易员用 trader-replication；不做单股技术判断、不下单、不接 custody。
 ---
 
 # 交易员看板（trader-screens）
 
 工程为 `/opt/opend-us-options`，沿用根及 `studies/AGENTS.md`。代码在 `studies/trader_screens/`；每位交易员的规则、账户怎么取舍、出处和研究者取值见 [SCREENS_CN](references/SCREENS_CN.md)。
 
-数据层、门禁与横向比对统一按 [TRADER_PROTOCOL_CN](../../docs/TRADER_PROTOCOL_CN.md)：所有交易员用同一份数据集 `trader-data-v1`、同一评测区间和同一引擎，结果先过工程门禁（数据版本、不看未来、成交价在当日区间内、胜率不超过他档案里的上限，默认 35%，Minervini 55%、Qullamaggie 42%，均值回归的 Evan 78%；卖权的 Holguin 走期权引擎，不套动量胜率），好坏由人对照比对表判断。
+数据层、门禁与横向比对统一按 [TRADER_PROTOCOL_CN](../../docs/TRADER_PROTOCOL_CN.md)：所有上板交易员用同一份纯正股日 K 数据集 `trader-data-v1`（及官方日 K 公共基准 ETF `trader-benchmarks-v1`）、同一评测区间和同一引擎，结果先过工程门禁（数据版本、不看未来、成交价在当日区间内、胜率不超过 `contract/hard_lines.py` 与档案上限：动量默认 35% 含 Qullamaggie，Minervini 55%，均值回归 Evan 78%），好坏由人对照比对表判断。
 
 看板回答一个问题：如果这些人现在就在这个市场里交易，今天各自会做什么。一个人一天的买点可能有几十上百个，看板不列这些，只列他按自己的仓位规则真会下单的那几笔：每天最多开几笔、同时拿几只、单只多大、先买哪个。
 
@@ -22,12 +22,12 @@ description: 交易员看板：假设研究过的交易员此刻在美股 / 港�
 | 状态 | 现在有谁 | 能信到什么程度 |
 |---|---|---|
 | 已冻结 | 默认看板上目前没有冻结版 | 用户 2026-10-20 认可冻结的多空一体版本（Christian Flanders R15 C4 + C1C + S4、Qullamaggie R11 N3 + S7 + P1B + RB1、Clement Ang R15 AA3 + C4A + S5 + RV1 + ADR、Oliver Kell R6 A5 + S5 + RV1）自 2026-11-21 起都改登记为研究版 `christian_flanders_r15`、`qullamaggie_r11`、`clement_ang_r15`、`oliver_kell_r6`（`--traders` 单独查看），用户还没批准 v5 替代它们；港股、A 股默认看板不再有这四人和 Marios，只剩 Dan Zanger。那些版本到冻结日 2026-10-16 为止全是样本内；空头只在美股（港股、A 股不适用，只跑多头），按 [TRADER_PROTOCOL_CN 第 5 节](../../docs/TRADER_PROTOCOL_CN.md) 的门禁 v2 选出。各人结论在 `studies/<id>/notes/SHORTS_CONCLUSION_CN.md`；2026-10-20 起 Flanders 加 C1C（当天 EP 先买）、Clement 加 C4A（EP 另计每天 1 笔），见 `studies/trader_replication/reports/COMMON_RESULTS_CN.md`（2026 段是看过结果后放宽门槛才通过的，不再是独立检验） |
-| 研究版（2026-11-22 M2 登记，未冻结，只美股多头） | Martin Luk（v5 MW-b+SKWC 统一底座 (L2.8)，`studies/martin_luk/replicate.py`，和其他人一样走公共引擎；原冻结版 R74 + S7 是研究版 `martin_luk_r74`，实现在 `studies/martin_luk/legacy.py`） | 2024–25 选择期拟合，2026 只作历史复核；逐层差值见 `studies/martin_luk/reports/V5_TWIN_CN.md` |
+| 研究版（2026-11-23 M3.5 登记，未冻结，只美股多头） | Martin Luk（v5 MW-b+SKWC 统一底座 C1 (L2.8)，`studies/martin_luk/replicate.py`，官方日 K QQQ/IWM 基准 + 6 维 `UnimodalPreference`；原冻结版 R74 + S7 是研究版 `martin_luk_r74`，实现在 `studies/martin_luk/legacy.py`） | 2024–25 选择期拟合（+122.7%，命中 3/32 真票），2026 只作历史复核（frozen −8.5% / live −18.3%）；逐层与消融差值见 `studies/martin_luk/reports/V5_TWIN_CN.md` |
 | v5 研究版（2026-11-21 Batch A1 登记，未冻结，只美股） | Mark Minervini（v5 VCP-C (L1.25)，只做多）、Christian Flanders（v5 VPE-C + S4 (L2.2)，2025-26 代际）、Qullamaggie（v5 EPB-C + S7 (L1.5)，2023-26 代际）；都在共享引擎上，前夜挂买入止损单（开盘或最高 ≥ 枢轴即触发）、EP 在开盘价上方 0.2 ADR 挂买入止损盘中成交，偏好区间分只用 2025 年底以前拟合 | 初版配置在任何回放前写定，v5.2 与 A1c 修正只用选择期核对，2026 的各次回放都记为历史复核。买到他本人的票：Minervini 1/18（R0b 0/18）、Flanders 3/54（R15 8/54）、Qullamaggie 13/28（R11 5/28）。2026 至 10-16 收益：Minervini −7.8%（R0b +19.8%）、Flanders +20.9%（R15 −6.4%）、Qullamaggie −39.6%（R11 −4.2%）；但 Flanders 选择期 +105.8% 落后 R15 的 +160.0%，且对单次加码极敏感，Qullamaggie 跑输全部同池随机入场。用户还没批准它们替代旧版；旧版 R0b 改为 `mark_minervini_r0b`。报告见各人 `studies/<id>/reports/V5_TWIN_CN.md` |
 | v5 研究版（2026-11-21 Batch A2 登记，未冻结，只美股多空） | Oliver Kell（v5 CYC-C + S5 (L1.5)，2023-26 代际）、Clement Ang（v5 FPE-C + S5 (L2.0)，2025-26 代际）、Marios Stamatoudis（v5 FEP-C + S1 (L1.15)，2023-26 代际）；前夜挂买入止损单（开盘或最高 ≥ 枢轴即触发，开盘成交先结算），Clement 与 Marios 的 EP 在开盘价上方 0.15 ADR 挂买入止损盘中成交，Kell 不做 EP；空头开盘已 ≥ 限价的按开盘价先成交 | 配置在各自任何回放前写定，各一轮修正只看选择期，2026 只在冻结后登记一次历史复核。**三人都没有复刻成功，不建议替代旧版**：买到他本人的票 Kell 2/35（R6 5/35）、Clement 3/12（R15 4/12）、Marios 3/18（R1 6/18）；2024 至 2026-10-16 收益 Kell +173.2%（R6 +123.6%）、Clement −3.7%（R15 +430.8%）、Marios +3.5%（R1 +462.1%）；2026 至 10-16 Kell +10.5%（R6 +44.1%）、Clement −15.0%（R15 +100.5%）、Marios −35.8%（R1 +1.6%），至 11-20 分别 −2.1%、−17.9%、−43.2%；同池随机排位 0.98、0.16、0.48。旧版改登记为 `oliver_kell_r6`、`clement_ang_r15`、`marios_stamatoudis_r1`（Marios 旧版是 B 级台账、选择段利润约九成来自 ABVX 与 INBX 两笔）。报告见各人 `studies/<id>/reports/V5_TWIN_CN.md` |
-| v5 研究版（2026-11-22 Wave B 登记，未冻结） | `dan_zanger`（v5 CVB-P + RS (L2.0)，美 / 港 / A，只做多）、`evan_medeiros`（v5 MR-C (L1.5)，只美股多空）、`alfredo_holguin`（v5 PUT-PREF，只美股期权估价） | 时点契约全部无问题、同面板前缀 0；2026 都只是历史复核，用户还没批准替代旧版，三人都不能叫复刻成功。Zanger：按前一日 RS 排、没有台账，约 58 笔 / 年（他下限 104），全段 +37.0%（R13 +53.0%）。Evan：胜率 65.8% 对他 63.76%，但 HV 15–35 是按基金统计倒推、上沿脆弱，不是原话。Holguin：不再读台账选股，买到他 2025 年的票 23.8%（旧版 25.5%），但 2025 +10.7%（旧版 +72.3%、他 +56.0%）；期权盈亏是模型估值，与用户 2026-11-18“期权交易员按正股复刻”冲突、待定（正股对照在报告里）；2026-10-23 以后期权 IV 只刷新他台账里的约 141 只，实际候选受此限制。Holguin 开盘卖、持有到期，盘中临时模式不跑他。报告见各人 `studies/<id>/reports/V5_TWIN_CN.md` |
-| 旧版（`--traders` 单独查看） | `dan_zanger_r13`（R13 NOCAP_SLEEP10，原三市场看板版）、`evan_medeiros_err6`（ERR6 XS5TO50L1）、`alfredo_holguin_err7`（ERR7 OWN180Y） | 逐位保留作对照：R13 按当日最终相对量排序、ERR7 按开盘权利金排序，时点都不因果；ERR7 的 180 天滚动名单在 2026-11-24 还有 2 只、11-25 为 0（交易资格滞后一个交易日，11-27 起无票可卖），且最后一周周四、周五和拆股会改写它的历史；ERR6 的开盘成交未优先于盘中触价 |
-| 只登记、不上默认看板 | `emanuela_elias`（2026 代际）、`emanuela_elias_2025`（2025 代际）：正股代理，`emanuela_elias@<代际>` 可解析 | 两代都没有复刻出她的优势、胜率门禁未过。Sean Ryan 审计未过、ARK 只作系统自检，都不登记；Tier C（Sam Miesse、Karl Domm、David Trullás）严禁登记，检查命令 `python -m studies.trader_replication.replicability` |
+| v5 研究版（2026-11-22 Wave B 登记，未冻结） | `dan_zanger`（v5 CVB-P + RS (L2.0)，美 / 港 / A，只做多）、`evan_medeiros`（v5 MR-C (L1.5)，只美股多空） | 时点契约全部无问题、同面板前缀 0；2026 都只是历史复核，用户还没批准替代旧版，两人都不能叫复刻成功。Zanger：按前一日 RS 排、没有台账，约 58 笔 / 年（他下限 104），全段 +37.0%（R13 +53.0%）。Evan：胜率 65.8% 对他 63.76%，但 HV 15–35 是按基金统计倒推、上沿脆弱，不是原话。纯期权策略 `alfredo_holguin` 已随纯正股底座切换退出登记并保留历史报告。报告见各人 `studies/<id>/reports/V5_TWIN_CN.md` |
+| 旧版（`--traders` 单独查看） | `dan_zanger_r13`（R13 NOCAP_SLEEP10，原三市场看板版）、`evan_medeiros_err6`（ERR6 XS5TO50L1） | 逐位保留作对照：R13 按当日最终相对量排序、时点不因果；ERR6 的开盘成交未优先于盘中触价 |
+| 归档不上板 | `alfredo_holguin`、`emanuela_elias`、`martin_luk_ie47`、Sean Ryan、ARK、Tier C（Sam Miesse、Karl Domm、David Trullás） | 期权/期权量依赖版本、审计未过版本与 Tier C 严禁进默认看板，检查命令 `python -m studies.trader_replication.replicability` |
 
 空单在看板上写成“开空 X 价格，涨破 Y 平空”，持仓表的方向列标“空头”，离场线写成“涨破 X 平空 · 收盘站上某线平空”。平空就是买回股票以结束或减少空头仓位。live 数据遇到除权会把冻结日以前的价格重新复权，回放核对可能出现 1e-9 量级的浮点差，被标成“不一致”，这不是行为变化（冻结数据上回放完全一致）。
 
@@ -37,8 +37,8 @@ description: 交易员看板：假设研究过的交易员此刻在美股 / 港�
 
 ```bash
 cd /opt/opend-us-options
-PY="nice -n 19 env OPENBLAS_NUM_THREADS=1 PYTHONUTF8=1 /opt/futu-opend/venv/bin/python"
-$PY -m studies.trader_screens.scan refresh us                # 把数据补到最新收盘：us / hk / cn（us 另补 Holguin 名单的期权统计，OpenD 按需）
+PY="nice -n 19 env OPENBLAS_NUM_THREADS=1 PYTHONUTF8=1 /opt/opend-us-options/.venv/bin/python"
+$PY -m studies.trader_screens.scan refresh us                # 把纯正股日 K 数据补到最新收盘：us / hk / cn（OpenD / 新浪按需，不再补期权）
 $PY -m studies.trader_screens.scan run us                    # 某个市场今天的看板（终端 + Markdown；会先补数据）
 $PY -m studies.trader_screens.scan run hk
 $PY -m studies.trader_screens.scan run cn

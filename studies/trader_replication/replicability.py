@@ -58,7 +58,7 @@ INVENTORY = (
     Trader('karl_domm', 'C', '2025 +321.4%', '规则未公开 + 没有历史期权链'),
     Trader('david_trullas', 'C', '纳指期货日内季度赛，2026 Q2 +2222.6%',
            '数据层：他看 5 秒 / 30 秒与订单流，日 K 不可观测（QQQ 1 分钟上逐笔命中也接近随机）',
-           reference='skills/trader-replication/references/DAVID_TRULLAS_CN.md（main 分支 d86bb74b；日内例子）', tier='C'),
+           reference='skills/trader-replication/references/DAVID_TRULLAS_CN.md', tier='C'),
 )
 
 
@@ -103,6 +103,17 @@ def scorecard(summary):
         out['tickets'] = [fn['bought'], fn['measurable']]
         for mode in ('frozen', 'live'):
             out[mode] = summary['accounts'][mode]['by_year']
+        return out
+    m35 = summary.get('m35')
+    if isinstance(m35, dict) and m35.get('winner') in (m35.get('candidates') or {}):
+        row = m35['candidates'][m35['winner']]
+        out['tickets'] = [row['his_bought'], row['his_testable']]
+        out['win'] = row.get('win_rate')
+        out['median_gross'] = row.get('exposure', {}).get('median')
+        years = dict(row.get('years', {}))
+        for mode in ('frozen', 'live'):
+            fwd = summary.get('runner', {}).get(mode, {}).get('forward', {})
+            out[mode] = dict(years, **({'2026': fwd['ret']} if 'ret' in fwd else {}))
         return out
     if 'ladder' in summary and 'L4b' in summary['ladder']:  # M2 unified-base ladder summary
         row = summary['ladder']['L4b']

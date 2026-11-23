@@ -4,10 +4,11 @@
 
 ## 按 skill 组织
 
-入口统一放 `skills/<名称>/SKILL.md`，使用说明与外部资料放各自 `references/`；共享代码保留原模块路径，待完成研究留在 `studies/`，已结束研究在 `studies/archive/` 保留结论与固定 Git 版本。使用资料不在代码目录重复维护，跨技能规范留在 `docs/`。新增能力优先扩展所属 skill，不为每个脚本或失败研究单建 skill。
+入口统一放 `skills/<名称>/SKILL.md`，使用说明与外部资料放各自 `references/`；共享代码保留原模块路径，待完成研究留在 `studies/`，已结束研究在 `studies/archive/` 保留结论与固定 Git 版本。使用资料不在代码目录重复维护，跨技能规范留在 `docs/`。新增能力优先扩展所属 skill，不为每个脚本或失败研究单建 skill。`.claude/skills` 与 `.agents/skills` 是指向 `skills/` 的软链接，供 Claude Code / Codex 自动发现；新增 skill 只放 `skills/`，不在软链接目录里建文件（测试强制）。
 
 | 任务入口 | 实现规范 |
 |---|---|
+| [trading-rules](skills/trading-rules/SKILL.md)：真实交易铁律（实盘指导最高优先级） | 本文件 |
 | [opportunity-research](skills/opportunity-research/SKILL.md)：机会与反证研究 | [studies/AGENTS.md](studies/AGENTS.md) |
 | [daily-technical-review](skills/daily-technical-review/SKILL.md)：单股日 K 多头评估 | [studies/AGENTS.md](studies/AGENTS.md) |
 | [trend-market-scan](skills/trend-market-scan/SKILL.md)：全市场周线规则扫描 | [studies/AGENTS.md](studies/AGENTS.md) |
@@ -16,7 +17,7 @@
 | [market-watch](skills/market-watch/SKILL.md)：盘中只读盯盘 | [watch/AGENTS.md](watch/AGENTS.md) |
 | [near-expiry-session](skills/near-expiry-session/SKILL.md)：近到期期权会话 | [custody/AGENTS.md](custody/AGENTS.md)、[studies/AGENTS.md](studies/AGENTS.md) |
 
-Skill 是任务入口，不改变实现的成熟度、策略资格或交易权限。研究切片不当生产能力用；交易接口仍只属于 custody。
+Skill 是任务入口，不改变实现的成熟度、策略资格或交易权限。研究切片不当生产能力用；交易接口仍只属于 custody。凡涉及真实交易指导（买卖、加减仓、止损、仓位分配），必须先读并最高优先级遵守 [trading-rules](skills/trading-rules/SKILL.md)；仅做研究与交易员复刻时保持原策略保真，转为实盘建议时生效。
 
 ## 安全
 
@@ -54,8 +55,8 @@ Skill 是任务入口，不改变实现的成熟度、策略资格或交易权�
 
 - 本机是 4GB VPS；大规模回测、因子研究和回归前先查内存，按标的 / 日期分块处理，不构造大规模 N×N 矩阵或无界加载全量数据。
 - 文档中文；代码、标识符、提交信息英文。运行时只用标准库（连 OpenD 的入口需 `futu-api`；研究脚本可用 numpy）。
-- 改哪里跑哪里的测试，`custody/tests` 每次都跑（含规范结构检查）：
-  `python3 -m unittest discover -s custody/tests` · `python3 watch/test_watch.py` ·
-  `python3 -m unittest discover -s studies/<切片>/tests`（有 `tests/` 的切片：us_0dte_picks、auction_strength；trend_breakout、martin_luk、trader_replication 需要 numpy，用项目下的 `.venv/bin/python`（不进 git））
+- 改哪里跑哪里的测试，`custody/tests` 每次都跑（含规范结构检查）。一律用项目下的 `.venv/bin/python`（不进 git，研究切片多数需要 numpy；worktree 里用主目录 `.venv` 的绝对路径）：
+  `.venv/bin/python -m unittest discover -s custody/tests` · `.venv/bin/python watch/test_watch.py` ·
+  `.venv/bin/python -m unittest discover -s studies/<切片>/tests`（`studies/` 下凡有 `tests/` 的切片都这样跑）
 - 改文档前核对代码、CLI 和已提交报告；不把约定写成尚未实现的自动保证。
 - 其余文档：[README.md](README.md)（概览）、[docs/OPEND_SETUP.md](docs/OPEND_SETUP.md)（OpenD 环境）。

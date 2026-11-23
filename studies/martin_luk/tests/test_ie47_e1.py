@@ -69,15 +69,17 @@ class EntryTimingTests(unittest.TestCase):
 
 class ManagementTests(unittest.TestCase):
     def test_board_shows_the_active_ema_exit_line_on_the_entry_close(self):
+        from unittest.mock import patch
         from studies.trader_replication import runner, systems
         a = arrays([(99, 100, 95, 99), (100, 103, 98, 102)])
         a.update(_ie47=dict(picks={str(a['days'][0]): ['SYN_00']}, pool=np.ones((2, 1), bool)),
                  e9=np.array([[99.], [101.]]), digest='synthetic')
         st = M.IE47Study()
         st.arrays = lambda *args, **kwargs: a
-        system = systems.System('martin_luk_ie47', 'E1 synthetic', 'research',
+        system = systems.System('ie47_synthetic', 'E1 synthetic', 'research',
                                 lambda: (st, {'candidate': 'E1'}), freeze=str(a['days'][-1]), wrap=False)
-        result = runner.run(system, 'us')
+        with patch.dict(systems.STRATEGY, {'ie47_synthetic': ('', '', '', '', '')}):
+            result = runner.run(system, 'us')
         self.assertEqual(result['holdings'][0]['trail'], 101.)
 
     def test_same_day_stop_precedes_any_partial(self):

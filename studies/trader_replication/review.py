@@ -2,7 +2,7 @@
 dated-trade funnel of every registered system, on the registered configuration, nothing chosen here.
 
     PY="systemd-run --scope -q -p CPUQuota=40% taskset -c 0 ionice -c3 nice -n 19 env OPENBLAS_NUM_THREADS=1 \
-        PYTHONUTF8=1 /opt/futu-opend/venv/bin/python"
+        PYTHONUTF8=1 /opt/opend-us-options/.venv/bin/python"
     $PY -m studies.trader_replication.review success <id>     # reports/gap_review/success_<id>.json
     $PY -m studies.trader_replication.review funnel <id>      # reports/gap_review/funnel_<id>.json
 

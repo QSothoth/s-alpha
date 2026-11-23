@@ -170,6 +170,7 @@ class Rules:
     equity_state_drawdown: float = .10
     maintenance: float | None = None  # close equity / gross threshold; None preserves legacy behavior
     deleverage: str = 'weakest_first'
+    strict_batch_gross: bool = False
 
 
 @dataclass

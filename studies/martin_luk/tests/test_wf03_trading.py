@@ -148,6 +148,8 @@ class WF03EntryTests(unittest.TestCase):
             self.assertNotIn(forbidden, source)
 
     def test_b0_rules_match_wf01_c3(self):
+        if not (adapter.REPORTS / 'm3_work' / 'compatibility' / 'C062' / 'rules.json').is_file():
+            self.skipTest('local gitignored m3_work artifacts absent in clean checkout')
         a = panel([(99, 100, 98, 99), (101, 103, 99, 102), (103, 105, 100, 104)])
         original = adapter.rules_for('C062')
         _, _, c3, _ = wf01_joint.build(a, {str(a['days'][0]): ['SYN_00']}, original, c3=True)

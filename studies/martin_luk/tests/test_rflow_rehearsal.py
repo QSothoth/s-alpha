@@ -14,6 +14,8 @@ class RehearsalTests(unittest.TestCase):
         from studies.martin_luk import rflow_selection_evidence
         from studies.trader_replication.rflow import profile
 
+        if not (rflow_selection_evidence.ROOT / 'studies/martin_luk/reports/p4_work/a1/master/trades.json').is_file():
+            self.skipTest('local gitignored p4_work artifacts absent in clean checkout')
         self.assertEqual(rflow_selection_evidence.build(), profile.read(
             rflow_selection_evidence.FLOW/'selection_evidence.json'))
 
