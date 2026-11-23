@@ -65,12 +65,16 @@ def arrays(market, upto=None, mode=None, *, bounded=False):
     p = load(market, upto, mode, bounded=True) if bounded else load(market, upto, mode)
     F = S.Feat(p, market)
     F.listing = os.environ.get('TRADER_LISTING') == '1'
-    A = dict(days=p['days'], codes=p['codes'], market=market, F=F,
+    b_mode = 'frozen' if bounded else TD.resolve_mode(mode)
+    A = dict(days=p['days'], codes=p['codes'], market=market, mode=b_mode, F=F,
              open=F.o, high=F.h, low=F.l, close=F.c, turnover=F.turnover, raw=F.raw, volume=F.v)
     A['to20'] = F.to20
     A['adr'] = F.adr
     A['has'] = np.isfinite(F.c)
     A['digest'] = p['digest']
+    if market == 'us' and TD.benchmarks.BENCHMARKS.is_dir():
+        end_day = str(A['days'][-1]) if len(A['days']) else None
+        A['benchmarks'], A['benchmarks_digest'] = TD.load_benchmarks(A['days'], mode=b_mode, end=end_day)
     return A
 
 

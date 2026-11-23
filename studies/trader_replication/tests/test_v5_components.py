@@ -311,5 +311,57 @@ class SystemResolutionTests(unittest.TestCase):
         self.assertIn('mark_minervini', [s[0] for s in seen])
 
 
+class RankLogisticPreferenceTests(unittest.TestCase):
+    def _synthetic(self, n=1200, seed=11):
+        rng = np.random.default_rng(seed)
+        adr = rng.uniform(1.0, 15.0, n)
+        vol = rng.uniform(20.0, 400.0, n)
+        rs = rng.uniform(0.0, 100.0, n)
+        stage = rng.integers(0, 3, n).astype(float)
+        X = np.column_stack([adr, vol, rs, stage])
+        X[0, 0] = np.nan
+        X[1, 3] = np.nan
+        # Sweet spot: adr near 6-9, high rs, stage==2, vol>=65
+        signal = -0.35 * ((adr - 7.5) / 2.0) ** 2 + 0.035 * (rs - 50.0) + 0.8 * (stage == 2)
+        prob = 1.0 / (1.0 + np.exp(-signal + 1.8))
+        pos = (rng.random(n) < prob) & (vol >= 65.0)
+        names = ['adr20_pct', 'dollar_vol20_M', 'ibd_rs_percentile', 'stock_stage']
+        return X, pos, names
+
+    def test_fit_score_determinism_liquidity_and_compact_json(self):
+        from studies.trader_replication import onboard as OB
+        X, pos, names = self._synthetic()
+        pref = PR.RankLogisticPreference(
+            penalty=0.05, n_knots=33, stage_columns=('stock_stage',),
+            stage_interactions=True, nb_features=('adr20_pct',), nb_unimodal=True,
+            liquidity=('dollar_vol20_M', 65.0),
+        )
+        m1 = pref.fit(X, pos, names)
+        m2 = pref.fit(X, pos, names)
+        self.assertEqual(m1, m2)
+        self.assertEqual(m1['mode'], 'rank_logistic')
+        self.assertEqual(m1['version'], PR.RANK_LOGISTIC_VERSION)
+        # NB override must zero out adr20_pct's linear & quadratic logistic parameters
+        self.assertEqual(m1['params'][1], 0.0)
+        self.assertEqual(m1['params'][1 + len(m1['numeric_columns'])], 0.0)
+        self.assertTrue(PR.is_unimodal(m1['nb_overrides']['adr20_pct']['weights']))
+        s = PR.score(X, m1)
+        below = X[:, 1] < 65.0
+        self.assertTrue(np.isnan(s[below]).all())
+        self.assertTrue(np.isfinite(s[~below]).all())
+        self.assertGreater(float(np.nanmean(s[pos])), float(np.nanmean(s[~pos & ~below])))
+        # Schema validation via onboard._validate_preference_model
+        m1['fit'] = dict(start='2024-01-02', end='2025-12-31', panel_last_day='2025-12-31',
+                         data='a' * 64, bounded=True, trades=['T1'])
+        self.assertEqual(OB._validate_preference_model(m1), [])
+        # Tampering params length or non-monotone knots must be rejected
+        bad = copy.deepcopy(m1)
+        bad['params'].pop()
+        self.assertTrue(OB._validate_preference_model(bad))
+        bad_k = copy.deepcopy(m1)
+        bad_k['rank_features']['adr20_pct']['knots'][0] = bad_k['rank_features']['adr20_pct']['knots'][-1]
+        self.assertTrue(OB._validate_preference_model(bad_k))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -34,7 +34,14 @@ _IMPORT_SOURCE_SNAPSHOT = _snapshot_package_sources(Path(__file__).resolve().par
 
 from .dataset import Dataset, FolderDataset
 from .live import LiveDataset, Provisional
-from . import panel, providers
+from . import benchmarks, panel, providers
+from .benchmarks import (
+    DEFAULT_TAG as BENCHMARK_TAG,
+    SYMBOLS as BENCHMARK_SYMBOLS,
+    benchmark,
+    benchmark_ohlc,
+    benchmarks as load_benchmarks,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 MODES = ('frozen', 'live')

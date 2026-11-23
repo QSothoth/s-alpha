@@ -37,7 +37,7 @@ BOARD = frozenset({"studies.trader_screens"}) | frozenset("studies.trader_screen
     aggregation board confidence context data focus intraday martin_candidates scan screens
 """.split())
 DATA = frozenset("studies.trader_data" + suffix for suffix in (
-    "", ".dataset", ".hourly", ".live", ".panel", ".providers", ".symbols",
+    "", ".benchmarks", ".dataset", ".hourly", ".live", ".panel", ".providers", ".symbols",
 ))
 PANEL_IMPORTS = frozenset(("studies.trend_breakout.panel", "studies.trend_breakout.sources"))
 ASSEMBLY = PREFIX + "systems"

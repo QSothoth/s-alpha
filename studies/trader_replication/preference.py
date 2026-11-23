@@ -38,6 +38,8 @@ import numpy as np
 BINS = 5
 VERSION = 'unimodal-nb-5bin-v1'
 QUOTE_VERSION = 'quote-intervals-v1'
+RANK_LOGISTIC_VERSION = 'rank-logistic-v1'
+_LOGISTIC_BLOCK = 4096
 
 
 def prior_session_rows(values, entry_days, entry_cols):
@@ -142,9 +144,11 @@ class UnimodalPreference:
 
 
 def score(feature_matrix, model_dict, feature_names=None):
-    """Sum of the fitted or declared bin weights per row; NaN features add 0; rows below the liquidity floor score NaN."""
+    """Score rows under UnimodalPreference, QuotePreference, or RankLogisticPreference; rows below liquidity score NaN."""
     X = np.asarray(feature_matrix, float)
     names = list(feature_names) if feature_names is not None else list(model_dict['columns'])
+    if model_dict.get('mode') == 'rank_logistic':
+        return _score_rank_logistic(X, model_dict, names)
     out = np.zeros(len(X), dtype=float)
     for name, spec in model_dict['features'].items():
         col = X[:, names.index(name)]
@@ -157,6 +161,311 @@ def score(feature_matrix, model_dict, feature_names=None):
         with np.errstate(invalid='ignore'):
             out[~(np.isfinite(liq) & (liq >= floor))] = np.nan
     return out
+
+
+def _fit_knots(ref, n_knots):
+    ref = np.sort(np.asarray(ref, dtype=float))
+    ref = ref[np.isfinite(ref)]
+    if len(ref) < 2:
+        raise ValueError('too few finite reference values to fit rank knots')
+    raw = np.quantile(ref, np.linspace(0.0, 1.0, int(n_knots)))
+    n = len(ref)
+    knots, ranks = [], []
+    for v in np.unique(raw):
+        fv = float(f'{float(v):.6g}')
+        if knots and fv <= knots[-1]:
+            continue
+        left = int(np.searchsorted(ref, fv, side='left'))
+        right = int(np.searchsorted(ref, fv, side='right'))
+        r = max(-1.0, min(1.0, (left + right) / n - 1.0))
+        knots.append(fv)
+        ranks.append(round(float(r), 6))
+    return knots, ranks
+
+
+def _design_rank_logistic(X, names, numeric_cols, stage_cols, rank_features):
+    n = len(X)
+    p = len(numeric_cols)
+    base = np.empty((n, 1 + 3 * p), dtype=np.float64)
+    base[:, 0] = 1.0
+    for i, name in enumerate(numeric_cols):
+        col = X[:, names.index(name)]
+        good = np.isfinite(col)
+        r = np.zeros(n, dtype=np.float64)
+        if good.any():
+            spec = rank_features[name]
+            r[good] = np.interp(col[good], spec['knots'], spec['ranks'])
+        base[:, 1 + i] = r
+        base[:, 1 + p + i] = np.where(good, r * r - 1.0 / 3.0, 0.0)
+        base[:, 1 + 2 * p + i] = (~good).astype(np.float64)
+    if stage_cols:
+        ids = np.empty((n, len(stage_cols)), dtype=np.intp)
+        for k, sname in enumerate(stage_cols):
+            col = X[:, names.index(sname)]
+            good = np.isfinite(col)
+            with np.errstate(invalid='ignore'):
+                st = np.where(good, np.clip(np.rint(col), 0, 2), 3).astype(np.intp)
+            ids[:, k] = st + 4 * k
+    else:
+        ids = None
+    return base, ids
+
+
+def _logistic_eval(base, ids, weights, labels, params, penalty, stage_interactions, *, scores=None):
+    dim = base.shape[1]
+    width = 1 + 2 * ((dim - 1) // 3)
+    grad = None if scores is not None else np.zeros_like(params)
+    value = 0.0
+    inter = params[dim:].reshape(-1, width) if (ids is not None and stage_interactions) else None
+    stage_add = params[dim:] if (ids is not None and not stage_interactions) else None
+    for start in range(0, len(base), _LOGISTIC_BLOCK):
+        sl = slice(start, start + _LOGISTIC_BLOCK)
+        x = base[sl]
+        z = x @ params[:dim]
+        if ids is not None:
+            ids_sl = ids[sl]
+            if stage_interactions:
+                basis = x[:, :width]
+                prod = basis @ inter.T
+                z = z + np.take_along_axis(prod, ids_sl, axis=1).sum(axis=1)
+            else:
+                z = z + stage_add[ids_sl].sum(axis=1)
+        if scores is not None:
+            scores[sl] = z
+            continue
+        y = labels[sl]
+        w = weights[sl]
+        value += float(w @ np.logaddexp(0.0, np.where(y, -z, z)))
+        zc = np.clip(z, -50.0, 50.0)
+        prob = 1.0 / (1.0 + np.exp(-zc))
+        residual = (prob - y) * w
+        grad[:dim] += x.T @ residual
+        if ids is not None:
+            if stage_interactions:
+                weighted = np.zeros_like(prod)
+                np.put_along_axis(weighted, ids_sl, residual[:, None], axis=1)
+                grad[dim:] += (weighted.T @ basis).reshape(-1)
+            else:
+                np.add.at(grad[dim:], ids_sl, residual[:, None])
+    if scores is not None:
+        return scores
+    value += 0.5 * penalty * float(params[1:] @ params[1:])
+    grad[1:] += penalty * params[1:]
+    return value, grad
+
+
+def _fit_lbfgs(base, ids, labels, penalty, stage_interactions, max_iter, tol):
+    """Deterministic pure-NumPy L-BFGS with Armijo backtracking line search."""
+    n_pos = int(labels.sum())
+    n_neg = int((~labels).sum())
+    weights = np.where(labels, 0.5 / n_pos, 0.5 / n_neg)
+    dim = base.shape[1]
+    width = 1 + 2 * ((dim - 1) // 3)
+    n_stage = 0 if ids is None else (4 * ids.shape[1] * (width if stage_interactions else 1))
+    params = np.zeros(dim + n_stage, dtype=np.float64)
+    value, grad = _logistic_eval(base, ids, weights, labels, params, penalty, stage_interactions)
+    history = []
+    steps = 0
+    for _ in range(int(max_iter)):
+        if float(np.max(np.abs(grad))) < tol:
+            break
+        direction = grad.copy()
+        corrections = []
+        for shift, delta, inv in reversed(history):
+            corr = inv * float(shift @ direction)
+            corrections.append(corr)
+            direction -= corr * delta
+        if history:
+            shift, delta, _ = history[-1]
+            denom = float(delta @ delta)
+            if denom > 1e-18:
+                direction *= float(shift @ delta) / denom
+        for (shift, delta, inv), corr in zip(history, reversed(corrections)):
+            direction += shift * (corr - inv * float(delta @ direction))
+        slope = -float(grad @ direction)
+        if slope >= 0.0:
+            direction = grad.copy()
+            slope = -float(grad @ direction)
+        step = 1.0
+        accepted = False
+        for _ in range(20):
+            proposal = params - step * direction
+            new_val, next_grad = _logistic_eval(base, ids, weights, labels, proposal, penalty, stage_interactions)
+            if math.isfinite(new_val) and new_val <= value + 1e-4 * step * slope:
+                accepted = True
+                break
+            step *= 0.5
+        if not accepted:
+            if history:
+                history.clear()
+                continue
+            break
+        shift = proposal - params
+        delta = next_grad - grad
+        strength = float(shift @ delta)
+        if strength > 1e-12:
+            history = (history + [(shift, delta, 1.0 / strength)])[-8:]
+        params, value, grad = proposal, new_val, next_grad
+        steps += 1
+    if not np.isfinite(params).all():
+        raise ValueError('RankLogisticPreference L-BFGS produced non-finite parameters')
+    return params, dict(steps=steps, loss=round(float(value), 6), grad_inf=round(float(np.max(np.abs(grad))), 6))
+
+
+def _score_rank_logistic(X, model_dict, names):
+    numeric_cols = list(model_dict['numeric_columns'])
+    stage_cols = list(model_dict.get('stage_columns') or ())
+    stage_inter = bool(model_dict.get('stage_interactions', False))
+    params = np.asarray(model_dict['params'], dtype=np.float64)
+    base, ids = _design_rank_logistic(X, names, numeric_cols, stage_cols, model_dict['rank_features'])
+    out = np.empty(len(X), dtype=np.float64)
+    _logistic_eval(base, ids, None, None, params, 0.0, stage_inter, scores=out)
+    for fname, spec in (model_dict.get('nb_overrides') or {}).items():
+        col = X[:, names.index(fname)]
+        finite = np.isfinite(col)
+        w = np.asarray(spec['weights'], dtype=np.float64)
+        out[finite] += w[_bins(col[finite], spec['cuts'], len(w))]
+    if model_dict.get('liquidity'):
+        name, floor = model_dict['liquidity']
+        liq = X[:, names.index(name)]
+        with np.errstate(invalid='ignore'):
+            out[~(np.isfinite(liq) & (liq >= floor))] = np.nan
+    return out
+
+
+@dataclass(frozen=True)
+class RankLogisticPreference:
+    """Multi-dimensional pure-daily-K rank-quadratic regularized logistic scorer with optional NB sweet-spot overrides.
+
+    Generalizes the frozen U-nb-11 / LOG+ scoring math inside the unified stock base in <50 KB plain JSON (no .npz):
+    - each numeric feature is mapped onto [-1, 1] via compact quantile knots fitted strictly on reference rows
+      (`keep & ~pos`) inside the bounded pre-adjustment selection window;
+    - quadratic rank basis [1, r, r^2 - 1/3, is_missing] plus optional discrete stage columns (additive or interacting)
+      is fitted with class-balanced L2-regularized L-BFGS;
+    - optional `nb_features` replace those features' logistic linear+quadratic terms with 5-bin unimodal (or raw) NB
+      log-ratios so declared sweet-spot intervals remain cleanly interpretable and bounded.
+    """
+    penalty: float = 0.05
+    n_knots: int = 41
+    max_iter: int = 60
+    tol: float = 1e-6
+    stage_columns: tuple[str, ...] = ()
+    stage_interactions: bool = False
+    nb_features: tuple[str, ...] = ()
+    nb_unimodal: bool = True
+    nb_smoothing: float = 1.0
+    liquidity: tuple | None = None
+
+    def _liquid(self, X, names):
+        if self.liquidity is None:
+            return np.ones(len(X), dtype=bool)
+        name, floor = self.liquidity
+        col = np.asarray(X[:, list(names).index(name)], float)
+        with np.errstate(invalid='ignore'):
+            return np.isfinite(col) & (col >= float(floor))
+
+    def fit(self, feature_matrix, pos_mask, feature_names, *, pool_mask=None):
+        X = np.asarray(feature_matrix, float)
+        names = [str(n) for n in feature_names]
+        pos = np.asarray(pos_mask, dtype=bool)
+        if X.ndim != 2 or X.shape[1] != len(names) or pos.shape != (len(X),):
+            raise ValueError('feature_matrix must be rows x features, matching feature_names and pos_mask')
+        if not (isinstance(self.penalty, (int, float)) and math.isfinite(self.penalty) and self.penalty > 0):
+            raise ValueError(f'penalty must be positive finite, got {self.penalty!r}')
+        if not (5 <= int(self.n_knots) <= 129):
+            raise ValueError(f'n_knots must be in [5, 129], got {self.n_knots!r}')
+        stage_cols = [str(s) for s in self.stage_columns]
+        if any(s not in names for s in stage_cols):
+            raise ValueError(f'stage_columns must appear in feature_names: {stage_cols!r}')
+        stage_set = set(stage_cols)
+        numeric_cols = [n for n in names if n not in stage_set]
+        if not numeric_cols:
+            raise ValueError('RankLogisticPreference requires at least one numeric feature')
+        nb_cols = [str(n) for n in self.nb_features]
+        if any(n not in numeric_cols for n in nb_cols):
+            raise ValueError(f'nb_features must be a subset of numeric features: {nb_cols!r}')
+
+        pool = np.ones(len(X), dtype=bool) if pool_mask is None else np.asarray(pool_mask, dtype=bool)
+        keep = pool & self._liquid(X, names)
+        if not (keep & pos).any() or not (keep & ~pos).any():
+            raise ValueError('Need both positive and reference rows above the liquidity floor')
+
+        X_keep = X[keep]
+        y_keep = pos[keep]
+        rank_features = {}
+        for name in numeric_cols:
+            col = X_keep[:, names.index(name)]
+            ref = col[~y_keep]
+            knots, ranks = _fit_knots(ref, self.n_knots)
+            rank_features[name] = dict(knots=knots, ranks=ranks)
+
+        base, ids = _design_rank_logistic(X_keep, names, numeric_cols, stage_cols, rank_features)
+        params, fit_stats = _fit_lbfgs(
+            base, ids, y_keep, float(self.penalty), bool(self.stage_interactions), self.max_iter, float(self.tol)
+        )
+
+        p = len(numeric_cols)
+        dim = base.shape[1]
+        width = 1 + 2 * p
+        nb_overrides = {}
+        if nb_cols:
+            s = float(self.nb_smoothing)
+            for fname in nb_cols:
+                idx = numeric_cols.index(fname)
+                params[1 + idx] = 0.0
+                params[1 + p + idx] = 0.0
+                if stage_cols and self.stage_interactions:
+                    inter = params[dim:].reshape(-1, width)
+                    inter[:, 1 + idx] = 0.0
+                    inter[:, 1 + p + idx] = 0.0
+                col = X_keep[:, names.index(fname)]
+                ref = col[~y_keep]
+                ref = np.sort(ref[np.isfinite(ref)])
+                if len(ref) < BINS:
+                    raise ValueError(f'{fname}: too few reference values for NB override')
+                cuts = np.quantile(ref, np.arange(1, BINS) / BINS)
+                market = col[np.isfinite(col)]
+                mine = col[y_keep]
+                mine = mine[np.isfinite(mine)]
+                pool_counts = np.bincount(_bins(market, cuts), minlength=BINS)
+                pos_counts = np.bincount(_bins(mine, cuts), minlength=BINS)
+                p_pos = (pos_counts + s) / (pos_counts.sum() + BINS * s)
+                p_pool = (pool_counts + s) / (pool_counts.sum() + BINS * s)
+                raw = np.log(p_pos / p_pool)
+                w = unimodal(raw, p_pool) if self.nb_unimodal else raw
+                peak = int(np.argmax(w))
+                nb_overrides[fname] = dict(
+                    cuts=[float(f'{float(c):.6g}') for c in cuts],
+                    weights=[round(float(x), 6) for x in w],
+                    raw_log_ratio=[round(float(x), 6) for x in raw],
+                    positive_counts=pos_counts.tolist(),
+                    pool_counts=pool_counts.tolist(),
+                    peak_bin=peak + 1,
+                    sweet_spot=[None if peak == 0 else float(f'{float(cuts[peak - 1]):.6g}'),
+                                None if peak == BINS - 1 else float(f'{float(cuts[peak]):.6g}')],
+                )
+
+        out = dict(
+            version=RANK_LOGISTIC_VERSION,
+            mode='rank_logistic',
+            penalty=float(self.penalty),
+            n_knots=int(self.n_knots),
+            stage_interactions=bool(self.stage_interactions),
+            liquidity=None if self.liquidity is None else [str(self.liquidity[0]), float(self.liquidity[1])],
+            columns=names,
+            numeric_columns=numeric_cols,
+            stage_columns=stage_cols,
+            rank_features=rank_features,
+            params=[round(float(v), 6) for v in params],
+            nb_overrides=nb_overrides,
+            nb_unimodal=bool(self.nb_unimodal),
+            positives=int(y_keep.sum()),
+            reference_rows=int((~y_keep).sum()),
+            fit_stats=fit_stats,
+            missing_contribution=0.0,
+        )
+        json.dumps(out, allow_nan=False)
+        return out
 
 
 @dataclass(frozen=True)

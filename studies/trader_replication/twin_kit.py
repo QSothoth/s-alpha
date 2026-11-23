@@ -116,9 +116,13 @@ def panel(market='us', mode='frozen', upto=None):
     F = S.Feat(p, market)
     F.p, F._c = {}, FeatureCache()        # Feat keeps its own copies of the bars: the raw panel arrays can go
     F.listing = _os.environ.get('TRADER_LISTING') == '1'
-    A = dict(days=p['days'], codes=p['codes'], market=market, F=F,
+    b_mode = 'frozen' if (_BOUNDED_FIT and TD.resolve_mode(mode) == 'frozen' and upto is not None) else TD.resolve_mode(mode)
+    A = dict(days=p['days'], codes=p['codes'], market=market, mode=b_mode, F=F,
              open=F.o, high=F.h, low=F.l, close=F.c, turnover=F.turnover, raw=F.raw, volume=F.v)
     A['to20'], A['adr'], A['has'], A['digest'] = F.to20, F.adr, np.isfinite(F.c), p['digest']
+    if market == 'us' and TD.benchmarks.BENCHMARKS.is_dir():
+        end_day = str(A['days'][-1]) if len(A['days']) else None
+        A['benchmarks'], A['benchmarks_digest'] = TD.load_benchmarks(A['days'], mode=b_mode, end=end_day)
     return A
 
 
@@ -198,7 +202,20 @@ def _fit_impl(trader, write=True):
         X.append(np.stack([c[r, js] for c in cols], axis=1))
         pos.append(np.array([(r, j) in pos_set for j in js]))
     X, pos = np.concatenate(X), np.concatenate(pos)
-    model = P.UnimodalPreference(liquidity=tuple(f['liquidity'])).fit(X, pos, names)
+    liq = tuple(f['liquidity']) if f.get('liquidity') else None
+    if f.get('mode') == 'rank_logistic':
+        model = P.RankLogisticPreference(
+            penalty=float(f.get('penalty', 0.05)),
+            n_knots=int(f.get('n_knots', 41)),
+            stage_columns=tuple(f.get('stage_columns', ())),
+            stage_interactions=bool(f.get('stage_interactions', False)),
+            nb_features=tuple(f.get('nb_features', ())),
+            nb_unimodal=bool(f.get('nb_unimodal', True)),
+            nb_smoothing=float(f.get('nb_smoothing', 1.0)),
+            liquidity=liq,
+        ).fit(X, pos, names)
+    else:
+        model = P.UnimodalPreference(liquidity=liq).fit(X, pos, names)
     s = P.score(X, model)
     ps = s[pos & np.isfinite(s)]
     share0 = float(np.mean(ps >= 0)) if len(ps) else 0.0

@@ -1,16 +1,17 @@
 """Martin Luk v5 on the shared stock base: the board's `martin_luk`, one study of studies.trader_replication.
 
-Everything is read from the trader_data daily panel and nothing else (no ETF, side file or private cache):
+Everything is read from the unified `studies.trader_data` daily-K stock panel and official daily-K public benchmarks
+(no private cache, binary reference tables, or option/IV fields):
 
     pool       his liquid, volatile watch list as of the prior close: 20-day turnover >= 30M and >= 65M over the 20
                sessions before (the liquidity floor), ADR 4-12%, volume picking up while the stock or its theme is
                not weak (stage.panel_stages, JS1) or a top 55% 60 / 126-day performer
     setup      within -0.8 .. +0.6 ADR of the 9 EMA with an inside day, a 9 / 21 EMA touch or a quiet day in the last
                five sessions; the order rests above the prior high with its stop at the prior low (pdh_break)
-    ranking    his preference intervals (preference.py, fitted on his 2024-25 longs, v5_preference.json) with the
-               prior close's relative strength breaking ties: the night's orders are funded in that order
-    market     two panel indexes (equal weight, and weighted by the prior 20-day turnover) below their 50-day EMA
-               set the exposure tier, as QQQ / IWM did
+    ranking    unified `preference.py` model (`UnimodalPreference` or `RankLogisticPreference`, fitted on bounded
+               pre-adjustment 2024-25 data, `<50 KB` JSON) with prior close RS breaking ties
+    market     official `studies.trader_data` daily-K US.QQQ and US.IWM (`A['benchmarks']`) below their 50-day EMA set
+               the exposure tier (optional `index_source='panel'` retains the M2 two-panel-index baseline)
     account    system.AccountRules, as MW-b + SK + WC: 0.5% risk, a 15% first position, 1.0x for new names (1.8x
                with a proven winner and normal feedback), proof adds to 30% up to 2.8x, the stop kept at the plan
                until a 1R close over the 9 EMA, the 9 EMA close trail (21 EMA past 2R), a five-session stale exit,
@@ -28,12 +29,20 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.trader_replication import ledger as L, panels, preference as P, regime as RG, stage as SG, study, \
+from studies.trader_replication import ledger as L, mainleg, panels, preference as P, regime as RG, stage as SG, study, \
     system as Y
 
 ROOT = Path(__file__).resolve().parents[2]
 KIND = 'pdh_break'
 FEATURES = ('adr20_pct', 'dollar_vol20_M', 'ext_ema9_adr', 'ext_ema50_adr', 'perf21_pct', 'perf63_pct')
+STAGE_FEATURES = ('stock_stage', 'theme_stage', 'market_stage')
+NUMERIC_FEATURES = (
+    'adr20_pct', 'dollar_vol20_M', 'ext_ema9_adr', 'ext_ema50_adr', 'perf21_pct', 'perf63_pct',
+    'ema_stack', 'ema21_slope10_pct', 'sma200_slope10_pct', 'from_high252_pct', 'from_high20_pct',
+    'low252_distance_pct', 'best_prior60_gain_pct', 'ibd_rs_percentile', 'contract3_adr',
+    'inside_day', 'nr7', 'cloc', 'vol_ratio_5_20', 'gap_pct', 'rs5_vs_qqq_pct', 'theme_stage_score',
+)
+EXTENDED_FEATURES = NUMERIC_FEATURES + STAGE_FEATURES
 FIT = dict(start='2024-01-02', end='2025-12-31')
 TIE_RS = .05            # the prior close's RS percentile breaks the coarse preference ties (the v5 convention)
 BLOCK = 256
@@ -41,8 +50,34 @@ UNIVERSE = dict(turnover=30e6, liquidity=65e6, adr_low=.04, adr_high=.12, streng
                 volume_pickup=1.2, weak=-.5)
 
 
-def lag(x):
-    return study.lag(x)
+def lag(x, n=1):
+    return study.lag(x, n)
+
+
+def _rolling_mean(x, n):
+    out = np.full(x.shape, np.nan, dtype=float)
+    if len(x) < n:
+        return out
+    v = np.where(np.isfinite(x), x, 0.0)
+    c = np.vstack([np.zeros((1, x.shape[1])), np.cumsum(v, axis=0)])
+    k = np.vstack([np.zeros((1, x.shape[1])), np.cumsum(np.isfinite(x), axis=0)])
+    s, m = c[n:] - c[:-n], k[n:] - k[:-n]
+    out[n - 1:] = np.where(m == n, s / np.maximum(m, 1), np.nan)
+    return out
+
+
+def _rolling_min(x, n):
+    out = np.full(x.shape, np.nan, dtype=float)
+    if len(x) < n:
+        return out
+    acc = x[n - 1:].astype(float).copy()
+    bad = ~np.isfinite(acc)
+    for k in range(1, n):
+        part = x[n - 1 - k:len(x) - k]
+        bad |= ~np.isfinite(part)
+        acc = np.fmin(acc, part)
+    out[n - 1:] = np.where(bad, np.nan, acc)
+    return out
 
 
 class Bars:
@@ -129,27 +164,117 @@ class Martin(study.Study):
             A['_martin_stages'] = got.stock, got.theme
         return A['_martin_stages']
 
-    def index_tier(self, A):
-        """How many of the two panel indexes (equal weight; weighted by 20-day turnover as of the prior close)
-        closed under their 50-day EMA, at each close."""
-        if '_martin_tier' not in A:
-            F = A['F']
-            spec = RG.spec()
-            base = dict(days=A['days'], close=F.c, high=F.h, low=F.l, raw=F.raw, to20=F.to20)
-            tier = np.zeros(len(F.c), np.int8)
-            for index in (RG.index_prices(base, spec)[0], RG.weighted_index(base, spec)):
-                tier += index < RG.ema(index, 50)
-            A['_martin_tier'] = tier
-        return A['_martin_tier']
+    def index_tier(self, A, cfg=None):
+        """How many of the two daily-K market indexes closed under their 50-day EMA at each close.
 
-    def features(self, A):
-        """The preference's measures at each close (bars through that close)."""
+        Default (`index_source='benchmark'`): official `studies.trader_data` daily-K QQQ and IWM attached to
+        `A['benchmarks']`. Falls back to the two panel indexes when `index_source='panel'` or on minimal synthetic
+        test panels that do not carry `A['benchmarks']`.
+        """
+        source = (cfg or {}).get('index_source', 'benchmark')
+        bench = None if source == 'panel' else RG.benchmark_tier(A)
+        key = '_martin_tier_bench' if bench is not None else '_martin_tier_panel'
+        if key not in A:
+            if bench is not None:
+                A[key] = bench
+            else:
+                F = A['F']
+                spec = RG.spec()
+                base = dict(days=A['days'], close=F.c, high=F.h, low=F.l, raw=F.raw, to20=F.to20)
+                tier = np.zeros(len(F.c), np.int8)
+                with np.errstate(invalid='ignore'):
+                    for index in (RG.index_prices(base, spec)[0], RG.weighted_index(base, spec)):
+                        tier += (index < RG.ema(index, 50)).astype(np.int8)
+                A[key] = tier
+        return A[key]
+
+    def features(self, A, columns=None, cfg=None):
+        """Pure daily-K preference measures at each close (bars through that close only; prefix-stable)."""
+        need = set(FEATURES if columns is None else columns)
         F = A['F']
         adr = F.adr
+        out = {}
         with np.errstate(invalid='ignore', divide='ignore'):
-            return dict(adr20_pct=adr, dollar_vol20_M=F.to20 / 1e6,
-                        ext_ema9_adr=(F.c / F.ema(9) - 1) * 100 / adr, ext_ema50_adr=(F.c / F.ema(50) - 1) * 100 / adr,
-                        perf21_pct=F.ret(21) * 100, perf63_pct=F.ret(63) * 100)
+            if 'adr20_pct' in need:
+                out['adr20_pct'] = adr
+            if 'dollar_vol20_M' in need:
+                out['dollar_vol20_M'] = F.to20 / 1e6
+            if 'ext_ema9_adr' in need:
+                out['ext_ema9_adr'] = (F.c / F.ema(9) - 1) * 100 / adr
+            if 'ext_ema50_adr' in need:
+                out['ext_ema50_adr'] = (F.c / F.ema(50) - 1) * 100 / adr
+            if 'perf21_pct' in need:
+                out['perf21_pct'] = F.ret(21) * 100
+            if 'perf63_pct' in need:
+                out['perf63_pct'] = F.ret(63) * 100
+            if 'ema_stack' in need:
+                e9, e21, e50, s200 = F.ema(9), F.ema(21), F.ema(50), F.sma(200)
+                valid = np.isfinite(e9) & np.isfinite(e21) & np.isfinite(e50) & np.isfinite(s200)
+                stack = (e9 > e21).astype(float) + (e21 > e50).astype(float) + (e50 > s200).astype(float)
+                out['ema_stack'] = np.where(valid, stack, np.nan)
+            if 'ema21_slope10_pct' in need:
+                e21 = F.ema(21)
+                out['ema21_slope10_pct'] = (e21 / lag(e21, 10) - 1) * 100
+            if 'sma200_slope10_pct' in need:
+                s200 = F.sma(200)
+                out['sma200_slope10_pct'] = (s200 / lag(s200, 10) - 1) * 100
+            if 'from_high252_pct' in need:
+                out['from_high252_pct'] = (F.c / F.hi(252) - 1) * 100
+            if 'from_high20_pct' in need:
+                out['from_high20_pct'] = (F.c / F.hi(20) - 1) * 100
+            if 'low252_distance_pct' in need:
+                out['low252_distance_pct'] = (F.c / F.lo(252) - 1) * 100
+            if 'best_prior60_gain_pct' in need:
+                out['best_prior60_gain_pct'] = (F.hi(60) / F.lo(60) - 1) * 100
+            if 'ibd_rs_percentile' in need:
+                out['ibd_rs_percentile'] = self.rs(A) * 100
+            if 'contract3_adr' in need or 'nr7' in need:
+                day_range = (F.h / F.l - 1) * 100
+                if 'contract3_adr' in need:
+                    out['contract3_adr'] = _rolling_mean(day_range, 3) / adr
+                if 'nr7' in need:
+                    min7 = _rolling_min(day_range, 7)
+                    out['nr7'] = np.where(np.isfinite(min7) & np.isfinite(day_range),
+                                          (day_range <= min7 + 1e-12).astype(float), np.nan)
+            if 'inside_day' in need:
+                ph, pl = lag(F.h), lag(F.l)
+                valid = np.isfinite(F.h) & np.isfinite(F.l) & np.isfinite(ph) & np.isfinite(pl)
+                out['inside_day'] = np.where(valid, ((F.h <= ph) & (F.l >= pl)).astype(float), np.nan)
+            if 'cloc' in need:
+                span = F.h - F.l
+                out['cloc'] = np.where(span > 0, (F.c - F.l) / span, np.nan)
+            if 'vol_ratio_5_20' in need:
+                b = self.bars(A)
+                out['vol_ratio_5_20'] = np.where(b.v20 > 0, b.v5 / b.v20, np.nan)
+            if 'gap_pct' in need:
+                out['gap_pct'] = (F.o / lag(F.c) - 1) * 100
+            if 'rs5_vs_qqq_pct' in need:
+                qqq = RG.benchmark_close(A, 'qqq')
+                if qqq is None:
+                    spec = RG.spec()
+                    base = dict(days=A['days'], close=F.c, high=F.h, low=F.l, raw=F.raw, to20=F.to20)
+                    qqq = RG.weighted_index(base, spec)
+                qqq_prev = np.full_like(qqq, np.nan)
+                if len(qqq) > 5:
+                    qqq_prev[5:] = qqq[:-5]
+                qqq_ret5 = qqq / qqq_prev - 1
+                out['rs5_vs_qqq_pct'] = (F.ret(5) - qqq_ret5[:, None]) * 100
+            if need & {'theme_stage_score', 'stock_stage', 'theme_stage'}:
+                stock, theme = self.stages(A)
+                if 'theme_stage_score' in need:
+                    out['theme_stage_score'] = np.asarray(theme, float)
+                if 'stock_stage' in need:
+                    out['stock_stage'] = np.where(
+                        np.isfinite(stock), np.where(stock < -0.5, 0.0, np.where(stock > 0.5, 2.0, 1.0)), np.nan
+                    )
+                if 'theme_stage' in need:
+                    out['theme_stage'] = np.where(
+                        np.isfinite(theme), np.where(theme < -0.5, 0.0, np.where(theme > 0.5, 2.0, 1.0)), np.nan
+                    )
+            if 'market_stage' in need:
+                ms = (2.0 - self.index_tier(A, cfg).astype(float))[:, None]
+                out['market_stage'] = np.broadcast_to(ms, F.c.shape)
+        return out
 
     def rs(self, A):
         F = A['F']
@@ -157,14 +282,20 @@ class Martin(study.Study):
 
     def ranking(self, A, cfg):
         """(days + 1) x names: the score of each name for session d from the close of d - 1; higher first."""
-        spec = cfg['pref_model']
-        model = spec if isinstance(spec, dict) else json.loads(P.resolve_pref_path(self.root / 'reports', spec).read_text(encoding='utf-8'))
-        values = self.features(A)
+        spec = cfg.get('pref_model')
+        model = None
+        if spec is not None:
+            model = spec if isinstance(spec, dict) else json.loads(
+                P.resolve_pref_path(self.root / 'reports', spec).read_text(encoding='utf-8')
+            )
         T, m = A['F'].c.shape
-        out = np.full((T + 1, m), np.nan)
-        for a in range(0, T, 64):
-            X = np.stack([values[n][a:a + 64].reshape(-1) for n in model['columns']], axis=1)
-            out[a + 1:a + 65] = P.score(X, model).reshape(-1, m)
+        out = np.zeros((T + 1, m), dtype=float)
+        if model is not None:
+            values = self.features(A, columns=model['columns'], cfg=cfg)
+            out = np.full((T + 1, m), np.nan)
+            for a in range(0, T, 64):
+                X = np.stack([values[n][a:a + 64].reshape(-1) for n in model['columns']], axis=1)
+                out[a + 1:a + 65] = P.score(X, model).reshape(-1, m)
         if cfg.get('tiebreak') == 'rs':
             rs = self.rs(A)
             out[1:] += TIE_RS * np.nan_to_num(rs)
@@ -222,7 +353,7 @@ class Martin(study.Study):
         if trace is not None:
             trace.update(pool=pool, raw=orders)
         A['climax'], A['extended'] = self.bars(A).trims()     # what the engine reads by name, then the rest goes
-        A['tier'] = self.index_tier(A)
+        A['tier'] = self.index_tier(A, cfg)
         for key in ('_martin_bars', '_martin_stages', '_martin_trims'):
             A.pop(key, None)
         rules = Y.rules_with(Y.Rules(), **{k: tuple(v) if isinstance(v, list) and k != 'proof_targets' else v
@@ -234,14 +365,24 @@ class Martin(study.Study):
         return None
 
     # ----- the preference fit (selection period only)
-    def fit(self, write=True, unimodal=None, path=None):
-        """UnimodalPreference on the bounded dataset cut at FIT['end'] before forward adjustment: his dated longs
-        entered inside FIT, measured on the session before, against the other names of the pool those nights."""
+    def fit(self, write=True, unimodal=None, path=None, *, mode=None, features=None, mainleg_expand=None,
+            penalty=None, n_knots=None, stage_columns=None, stage_interactions=None, nb_features=None,
+            nb_unimodal=None):
+        """Fit UnimodalPreference or RankLogisticPreference strictly on the bounded dataset cut at FIT['end']
+        before forward adjustment. When `mainleg_expand=True`, uncensored main-leg setup days (`horizon=60, big=0.30`,
+        strictly `anchor + 60 < len(days_upto_end)`) are added alongside dated longs — zero bars after FIT['end']."""
+        from bisect import bisect_left
         spec = json.loads((self.root / 'reports' / 'v5_chosen.json').read_text(encoding='utf-8'))
         sel = spec.get('selection')
         if isinstance(sel, list) and len(sel) == 2 and FIT['end'] > sel[1]:
             raise ValueError(f'martin_luk: FIT.end ({FIT["end"]}) extends past selection end ({sel[1]})')
         cfg = spec['chosen_config']
+        fit_cfg = spec.get('fit', {})
+        fit_mode = mode if mode is not None else fit_cfg.get('mode', 'unimodal')
+        feat_names = tuple(features) if features is not None else tuple(
+            fit_cfg.get('features', EXTENDED_FEATURES if fit_mode == 'rank_logistic' else FEATURES)
+        )
+        use_mainleg = bool(fit_cfg.get('mainleg_expand', False) if mainleg_expand is None else mainleg_expand)
         target = P.resolve_pref_path(self.root / 'reports', str(path) if path is not None else cfg['pref_model']) if write else None
         A = self.arrays('us', upto=FIT['end'], mode='frozen', bounded=True)
         if str(A['days'][-1]) > FIT['end']:
@@ -250,22 +391,63 @@ class Martin(study.Study):
         days = [str(x) for x in A['days']]
         anchor = self.root.parent.parent if self.root.parent.name == 'studies' else self.root
         ledger_path = P.ensure_no_symlink_under(anchor, self.ledger)
-        trades = [t for t in L.load(ledger_path) if t.side == 'long' and t.dated
-                  and FIT['start'] <= t.entry_date <= FIT['end']]
+        all_longs = [t for t in L.load(ledger_path) if t.side == 'long']
+        trades = [t for t in all_longs if t.dated and FIT['start'] <= t.entry_date <= FIT['end']]
         col = {str(c): j for j, c in enumerate(A['codes'])}
         o = dict(UNIVERSE, **cfg.get('universe', {}))
         stock, theme = self.stages(A)
-        positives, rows = {}, []
+        positives, used = {}, set()
         for t in trades:
             j = col.get('US.' + t.ticker)
             if j is None or t.entry_date not in days:
                 continue
             d = days.index(t.entry_date)
-            positives.setdefault(d, set()).add(j)
-        values = self.features(A)
-        X, pos, used = [], [], []
+            if d >= 1:
+                positives.setdefault(d, set()).add(j)
+                used.add(t.id)
+        mainleg_meta = None
+        if use_mainleg:
+            horizon = int(fit_cfg.get('mainleg_horizon', 60))
+            big = float(fit_cfg.get('mainleg_big', 0.30))
+            anchors, prices, censored_ids = [], {}, []
+            for t in all_longs:
+                anchor_day = t.entry_date if t.dated else t.window_lo
+                if not anchor_day or not (FIT['start'] <= anchor_day <= FIT['end']):
+                    continue
+                code = 'US.' + t.ticker
+                j = col.get(code)
+                if j is None:
+                    continue
+                idx = bisect_left(days, anchor_day)
+                if idx >= len(days):
+                    continue
+                if idx + horizon >= len(days):
+                    censored_ids.append(t.id)
+                    continue
+                anchors.append((code, idx, t.id))
+                if code not in prices:
+                    prices[code] = {'h': A['high'][:, j], 'c': A['close'][:, j]}
+            segs = mainleg.legs(sorted(anchors, key=lambda r: (r[1], r[0])), prices, horizon=horizon, big=big)
+            added_days = 0
+            for seg in segs:
+                if seg['censored']:
+                    continue
+                first, peak = seg['entries'][0]['index'], seg['peak']
+                j = col[seg['code']]
+                for e in seg['entries']:
+                    used.add(e['label'])
+                for d in range(max(1, first), (first + peak) // 2 + 1):
+                    if j not in positives.get(d, ()):
+                        positives.setdefault(d, set()).add(j)
+                        added_days += 1
+            mainleg_meta = dict(horizon=horizon, big=big, legs=len(segs), added_stock_days=added_days,
+                                censored_anchors=len(censored_ids))
+        values = self.features(A, columns=feat_names, cfg=cfg)
+        X, pos, rows = [], [], []
         for d in sorted(positives):
             p = d - 1
+            if p < 126:
+                continue
             with np.errstate(all='ignore'):
                 adr, v20 = b.adr[p], b.v20[p]
                 active = (b.v5[p] >= o['volume_pickup'] * v20) & (v20 > 0) & ((stock[p] >= o['weak'])
@@ -273,16 +455,36 @@ class Martin(study.Study):
                 watch = ((b.tv20[p] >= o['turnover']) & (adr >= o['adr_low']) & (adr <= o['adr_high'])
                          & (active | b.strong(p, o['strength'])) & b.liquid(d, o['liquidity']))
             js = np.flatnonzero(watch | np.isin(np.arange(len(watch)), list(positives[d])))
-            X.append(np.stack([values[n][p, js] for n in FEATURES], axis=1))
+            X.append(np.stack([values[n][p, js] for n in feat_names], axis=1))
             pos.append(np.isin(js, list(positives[d])))
-            used += [(t.id) for t in trades if t.entry_date == days[d] and col.get('US.' + t.ticker) in positives[d]]
             rows.append(d)
         X, pos = np.concatenate(X), np.concatenate(pos)
-        unimodal = cfg.get('unimodal', True) if unimodal is None else unimodal
-        model = P.UnimodalPreference(liquidity=('dollar_vol20_M', o['liquidity'] / 1e6),
-                                     unimodal=unimodal).fit(X, pos, list(FEATURES))
-        model['fit'] = dict(start=FIT['start'], end=FIT['end'], panel_last_day=days[-1], data=A['digest'],
-                            bounded=True, trades=sorted(set(used)), sessions=len(rows), unimodal=unimodal)
+        liq = ('dollar_vol20_M', o['liquidity'] / 1e6)
+        if fit_mode == 'rank_logistic':
+            st_cols = tuple(stage_columns) if stage_columns is not None else tuple(
+                fit_cfg.get('stage_columns', [c for c in STAGE_FEATURES if c in feat_names])
+            )
+            nb_cols = tuple(nb_features) if nb_features is not None else tuple(fit_cfg.get('nb_features', ()))
+            st_inter = bool(fit_cfg.get('stage_interactions', False) if stage_interactions is None else stage_interactions)
+            nb_uni = bool(fit_cfg.get('nb_unimodal', True) if nb_unimodal is None else nb_unimodal)
+            pen = float(fit_cfg.get('penalty', 0.05) if penalty is None else penalty)
+            nk = int(fit_cfg.get('n_knots', 41) if n_knots is None else n_knots)
+            model = P.RankLogisticPreference(
+                penalty=pen, n_knots=nk, stage_columns=st_cols, stage_interactions=st_inter,
+                nb_features=nb_cols, nb_unimodal=nb_uni, liquidity=liq,
+            ).fit(X, pos, list(feat_names))
+        else:
+            unimodal = cfg.get('unimodal', True) if unimodal is None else unimodal
+            model = P.UnimodalPreference(liquidity=liq, unimodal=unimodal).fit(X, pos, list(feat_names))
+        fit_meta = dict(start=FIT['start'], end=FIT['end'], panel_last_day=days[-1], data=A['digest'],
+                        bounded=True, trades=sorted(used), sessions=len(rows))
+        if A.get('benchmarks_digest'):
+            fit_meta['benchmarks_digest'] = A['benchmarks_digest']
+        if mainleg_meta is not None:
+            fit_meta['mainleg'] = mainleg_meta
+        if fit_mode != 'rank_logistic':
+            fit_meta['unimodal'] = bool(unimodal)
+        model['fit'] = fit_meta
         if write:
             target.write_text(json.dumps(model, indent=1, sort_keys=True) + '\n', encoding='utf-8')
             print('wrote', target, target.stat().st_size, 'bytes; positives', model['positives'], 'reference rows',

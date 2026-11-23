@@ -38,7 +38,7 @@ class RegistrationTests(unittest.TestCase):
         names |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
         self.assertEqual({n for n in names if n.startswith('studies')}, {'studies.trader_replication'})
         source = (ROOT / 'studies/martin_luk/replicate.py').read_text(encoding='utf-8')
-        for word in ('.npz', 'option_volume', 'benchmark', 'flow.lab', 'luk'):
+        for word in ('.npz', 'option_volume', 'martin-luk-benchmarks', 'supplemental', 'trader_options', 'flow.lab', 'luk'):
             self.assertNotIn(word, source.replace('Martin Luk', '').replace('martin_luk', ''))
 
     def test_preference_is_small_json_fitted_on_the_selection_period(self):
@@ -123,6 +123,19 @@ class CausalityTests(unittest.TestCase):
             for x, y in zip(a if name == 'stages' else (a,), b if name == 'stages' else (b,)):
                 np.testing.assert_array_equal(x[:270], y)
         np.testing.assert_array_equal(M.STUDY.ranking(full, CFG)[:271], M.STUDY.ranking(part, CFG))
+        # Official daily-K benchmarks attached to A['benchmarks'] drive index_tier & extended features causally.
+        T = len(full['days'])
+        qqq = np.linspace(400.0, 520.0, T)
+        iwm = np.linspace(220.0, 180.0, T)
+        full_b = dict(full, benchmarks={'US.QQQ': {'close': qqq}, 'US.IWM': {'close': iwm}})
+        part_b = dict(part, benchmarks={'US.QQQ': {'close': qqq[:270]}, 'US.IWM': {'close': iwm[:270]}})
+        np.testing.assert_array_equal(M.STUDY.index_tier(full_b)[:270], M.STUDY.index_tier(part_b))
+        # With IWM trending down below its 50 EMA and QQQ above, tier on the tail is 1 (not 0 or 2).
+        self.assertEqual(int(M.STUDY.index_tier(full_b)[-1]), 1)
+        f_full = M.STUDY.features(full_b, columns=M.EXTENDED_FEATURES)
+        f_part = M.STUDY.features(part_b, columns=M.EXTENDED_FEATURES)
+        for k in M.EXTENDED_FEATURES:
+            np.testing.assert_allclose(f_full[k][:270], f_part[k], rtol=1e-12, atol=1e-12, equal_nan=True, err_msg=k)
 
     def test_every_fill_is_inside_its_bar_and_the_entry_day_stop_runs(self):
         A = sample()

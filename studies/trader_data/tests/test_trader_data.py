@@ -552,5 +552,71 @@ class BenchmarkRefreshTests(unittest.TestCase):
                 self.assertEqual(BL.status(), {'US.A.csv': '2026-11-23', 'US.B.csv': '2026-11-23'})
 
 
+class UnifiedBenchmarksTests(unittest.TestCase):
+    """Official unified daily-K benchmark ETF API (`studies.trader_data.benchmarks`): frozen/live separation,
+    strict causal `end=` truncation on both values and digest, NaN on missing/provisional sessions, and input checks."""
+
+    def setUp(self):
+        from studies.trader_data import benchmarks as B
+        self.B = B
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / 'frozen').mkdir()
+        (self.root / 'live').mkdir()
+        (self.root / 'frozen' / 'US.QQQ.csv').write_text(
+            'time_key,open,high,low,close,volume,turnover\n'
+            '2026-10-15 00:00:00,499,502,498,500,1000,5e5\n'
+            '2026-10-16 00:00:00,500,505,499,504,1000,5e5\n', encoding='utf-8')
+        (self.root / 'live' / 'US.QQQ.csv').write_text(
+            'time_key,open,high,low,close\n'
+            '2026-10-16,1,999,998,998.5\n'
+            '2026-10-19,505,510,504,508\n'
+            '2026-10-20,509,515,507,512\n', encoding='utf-8')
+        self.patch = mock.patch.multiple(
+            B, ROOT=self.root, BENCHMARKS=self.root / 'frozen', LIVE_BENCHMARKS=self.root / 'live'
+        )
+        self.patch.start()
+        self.days = ['2026-10-15', '2026-10-16', '2026-10-19', '2026-10-20', '2026-10-21']
+
+    def tearDown(self):
+        self.patch.stop()
+        self.tmp.cleanup()
+
+    def test_frozen_never_reads_live_and_normalizes_symbol(self):
+        vals, src = self.B.benchmark('QQQ', self.days, mode='frozen')
+        np.testing.assert_array_equal(vals, [500.0, 504.0, np.nan, np.nan, np.nan])
+        self.assertEqual(list(src), ['frozen/US.QQQ.csv'])
+        self.assertEqual(self.B.available('frozen'), ('US.QQQ',))
+
+    def test_live_overlay_frozen_precedence_and_provisional_nan(self):
+        ohlc, src = self.B.benchmark_ohlc('US.QQQ', self.days, mode='live')
+        np.testing.assert_array_equal(ohlc['close'], [500.0, 504.0, 508.0, 512.0, np.nan])
+        np.testing.assert_array_equal(ohlc['high'], [502.0, 505.0, 510.0, 515.0, np.nan])
+        self.assertEqual(sorted(src), ['frozen/US.QQQ.csv', 'live/US.QQQ.csv'])
+
+    def test_causal_end_truncation_isolates_future_rows_and_digest(self):
+        days_cut = ['2026-10-15', '2026-10-16', '2026-10-19']
+        bars_before, dig_before = self.B.benchmarks(days_cut, symbols=('US.QQQ',), mode='live', end='2026-10-19')
+        # Appending future live bars strictly after 2026-10-19 MUST NOT alter values or causal digest!
+        with (self.root / 'live' / 'US.QQQ.csv').open('a', encoding='utf-8') as fh:
+            fh.write('2026-10-22,520,530,519,528\n2026-10-23,530,540,528,535\n')
+        bars_after, dig_after = self.B.benchmarks(days_cut, symbols=('US.QQQ',), mode='live', end='2026-10-19')
+        self.assertEqual(dig_before, dig_after)
+        for k in ('open', 'high', 'low', 'close'):
+            np.testing.assert_array_equal(bars_before['US.QQQ'][k], bars_after['US.QQQ'][k])
+        # Cutoff <= 2026-10-16 excludes live file even in live mode (zero rows <= end from live).
+        _, src_cut = self.B.benchmark('US.QQQ', ['2026-10-15', '2026-10-16'], mode='live', end='2026-10-16')
+        self.assertEqual(list(src_cut), ['frozen/US.QQQ.csv'])
+
+    def test_rejects_bad_code_end_and_mode(self):
+        for bad_code in ('', '../US.QQQ', 'US/QQQ', 'US.QQQ;rm'):
+            with self.assertRaises(ValueError):
+                self.B.normalize_code(bad_code)
+        with self.assertRaises(ValueError):
+            self.B.benchmark('US.QQQ', self.days, end='20261016')
+        with self.assertRaises(ValueError):
+            self.B.benchmark('US.QQQ', self.days, mode='paper')
+
+
 if __name__ == '__main__':
     unittest.main()

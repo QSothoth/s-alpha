@@ -1,4 +1,4 @@
-"""Append the newest finished sessions to the live benchmark ETF files (data/martin-luk-benchmarks-live), by hand.
+"""Append the newest finished sessions to the live benchmark ETF files (data/trader-benchmarks-live), by hand.
 
     PY="nice -n 19 env OPENBLAS_NUM_THREADS=1 PYTHONUTF8=1 /opt/opend-us-options/.venv/bin/python"
     $PY -m studies.trader_data.benchmarks_live status            # last stored session per file, no network
@@ -20,7 +20,7 @@ import sys
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from .supplemental import LIVE_BENCHMARKS, sha
+from .benchmarks import LIVE_BENCHMARKS, sha
 
 FIELDS = ('open', 'high', 'low', 'close')
 TOLERANCE = 1e-6

@@ -393,27 +393,84 @@ def _validate_preference_model(model: dict, size_bytes: int | None = None) -> li
         problems.append(f'preference JSON size {actual_size} bytes >= {MAX_PREF_BYTES} limit')
 
     cols = model.get('columns')
-    feats = model.get('features')
-    if not isinstance(cols, list) or not cols or not isinstance(feats, dict) or not feats:
-        problems.append('preference JSON requires non-empty columns and features')
+    mode = model.get('mode')
+    if mode == 'rank_logistic':
+        num_cols = model.get('numeric_columns')
+        stage_cols = model.get('stage_columns', [])
+        rank_feats = model.get('rank_features')
+        params = model.get('params')
+        nb_over = model.get('nb_overrides', {})
+        if not isinstance(cols, list) or not cols:
+            problems.append('rank_logistic preference requires non-empty columns')
+        elif not isinstance(num_cols, list) or not num_cols or any(c not in cols for c in num_cols):
+            problems.append('rank_logistic preference requires non-empty numeric_columns subset of columns')
+        elif not isinstance(stage_cols, list) or any(c not in cols for c in stage_cols) or (set(num_cols) & set(stage_cols)):
+            problems.append('rank_logistic stage_columns must be a list subset of columns disjoint from numeric_columns')
+        else:
+            if not isinstance(rank_feats, dict) or set(rank_feats) != set(num_cols):
+                problems.append('rank_logistic rank_features must match numeric_columns')
+            else:
+                for fname, rspec in rank_feats.items():
+                    knots = rspec.get('knots') if isinstance(rspec, dict) else None
+                    ranks = rspec.get('ranks') if isinstance(rspec, dict) else None
+                    if not isinstance(knots, list) or not isinstance(ranks, list) or not knots or len(knots) != len(ranks):
+                        problems.append(f'rank_logistic feature {fname!r}: invalid knots/ranks')
+                        continue
+                    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in knots + ranks):
+                        problems.append(f'rank_logistic feature {fname!r}: non-finite knot or rank')
+                        continue
+                    if any(knots[i] >= knots[i + 1] for i in range(len(knots) - 1)):
+                        problems.append(f'rank_logistic feature {fname!r}: knots must be strictly increasing')
+                    if any(r < -1.0 - 1e-6 or r > 1.0 + 1e-6 for r in ranks):
+                        problems.append(f'rank_logistic feature {fname!r}: ranks must lie in [-1, 1]')
+            p_len = len(num_cols)
+            s_len = len(stage_cols)
+            s_inter = bool(model.get('stage_interactions', False))
+            expected_params = 1 + 3 * p_len + (4 * s_len * (1 + 2 * p_len) if s_inter else 4 * s_len)
+            if (not isinstance(params, list) or len(params) != expected_params
+                    or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in params)):
+                problems.append(f'rank_logistic params must have {expected_params} finite numbers')
+            if not isinstance(nb_over, dict):
+                problems.append('rank_logistic nb_overrides must be an object')
+            else:
+                for fname, fspec in nb_over.items():
+                    if fname not in num_cols:
+                        problems.append(f'rank_logistic nb_override {fname!r} not in numeric_columns')
+                        continue
+                    cuts = fspec.get('cuts') if isinstance(fspec, dict) else None
+                    weights = fspec.get('weights') if isinstance(fspec, dict) else None
+                    if not isinstance(cuts, list) or not isinstance(weights, list) or len(weights) != len(cuts) + 1:
+                        problems.append(f'rank_logistic nb_override {fname!r}: invalid cuts/weights length')
+                        continue
+                    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in cuts + weights):
+                        problems.append(f'rank_logistic nb_override {fname!r}: non-finite cut or weight')
+                        continue
+                    if any(cuts[i] > cuts[i + 1] for i in range(len(cuts) - 1)):
+                        problems.append(f'rank_logistic nb_override {fname!r}: cuts are not sorted')
+                    if model.get('nb_unimodal') is True and not P.is_unimodal(weights):
+                        problems.append(f'rank_logistic nb_override {fname!r}: weights are not unimodal')
     else:
-        for fname, fspec in feats.items():
-            if fname not in cols:
-                problems.append(f'feature {fname!r} missing from columns')
-            cuts = fspec.get('cuts') if isinstance(fspec, dict) else None
-            weights = fspec.get('weights') if isinstance(fspec, dict) else None
-            if not isinstance(cuts, list) or not isinstance(weights, list) or len(weights) != len(cuts) + 1:
-                problems.append(f'feature {fname!r}: invalid cuts/weights length')
-                continue
-            if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in cuts + weights):
-                problems.append(f'feature {fname!r}: non-finite cut or weight')
-                continue
-            if any(cuts[i] > cuts[i + 1] for i in range(len(cuts) - 1)):
-                problems.append(f'feature {fname!r}: cuts are not sorted')
-            if model.get('unimodal') is True and not P.is_unimodal(weights):
-                problems.append(f'feature {fname!r}: weights are not unimodal')
+        feats = model.get('features')
+        if not isinstance(cols, list) or not cols or not isinstance(feats, dict) or not feats:
+            problems.append('preference JSON requires non-empty columns and features')
+        else:
+            for fname, fspec in feats.items():
+                if fname not in cols:
+                    problems.append(f'feature {fname!r} missing from columns')
+                cuts = fspec.get('cuts') if isinstance(fspec, dict) else None
+                weights = fspec.get('weights') if isinstance(fspec, dict) else None
+                if not isinstance(cuts, list) or not isinstance(weights, list) or len(weights) != len(cuts) + 1:
+                    problems.append(f'feature {fname!r}: invalid cuts/weights length')
+                    continue
+                if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in cuts + weights):
+                    problems.append(f'feature {fname!r}: non-finite cut or weight')
+                    continue
+                if any(cuts[i] > cuts[i + 1] for i in range(len(cuts) - 1)):
+                    problems.append(f'feature {fname!r}: cuts are not sorted')
+                if model.get('unimodal') is True and not P.is_unimodal(weights):
+                    problems.append(f'feature {fname!r}: weights are not unimodal')
 
-    if model.get('mode') == 'quote_intervals':
+    if mode == 'quote_intervals':
         if model.get('unimodal') is not True:
             problems.append('quote_intervals preference requires unimodal === true')
         decl = model.get('declaration')

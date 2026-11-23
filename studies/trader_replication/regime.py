@@ -61,6 +61,32 @@ def ema(x, length):
     return out
 
 
+def benchmark_close(A, symbol='qqq'):
+    """Observed daily-K close series for an official `studies.trader_data` benchmark ETF attached to `A['benchmarks']`,
+    or `None` when `A` has no matching benchmark series (e.g. non-US or minimal synthetic test panels)."""
+    bmap = A.get('benchmarks') or {}
+    key = symbol.strip().upper()
+    if '.' not in key:
+        key = 'US.' + key
+    bars = bmap.get(key)
+    if bars is None:
+        return None
+    return np.asarray(bars['close'], float)
+
+
+def benchmark_tier(A, symbols=('qqq', 'iwm'), ema_len=50):
+    """Count of official daily-K benchmark ETFs in `symbols` closing below their `ema_len`-day EMA at each close.
+    Returns `None` if any requested benchmark is absent from `A['benchmarks']`."""
+    series = [benchmark_close(A, s) for s in symbols]
+    if any(s is None for s in series):
+        return None
+    tier = np.zeros(len(A['days']), np.int8)
+    with np.errstate(invalid='ignore'):
+        for index in series:
+            tier += (index < ema(index, ema_len)).astype(np.int8)
+    return tier
+
+
 def _eligible(A, day, s):
     j = day-1
     return ((A.get('raw', A['close'])[j] >= s['price']) & (A['to20'][j] >= s['turnover'])
