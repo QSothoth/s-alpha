@@ -1,5 +1,6 @@
 """Timing validation and post-fill notional limits for the shared stock account."""
 from dataclasses import dataclass, field
+from math import ceil, isfinite
 
 from .contract.manifest import PHASES, Timing
 from .contract.timing import Decision, Moment, check, same_bar_paths
@@ -73,6 +74,11 @@ class RestingOrder:
     kind: str
     size_risk: float | None = None
     max_position: float | None = None
+    min_open: float | None = None
+    max_open: float | None = None
+    stop_ref: float | None = None
+    max_stop: float | None = None
+    min_stop: float = 0.
 
     @property
     def valid(self):
@@ -83,36 +89,68 @@ class RestingOrder:
         """The price it fills at on this bar, or None.  An opening print at or through the trigger fills at that
         print, before any touch later in the day.  A session that opens under the stop and trades up to the trigger
         still fills; the engine's entry-day stop then takes it out, the order inside the bar being unknown."""
-        if not 0 < opening < float('inf'):
+        if self.unfilled_reason(opening, high, low):
             return None
         if (opening - self.trigger) * self.side >= 0:
             return float(opening)
-        reached = high >= self.trigger if self.side > 0 else low <= self.trigger
-        return float(self.trigger) if reached else None
+        return float(self.trigger)
+
+    def unfilled_reason(self, opening, high, low):
+        if not 0 < opening < float('inf'):
+            return 'missing_open'
+        if self.min_open is not None and opening < self.min_open:
+            return 'open_below_minimum'
+        if self.max_open is not None and opening > self.max_open:
+            return 'opening_gap'
+        if (opening - self.trigger) * self.side >= 0 or (high >= self.trigger if self.side > 0 else low <= self.trigger):
+            return ''
+        return 'not_touched'
 
     def entry(self, fill):
-        return (self.priority, self.j, self.side, fill, self.stop, self.kind, None, self.size_risk,
+        stop = self.stop
+        if self.max_stop is not None:
+            floor = fill * (1 - self.max_stop)
+            stop = min(max(self.stop_ref if self.stop_ref is not None else floor, floor), fill * (1 - self.min_stop))
+        return (self.priority, self.j, self.side, fill, stop, self.kind, None, self.size_risk,
                 self.max_position)
 
 
 def reserve_funded_prefix(orders, held, *, equity, gross, gross_cap, max_open, max_new, weight, risk, position_cap,
-                          buy_cost, sell_cost, min_order=.001, funded=True):
+                          buy_cost, sell_cost, min_order=.001, funded=True, overbook=1., top_k=0, extra_room=None,
+                          trace=None):
     """[(order, amount)]: the night-before reservation on the account as of the prior close.
 
     The orders are read in priority order, one per name not held, down to the free slots.  With `funded` each one
     reserves what it would buy (the first-position weight, the risk at its stop with fees) until the first one the
     gross room cannot fund: nothing after it is submitted, and the money of an order that never triggers passes to
-    no one.  Zero max_open means no limit; max_new None means no limit and 0 means none."""
+    no one. Overbooking extends the reservation budget and offer count, never the limits at the actual fill.
+    `extra_room` is the independent winner-release notional limit before overbooking. Zero max_open means no
+    limit; max_new None means no limit and 0 means none."""
+    if isinstance(overbook, bool) or not isinstance(overbook, (int, float)) or not isfinite(overbook) or overbook < 1:
+        raise ValueError('overbook: a finite multiple >= 1')
+    if type(top_k) is not int or top_k < 0:
+        raise ValueError('top_k: a nonnegative integer')
+    if extra_room is not None and not isfinite(extra_room):
+        raise ValueError('extra_room: a finite notional')
     names, seen = [], set(held)
     for order in sorted(orders, key=lambda o: o.priority):
         if order.valid and order.j not in seen:
             seen.add(order.j)
             names.append(order)
+        elif trace is not None:
+            trace[order.j, order.kind] = 'already_held' if order.j in held else (
+                'duplicate_name' if order.valid else 'invalid_order')
     room = len(names)
     if max_open:
-        room = min(room, max_open - len(held))
+        room = min(room, max_open - len(held) if overbook == 1 else ceil((max_open - len(held)) * overbook))
     if max_new is not None:
-        room = min(room, max_new)
+        room = min(room, max_new if overbook == 1 else ceil(max_new * overbook))
+    if top_k:
+        room = min(room, top_k)
+    if trace is not None:
+        for i, order in enumerate(names):
+            trace[order.j, order.kind] = ('top_k' if top_k and i >= top_k else 'reservation_slots' if i >= room
+                                         else 'funded_prefix')
     out, used = [], 0.
     for order in names[:max(0, room)]:
         long = order.side > 0
@@ -128,10 +166,18 @@ def reserve_funded_prefix(orders, held, *, equity, gross, gross_cap, max_open, m
         if not funded:
             out.append((order, float(amount)))
             continue
-        if amount <= min_order * equity or amount > max(0., notional_room(gross_cap, equity, gross, cost)) - used:
+        capacity = notional_room(gross_cap, equity, gross, cost)
+        if extra_room is not None:
+            capacity = min(capacity, extra_room)
+        if amount <= min_order * equity or amount > overbook * max(0., capacity) - used:
+            if trace is not None:
+                trace[order.j, order.kind] = 'minimum_order' if amount <= min_order * equity else 'reservation_room'
             break
         used += amount
         out.append((order, float(amount)))
+    if trace is not None:
+        for order, _ in out:
+            trace[order.j, order.kind] = 'reserved'
     return out
 
 

@@ -13,7 +13,7 @@ description: 版本 v5.5（2026-11-23，统一纯正股日 K 与公共基准底�
 
 ---
 
-## 一、五条第一性铁律（统一纯正股底座 + 保真优先）
+## 一、六条第一性铁律（统一纯正股底座 + 保真优先）
 
 1. **100% 统一纯正股日 K 底座（含官方公共日 K 基准），彻底放弃期权线上板**
    - 所有上板交易员必须只读 `studies/trader_data` 统一日 K 股票面板与经批准收编的官方日 K 公共基准 ETF（`studies/trader_data/benchmarks.py`、`A['benchmarks']`、`regime.benchmark_tier`，覆盖 QQQ/IWM/SPY/行业 ETF 等 10 只，frozen 绝不读 live、无定时采集），只走公共 `system.py` + `runner.py` + `preference.py` + `exposure.py`；继续严禁 `board_run` 旁路、跨交易员目录 `import`、期权引擎/期权代理上板、以及 `option_volume` / IV / 私有 `martin-luk-*` 或 `-etf-` / `.npz` 大文件外挂。
@@ -36,6 +36,10 @@ description: 版本 v5.5（2026-11-23，统一纯正股日 K 与公共基准底�
 5. **呼吸式动态敞口 + 三同源透明**
    - `max_gross` 是**开仓/加码成交当下的硬上限（`trade_time_breaches == 0`）**；建仓后因持仓浮亏导致的轻微收盘漂移属真实物理现象，不私加每日收盘强平补丁。
    - `TRADER_PROFILE.json` 生效机制、`v5_chosen.json`、实跑 `Rules` 与看板策略说明保持同源一致；留出期（2026）只在配置冻结后看一次并记入 `HOLDOUT_LEDGER.jsonl`。
+
+6. **底座给能力，复刻只配参数（`scripts/lint_trader_base.py` L1–L15 强制）**
+   - 新交易员只写声明式配置。底座能力不足时先向用户确认，再给 `studies/trader_replication` 添加公共参数。完整 L1–L15 由 pre-commit、`custody/tests/test_trader_base_lint.py` 和 `invariants` 执行，`onboard admit` 也会核验候选的 L1/L2 声明式边界。历史欠账登记在 `scripts/trader_base_debt.json`，只减不增。
+   - `SetupStudy` 可用 `score_floor` 过滤前一日偏好分，`rule_opts.top_k` 限制前夜挂单数，`rule_opts.overbook` 扩大预留预算。实际成交仍逐笔计入费用、开仓上限和总敞口。`rule_opts.release` 允许按 `haircut` 计入由前一日收盘确认的安全仓，`trial_gross` 限制加权敞口。`rule_opts.rotate` 支持 `close`、`next_open` 和 `open_gap`。`fast_lab` 将换仓后的 5、10、20 日收益用于事后归因。
 
 ---
 

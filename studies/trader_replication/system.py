@@ -188,6 +188,10 @@ class Rules:
     equity_state_drawdown: float = .10
     maintenance: float | None = None  # close equity / gross threshold; None preserves legacy behavior
     deleverage: str = 'weakest_first'
+    release: dict = field(default_factory=dict)     # P3B layer 3 (allocation.release_options): safe winners stop
+                                    # filling the new-position room; {} keeps winner_only_leverage's 1x as it is
+    rotate: dict = field(default_factory=dict)      # P3B layer 4 (allocation.rotate_options): sell a weak long for a
+                                    # stronger incoming one at the close / the open, decided causally; {} = off
 
 
 @dataclass(frozen=True)
@@ -241,7 +245,7 @@ class WorkflowRules(Rules):
 
 NEXT_OPEN_ACTIONS = ('entry', 'add', 'trim', 'exit')
 PHASES_OF_A_KIND = ('open', 'intraday', 'close', 'resting')
-RESTING = ('funded_prefix', 'all')
+RESTING = ('funded_prefix', 'all', 'overbook')
 
 
 @dataclass(frozen=True)
@@ -260,7 +264,11 @@ class AccountRules(WorkflowRules):
                                     # valid open
     resting: str = ''               # px['resting_orders'][d], decided at the close of d - 1 and reserved on that
                                     # close's account: 'funded_prefix' until the gross room ends (an untriggered
-                                    # order's money goes to no one), 'all' within the slots
+                                    # order's money goes to no one), 'all' within the slots, 'overbook' as
+                                    # funded_prefix with overbook x the room reserved (each fill still inside the
+                                    # real room at its fill, in the night's rank order)
+    overbook: float = 1.0           # 'overbook': the reserved notional's multiple of the night's room (>= 1)
+    top_k: int = 0                  # > 0: at most this many resting orders reserved a night (best ranked first)
     min_order: float = .001         # of equity
     confirm_r: float = 0.0          # > 0: a close this many R over the fill and above confirm_line proves the trade
     confirm_line: str = 'e9'
@@ -288,6 +296,15 @@ class AccountRules(WorkflowRules):
             raise ValueError(f'phase_by_kind: of {PHASES_OF_A_KIND}')
         if self.resting and self.resting not in RESTING:
             raise ValueError(f'resting: one of {RESTING}')
+        if isinstance(self.overbook, bool) or not (isinstance(self.overbook, (int, float))
+                                                  and np.isfinite(self.overbook) and self.overbook >= 1):
+            raise ValueError('overbook: a finite multiple >= 1')
+        if self.overbook != 1 and self.resting != 'overbook':
+            raise ValueError("overbook needs resting='overbook'")
+        if not (isinstance(self.top_k, int) and not isinstance(self.top_k, bool) and self.top_k >= 0):
+            raise ValueError('top_k: a nonnegative integer')
+        if self.top_k and not self.resting:
+            raise ValueError('top_k needs a resting book')
         if not 0 <= self.trial_weight <= 1 or not 0 < self.min_order < 1 or not 0 <= self.proof_add_risk < 1:
             raise ValueError('invalid account sizing')
         if self.confirm_r < 0 or self.stale_days < 0 or not 0 < self.winner_trim_frac <= 1:
@@ -706,6 +723,30 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     sig_trim2 = ema[rules.trim_signal2] if rules.trim_signal2 else None
     scale = ema[rules.risk_scale] if rules.risk_scale else None
     rotation_score = ema[rules.rotate_score] if rules.rotate_score else None
+    release_opt = allocation.release_options(rules.release)
+    rotate_opt = allocation.rotate_options(rules.rotate)
+    allocator_on = bool(release_opt or rotate_opt or (account and (account.resting == 'overbook' or account.top_k)))
+    for opt, key in ((release_opt, 'line'), (rotate_opt, 'below_line'), (rotate_opt, 'score')):
+        if opt and opt[key] and opt[key] not in ema:
+            raise ValueError(f'missing named input {opt[key]!r}')
+    release_line = ema[release_opt['line']] if release_opt and release_opt['line'] else None
+    rotate_line = ema[rotate_opt['below_line']] if rotate_opt and rotate_opt['below_line'] else None
+    rotate_score = ema[rotate_opt['score']] if rotate_opt and rotate_opt['score'] else None
+    if release_opt and not (rules.gross_cost and rules.strict_batch_gross):
+        raise ValueError('release needs gross_cost and strict_batch_gross (each fill inside the room it is sized on)')
+    if allocator_on and not (rules.gross_cost and rules.strict_batch_gross):
+        raise ValueError('the capital allocator needs gross_cost and strict_batch_gross')
+    if (release_opt or rotate_opt) and (preopen or next_open or daily_long or daily_proof or rules.proof_risk
+                                        or daily_tolerance is not None or joint_policy is not None):
+        raise ValueError('release / rotate run on the ordinary admission only')
+    if rotate_opt and rotate_opt['mode'] == 'next_open' and not (account is not None and account.resting):
+        raise ValueError("rotate.mode 'next_open' needs a resting book (AccountRules.resting)")
+    if rotate_opt and (rules.rotate_below or rules.rotate_rmax_r or rules.rotate_score or rules.make_room_kind
+                       or rules.yield_mature_winner or 'entry' in defer):
+        raise ValueError('rotate requires ordinary admission without other rotation rules or deferred entries')
+    rotated_out = {}                        # code -> session it was rotated out (rotate.cooldown)
+    rotations_today = [None, 0]             # session, rotations made in it (rotate.daily_max)
+    planned_rotation = None                 # next_open: the long the prior close chose to sell at this open
     trail3 = ema[rules.trail_alt] if rules.trail_alt else None
     alt_days = ema[rules.trail_alt_days] if rules.trail_alt_days else None
     if rules.add_next_open and (rules.add_signal or rules.add_after_entries):
@@ -994,18 +1035,63 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 tighter[name] = min(getattr(rules, name), cap) if getattr(rules, name) else cap
         return replace(rules, **tighter) if tighter else rules
 
-    def reserve(d, budget, limits, prior_equity, prior_gross):
-        """The resting orders of session d with what each reserved on the account as of the close of d - 1."""
-        if d >= len(resting) or (budget is not None and (budget.max_new_all == 0 or budget.entry_gross <= 0)):
+    def reserve(d, budget, limits, prior_equity, prior_gross, exclude=None, *, multiplier=None, trace=None):
+        """The resting orders of session d with what each reserved on the account as of the close of d - 1
+        (exclude: a long the prior close chose to sell at this open, rotate.mode 'next_open')."""
+        if d >= len(resting):
             return []
-        cap = min(1., rules.max_gross) if rules.winner_only_leverage else rules.max_gross
+        if budget is not None and (budget.max_new_all == 0 or budget.entry_gross <= 0):
+            if trace is not None:
+                trace.update({(row[1], row[5]): 'exposure' for row in resting[d]})
+            return []
+        cap = min(1., rules.max_gross) if rules.winner_only_leverage and not release_opt else rules.max_gross
         if budget is not None:
             cap = min(cap, budget.entry_gross)
+        held, equity_, gross_ = pos, prior_equity, prior_gross
+        fraction = .5 if exclude is not None and rotate_opt['action'] == 'half' else 1.
+        if exclude is not None:
+            value_ = fraction * exclude.size * last(exclude.j, d - 1)
+            if fraction == 1.:
+                held = {k: q for k, q in pos.items() if q is not exclude}
+            equity_, gross_ = prior_equity - value_ * rules.sell_cost, prior_gross - value_
+        extra = release_room(d, False, rules.buy_cost, exclude=exclude, prior=prior_equity,
+                             fraction=fraction) if release_opt else None
         return reserve_funded_prefix(
-            [RestingOrder(*row) for row in resting[d]], pos, equity=prior_equity, gross=prior_gross, gross_cap=cap,
+            [RestingOrder(*row) for row in resting[d]], held, equity=equity_, gross=gross_, gross_cap=cap,
             max_open=limits.max_open, max_new=limits.max_new_all or None, weight=trial_weight, risk=rules.risk,
             position_cap=rules.max_position, buy_cost=rules.buy_cost, sell_cost=rules.sell_cost,
-            min_order=account.min_order, funded=account.resting == 'funded_prefix')
+            min_order=account.min_order, funded=account.resting in ('funded_prefix', 'overbook'),
+            overbook=account.overbook if multiplier is None else multiplier, top_k=account.top_k,
+            extra_room=extra, trace=trace)
+
+    def next_open_rotation(d, booked, budget, limits, prior_equity, trace=None):
+        """rotate.mode 'next_open', at the close of d - 1: when one of the night's best for_top orders (by its
+        prior-close rank) is left unreserved, the long rotation_pick chooses is sold at this open if that frees the
+        order's reservation; (victim, incoming order, the reservation) or (None, None, booked)."""
+        rows = sorted((RestingOrder(*row) for row in resting[d]), key=lambda x: x.priority)
+        top, seen = [], set()
+        for order in rows:
+            if order.valid and order.side > 0 and order.j not in pos and order.j not in seen and not rotation_cooldown(d, order.j):
+                seen.add(order.j)
+                top.append(order)
+            if len(top) >= rotate_opt['for_top']:
+                break
+        if account.top_k:
+            top = top[:account.top_k]
+        funded = {order.j for order, _ in booked}
+        missing = [order for order in top if order.j not in funded]
+        if not missing:
+            return None, None, booked
+        victim = rotation_pick(d, d - 1, missing[0].j)
+        if victim is None:
+            return None, None, booked
+        trial = {} if trace is not None else None
+        again = reserve(d, budget, limits, prior_equity, gross(d - 1), exclude=victim, trace=trial)
+        if missing[0].j not in {order.j for order, _ in again}:
+            return None, None, booked               # selling it would not fund the order: keep the position
+        if trace is not None:
+            trace.update(trial)
+        return victim, missing[0], again
 
     def waiting(q):
         """An exit of this position already waits for the next open."""
@@ -1070,7 +1156,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         return q.management.trims if rules.short_trims is None else rules.short_trims
 
     def close_part(q, size, price, d, why, phase='close', known=None, known_day=None):
-        if defer and phase == 'close' and why != 'end' and known not in ('open', 'prior_close') \
+        if defer and phase == 'close' and why != 'end' and not (why == 'rotate' and rotate_opt) \
+                and known not in ('open', 'prior_close') \
                 and (next_open or ('exit' if size >= q.size * (1 - 1e-12) else 'trim') in defer):
             closing_sales.append((q, size, why, d))
             return
@@ -1231,11 +1318,87 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
 
     yielded_days = set()
 
-    def trial_marks(d, early):
-        if early:
-            marks = [(q, q.fill if q.d0 == d else at_open(q.j, d)) for q in pos.values()]
+    def fill_mark(q, d, early, j=None, fill=None):
+        if q.j == j:
+            return fill
+        return (q.fill if q.d0 == d else at_open(q.j, d)) if early else last(q.j, d)
+
+    def trial_marks(d, early, j=None, fill=None):
+        if early or j is not None:
+            marks = [(q, fill_mark(q, d, early, j, fill)) for q in pos.values()]
             return cash + sum(q.side * q.size * price for q, price in marks), sum(q.size * price for q, price in marks)
         return cash + value(d), gross(d)
+
+    def safe_now(q, d):
+        """Layer 3: a long safe as of the completed close before session d (allocation.safe_long)."""
+        return q.side > 0 and allocation.safe_long(q.fill, q.stop0, q.d0, c[:, q.j],
+                                                   None if release_line is None else release_line[:, q.j], d - 1,
+                                                   release_opt)
+
+    def release_room(d, early, cost, exclude=None, prior=None, *, fraction=1., j=None, fill=None, weight=1.):
+        """Layer 3: the notional a new (or unsafe) long may add with (risky + haircut x safe) / equity staying
+        within release.trial_gross, on trial_marks' marks (prior: the prior close's equity, as the night's
+        reservation reads the account; exclude: a long sold first, its fee paid)."""
+        if prior is not None:
+            eq, marks = prior, [(q, last(q.j, d - 1)) for q in pos.values()]
+        else:
+            eq, _ = trial_marks(d, early, j, fill)
+            marks = [(q, fill_mark(q, d, early, j, fill)) for q in pos.values()]
+        risky = safe = 0.
+        for q, price in marks:
+            value_ = q.size * price
+            if q is exclude:
+                eq -= value_ * fraction * rules.sell_cost
+                value_ *= 1 - fraction
+            if safe_now(q, d):
+                safe += value_
+            else:
+                risky += value_
+        cap, haircut = release_opt['trial_gross'], release_opt['haircut']
+        room = cap * eq - (risky + haircut * safe)
+        divisor = weight + cap * cost
+        return room / divisor if divisor else float('inf') if room >= 0 else 0.
+
+    def rotation_pick(d, k, incoming, held=None):
+        """Layer 4: the long to sell for column `incoming`, read at the completed close of row k."""
+        held = [q for q in (pos.values() if held is None else held)
+                if not (q.trail_pending or q.climax_pending or waiting(q))]
+        return allocation.rotation_victim_of(rotate_opt, held, k, c, session, px['codes'], d, rotate_line,
+                                             rotate_score, incoming)
+
+    def rotation_needed(d, early):
+        """No slot, or under 5% of equity left for a new long (the room open_pos would size against)."""
+        if allocation.slots_full(limits.max_open, pos, d, px.get('allocation_max_open')):
+            return True
+        eq, marked = trial_marks(d, early)
+        cap = min(1., rules.max_gross) if rules.winner_only_leverage and not release_opt else rules.max_gross
+        if budget is not None:
+            cap = min(cap, budget.entry_gross)
+        room = notional_room(cap, eq, marked, rules.buy_cost)
+        if release_opt:
+            room = min(room, release_room(d, early, rules.buy_cost))
+        return room < .05 * eq
+
+    def rotation_cooldown(d, j):
+        return rotate_opt['cooldown'] and j in rotated_out and session[d] - rotated_out[j] <= rotate_opt['cooldown']
+
+    def rotation_allowed(d, j):
+        if rotations_today[0] != session[d]:
+            rotations_today[:] = [session[d], 0]
+        return rotations_today[1] < rotate_opt['daily_max'] and j not in pos and not rotation_cooldown(d, j)
+
+    def rotate_out(q, d, price, phase, incoming, kind, mode):
+        size = q.size if rotate_opt['action'] == 'full' else q.size * .5
+        rotations_today[1] += 1
+        rotated_out[q.j] = session[d]
+        if track is not None:
+            track.setdefault('rotations', []).append(dict(
+                day=str(dates[d]), mode=mode, phase=phase, code=str(px['codes'][q.j]), entry=str(dates[q.d0]),
+                price=float(price), fill=float(q.fill), r=float((price - q.fill) / (q.fill - q.stop0)),
+                shares=float(size), action=rotate_opt['action'], incoming=str(px['codes'][incoming]),
+                incoming_kind=kind))
+        known = 'prior_close' if mode == 'next_open' else 'open' if mode == 'open_gap' else None
+        close_part(q, size, float(price), d, 'rotate', phase, known)
 
     def record_fill(action, j, price, d, early, ceiling, phase=None):
         """track['fill_gross']: gross / equity right after a fill, its fee paid.  During the day a holding is at
@@ -1243,31 +1406,51 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if track is None or 'fill_gross' not in track:
             return
         longs = shorts = 0.0
+        safe = 0.
         for i, q in pos.items():
-            mark = (price if i == j else q.fill if early and q.d0 == d else
-                    at_open(i, d) if early else last(i, d))
+            mark = fill_mark(q, d, early, j, price)
             if q.side > 0:
                 longs += q.size * float(mark)
+                if release_opt and safe_now(q, d):
+                    safe += q.size * float(mark)
             else:
                 shorts += q.size * float(mark)
         equity = float(cash + longs - shorts)
-        track['fill_gross'].append(dict(day=str(dates[d]), code=str(px['codes'][j]), action=action,
+        row = dict(day=str(dates[d]), code=str(px['codes'][j]), action=action,
             at=phase or (('open' if price == o[d, j] else 'intraday') if early else 'close'),
-            gross=float((longs + shorts) / equity) if equity > 0 else float('inf'), ceiling=float(ceiling)))
+            gross=float((longs + shorts) / equity) if equity > 0 else float('inf'), ceiling=float(ceiling))
+        if release_opt:
+            row.update(risky_gross=float(longs + shorts - safe), safe_gross=float(safe))
+        track['fill_gross'].append(row)
 
     def open_pos(j, side, fill, stop, kind, d, equity, size_risk=None, max_pos=None, mult=None, add_mult=None,
-                 early=False, fixed=None, priority=(), allow_yield=False, capital=None, reserved=None):
+                 early=False, fixed=None, priority=(), allow_yield=False, capital=None, reserved=None,
+                 replacement=None, reason=None):
         nonlocal cash, new_risk
+
+        def rejected(why):
+            if reason is not None:
+                reason['reason'] = why
+
         daily_open = daily_long == 'ema' and kind in DAILY_LONG_OPEN_KINDS
         if joint_policy is not None and len(pos) >= min(15, rules.max_open or 15):
             return
         if margin_pending is not None:
+            rejected('margin_pending')
             return
-        if j in pos or not np.isfinite(fill) or fill <= 0:
+        if j in pos:
+            rejected('same_code')
+            return
+        if not np.isfinite(fill) or fill <= 0:
+            rejected('invalid_price')
             return
         if rules.no_rebuy_day and j in sold_today:
+            rejected('no_rebuy_day')
             return
-        victim = None
+        if rotate_opt and side > 0 and rotation_cooldown(d, j):
+            rejected('rotation_cooldown')
+            return
+        victim = replacement[0] if replacement else None
         scored_rotation = False
         mature_yield = False
         if daily_tolerance is not None and side > 0:
@@ -1309,16 +1492,27 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 return (float(c[d, q.j])/float(ema['e21'][d, q.j])-1)*100/float(ema['adr'][d, q.j])
             victim = max(candidates, key=extension) if candidates else None
             mature_yield = victim is not None
+        fraction = .5 if replacement and rotate_opt['action'] == 'half' else 1.
         if victim is None and full:
+            rejected('max_open')
+            return
+        if full and fraction < 1:
+            rejected('max_open')
             return
         if kind in rules.max_open_by_kind and \
-                sum(q.kind == kind for q in pos.values()) >= rules.max_open_by_kind[kind]:
+                sum(q.kind == kind for q in pos.values()
+                    if not (replacement and q is victim and fraction == 1)) >= rules.max_open_by_kind[kind]:
+            rejected('max_open_kind')
             return
         risk = abs(fill - stop) / fill
         if fixed is None and (not (0 < risk < 1) or (stop - fill) * side >= 0):
+            rejected('invalid_stop')
             return
+        sale_value = 0.
         if victim is not None:
-            equity -= victim.size * float(c[d, victim.j]) * rules.sell_cost
+            sale_price = replacement[1] if replacement else float(c[d, victim.j])
+            sale_value = fraction * victim.size * sale_price
+            equity -= sale_value * rules.sell_cost
         frac = rules.risk
         if rules.feedback_opened:
             recent = opened_feedback
@@ -1371,8 +1565,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             width = max(width, risk * rules.probe_hard_mult)
         marked_gross = gross_open(d) if early else gross(d)
         if victim is not None:
-            marked_gross -= victim.size * float(c[d, victim.j])
-        entry_gross = min(1., rules.max_gross) if rules.winner_only_leverage else rules.max_gross
+            marked_gross -= sale_value
+        entry_gross = min(1., rules.max_gross) if rules.winner_only_leverage and not release_opt else rules.max_gross
         if budget is not None:
             entry_gross = min(entry_gross, budget.entry_gross)
         room = entry_gross * equity - marked_gross
@@ -1381,8 +1575,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             current_equity = cash + current_value
             if rules.strict_batch_gross and early:
                 current_equity, marked_gross = trial_marks(d, True)
+                if replacement:
+                    marked_gross -= sale_value
             if victim is not None:
-                current_equity -= victim.size * float(c[d, victim.j]) * rules.sell_cost
+                current_equity -= sale_value * rules.sell_cost
             cost = rules.buy_cost if side > 0 else rules.sell_cost
             room = (entry_gross * current_equity - marked_gross) / (1 + entry_gross * cost)
             if rules.winner_margin and rules.max_gross > 1:
@@ -1391,6 +1587,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 if victim is not None and not victim.confirmed:
                     trial_gross -= victim.size * float(c[d,victim.j])
                 room = min(room, (current_equity-trial_gross)/(1+cost))
+        if release_opt:
+            cost = rules.buy_cost if side > 0 else rules.sell_cost
+            trial_room = release_room(d, early, cost, exclude=victim, fraction=fraction)
+            room = min(room, trial_room)
         val = fixed['shares'] * fill if fixed is not None else min(frac * equity / width, cap * equity, room)
         if daily_tolerance is not None and side > 0:
             val = min(frac * equity / width, .10 * equity, cap * equity, room) \
@@ -1433,6 +1633,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             entry_cap = min(.30 if native_long and not daily_trial else trial_weight, cap)
             cap_room = notional_room(entry_cap, equity, 0, cost)
             gross_room = notional_room(entry_gross, equity, marked_gross, cost)
+            if release_opt:
+                gross_room = min(gross_room, release_room(d, early, cost, exclude=victim, fraction=fraction))
             risk_room = (.005 if native_long else min(frac, risk_clamp)) * equity / (width + round_trip / fill)
             val = min(cap_room, gross_room, risk_room)
             if rules.max_new_risk:
@@ -1451,9 +1653,19 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     capital['trial_risk'] = trial_risk
         if reserved is not None:
             val = min(val, reserved)
-        if fixed is None and val <= (.001 if account is None else account.min_order) * equity:
-            return
-        if victim is not None:
+        if allocator_on:
+            val = min(val, notional_room(cap, current_equity, 0., cost))
+        if fixed is None:
+            minimum = (.001 if account is None else account.min_order) * equity
+            if val <= minimum:
+                rejected('release_room' if release_opt and trial_room <= minimum else
+                         'gross_room' if room <= minimum else 'reserved_amount' if reserved is not None and
+                         reserved <= minimum else 'risk_budget' if frac * equity / width <= minimum else
+                         'position_cap' if cap * equity <= minimum else 'minimum_order')
+                return
+        if replacement:
+            rotate_out(victim, d, sale_price, 'open' if early else 'close', j, kind, rotate_opt['mode'])
+        elif victim is not None:
             close_part(victim, victim.size, float(c[d, victim.j]), d,
                        'yield_mature' if mature_yield else 'make_room')
             if mature_yield:
@@ -1555,11 +1767,18 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         add_gross = rules.max_gross
         if budget is not None:
             add_gross = min(add_gross, budget.add_gross)
-        if (rules.winner_only_leverage or rules.winner_margin) and q.cash + q.size * price * (1-rules.sell_cost) <= 0:
+        if (rules.winner_only_leverage or rules.winner_margin) and q.cash + q.size * price * (1-rules.sell_cost) <= 0 \
+                and not release_opt:
             add_gross = min(1., add_gross)
         room = add_gross * eq - (gross_open(d) if early else gross(d))
         if rules.gross_cost or rules.winner_only_leverage or rules.winner_margin:
             room /= 1 + add_gross * rules.buy_cost
+        if allocator_on:
+            eq, marked = trial_marks(d, early, q.j, price)
+            room = notional_room(add_gross, eq, marked, rules.buy_cost)
+            if release_opt:
+                weight = release_opt['haircut'] if safe_now(q, d) else 1.
+                room = min(room, release_room(d, early, rules.buy_cost, j=q.j, fill=price, weight=weight))
         cap = min(q.management.max_position, q.cap) if rules.cap_adds_entry else q.management.max_position
         mult = rules.add_cap_mult if q.add_mult is None else q.add_mult
         if mult > 0 and not signal:
@@ -1573,6 +1792,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         if trial_weight:
             val = min(val, notional_room(cap, eq, q.size * price, rules.buy_cost),
                       notional_room(add_gross, eq, gross_open(d) if early else gross(d), rules.buy_cost))
+            if val <= .001 * eq:
+                return
+        if allocator_on:
+            val = min(val, room, notional_room(cap, eq, q.size * price, rules.buy_cost))
             if val <= .001 * eq:
                 return
         if track is not None and 'management_attempts' in track:
@@ -1951,7 +2174,7 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             pr, j, side, fill, stop, kind = e[:6]
             daily_open = daily_long == 'ema' and kind in DAILY_LONG_OPEN_KINDS
             phase = fill_phase(kind, fill, d, j, early)
-            if execution_audit is not None:
+            if execution_audit is not None and not rotate_opt:
                 execution_audit.entry(str(px['codes'][j]), d, phase, previous_close=previous_close or daily_open,
                                       known_day=confirmed_on.get(id(e)) if previous_close else None)
             group = day_groups.get(j) if side > 0 else None
@@ -1993,7 +2216,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             if month_blocked:
                 if attempt is not None:
                     attempt['reason'] = 'month'
-                if rules.focus_pullback or rules.nominated_pullback:
+                if rules.focus_pullback or rules.nominated_pullback or rotate_opt or release_opt or (
+                        account is not None and account.resting == 'overbook'):
                     continue
                 break
             if side > 0 and ((rules.block_double_weak and scale is not None and scale[d] <= .25)
@@ -2051,6 +2275,14 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 raise ValueError('same-day stop requires a declared or identifiable intraday entry')
             if entry_close_stops and side > 0 and len(e) > 6 and e[6] is not None:
                 raise ValueError('entry close stops must not carry a precomputed day-zero exit')
+            replacement = None
+            if rotate_opt and side > 0 and rotate_opt['mode'] in ('close', 'open_gap') and rotation_allowed(d, j) and (
+                    (rotate_opt['mode'] == 'close' and not early)
+                    or (rotate_opt['mode'] == 'open_gap' and phase == 'open')) and rotation_needed(d, early):
+                q = rotation_pick(d, d if not early else d - 1, j)
+                price = (c[d, q.j] if not early else o[d, q.j]) if q is not None else np.nan
+                if q is not None and np.isfinite(price) and price > 0:
+                    replacement = q, float(price)
             if joint_policy is None and (rules.rotate_below or rules.rotate_rmax_r) and side > 0 and not early and j not in pos and (rotation_days is None or rotation_days[d]):
                 short_room = rules.max_gross * eq_now - gross(d) < .05 * eq_now
                 if short_room or (allocation.slots_full(rules.max_open, pos, d, px.get('allocation_max_open'))):
@@ -2080,8 +2312,12 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                               e[10] if len(e) > 10 else None, early=early, fixed=fixed, priority=pr,
                               allow_yield=rules.yield_mature_winner and e is top_long,
                               capital=attempt if capital_trace is not None else None,
-                              reserved=reserved_today.get(id(e)))
-            if attempt is not None:
+                              reserved=reserved_today.get(id(e)), replacement=replacement,
+                              reason=attempt if allocator_on else None)
+            if opened and rotate_opt and execution_audit is not None:
+                execution_audit.entry(str(px['codes'][j]), d, phase, previous_close=previous_close or daily_open,
+                                      known_day=confirmed_on.get(id(e)) if previous_close else None)
+            if attempt is not None and attempt['reason'] == 'pending':
                 attempt['reason'] = ('filled' if opened else 'same_code' if had else
                     'no_rebuy_day' if rules.no_rebuy_day and j in sold_today else
                     'max_open' if allocation.slots_full(limits.max_open, pos, d, px.get('allocation_max_open')) else
@@ -2208,15 +2444,27 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         ahead = session_budget(following, trades) if envelope is not None else None
         if ahead is not None and 'budgets' in track:
             track['budgets'].append(dict(asdict(ahead), day=''))
+        seen = session
+        session = np.append(seen[:d1], seen[last_day] + 1) if d1 == len(seen) else seen
         if resting is not None and 'pending_orders' in track:
-            for order, amount in reserve(following, ahead, session_limits(ahead), nav, gross(last_day)):
+            if following < len(resting):
+                limits_ = session_limits(ahead)
+                booked_ = reserve(following, ahead, limits_, nav, gross(last_day))
+                if rotate_opt and rotate_opt['mode'] == 'next_open':
+                    victim_, order_, booked_ = next_open_rotation(following, booked_, ahead, limits_, nav)
+                    if victim_ is not None:
+                        track['pending_rotation'] = dict(code=str(px['codes'][victim_.j]),
+                            incoming=str(px['codes'][order_.j]), action=rotate_opt['action'], at='next_open')
+            else:
+                booked_ = []
+            for order, amount in booked_:
                 track['pending_orders'].append(dict(
                     code=str(px['codes'][order.j]), side=order.side, setup=order.kind, type='stop',
                     price=float(order.trigger), stop=float(order.stop), status='reserved', amount=float(amount),
                     weight_max=float(amount / nav) if nav > 0 else None))
         if 'positions' not in track:
+            session = seen
             return
-        seen = session
         session = np.append(seen[:d1], seen[last_day] + 1)          # live_stop reads the holding's age
         for q in pos.values():
             stop = live_stop(q, following)
@@ -2278,7 +2526,21 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 track['budgets'].append(dict(asdict(budget), day=str(dates[d])))
         resting_fills, reserved_today = [], {}
         if resting is not None:         # before the open's exits and interest: the account of the night before
-            booked = reserve(d, budget, limits, equity, gross(d - 1) if d > d0 else 0.)
+            allocation_trace = {} if track is not None and 'allocation_orders' in track and (
+                account.overbook != 1 or account.top_k or release_opt or rotate_opt) else None
+            previous_gross = gross(d - 1) if d > d0 else 0.
+            booked = reserve(d, budget, limits, equity, previous_gross, trace=allocation_trace)
+            booked_normal = booked
+            trace_normal = allocation_trace.copy() if allocation_trace is not None else None
+            planned_rotation = None
+            if rotate_opt and rotate_opt['mode'] == 'next_open' and d > d0 and rotation_allowed(d, -1):
+                victim_, order_, booked = next_open_rotation(d, booked, budget, limits, equity, allocation_trace)
+                planned_rotation = None if victim_ is None else (victim_, order_)
+            base_reservations = set()
+            if allocation_trace is not None and account.overbook != 1:
+                base_reservations = {(order.j, order.kind) for order, _ in reserve(
+                    d, budget, limits, equity, previous_gross, exclude=victim_ if planned_rotation else None,
+                    multiplier=1.)}
         if rules.month_loss_cap > 0:
             if d > d0 and str(dates[d])[:7] != str(dates[d - 1])[:7]:     # a new month opens at the previous close
                 lost = month_pnl(d) < 0 if rules.month_cap_basis == 'opened' else equity < month_open
@@ -2408,6 +2670,14 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                     close_part(q, min(size, q.size), opening, d, reason, 'open', 'close', signal_day)
                 else:
                     closing_sales.append((q, size, reason, signal_day))
+        if planned_rotation is not None:            # rotate.mode 'next_open': decided at the prior close
+            victim_, order_ = planned_rotation
+            planned_rotation = None
+            if pos.get(victim_.j) is victim_ and np.isfinite(o[d, victim_.j]) and o[d, victim_.j] > 0:
+                rotate_out(victim_, d, float(o[d, victim_.j]), 'open', order_.j, order_.kind, 'next_open')
+            else:
+                booked = booked_normal
+                allocation_trace = trace_normal
         for q in list(pos.values()):                # the open: a gap through the stop covers there
             if q.side > 0 and q.confirmed and (q.management if joint_policy is not None else rules).winner_ema_stop and d > 0:
                 line = 'e21' if (q.management if joint_policy is not None else rules).winner_ema_stop == 'e21' and q.winner_wide and not aggressive else 'e9'
@@ -2533,13 +2803,26 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         tagged = [(intraday(e, d), e) for e in day_orders]
         if resting is not None:     # ahead of the placebo, which swaps them like any other entry
             for order, amount in booked:
-                fill = order.fill(float(o[d, order.j]), float(h[d, order.j]), float(l[d, order.j]))
+                opening, high, low = (float(x[d, order.j]) for x in (o, h, l))
+                fill = order.fill(opening, high, low)
+                if allocation_trace is not None:
+                    allocation_trace[order.j, order.kind] = 'touched' if fill is not None else order.unfilled_reason(
+                        opening, high, low)
                 if fill is not None:
                     e = order.entry(fill)
+                    if rank_mode := px.get('resting_rank_mode'):
+                        group = 2 if rank_mode == 'open_first' and fill != o[d, order.j] else 0
+                        e = ((group, e[0]), *e[1:])
                     resting_fills.append(e)
-                    if account.resting == 'funded_prefix':
+                    if account.resting in ('funded_prefix', 'overbook'):
                         reserved_today[id(e)] = amount
             tagged += [(True, e) for e in resting_fills]
+            if allocation_trace is not None:
+                reserved = {(order.j, order.kind) for order, _ in booked}
+                track['allocation_orders'].extend(
+                    (d, j, kind, why, (j, kind) in reserved,
+                     account.overbook != 1 and (j, kind) in reserved and (j, kind) not in base_reservations)
+                    for (j, kind), why in allocation_trace.items())
         if placebo is not None:
             tagged = swap(tagged, d)
         early = [e for f, e in tagged if f]
@@ -2565,6 +2848,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                          held_stops=day0_stops)
         elif early:                                 # filled during the day: the account as of the open
             take(early, d, cash + sum(q.side * q.size * at_open(q.j, d) for q in pos.values()), True)
+        if resting is not None and account.resting == 'overbook' and track is not None:
+            for e in resting_fills:                 # triggered, but the real room was gone when its turn came
+                if not (e[1] in pos and pos[e[1]].d0 == d):
+                    track.setdefault('overbook_unfilled', []).append(dict(day=str(dates[d]), code=str(px['codes'][e[1]]),
+                                                                       kind=e[5], price=float(e[3])))
         if day0_stops:
             stop_entry_day(day0_stops, d)
         deferred_adds = []

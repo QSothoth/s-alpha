@@ -1,4 +1,5 @@
 #!/bin/sh
 set -eu
 root=$(git rev-parse --show-toplevel)
+python3 "$root/scripts/lint_trader_base.py" --check-staged-debt
 exec python3 "$root/scripts/secret_guard.py" staged

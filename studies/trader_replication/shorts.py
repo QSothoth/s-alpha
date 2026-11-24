@@ -353,6 +353,8 @@ class LongShort:
         A['kind_pools'] = {**A.get('kind_pools', {}), **{k: spool for k in kinds}}   # each short's own pool
         if sc.get('max_open'):                     # open shorts of each short setup
             rules = replace(rules, max_open_by_kind={**rules.max_open_by_kind, **{k: sc['max_open'] for k in kinds}})
+        if A.get('resting_orders') is not None and sc.get('short_last', True):
+            A['resting_rank_mode'] = 'open_first' if sc.get('open_first') else 'short_last'
         return combine(entries, se, sc.get('short_last', True), bool(sc.get('open_first'))), rules, mask, pool | spool
 
     def next_orders(self, A, cfg):

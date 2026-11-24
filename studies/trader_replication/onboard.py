@@ -197,32 +197,30 @@ def _prereg_template(trader_id: str, name: str, tier: str) -> str:
 
 
 def _replicate_template(trader_id: str, name: str, tier: str) -> str:
+    """A declarative study (scripts/lint_trader_base.py L1): the shared SetupStudy driven by reports/v5_chosen.json.
+    TEMPLATE_STUB keeps admit() closed until the configuration is written and fitted."""
     cls_name = ''.join(part.capitalize() for part in trader_id.split('_'))
     ledger_line = "    ledger = root / 'notes' / 'trades.csv'\n" if tier == 'A' else "    ledger = None\n"
     return (
-        f'"""{name} v5 digital twin on the unified pure-stock base (studies.trader_replication only).\n\n'
-        'Fill in pool(), setups(), and build() using strictly causal prior-close / open inputs from trader_data.\n'
+        f'"""{name} v5 digital twin on the unified pure-stock base: declarative only.\n\n'
+        'Every decision is the shared SetupStudy driven by reports/v5_chosen.json (scripts/lint_trader_base.py L1).\n'
+        'If the base cannot express him, ask the user first, then extend studies/trader_replication with a parameter\n'
+        'or switch; never private strategy code here.\n'
         '"""\n'
         'from __future__ import annotations\n\n'
+        'import sys\n'
         'from pathlib import Path\n\n'
-        'import numpy as np\n\n'
-        'from studies.trader_replication import exposure as EX, panels, preference as P, study, system as Y\n\n'
-        'ROOT = Path(__file__).resolve().parents[2]\n\n\n'
-        f'class {cls_name}(study.Study):\n'
+        'from studies.trader_replication import study\n\n'
+        'ROOT = Path(__file__).resolve().parents[2]\n'
+        'TEMPLATE_STUB = True        # remove once reports/v5_chosen.json is configured and fitted\n\n\n'
+        f'class {cls_name}(study.SetupStudy):\n'
         f'    id, name = {trader_id!r}, {name!r}\n'
         f'    root = ROOT / \'studies\' / {trader_id!r}\n'
         f'{ledger_line}'
-        "    home = ('us',)\n\n"
-        '    def arrays(self, market, upto=None, mode=None, *, bounded=False):\n'
-        '        return panels.arrays(market, upto, mode, bounded=bounded) if bounded else panels.arrays(market, upto, mode)\n\n'
-        '    def pool(self, A, cfg):\n'
-        '        F = A[\'F\']\n'
-        '        p = cfg.get(\'pool\', {})\n'
-        '        with np.errstate(invalid=\'ignore\'):\n'
-        '            return (F.to20 >= p.get(\'turnover\', 20e6)) & (F.adr >= p.get(\'adr\', 3.0))\n\n'
-        '    def build(self, A, cfg, trace=None):\n'
-        '        raise NotImplementedError(\'Implement causal pool/entries/rules for this trader before running\')\n\n\n'
-        f'STUDY = {cls_name}()\n'
+        "    home = ('us',)\n\n\n"
+        f'STUDY = {cls_name}()\n\n'
+        "if __name__ == '__main__':\n"
+        '    study.main(STUDY, sys.argv)\n'
     )
 
 
@@ -257,7 +255,6 @@ def init_trader(trader_id: str, *, name: str, tier: str, era_id: str = '2024-26'
 
     root_real = Path(root).resolve()
     rel_files = {
-        ('__init__.py',): '',
         ('notes', 'TRADER_PROFILE.json'): json.dumps(
             _profile_template(trader_id, name, tier, era_id, [era_start, era_end],
                               max_gross, max_open, max_position, style, has_ledger=(tier == 'A')),
@@ -546,8 +543,8 @@ def _check_replicate_source(rep_path: Path, trader_id: str, root: Path) -> list[
             problems.append(f'{rel_label} failed to parse: {exc}')
             continue
         for node in ast.walk(tree):
-            if isinstance(node, ast.Name) and node.id == 'NotImplementedError':
-                problems.append(f'{rel_label}:{node.lineno}: still contains NotImplementedError stub')
+            if isinstance(node, ast.Name) and node.id in ('NotImplementedError', 'TEMPLATE_STUB'):
+                problems.append(f'{rel_label}:{node.lineno}: still the onboarding template ({node.id})')
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
                 for inner in ast.walk(node):
                     if isinstance(inner, ast.Constant) and isinstance(inner.value, str) and REP.DATE.fullmatch(inner.value):
@@ -867,7 +864,10 @@ def admit_trader(trader_id: str, *, root: Path = ROOT, run_invariants: bool = Fa
                 problems.append(f'missing {label}')
 
         if checks['has_replicate']:
+            from scripts import lint_trader_base as lint
+
             src_bad = _check_replicate_source(rep_path, trader_id, root)
+            src_bad += [v.text() for v in lint.check(root, ('L1', 'L2')) if v.path.startswith(f'studies/{trader_id}/')]
             checks['replicate_clean'] = not src_bad
             problems.extend(src_bad)
         else:

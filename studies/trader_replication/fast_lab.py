@@ -53,7 +53,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import panels, stage as SG, study as ST, system as Y, systems as SY, twin_kit as TK
+from . import allocation, panels, stage as SG, study as ST, system as Y, systems as SY, twin_kit as TK
 from .contract import hard_lines as HL
 
 SELECTION = ('2024-01-02', '2025-12-31')
@@ -68,7 +68,8 @@ FORBIDDEN_OFF = ('gross_cost', 'strict_batch_gross')   # gross caps that may not
 # the costs, the engine phases): a setting that changes one of them always rebuilds, never takes the fast path
 REBUILD_ONLY = frozenset({
     'borrow_rate', 'buy_cost', 'sell_cost', 'margin_rate', 'max_open_by_kind', 'management_by_kind',
-    'intraday_kinds', 'phase_by_kind', 'resting', 'max_new_long', 'max_new_by_kind', 'max_new_all', 'trail',
+    'intraday_kinds', 'phase_by_kind', 'resting', 'top_k', 'overbook', 'release', 'rotate',
+    'max_new_long', 'max_new_by_kind', 'max_new_all', 'trail',
     'trail_after_trim', 'exit_signal', 'short_exit_signal', 'short_trims', 'short_max_days', 'short_targets',
     'short_target_frac', 'short_trim_day', 'short_trim_day_frac'})
 # SetupStudy.priority values that read the prior close only; 'rvol' reads the session's own final turnover
@@ -179,6 +180,30 @@ def config_problems(st, base, cfg, lock_end):
     from datetime import date
     from . import onboard as O, preference as P
     out = []
+    opts = cfg.get('rule_opts', {})
+    try:
+        release = allocation.release_options(opts.get('release'))
+        rotate = allocation.rotate_options(opts.get('rotate'))
+        floor = allocation.score_floor(cfg.get('score_floor'))
+        setup_study = isinstance(SY._unwrap_study(st), ST.SetupStudy)
+        if floor is not None and (not setup_study or not cfg.get('pref_model')):
+            raise ValueError('score_floor needs a SetupStudy preference model')
+        resting = st.resting_mode(cfg) if setup_study else opts.get('resting', '')
+        if any(k in opts for k in ('overbook', 'top_k', 'resting')):
+            Y.AccountRules(resting=resting, overbook=opts.get('overbook', 1.), top_k=opts.get('top_k', 0))
+        if resting and setup_study and (
+                not st.resting_kinds(cfg) or cfg.get('priority') == 'rvol'):
+            raise ValueError('resting orders need a causal_stop setup and prior-close priority')
+        if (release or rotate or resting == 'overbook' or opts.get('top_k')) and not (
+                opts.get('gross_cost') is True and opts.get('strict_batch_gross') is True):
+            raise ValueError('release, rotate and overbook need gross_cost and strict_batch_gross')
+        if rotate and rotate['mode'] == 'next_open' and not resting:
+            raise ValueError("rotate.mode 'next_open' needs a resting book")
+        if rotate and (any(opts.get(k) for k in ('rotate_below', 'rotate_rmax_r', 'rotate_score', 'make_room_kind',
+                                                'yield_mature_winner')) or 'entry' in opts.get('next_open_actions', ())):
+            raise ValueError('rotate conflicts with other rotation rules or deferred entries')
+    except (ValueError, TypeError) as error:
+        out.append(str(error))
     ep_options = getattr(st, 'ep_options', None)
     if ep_options is not None:
         try:
@@ -518,7 +543,7 @@ class LabSession:
     @staticmethod
     def track():
         return dict(phases=[], positions=[], budgets=[], pending_orders=[], proof_adds=[], entry_attempts=[],
-                    compact_attempts=True, fill_gross=[])
+                    compact_attempts=True, fill_gross=[], allocation_orders=[])
 
     def evaluate(self, trader, override=None, *, funnel='fast', recheck=False, label=''):
         """The standard record of one setting (see record())."""
@@ -629,7 +654,7 @@ def daily_cap(rules, cfg):
     return cap
 
 
-def execution_audit(A, rules, trades, track):
+def execution_audit(A, rules, trades, track, *, replay=None, ema=None):
     """Each execution's price inside its day's low..high (gate.check_fills) and each entry / add's gross right after
     the fill, its fee paid (system.simulate's track['fill_gross'], twin_review.fill_audit's measure): above the
     ceiling the engine stated, or a stated ceiling above the account's (invariants.audit_capital: max_gross, and 1x
@@ -638,12 +663,22 @@ def execution_audit(A, rules, trades, track):
     fills = list(track.get('fill_gross') or [])
     executed = sum(e['action'] in ('entry', 'add') for t in trades for e in t.get('executions') or ())
     breaches = []
+    release = allocation.release_options(rules.release)
     for x in fills:
         limit = rules.max_gross
-        if getattr(rules, 'winner_only_leverage', False) and x['action'] == 'entry':
+        if rules.winner_only_leverage and x['action'] == 'entry' and not release:
             limit = min(1., limit)
         if not (x['gross'] <= x['ceiling'] + TR.FILL_EPS and x['ceiling'] <= limit + TR.FILL_EPS):
             breaches.append(dict(x, limit=limit))
+    if release:
+        from . import invariants as I
+        try:
+            if replay is None:
+                raise ValueError('release audit requires the equity curve and dates')
+            I.audit_capital(dict(A, dates=A['days']), rules, *replay, trades, None, track, ema=ema)
+        except (I.Violation, ValueError) as error:
+            if not breaches:
+                breaches.append(dict(reason=str(error)))
     price = G.check_fills(A, trades)
     return dict(fills=len(fills), executed=executed, trade_time_breaches=len(breaches), breach_rows=breaches[:5],
                 price_violations=price['n_bad'], price_rows=price['bad'][:5])
@@ -671,7 +706,8 @@ def record(trader, lab, run, how, funnel='fast'):
     problems += HL.limits_problems(rules.max_position, rules.max_open, cap)
     if held.max(initial=0) > HL.MAX_OPEN:
         problems.append('realized_open')
-    ex = execution_audit(A, rules, tr, run['track'])
+    ema = run['build'].st.ema_inputs(A, run['build'].pool, rules) if rules.release else None
+    ex = execution_audit(A, rules, tr, run['track'], replay=(curve, dates), ema=ema)
     if ex['price_violations']:
         problems.append('price_range')
     if ex['trade_time_breaches']:
@@ -699,7 +735,36 @@ def record(trader, lab, run, how, funnel='fast'):
                rss_mib=round(rss_now(), 1), rss_peak_mib=round(rss_peak(), 1), **how)
     if funnel:
         out['funnel'] = ledger_funnel(trader, lab, run, deep=funnel == 'full')
+    if rules.rotate:
+        out['rotation_attribution'] = rotation_attribution(A, tr, run['track'], lab.end)
     return out
+
+
+def rotation_attribution(A, trades, track, end):
+    """Ex-post markouts for the sold lot and realized outcomes for its replacement, inside the replay cutoff."""
+    days = {str(day): i for i, day in enumerate(A['days'])}
+    codes = {str(code): j for j, code in enumerate(A['codes'])}
+    replacements = {(t['entry'], t['code'], t['kind']): t for t in trades if t['side'] > 0}
+    rows, samples = [], {h: [] for h in (5, 10, 20)}
+    limit = int(np.searchsorted(A['days'], end, side='right'))
+    for sale in track.get('rotations', ()):
+        d, j = days[sale['day']], codes[sale['code']]
+        buy = replacements.get((sale['day'], sale['incoming'], sale['incoming_kind']))
+        marks, differences = {}, {}
+        for h, stats in samples.items():
+            price = float(A['close'][d + h, j]) if d + h < limit else float('nan')
+            markout = price / sale['price'] - 1 if np.isfinite(price) else None
+            diff = buy['ret_invested'] - markout if buy and buy['why'] != 'end' and markout is not None else None
+            if diff is not None:
+                stats.append(diff)
+            marks[str(h)], differences[str(h)] = markout, diff
+        rows.append(dict(sale, filled=buy is not None, new_ret=buy['ret_invested'] if buy else None,
+                         new_r=buy['r'] if buy else None, new_closed=bool(buy and buy['why'] != 'end'),
+                         victim_markouts=marks, net_return=differences))
+    return dict(rows=rows, summary={str(h): dict(n=len(xs), median=float(np.median(xs)) if xs else None,
+                     mean=float(np.mean(xs)) if xs else None,
+                     se=float(np.std(xs, ddof=1) / np.sqrt(len(xs))) if len(xs) > 1 else None,
+                     positive=float(np.mean(np.asarray(xs) > 0)) if xs else None) for h, xs in samples.items()})
 
 
 # ----- his dated longs through the layers -----
@@ -740,8 +805,16 @@ def ledger_funnel(trader, lab, run, deep=False):
                     armed[d, e[1]] = True
     if not v5 and resting is None:
         armed |= b.mask
+    reserve_rows = {}
+    for d, j, kind, reason, reserved_, overbooked in run['track'].get('allocation_orders', ()):
+        if not kind.startswith('s_'):
+            reserve_rows.setdefault((d, j), []).append((reason, reserved_, overbooked))
     reserved, reserved_known = None, True
-    if v5 and isinstance(base, ST.SetupStudy):
+    if reserve_rows:
+        reserved = np.zeros(shape, bool)
+        for (d, j), records in reserve_rows.items():
+            reserved[d, j] = any(r[1] for r in records)
+    elif v5 and isinstance(base, ST.SetupStudy) and not getattr(run['rules'], 'resting', ''):
         sets = base.reserve(A, cfg, dict.fromkeys(v5), base.priority(A, cfg))
         reserved = armed.copy() if sets is None else np.zeros(shape, bool)
         if sets is not None:
@@ -753,20 +826,31 @@ def ledger_funnel(trader, lab, run, deep=False):
         reserved = nightly_reserved(lab, run, loc, armed) if deep else None
     else:
         reserved = armed.copy()
-    attempts = {(a['code'], a['day']) for a in run['track'].get('entry_attempts', ()) if not str(a['kind']).startswith('s_')}
+    attempts = {}
+    for a in run['track'].get('entry_attempts', ()):
+        if not str(a['kind']).startswith('s_'):
+            attempts.setdefault((a['code'], a['day']), a['reason'])
     offered_cells = {(d, e[1]) for d, lst in enumerate(run['entries']) for e in lst if e[2] > 0}
     bought = {(t['code'], t['entry']) for t in run['trades'] if t['side'] > 0}
+    rotated = {cell for r in run['track'].get('rotations', ()) if (cell := (r['incoming'], r['day'])) in bought}
     codes, days = [str(c) for c in A['codes']], [str(d) for d in A['days']]
+    allowed = base.score_allowed(A, cfg) if isinstance(base, ST.SetupStudy) else None
     rows, first = [], Counter()
     count = Counter()
     for t, j, a, z, d in loc:
         w = range(a, z + 1)
         c = codes[j]
+        steps = [item for x in w for item in reserve_rows.get((x, j), ())]
+        touched = any((c, days[x]) in attempts or (x, j) in offered_cells for x in w)
+        qualified = any(armed[x, j] and (allowed is None or allowed[x, j]) for x in w)
         has = dict(pool=any(inpool[x, j] for x in w), armed=any(armed[x, j] for x in w),
                    ep_gap=any(gaps[x, j] for x in w),
+                   top_k=any(r[0] not in ('top_k', 'already_held', 'duplicate_name', 'invalid_order', 'exposure')
+                             for r in steps) if steps else qualified and not reserve_rows,
                    reserved=None if reserved is None else any(reserved[x, j] for x in w),
-                   offered=any((c, days[x]) in attempts or (x, j) in offered_cells for x in w),
-                   bought=any((c, days[x]) in bought for x in w))
+                   overbook_reserved=any(r[2] for r in steps), touched=touched or any(r[0] == 'touched' for r in steps),
+                   offered=touched, bought=any((c, days[x]) in bought for x in w),
+                   rotation_bought=any((c, days[x]) in rotated for x in w))
         for k, v in has.items():
             count[k] += bool(v)
         if has['bought']:
@@ -784,10 +868,16 @@ def ledger_funnel(trader, lab, run, deep=False):
         else:
             stage = 'out_of_pool'
         first[stage] += 1
-        rows.append(dict(id=t.id, ticker=t.ticker, day=t.entry_date, stage=stage))
+        rejection = None
+        if not has['bought']:
+            attempt = next((attempts[c, days[x]] for x in w if (c, days[x]) in attempts), None)
+            resting_rejection = next((r[0] for r in steps if r[1]), None) or (steps[0][0] if steps else None)
+            rejection = attempt or resting_rejection or ('score_floor' if has['armed'] and not qualified else stage)
+        rows.append(dict(id=t.id, ticker=t.ticker, day=t.entry_date, stage=stage, first_rejection=rejection))
     return dict(ledger_n=len(loc), in_pool=count['pool'], armed=count['armed'], ep_gap=count['ep_gap'],
                 reserved=count['reserved'] if reserved is not None else None, reserved_known=reserved_known,
-                offered=count['offered'], bought=count['bought'],
+                top_k=count['top_k'], overbook_reserved=count['overbook_reserved'], touched=count['touched'],
+                offered=count['offered'], bought=count['bought'], rotation_bought=count['rotation_bought'],
                 armed_not_reserved=first['armed_not_reserved'], first_missing=dict(first), rows=rows)
 
 

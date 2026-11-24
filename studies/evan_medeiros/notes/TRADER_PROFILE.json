@@ -227,6 +227,7 @@
   },
   {
    "id": "short_extreme",
+   "signature": true,
    "layer": "short",
    "rule": "RSI2 首日升破 99、连涨 ≥ 3 天、3 日涨 ≥ 10%、HV 15–35、前收 +1% 限价",
    "status": "active",
@@ -355,7 +356,9 @@
    ],
    "params": {
     "exit_long": "xsma5",
-    "exit_short": "xsma5s"
+    "exit_short": "xsma5s",
+    "rule_opts.exit_signal": "xsma5",
+    "rule_opts.short_exit_signal": "xsma5s"
    }
   },
   {

@@ -256,6 +256,7 @@
   },
   {
    "id": "ep_buffered",
+   "signature": true,
    "layer": "entry",
    "status": "active",
    "rule": "按开盘跳空及 ADR 缓冲挂买入止损单。",
@@ -581,6 +582,7 @@
   },
   {
    "id": "short_failed_base",
+   "signature": true,
    "layer": "short",
    "status": "active",
    "rule": "晚期失败底部：跌破 20 EMA 后缩量反抽到均线做空",

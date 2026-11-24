@@ -255,6 +255,7 @@
   },
   {
    "id": "ep_open",
+   "signature": true,
    "layer": "entry",
    "status": "active",
    "rule": "EP：跳空最好 10% 以上；不买离低点近的 EP；开盘区间高点入场、6% 止损也行",
@@ -461,6 +462,8 @@
    ],
    "params": {
     "max_new": 2,
+    "rule_opts.max_new_long": 2,
+    "rule_opts.max_new_by_kind": {"ep_c": 1},
     "rule_opts.max_new_by_kind.ep_c": 1,
     "rule_opts.max_open": 12
    }
@@ -487,6 +490,7 @@
   },
   {
    "id": "short_r200",
+   "signature": true,
    "layer": "short",
    "status": "active",
    "rule": "熊市里找反抽到下行 200 日线的低风险空点；空单有利润就很快了结",
@@ -515,7 +519,10 @@
      "trim_day": 1,
      "trim_day_frac": 1.0,
      "max_days": 3
-    }
+    },
+    "rule_opts.management_by_kind": {"s_r200": {"trail": ""}},
+    "rule_opts.short_trim_day": 1,
+    "rule_opts.short_trim_day_frac": 1.0
    }
   },
   {

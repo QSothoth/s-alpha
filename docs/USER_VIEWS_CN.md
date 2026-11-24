@@ -26,11 +26,12 @@
 用户原话（11-19）：“就这种地方我是觉得都是可以调节的，因为它毕竟分时和日 K 这种止损的差异会比较大。首仓这些东西也是可以调整的，并不是说是固定的。你要理解什么是固定的，什么是可调整的。”
 
 **固定（不能动）**：
-- 数据和时点：只用日 K，只用 `studies/trader_data` 统一日 K 股票面板与经用户批准收编进 `studies/trader_data` 的官方纯日 K 公共基准 ETF（`data/trader-benchmarks-v1` / `data/trader-benchmarks-live`，10 只指数与行业 ETF，零额度、不定时采集）；不读 2026 拟合；不用未来函数；继续严禁 `board_run` 旁路、期权数据 / IV / `option_volume` / 私有 `martin-luk-*` 或 `-etf-` 外挂 / 私有 `.npz` 大文件（2026-11-22 / 11-23 拍板）。
-- 偏好对齐建模（2026-11-23 补充）：用户明确认可“用模型对齐交易员偏好”的价值，要求将近一月重构的高价值成果沉淀进统一底座（`preference.py` 支持单峰 5 档 `UnimodalPreference`、0 台账原话区间 `QuotePreference` 与多维纯日 K 秩-逻辑 `RankLogisticPreference`，均须 `< 50 KB` 仓库 JSON、严格前复权前硬截断 `<= 2025-12-31`、同引擎开启 `entry_day_stop=True` 做单变量消融实证，绝不放松诚实红线）。
-- 诚实：不按票设例外，不在代码里点名买他的票；不为追分时差异打事后补丁；端到端账户不许只买他的票，只买他的票的版本只作诊断。
-- 行为硬线沿用中央契约 `studies/trader_replication/contract/hard_lines.py`。单票 ≤30%、同时持仓 ≤15、每年 ≥52 笔、每天开仓有上限、全池两年不能亏钱。胜率默认 ≤35%，包括 Qullamaggie。用户批准的特例为 Minervini ≤55%、Evan Medeiros ≤78%。同池随机排位只作诊断。架构红和因果红禁止上板。行为红的研究版可留板并标红，禁止冻结或晋升。
-- 方法：选股按拟合他的偏好区间，不按客观指标取极值；行情阶段要进选股和交易；先拟合、后验证；评分用冻结的 v4，最终 80 分算成功。
+- 数据和时点：只用日 K，只用 `studies/trader_data` 统一日 K 股票面板与经用户批准收编进 `studies/trader_data` 的官方纯日 K 公共基准 ETF（`data/trader-benchmarks-v1` / `data/trader-benchmarks-live`，10 只指数与行业 ETF，零额度、不定时采集）；不读 2026 拟合；不用未来函数；继续严禁 `board_run` 旁路、期权数据 / IV / `option_volume` / 私有 `martin-luk-*` 或 `-etf-` 外挂 / 私有 `.npz` 大文件（2026-11-22 / 11-23 拍板）。（Lint L6 / L7 / L10 / L13 / L14）
+- 偏好对齐建模（2026-11-23 补充）：用户明确认可“用模型对齐交易员偏好”的价值，要求将近一月重构的高价值成果沉淀进统一底座（`preference.py` 支持单峰 5 档 `UnimodalPreference`、0 台账原话区间 `QuotePreference` 与多维纯日 K 秩-逻辑 `RankLogisticPreference`，均须 `< 50 KB` 仓库 JSON、严格前复权前硬截断 `<= 2025-12-31`、同引擎开启 `entry_day_stop=True` 做单变量消融实证，绝不放松诚实红线）。（L5 / L6 / L11）
+- 诚实：不按票设例外，不在代码里点名买他的票；不为追分时差异打事后补丁；端到端账户不许只买他的票，只买他的票的版本只作诊断。（L5）
+- 底座与复刻分工（2026-11-24）：复刻侧通过参数使用公共能力。底座能力不足时，先向用户确认，再在 `studies/trader_replication` 增加通用能力，交易员目录保持声明式配置。停用 EP 或空头等招牌通道须经用户批准。配置改动须附档案和出处。`scripts/lint_trader_base.py` 的 L1–L15 检查接入 pre-commit、`custody/tests` 和 `invariants`，`onboard admit` 核验候选的 L1/L2 声明式边界。历史欠账只减不增。（L1 / L2 / L3 / L4 / L15）
+- 行为硬线沿用中央契约 `studies/trader_replication/contract/hard_lines.py`。单票 ≤30%、同时持仓 ≤15、每年 ≥52 笔、每天开仓有上限、全池两年不能亏钱。胜率默认 ≤35%，包括 Qullamaggie。用户批准的特例为 Minervini ≤55%、Evan Medeiros ≤78%（L8 静态预检）。同池随机排位只作诊断。架构红和因果红禁止上板。行为红的研究版可留板并标红，禁止冻结或晋升。
+- 方法：选股按拟合他的偏好区间，不按客观指标取极值（L11）；行情阶段要进选股和交易（L12）；先拟合、后验证；评分用冻结的 v4，最终 80 分算成功。
 - 彻底放弃期权线上板（2026-11-22 拍板）：期权日 K 无法统一到底座，Holguin 卖 Put 引擎、141 只 IV / 财报刷新、期权成交量观察名单与期权代理版全部退出看板，历史研究留档即可。
 
 **可调（旋钮，按日 K 重新定值）**：

@@ -184,6 +184,7 @@
   },
   {
    "id": "ep_open",
+   "signature": true,
    "layer": "entry",
    "status": "active",
    "rule": "EP：跳空 10% 以上（直播放宽到 8–10%）；EP 必须第一天买；EP 在任何时候都可能有效；开盘区间高点入场",
@@ -460,6 +461,7 @@
   },
   {
    "id": "parabolic_short",
+   "signature": true,
    "layer": "short",
    "status": "active",
    "rule": "抛物线做空：小盘涨 300–1000%+、连涨 3–5 天以上；先跌一次、反弹到 VWAP 失败时进场；止损在高点；目标 10、20 日线",

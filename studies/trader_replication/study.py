@@ -418,7 +418,8 @@ class Study:
     def px(self, A):
         return dict(open=A['open'], high=A['high'], low=A['low'], close=A['close'], dates=A['days'], codes=A['codes'],
                     kind_pools=A.get('kind_pools'),
-                    **{k: A[k] for k in ('allocation_max_open', 'allocation_rotate', 'resting_orders') if k in A})
+                    **{k: A[k] for k in ('allocation_max_open', 'allocation_rotate', 'resting_orders',
+                                         'resting_rank_mode') if k in A})
 
     def ema_inputs(self, A, pool, rules):
         """Every array the rules read by name, built on demand through named()."""
@@ -430,6 +431,12 @@ class Study:
         names |= {getattr(rules, k, '') for k in ('add_signal', 'trim_day_signal', 'proof_add_signal',
                                                 'proof_confirm_signal', 'rotate_score')}
         names |= set(getattr(rules, 'named_inputs', ()))
+        release = allocation.release_options(rules.release)
+        rotate = allocation.rotate_options(rules.rotate)
+        if release:
+            names.add(release['line'])
+        if rotate:
+            names.update((rotate['below_line'], rotate['score']))
         names |= {k for k in ('regime', 'allocation_max_open', 'allocation_rotate') if k in A}
         for k in names:
             if k and (k not in A or self.pool_dependent(k)):
@@ -1396,6 +1403,26 @@ class SetupStudy(Study):
                 out[d].append((pr, int(j), 1, float(fill), float(s), kind, exit0))
         return out
 
+    def score_allowed(self, A, cfg):
+        floor = allocation.score_floor(cfg.get('score_floor'))
+        if floor is None:
+            return None
+        if not cfg.get('pref_model'):
+            raise ValueError('score_floor needs a preference model')
+        return lag(self.pref_raw(A, cfg)) >= floor
+
+    def resting_mode(self, cfg):
+        opts = cfg.get('rule_opts', {})
+        rotate = allocation.rotate_options(opts.get('rotate'))
+        multiplier = opts.get('overbook', 1.)
+        if opts.get('resting'):
+            return opts['resting']
+        if multiplier != 1:
+            return 'overbook'
+        if opts.get('top_k', 0) or (rotate and rotate['mode'] == 'next_open'):
+            return 'funded_prefix'
+        return ''
+
     def reserve(self, A, cfg, masks, prio):
         """cfg['orders'] = N: each night the N best-ranked (prior-close priority) armed resting orders of the
         causal buy-stop kinds, one per name; only those can fill the next day (the capital reserved the night
@@ -1410,6 +1437,9 @@ class SetupStudy(Study):
         armed = np.zeros(prio.shape, bool)
         for k in kinds:
             armed |= A['v5'][k]['armed']
+        allowed = self.score_allowed(A, cfg)
+        if allowed is not None:
+            armed &= allowed
         out = []
         for d in range(len(prio)):
             js = np.flatnonzero(armed[d])
@@ -1497,14 +1527,19 @@ class SetupStudy(Study):
 
     lists_orders = True
 
-    def next_orders(self, A, cfg):
+    def resting_kinds(self, cfg):
+        modes = cfg.get('entry_by_kind', {})
+        return [k for k in cfg.get('setups', ()) if k in self.causal_kinds and k != 'ep_c'
+                and modes.get(k, cfg.get('entry')) == 'causal_stop']
+
+    def next_orders(self, A, cfg, *, engine=False):
         """The causal buy-stops armed for the last row (with_next_session), through the same setups, strength,
         market filter, ranking and reservation as build; the rest are conditional."""
         names = list(cfg.get('setups', ()))
-        buffer, by_kind = self.stop_buffers(cfg)
+        self.stop_buffers(cfg)
         self.causal_options(cfg, names)
         modes = {k: cfg.get('entry_by_kind', {}).get(k, cfg.get('entry', 'level')) for k in names}
-        rests = [k for k in names if modes[k] == 'causal_stop' and k in self.causal_kinds and k != 'ep_c']
+        rests = self.resting_kinds(cfg)
         conditional = [dict(setup=k, at='close' if modes[k] in CLOSE_MODES else 'open' if modes[k] == 'open_causal'
                             else 'intraday') for k in names if k not in rests]
         if not rests:
@@ -1514,48 +1549,67 @@ class SetupStudy(Study):
         if gate is not None and not gate[d]:
             return [], conditional
         setups = self.setups(A, dict(cfg, setups=rests))
-        ok = self.strength_ok(A, cfg)
+        rows = self.resting_candidates(A, cfg, setups, self.strength_ok(A, cfg), (d,), engine=engine)
+        out = rows.get(d, [])
+        return (out if engine else sorted(out, key=lambda x: (x['rank'], x['code']))), conditional
+
+    def resting_candidates(self, A, cfg, setups, ok, days, *, engine):
+        """One prior-close nomination path for replay and next-session orders."""
+        buffer, by_kind = self.stop_buffers(cfg)
         prio = self.priority(A, cfg)
         reserved = self.reserve(A, cfg, setups, prio)
-        adr, atr = lag(A['F'].adr)[d], None
+        allowed = self.score_allowed(A, cfg)
+        adr, atr = lag(A['F'].adr), None
         if cfg.get('gap_atr') is not None or cfg.get('lod_atr') is not None:
-            atr = lag(A['F'].atr14)[d]
+            atr = lag(A['F'].atr14)
         order = cfg.get('kind_order')
-        out = []
+        rows = {}
         for kind, (_, _, stops) in setups.items():
             info = A['v5'][kind]
-            armed = info['armed'][d] & self.kind_strength(A, cfg, kind, ok)[d]
+            armed = info['armed'] & self.kind_strength(A, cfg, kind, ok)
+            if allowed is not None:
+                armed &= allowed
             k_adr = cfg.get('max_stop_adr', {}).get(kind)
             k_buffer = by_kind.get(kind, buffer)
-            for j in np.flatnonzero(armed):
-                if reserved is not None and int(j) not in reserved[d]:
-                    continue
-                trigger, width = float(info['pivot'][d, j]), cfg.get('max_stop', .08)
-                if not trigger > 0:
-                    continue
-                if k_adr and np.isfinite(adr[j]):
-                    width = min(width, k_adr * adr[j] / 100)
-                rank = float(prio[d, j]) if np.isfinite(prio[d, j]) else 1e6
-                if order:
-                    rank += 1e7 * (order.index(kind) if kind in order else len(order))
-                stop = stops[d, j]
-                if k_buffer:
-                    stop -= k_buffer * (adr[j] / 100) * A['F'].c[d - 1, j]
-                item = dict(code=str(A['codes'][j]), side=1, setup=kind, type='stop', price=trigger, rank=rank,
-                            stop=float(bounded_stop(trigger, stop, width, cfg.get('stop_min', .01))),
-                            status='reserved' if reserved is not None else 'armed')
-                if cfg.get('pilot'):
-                    item['cap'] = float(cfg['pilot'])
-                if cfg.get('gap_cap') is not None:
-                    item['max_open_price'] = trigger * (1 + cfg['gap_cap'])
-                if atr is not None and np.isfinite(atr[j]):
-                    if cfg.get('gap_atr') is not None:
-                        limit = trigger + cfg['gap_atr'] * float(atr[j])
-                        item['max_open_price'] = min(item.get('max_open_price', limit), limit)
-                    if cfg.get('lod_atr') is not None:
-                        item['min_open_price'] = trigger - cfg['lod_atr'] * float(atr[j])
-                out.append(item)
-        return sorted(out, key=lambda x: (x['rank'], x['code'])), conditional
+            for d in days:
+                for j in np.flatnonzero(armed[d]):
+                    if reserved is not None and int(j) not in reserved[d]:
+                        continue
+                    trigger, width = float(info['pivot'][d, j]), cfg.get('max_stop', .08)
+                    if not trigger > 0:
+                        continue
+                    if k_adr and np.isfinite(adr[d, j]):
+                        width = min(width, k_adr * adr[d, j] / 100)
+                    rank = float(prio[d, j]) if np.isfinite(prio[d, j]) else 1e6
+                    if order:
+                        rank += 1e7 * (order.index(kind) if kind in order else len(order))
+                    stop = stops[d, j]
+                    if k_buffer:
+                        stop -= k_buffer * (adr[d, j] / 100) * A['F'].c[d - 1, j]
+                    smin = cfg.get('stop_min', .01)
+                    initial = float(bounded_stop(trigger, stop, width, smin))
+                    upper = trigger * (1 + cfg['gap_cap']) if cfg.get('gap_cap') is not None else None
+                    lower = None
+                    if atr is not None and np.isfinite(atr[d, j]):
+                        if cfg.get('gap_atr') is not None:
+                            limit = trigger + cfg['gap_atr'] * float(atr[d, j])
+                            upper = limit if upper is None else min(upper, limit)
+                        if cfg.get('lod_atr') is not None:
+                            lower = trigger - cfg['lod_atr'] * float(atr[d, j])
+                    if engine:
+                        item = (rank, int(j), 1, trigger, initial, kind, None, cfg.get('pilot') or None,
+                                lower, upper, float(stop) if np.isfinite(stop) else None, width, smin)
+                    else:
+                        item = dict(code=str(A['codes'][j]), side=1, setup=kind, type='stop', price=trigger,
+                                    rank=rank, stop=initial, status='reserved' if reserved is not None else 'armed')
+                        if cfg.get('pilot'):
+                            item['cap'] = float(cfg['pilot'])
+                        if upper is not None:
+                            item['max_open_price'] = upper
+                        if lower is not None:
+                            item['min_open_price'] = lower
+                    rows.setdefault(d, []).append(item)
+        return rows
 
     def priority(self, A, cfg):
         """Lower goes first."""
@@ -1619,23 +1673,38 @@ class SetupStudy(Study):
         ok = self.strength_ok(A, cfg)
         masks = {k: (m & self.kind_strength(A, cfg, k, ok), lv, st)
                  for k, (m, lv, st) in self.setups(A, cfg).items()}                   # each carries its pool
+        allowed = self.score_allowed(A, cfg)
+        if allowed is not None:
+            masks = {k: (m & allowed, lv, st) for k, (m, lv, st) in masks.items()}
         mask = np.zeros(pool.shape, bool)
         for m, _, _ in masks.values():
             mask |= m
         A['sig_all'] = mask                        # a new buy point on a name already held: his pyramid adds
-        entries = self.entries(A, cfg, masks)
+        resting = self.resting_mode(cfg)
+        rests = {k: masks[k] for k in self.resting_kinds(cfg) if k in masks} if resting else {}
+        if resting and (not rests or cfg.get('priority') == 'rvol'):
+            raise ValueError('resting orders need a causal_stop setup and prior-close priority')
+        entries = self.entries(A, cfg, {k: v for k, v in masks.items() if k not in rests} if rests else masks)
         if trace is not None:
             trace.update(pool=pool, strength=ok, **{f'setup_{k}': m for k, (m, _, _) in masks.items()})
             trace['raw'] = entries
         gate = self.market_ok(A, cfg)
         if gate is not None:
             entries = [e if gate[d] else [] for d, e in enumerate(entries)]
+        if resting and 'resting_orders' not in A:
+            days = range(1, len(pool)) if gate is None else np.flatnonzero(gate[1:]) + 1
+            rows = self.resting_candidates(A, cfg, rests, ok, days, engine=True)
+            A['resting_orders'] = [rows.get(d, []) for d in range(len(pool))]
         if trace is not None:
             trace['filtered'] = entries
             trace['capped'] = entries              # the daily cap is the engine's (successful opens, as the board)
         costs = COSTS[A['market']]
         ro = {k: tuple(v) if isinstance(v, list) else v for k, v in cfg.get('rule_opts', {}).items()}
         kw = {'buy_cost': costs[0], 'sell_cost': costs[1], **ro}    # rule_opts may override the costs (robust)
+        if resting:
+            kw['resting'] = resting
+        if (rotate := allocation.rotate_options(kw.get('rotate'))) and rotate['score'] == 'pref':
+            A['pref'] = self.pref_raw(A, cfg)
         rules = Y.rules_with(Y.Rules(), max_new_long=cfg.get('max_new', 0), **kw)
         rules = replace(rules, intraday_kinds=tuple(rules.intraday_kinds) + self.intraday_kinds(cfg, list(masks)))
         # placebo names: each entry's random name comes from its own kind's pool (kind_pools) as of the day before,

@@ -129,7 +129,10 @@ def next_session_orders(st, cfg, A, rules, track, pending=True):
     if getattr(rules, 'resting', ''):
         # amount is in units of the replay's starting equity: the weight is the intent
         orders = [{k: v for k, v in x.items() if k != 'amount'} for x in track['pending_orders']]
-        return orders, dict(listed=True, source='engine', conditional=[])
+        scope = dict(listed=True, source='engine', conditional=track.get('conditional_orders', []))
+        if rotation := track.get('pending_rotation'):
+            scope['rotation'] = rotation
+        return orders, scope
     if not A:
         return [], dict(listed=False, source='study', conditional=[])
     ahead = ST.with_next_session(A)
@@ -178,8 +181,17 @@ def _run_impl(system, market, mode=None, days=1, A=None, *, execution_audit=None
     T = len(dates) - 1
     options = {'execution_audit': execution_audit} if execution_audit is not None else {}
     track = dict(phases=[], positions=[], budgets=[], pending_orders=[], proof_adds=[])
-    curve, cdates, tr = Y.simulate(st.px(A), ema, rules, entries, SY.START, str(dates[T]), audit=True, track=track,
+    px = st.px(A)
+    base_study = SY._unwrap_study(st)
+    if pending and isinstance(base_study, ST.SetupStudy) and getattr(rules, 'resting', '') \
+            and len(px['resting_orders']) == len(dates):
+        ahead = ST.with_next_session(A)
+        row, track['conditional_orders'] = base_study.next_orders(ahead, cfg, engine=True)
+        del ahead
+        px = dict(px, resting_orders=[*px['resting_orders'], row])
+    curve, cdates, tr = Y.simulate(px, ema, rules, entries, SY.START, str(dates[T]), audit=True, track=track,
                                    **options)
+    del px
     phases = defaultdict(deque)
     for x in track['phases']:
         phases[x['code'], x['entry'], x['day'], x['action']].append(x['phase'])
@@ -312,6 +324,8 @@ def _run_impl(system, market, mode=None, days=1, A=None, *, execution_audit=None
     del A, F, entries, mask, pool, ema
     release()
     out['pending_orders'], out['pending_scope'] = next_session_orders(st, cfg, bars, rules, track, pending)
+    if rules.rotate:
+        out['rotations'] = [x for x in track.get('rotations', ()) if x['day'] in window]
     release()
     return out
 

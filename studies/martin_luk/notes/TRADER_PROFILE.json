@@ -583,6 +583,7 @@
   },
   {
    "id": "short_first_rally",
+   "signature": true,
    "layer": "short",
    "rule": "第一次跌破 50 EMA 后第一次反抽到 50 EMA；当日高点止损；两三天内分批了结",
    "status": "exploration",
@@ -765,6 +766,7 @@
   },
   {
    "id": "ep_channel",
+   "signature": true,
    "layer": "entry",
    "status": "exploration",
    "rule": "EP：跳空 ≥ 1.5 ATR、1.5 倍量、收在上部的次日开盘买（他说跳空 10% 以上、靠近前高、越过开盘区间高点）",

@@ -227,6 +227,7 @@
   },
   {
    "id": "ep_range_escape",
+   "signature": true,
    "layer": "entry",
    "status": "active",
    "rule": "EP：高开 > 5%、跳出几个月的区间，当天买",
@@ -522,6 +523,7 @@
   },
   {
    "id": "short_parabolic",
+   "signature": true,
    "layer": "short",
    "status": "active",
    "rule": "抛物线衰竭日做空，止损在顶部上方，一两天内了结",

@@ -24,6 +24,7 @@ import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from . import allocation
 from .contract import hard_lines
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -148,6 +149,14 @@ def static_issues(root, private):
                     "iv", "option_volume", "call_volume", "put_volume", "option_open_interest",
                 ):
                     yield Issue("arch_red", source, "derivative_field", f"{node.lineno}: {value}")
+
+
+def trader_base_issues(root=None, rules=None, *, tracked=None):
+    """Run the same L1-L15 rules as the commit hook, CLI and unit tests."""
+    from scripts import lint_trader_base as lint
+
+    for v in lint.check(root or ROOT, rules or lint.RULES, tracked=tracked):
+        yield Issue("arch_red", v.path, f"trader_base_lint:{v.rule}", f"{v.line}: {v.what} — {v.fix}")
 
 
 def forbidden_path(path, *, official_benchmark=False):
@@ -443,15 +452,39 @@ def trade_events(px, trades, decisions):
     require(not any(waiting.values()), "actual fill missing its execution phase")
 
 
-def audit_capital(px, rules, curve, dates, trades, audit, track, ceiling=None):
+def phased_trade_events(px, trades, phases):
+    """Match the engine's ordered phase timestamps to the independent fill ledger."""
+    waiting = defaultdict(deque)
+    for trade, fill in fills_of(trades):
+        waiting[(trade['code'], trade['entry'], fill['time'][:10], fill['action'])].append((trade, fill))
+    rows = {str(day): d for d, day in enumerate(px['dates'])}
+    for row in phases:
+        code, entry, day, action = (row[k] for k in ('code', 'entry', 'day', 'action'))
+        queue = waiting[code, entry, day, action]
+        require(bool(queue), f'{day} {code} {action}: unmatched phase')
+        trade, fill = queue.popleft()
+        require(fill['price'] == row['price'] and fill['shares'] == row['shares'],
+                f'{day} {code} {action}: phase disagrees with the execution ledger')
+        yield rows[day], row['phase'], trade, fill
+    require(not any(waiting.values()), 'actual fill missing its execution phase')
+
+
+def audit_capital(px, rules, curve, dates, trades, audit, track, ceiling=None, *, ema=None):
     """Rebuild cash, marked equity and gross from stock executions and quotes."""
     events = defaultdict(list)
-    for d, phase, trade, fill in trade_events(px, trades, audit.decisions):
+    ordered = (trade_events(px, trades, audit.decisions) if audit is not None
+               else phased_trade_events(px, trades, track['phases']))
+    for d, phase, trade, fill in ordered:
         events[d].append((phase, trade, fill))
     reports = deque(track["fill_gross"])
     by_date = {str(day): i for i, day in enumerate(px["dates"])}
     cols = {str(code): j for j, code in enumerate(px["codes"])}
     holdings = {}
+    release = allocation.release_options(getattr(rules, 'release', None))
+    open_lots = {}
+    release_line = (ema or {}).get(release['line']) if release and release['line'] else None
+    if release and release['line']:
+        require(release_line is not None, f"missing independent release input {release['line']!r}")
     cash = 1.
     traces = []
 
@@ -484,8 +517,11 @@ def audit_capital(px, rules, curve, dates, trades, audit, track, ceiling=None):
             flow = -signed * price - abs(signed * price) * rate
             cash += flow
             holdings[j] = holdings.get(j, 0.) + signed
+            if release and action == 'entry':
+                open_lots[j] = d, price, trade['stop']
             if trade["why"] != "end" and fill is trade["executions"][-1]:
                 holdings.pop(j)
+                open_lots.pop(j, None)
             if phase in ("open", "intraday") and action == "entry":
                 early_marks[j] = price
             if not increases:
@@ -499,12 +535,35 @@ def audit_capital(px, rules, curve, dates, trades, audit, track, ceiling=None):
             require((row["day"], row["code"], row["action"], row["at"]) == (str(day), code, action, phase),
                     f"{day} {code} {action}: phase or sequence disagrees with fill trace")
             limit = rules.max_gross if ceiling is None else ceiling(d, phase, trade, fill)
-            if ceiling is None and getattr(rules, "winner_only_leverage", False) and action == "entry":
+            if ceiling is None and getattr(rules, "winner_only_leverage", False) and action == "entry" and not release:
                 limit = min(1., limit)
             require(math.isfinite(row["ceiling"]) and row["ceiling"] <= limit + EPS,
                     f"{day} {code} {action}: reported ceiling {row['ceiling']} exceeds {limit}")
             require(gross / nav <= min(limit, row["ceiling"]) + EPS and abs(gross / nav - row["gross"]) <= EPS,
                     f"{day} {code} {action}: post-fee gross {gross/nav:.12g}, cap {min(limit, row['ceiling']):.12g}")
+            if release:
+                safe = 0.
+                for i, value in marked.items():
+                    opened, entry, stop = open_lots[i]
+                    if value <= 0 or d <= opened or entry <= stop:
+                        continue
+                    first = opened if release['safe'] == 'confirmed' else d - 1
+                    threshold = release['r'] - 1e-12
+                    for k in range(first, d):
+                        close = px['close'][k, i]
+                        if math.isfinite(close) and (close - entry) / (entry - stop) >= threshold and (
+                                release_line is None or (math.isfinite(release_line[k, i]) and close > release_line[k, i])):
+                            safe += value
+                            break
+                risky = gross - safe
+                require(gross / nav <= rules.max_gross + EPS,
+                        f'{day} {code} {action}: total gross exceeds max_gross')
+                weighted = (risky + release['haircut'] * safe) / nav
+                require(weighted <= release['trial_gross'] + EPS,
+                        f"{day} {code} {action}: weighted trial gross {weighted:.12g} exceeds {release['trial_gross']}")
+                require(all(math.isclose(row.get(k, math.inf), v, rel_tol=EPS, abs_tol=EPS)
+                            for k, v in (('risky_gross', risky), ('safe_gross', safe))),
+                        f'{day} {code} {action}: reported risky/safe gross disagrees with ledger')
             max_weight = max(max_weight, abs(marked[j]) / nav)
             peak_positions = max(peak_positions, len(holdings))
         equity = cash + sum(q * mark(j, d, "close") for j, q in holdings.items())
@@ -732,20 +791,27 @@ def array_view(panel, market):
     return out
 
 
-def strategy_replay(study, config, panel, market, end=None, *, timing=None, arrays=None):
-    import numpy as np
-
-    a = array_view(panel, market) if arrays is None else arrays(panel)
+def strategy_inputs(study, config, a):
     trace = {}
     book, rules, mask, pool = study.build(a, config, trace)
     ema = study.ema_inputs(a, pool, rules)
-    px = study.px(a)
+    return a, book, rules, mask, pool, ema, study.px(a)
+
+
+def strategy_replay(study, config, panel, market, end=None, *, timing=None, arrays=None, prepare=None):
+    import numpy as np
+
+    if prepare is None:
+        prepared = strategy_inputs(study, config, array_view(panel, market) if arrays is None else arrays(panel))
+    else:
+        prepared = prepare(panel)
+    a, book, rules, mask, pool, ema, px = prepared
     end = end or str(a["days"][-1])
     n = int(np.searchsorted(a["days"], end, side="right"))
     result = replay(px, ema, rules, book, end, timing=timing)
     curve, dates, trades, audit, track = result
     executions_in_range(px, trades)
-    capital, peak, weight = audit_capital(px, rules, *result)
+    capital, peak, weight = audit_capital(px, rules, *result, ema=ema)
     events = [[] for _ in range(n)]
     for d, phase, trade, fill in trade_events(px, trades, audit.decisions):
         events[d].append((trade["code"], trade["side"], phase, fill))
@@ -1125,6 +1191,7 @@ def runtime_checks(tracked, names=None):
     with ExitStack() as stack:
         stack.enter_context(patch.object(trader_data, "dataset", dataset))
         stack.enter_context(patch.object(trader_data, "load", load))
+        stack.enter_context(patch.object(trader_data, "load_benchmarks", benchmark_sample_loader()))
         stack.enter_context(patch.object(stock_panel, "build", lambda ds, **kw: ds.panel()))
         stack.enter_context(patch.object(data, "industries", return_value={}))
         stack.enter_context(patch.object(system, "simulate", observed))
@@ -1207,9 +1274,20 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
                     patch.object(trader_data, "load_benchmarks", load_benchmarks or trader_data.load_benchmarks):
                 return st.arrays(market, mode="frozen")
 
+        full_bars = full_inputs = None
+
+        def prepare(bars):
+            nonlocal full_bars, full_inputs
+            if bars is not panel:
+                return strategy_inputs(st, cfg, arrays(bars))
+            # The same full panel feeds several end dates. Rebuild truncated and perturbed inputs separately.
+            if bars is not full_bars:
+                full_bars, full_inputs = bars, strategy_inputs(st, cfg, arrays(bars))
+            return full_inputs
+
         def build(bars, end):
             with audited(boundary), patch.object(trader_data, "dataset", return_value=MemoryDataset(bars)):
-                result = strategy_replay(st, cfg, bars, market, end, arrays=arrays)
+                result = strategy_replay(st, cfg, bars, market, end, prepare=prepare)
             require(not boundary.violations, "registered study suppressed a forbidden access")
             return result
 
@@ -1338,7 +1416,7 @@ def main(argv=None):
     pins = pins.get("trader-data-v1", {})
     receipts = json.loads(args.evidence.read_text(encoding="utf-8")) if args.evidence else {}
     code = main_source_digest(tracked)
-    issues = registry + list(static_issues(ROOT, private))
+    issues = registry + list(static_issues(ROOT, private)) + list(trader_base_issues(tracked=tracked))
     for check, verify in (("entry_day_stop", verify_entry_stop), ("open_first", verify_open_first),
                           ("capital", verify_exposure), ("data_prefix", adjusted_prefix),
                           ("bounded_data_prefix", bounded_data_prefix), ("fit_boundary", verify_fit_boundary),
