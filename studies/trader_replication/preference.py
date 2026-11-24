@@ -211,11 +211,28 @@ def _design_rank_logistic(X, names, numeric_cols, stage_cols, rank_features):
     return base, ids
 
 
-def _logistic_eval(base, ids, weights, labels, params, penalty, stage_interactions, *, scores=None):
+def _conditional_loss(scores, labels, group_ids):
+    """Equal weight per night, shared equally among its labelled names. IDs are contiguous from zero."""
+    count = int(group_ids.max()) + 1
+    peak = np.full(count, -np.inf)
+    np.maximum.at(peak, group_ids, scores)
+    centered = scores - peak[group_ids]
+    exp = np.exp(centered)
+    denom = np.bincount(group_ids, weights=exp)
+    positives = np.bincount(group_ids, weights=labels)
+    target = labels / positives[group_ids]
+    loss = (np.log(denom).sum() - target @ centered) / count
+    return float(loss), (exp / denom[group_ids] - target) / count
+
+
+def _logistic_eval(base, ids, weights, labels, params, penalty, stage_interactions, *, scores=None, group_ids=None):
     dim = base.shape[1]
     width = 1 + 2 * ((dim - 1) // 3)
     grad = None if scores is not None else np.zeros_like(params)
     value = 0.0
+    if group_ids is not None:
+        logits = _logistic_eval(base, ids, None, None, params, 0, stage_interactions, scores=np.empty(len(base)))
+        value, conditional_residual = _conditional_loss(logits, labels, group_ids)
     inter = params[dim:].reshape(-1, width) if (ids is not None and stage_interactions) else None
     stage_add = params[dim:] if (ids is not None and not stage_interactions) else None
     for start in range(0, len(base), _LOGISTIC_BLOCK):
@@ -241,12 +258,15 @@ def _logistic_eval(base, ids, weights, labels, params, penalty, stage_interactio
                 z = z + np.take_along_axis(prod, ids_sl, axis=1).sum(axis=1)
             else:
                 z = z + stage_add[ids_sl].sum(axis=1)
-        y = labels[sl]
-        w = weights[sl]
-        value += float(w @ np.logaddexp(0.0, np.where(y, -z, z)))
-        zc = np.clip(z, -50.0, 50.0)
-        prob = 1.0 / (1.0 + np.exp(-zc))
-        residual = (prob - y) * w
+        if group_ids is None:
+            y = labels[sl]
+            w = weights[sl]
+            value += float(w @ np.logaddexp(0.0, np.where(y, -z, z)))
+            zc = np.clip(z, -50.0, 50.0)
+            prob = 1.0 / (1.0 + np.exp(-zc))
+            residual = (prob - y) * w
+        else:
+            residual = conditional_residual[sl]
         grad[:dim] += x.T @ residual
         if ids is not None:
             if stage_interactions:
@@ -262,7 +282,7 @@ def _logistic_eval(base, ids, weights, labels, params, penalty, stage_interactio
     return value, grad
 
 
-def _fit_lbfgs(base, ids, labels, penalty, stage_interactions, max_iter, tol):
+def _fit_lbfgs(base, ids, labels, penalty, stage_interactions, max_iter, tol, group_ids=None):
     """Deterministic pure-NumPy L-BFGS with Armijo backtracking line search."""
     n_pos = int(labels.sum())
     n_neg = int((~labels).sum())
@@ -271,7 +291,10 @@ def _fit_lbfgs(base, ids, labels, penalty, stage_interactions, max_iter, tol):
     width = 1 + 2 * ((dim - 1) // 3)
     n_stage = 0 if ids is None else (4 * ids.shape[1] * (width if stage_interactions else 1))
     params = np.zeros(dim + n_stage, dtype=np.float64)
-    value, grad = _logistic_eval(base, ids, weights, labels, params, penalty, stage_interactions)
+    def evaluate(p):
+        return _logistic_eval(base, ids, weights, labels, p, penalty, stage_interactions, group_ids=group_ids)
+
+    value, grad = evaluate(params)
     history = []
     steps = 0
     for _ in range(int(max_iter)):
@@ -298,7 +321,7 @@ def _fit_lbfgs(base, ids, labels, penalty, stage_interactions, max_iter, tol):
         accepted = False
         for _ in range(20):
             proposal = params - step * direction
-            new_val, next_grad = _logistic_eval(base, ids, weights, labels, proposal, penalty, stage_interactions)
+            new_val, next_grad = evaluate(proposal)
             if math.isfinite(new_val) and new_val <= value + 1e-4 * step * slope:
                 accepted = True
                 break
@@ -372,7 +395,7 @@ class RankLogisticPreference:
         with np.errstate(invalid='ignore'):
             return np.isfinite(col) & (col >= float(floor))
 
-    def fit(self, feature_matrix, pos_mask, feature_names, *, pool_mask=None):
+    def fit(self, feature_matrix, pos_mask, feature_names, *, pool_mask=None, objective='logistic', groups=None):
         X = np.asarray(feature_matrix, float)
         names = [str(n) for n in feature_names]
         pos = np.asarray(pos_mask, dtype=bool)
@@ -400,6 +423,21 @@ class RankLogisticPreference:
 
         X_keep = X[keep]
         y_keep = pos[keep]
+        group_ids = None
+        if objective == 'conditional':
+            if groups is None or np.asarray(groups).shape != pos.shape:
+                raise ValueError('conditional fit requires one session per sample row')
+            if len(set(names)) != len(names) or len(numeric_cols) > 10 or len(stage_cols) > 3:
+                raise ValueError('conditional fit supports up to ten numeric and three stage features with unique names')
+            if nb_cols or (self.stage_interactions and len(numeric_cols) > 1):
+                raise ValueError('conditional fit uses additive stages or a single numeric interaction, without NB')
+            _, group_ids = np.unique(np.asarray(groups)[keep], return_inverse=True)
+            pos_counts = np.bincount(group_ids, weights=y_keep)
+            neg_counts = np.bincount(group_ids, weights=~y_keep)
+            if not np.all((pos_counts > 0) & (neg_counts > 0)):
+                raise ValueError('each conditional group needs a positive and a same-session alternative')
+        elif objective != 'logistic' or groups is not None:
+            raise ValueError('grouped samples require objective="conditional"')
         rank_features = {}
         for name in numeric_cols:
             col = X_keep[:, names.index(name)]
@@ -409,8 +447,10 @@ class RankLogisticPreference:
 
         base, ids = _design_rank_logistic(X_keep, names, numeric_cols, stage_cols, rank_features)
         params, fit_stats = _fit_lbfgs(
-            base, ids, y_keep, float(self.penalty), bool(self.stage_interactions), self.max_iter, float(self.tol)
+            base, ids, y_keep, float(self.penalty), bool(self.stage_interactions), self.max_iter, float(self.tol), group_ids
         )
+        if group_ids is not None:
+            fit_stats.update(objective=objective, groups=len(pos_counts), negatives_per_group=float(neg_counts.mean()))
 
         p = len(numeric_cols)
         dim = base.shape[1]

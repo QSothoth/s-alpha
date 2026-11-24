@@ -72,6 +72,8 @@ def arrays(market, upto=None, mode=None, *, bounded=False):
     A['adr'] = F.adr
     A['has'] = np.isfinite(F.c)
     A['digest'] = p['digest']
+    if bounded:
+        A['bounded_upto'] = upto
     if market == 'us':
         if TD.benchmarks.BENCHMARKS.is_dir():
             end_day = str(A['days'][-1]) if len(A['days']) else None
