@@ -39,14 +39,9 @@ DRAFT = dict(
 )
 
 
-FLAG_C = dict(tight=3.0)     # v5: the right side within `tight` ADRs over 10 days (the board's value)
-VOL_RANK = (40, 252, 20)     # v5 vol40_rank252: his scan's "40-day average volume in the top of the last year"
-                             # (window, look-back, the fewest earlier values ranked against: the panel starts 2023-01)
-
-
 class Marios(study.BurstStudy):
     id, name = 'marios_stamatoudis', 'Marios Stamatoudis'
-    causal_kinds = study.CAUSAL_KINDS + ('flag_c',)
+    causal_kinds = study.CAUSAL_KINDS + ('flag_c',)              # study.SetupStudy.causal_pattern
     root = ROOT / 'studies' / 'marios_stamatoudis'
     ledger = root / 'notes' / 'trades.csv'
     cutoff = '2024-01-01'           # PREREG_R0: the 2023 trades are the selection side; SMCI 2024-01-19 validation
@@ -56,45 +51,6 @@ class Marios(study.BurstStudy):
     his_behaviour = dict(win=.32, per_year=500)
     starts = ('2024-01-02', '2024-02-01', '2024-03-01', '2024-04-01', '2024-07-01', '2025-01-02')
     base = DRAFT
-
-    def feature(self, A, name):
-        """His scan's measures (bars <= the row).  vol40_rank252: the share of the previous up to 252 sessions' 40-day
-        average volumes at or below this one; NaN (no contribution) until there are VOL_RANK[2] of them."""
-        F = A['F']
-        if name == 'adr20':
-            return super().feature(A, 'adr')
-        if name == 'vol40_rank252':
-            def f():
-                window, back, least = VOL_RANK
-                x = F.vol(window)
-                out = np.full(x.shape, np.nan)
-                for t in range(window - 1 + least, len(x)):
-                    prev = x[max(window - 1, t - back):t]
-                    n = np.isfinite(prev).sum(0)
-                    ok = np.isfinite(x[t]) & (n >= least)
-                    out[t, ok] = (prev <= x[t]).sum(0)[ok] / n[ok]
-                return out
-            return F.get(('v5_feature', name), f)
-        return super().feature(A, name)
-
-    def causal_pattern(self, A, cfg, kind):
-        """flag_c: a leader's right side as of the prior close -- 10 days within `tight` ADRs and closed within 1 ADR
-        of their high, either tightening with higher lows (the board's breakout base) or an inside day; the
-        buy-stop at the 10-day high. With inside_high, an inside day uses its own high instead.
-        The leader rule itself is strength_by_kind, so it is in the kind's pool."""
-        F = A['F']
-        if kind == 'flag_c':
-            o = dict(FLAG_C, **cfg.get('flag_c', {}))
-            adr = F.adr
-            with np.errstate(invalid='ignore'):
-                base = (F.range(5) < F.range(5, 5)) & (F.lo(5) > lag(F.lo(5), 5))
-                inside = (F.h <= lag(F.h)) & (F.l >= lag(F.l))
-                ready = (F.range(10) <= o['tight'] * adr) & (F.c >= F.hi(10) * (1 - adr / 100)) & (base | inside)
-            pivot = o.get('pivot')
-            if pivot not in (None, 'inside_high'):
-                raise ValueError(f'unknown flag_c pivot {pivot!r}')
-            return ready, lag(np.where(inside, F.h, F.hi(10)) if pivot else F.hi(10))
-        return super().causal_pattern(A, cfg, kind)
 
     def setups(self, A, cfg):
         """The Qullamaggie setups with his liquidity floors as options.

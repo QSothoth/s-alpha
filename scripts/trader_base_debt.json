@@ -153,21 +153,17 @@
    "sha256": "33b0fd9e83da9dcb2d1d4745d46707896c3608c8bd20269973d25dca60638514"
   },
   "clement_ang": {
-   "lines": 138,
+   "lines": 79,
    "methods": [
     "Clement",
-    "Clement.causal_pattern",
-    "Clement.feature",
     "Clement.kind_pools",
-    "Clement.rs_phase",
-    "Clement.setups",
-    "Clement.short_setups"
+    "Clement.setups"
    ],
    "py_files": [
     "__init__.py",
     "replicate.py"
    ],
-   "sha256": "fb0fb58b23ec4035b8c5cdccd0d47cf85921af6c2690195e781ff9a4ab355687"
+   "sha256": "6a412aebb3674181f0afd320803019b5a87484cdc8b69da5cf70067f3922fbf9"
   },
   "dan_zanger": {
    "lines": 186,
@@ -315,11 +311,9 @@
    "sha256": "5f7369db58919c9c86d7b9bb03df7245eb739f3833257175394d604cfadcad19"
   },
   "marios_stamatoudis": {
-   "lines": 137,
+   "lines": 104,
    "methods": [
     "Marios",
-    "Marios.causal_pattern",
-    "Marios.feature",
     "Marios.kind_pools",
     "Marios.leader_breakout",
     "Marios.setups",
@@ -331,7 +325,7 @@
     "replicate.py",
     "shorts_round.py"
    ],
-   "sha256": "703a57813224fe98902ca7380fe2961894cfd355199345ec3ded9fc201fcb728"
+   "sha256": "3a257744233853ae4aafc3a7acfc62ece2722ed9d009f2820e5125da8205fd1b"
   },
   "mark_minervini": {
    "lines": 65,
@@ -1013,23 +1007,20 @@
    "sha256": "f27a98c7f5e88601abde1952b77412d21dec045231b38f0113d06367c762b3e4"
   },
   "oliver_kell": {
-   "lines": 162,
+   "lines": 87,
    "methods": [
     "Kell",
-    "Kell.causal_pattern",
     "Kell.entries",
-    "Kell.feature",
     "Kell.intraday_kinds",
     "Kell.kind_pools",
     "Kell.named",
-    "Kell.setups",
-    "Kell.short_setups"
+    "Kell.setups"
    ],
    "py_files": [
     "__init__.py",
     "replicate.py"
    ],
-   "sha256": "4b6b6380f8e48478a2e70f237e3e8a07d5ba3940824edccc8fa34a6faba1d9a8"
+   "sha256": "6c048f5ba3721189aca35cf1534f4b25d21f49714079c7b1fc986c027bbb5d88"
   },
   "qullamaggie": {
    "lines": 27,

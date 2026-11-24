@@ -33,13 +33,10 @@ DRAFT = dict(
 FINE = dict(adr=4.0, near=.10, atr50=4.0, tight=2.0)   # the board's fine screen (CA1 + researcher values)
 
 
-FINE_C = dict(tight=2.0)     # v5: the fine list's contraction, 5-day range <= tight ADRs (the list's other
-                             # conditions are the pool's screens: cfg['pool'] above200 / near / atr50_max)
-
-
 class Clement(study.SetupStudy):
     id, name = 'clement_ang', 'Clement Ang'
-    causal_kinds = study.CAUSAL_KINDS + ('fine_c',)
+    causal_kinds = study.CAUSAL_KINDS + ('fine_c',)              # study.SetupStudy.causal_pattern
+    short_library = 'failed_base'   # study.failed_base_shorts: former leaders failing at the 20 EMA
     root = ROOT / 'studies' / 'clement_ang'
     ledger = root / 'notes' / 'trades.csv'
     cutoff = '2026-01-01'           # PREREG_R1: selection = trades whose window starts before this day
@@ -48,34 +45,6 @@ class Clement(study.SetupStudy):
     his = {'2024': dict(ret=.793, win=.30, avg_win=.054, avg_loss=-.021, days_win=3, days_loss=.8, per_year=800),
            '2025': dict(ret=1.404, win=.30, avg_win=.054, avg_loss=-.021, days_win=3, days_loss=.8, per_year=1294)}
     base = DRAFT
-
-    def feature(self, A, name):
-        """His preference features (bars <= the row).  rs_phase: how far the relative-strength line is over its own
-        21-day EMA (the continuous form of his "RS phase": a yes / no cannot be cut into fifths)."""
-        F = A['F']
-        if name == 'adr20':
-            return super().feature(A, 'adr')
-        if name == 'atr50_dist':
-            return F.get(('v5_feature', name), lambda: (F.c - F.sma(50)) / F.atr14)
-        if name == 'range5_adr':
-            return F.get(('v5_feature', name), lambda: F.range(5) / F.adr)
-        if name == 'rs_phase':
-            def f():
-                from studies.trader_replication.features import pool_index
-                line = F.c / pool_index(F)[:, None]
-                return line / S.ema(line, 21) - 1
-            return F.get(('v5_feature', name), f)
-        return super().feature(A, name)
-
-    def causal_pattern(self, A, cfg, kind):
-        """fine_c: his fine list's low cheat / VCP: a tight 5 days as of the prior close (the list's trend, ADR,
-        near-high and extension screens are the pool's), the buy-stop over the prior day's high."""
-        F = A['F']
-        if kind == 'fine_c':
-            o = dict(FINE_C, **cfg.get('fine_c', {}))
-            with np.errstate(invalid='ignore'):
-                return F.range(5) <= o['tight'] * F.adr, lag(F.h)
-        return super().causal_pattern(A, cfg, kind)
 
     def setups(self, A, cfg):
         F = A['F']
@@ -127,59 +96,6 @@ class Clement(study.SetupStudy):
                 out['fine'] = lag((F.c > F.sma(50)) & (F.c > F.sma(200)) & F.liquid(p.get('turnover', 50e6))
                                   & (F.adr >= p.get('adr', 3.0)))
         return out
-
-    def short_setups(self, A, sc):
-        """His short side, "100% Gil Morales" (RULES ⑧; zw96qkUn9_g@00:57:46): late-stage failed bases on former
-        leaders ("when the market turns negative, the former big stocks", @01:24) -- "watching a stock violate that
-        20-day exponential moving average ... a wedging type of price action on low volume into the moving average
-        and I'm timing that intraday as it reverses".  Armed for day t on t-1 data: a former leader (the board's
-        strength >= `leader` (0.9) on some day of the last 60), a close under the 20 EMA on some day of the last
-        `violate` (10) sessions while it is still under it, and the rally into it on low volume (the last 3 sessions'
-        average volume under the 50-day's).
-
-        fb20     a sell-short limit at the previous day's 20 EMA (the rally reaches the line; shorts.level_entries)
-        fb20c    close-confirmed: the day's high reaches the previous 20 EMA, the day closes red under it (his
-                 intraday reversal on daily bars), stop at the day's high
-        Pool: his long pool's floors (20-day turnover >= 50M USD, price >= 5, ADR >= 3%) as of t-1."""
-        F = A['F']
-        with np.errstate(invalid='ignore', divide='ignore'):
-            pool = lag(F.liquid(sc.get('turnover', 50e6)) & (F.adr >= sc.get('adr', 3.0)))
-            e20 = F.ema(20)
-            strong = S.strength(F) >= sc.get('leader', .9)
-            under = F.c < e20
-            leader = np.zeros(F.c.shape, bool)
-            broke = np.zeros(F.c.shape, bool)
-            for k in range(1, 61):
-                leader |= lag(strong, k)
-                if k <= sc.get('violate', 10):
-                    broke |= lag(under, k)
-            quiet = lag(F.vol(3) < F.vol(50))
-            armed = pool & leader & broke & lag(under) & quiet
-            if sc.get('run'):                         # late stage: the 3-month high at least (1 + run) x the
-                armed &= lag(F.hi(63) >= (1 + sc['run']) * self.low52(F))   # 52-week low (or since listing)
-            level = lag(e20)
-            red = (F.h >= level) & (F.c < level) & (F.c < F.o)
-        out = {}
-        names = sc.get('setups', ['fb20'])
-        if 'fb20' in names:
-            out['fb20'] = dict(armed=armed, level=level)
-        if 'fb20c' in names:
-            out['fb20c'] = armed & red
-        return out, pool
-
-    @staticmethod
-    def rs_phase(F):
-        """The relative-strength line (close / the pool's equal-weight index) above its own 21-day EMA, and that
-        EMA rising (zw96@01:31:01)."""
-        def f():
-            prev = lag(F.c)
-            with np.errstate(invalid='ignore', divide='ignore'):
-                r = np.where(F.rank_pool & np.isfinite(prev), F.c / prev - 1, np.nan)
-                idx = np.cumprod(1 + np.nan_to_num(np.nanmean(r, axis=1)))[:, None]
-                line = F.c / idx
-                e = S.ema(line, 21)
-                return (line > e) & (e > lag(e))
-        return F.get('rs_phase', f)
 
 
 STUDY = Clement()

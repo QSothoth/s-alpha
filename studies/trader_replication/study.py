@@ -996,6 +996,14 @@ BRK_C = dict(near=.10, tight=15.0, pivot_near=None)   # within `near` of the 52-
 EP_C = dict(gap=.10, near=None, far_low=None, quiet=None, escape=None,   # open gap >= gap; prior-close structure
             escape_on='high')                         # only (escape n: opens over the prior n-day high, or with
                                                       # escape_on 'close' over the highest of the prior n closes)
+# moved unchanged from the trader studies (P5 batch C): their causal kinds' defaults
+POP_C = dict(tight=2.5, reach=1.0)  # contracted (10-day range <= tight ADRs, the board's value) and closed at or
+                                    # under the higher of the 10 / 20 EMA, within `reach` ADRs of it
+FINE_C = dict(tight=2.0)     # v5: the fine list's contraction, 5-day range <= tight ADRs (the list's other
+                             # conditions are the pool's screens: cfg['pool'] above200 / near / atr50_max)
+FLAG_C = dict(tight=3.0)     # v5: the right side within `tight` ADRs over 10 days (the board's value)
+VOL_RANK = (40, 252, 20)     # v5 vol40_rank252: his scan's "40-day average volume in the top of the last year"
+                             # (window, look-back, the fewest earlier values ranked against: the panel starts 2023-01)
 STOP_REFS = ('l1', 'lo5', 'lo10')                     # prior low, 5- / 10-day low as of the prior close
 FEATURES_V5 = ('to20', 'adr', 'rs', 'dist_hi252', 'off_lo252', 'above_sma200', 'above_sma50', 'range10_pct',
                'range10_adr', 'vol10_50', 'ret21', 'ret63', 'ret126', 'dist_ema20_adr')
@@ -1017,7 +1025,8 @@ def json_digest(value):
 class SetupStudy(Study):
     """Setups as masks on the daily panel, causal resting orders, preference ranking and the common short
     levels.  A trader subclasses it with his own identity, ledger, configuration and stages."""
-    causal_kinds = CAUSAL_KINDS     # a subclass adds its own kinds here and describes them in causal_pattern
+    causal_kinds = CAUSAL_KINDS     # a subclass adds its own kinds here (the library is causal_pattern)
+    short_library = ''              # a SHORT_LIBRARY name: the short side; '' = the common r200 / gap200 levels
 
     @staticmethod
     def stop_buffers(cfg):
@@ -1139,6 +1148,30 @@ class SetupStudy(Study):
         F = A['F']
 
         def f():
+            if name == 'adr20':
+                return F.adr
+            if name in ('dist_ema10_pct', 'dist_ema20_pct'):        # distance from the 10 / 20 EMA, percent
+                return (F.c / F.ema(int(name[8:10])) - 1) * 100
+            if name == 'ret2_vs_mkt':                               # two-day return against the pool's index
+                idx = FT.pool_index(F)[:, None]
+                return F.ret(2) - (idx / S.lag(idx, 2) - 1)
+            if name == 'atr50_dist':
+                return (F.c - F.sma(50)) / F.atr14
+            if name == 'range5_adr':
+                return F.range(5) / F.adr
+            if name == 'rs_phase':                                  # RS line over its own 21-day EMA
+                line = F.c / FT.pool_index(F)[:, None]
+                return line / S.ema(line, 21) - 1
+            if name == 'vol40_rank252':                             # share of the prior 40-day average volumes
+                window, back, least = VOL_RANK                      # at or below this one
+                x = F.vol(window)
+                out = np.full(x.shape, np.nan)
+                for t in range(window - 1 + least, len(x)):
+                    prev = x[max(window - 1, t - back):t]
+                    n = np.isfinite(prev).sum(0)
+                    ok = np.isfinite(x[t]) & (n >= least)
+                    out[t, ok] = (prev <= x[t]).sum(0)[ok] / n[ok]
+                return out
             if name == 'to20':
                 return F.to20
             if name == 'adr':
@@ -1393,9 +1426,66 @@ class SetupStudy(Study):
                 out[kind] = (trig, level, stops[ref])
         return out
 
+    @staticmethod
+    def rs_phase(F):
+        """The relative-strength line (close / the pool's equal-weight index) above its own 21-day EMA, and that
+        EMA rising (zw96@01:31:01)."""
+        def f():
+            prev = S.lag(F.c)
+            with np.errstate(invalid='ignore', divide='ignore'):
+                r = np.where(F.rank_pool & np.isfinite(prev), F.c / prev - 1, np.nan)
+                idx = np.cumprod(1 + np.nan_to_num(np.nanmean(r, axis=1)))[:, None]
+                line = F.c / idx
+                e = S.ema(line, 21)
+                return (line > e) & (e > S.lag(e))
+        return F.get('rs_phase', f)
+
     def causal_pattern(self, A, cfg, kind):
-        """(ready, pivot) of a subclass's own causal kind: ready on a row from that row's close (it is lagged before
-        it arms), pivot already lagged (the buy-stop known the night before)."""
+        """(ready, pivot) of a causal kind beyond CAUSAL_KINDS: ready on a row from that row's close (it is lagged
+        before it arms), pivot already lagged (the buy-stop known the night before).  A study lists the ones it uses
+        in causal_kinds.  The library (moved unchanged from the trader studies, P5 batch C):
+
+        pop_c    Wedge Pop: after a contraction the close is still under the higher of the 10 / 20 EMA, within
+        reach; the buy-stop rests at that line (the reclaim, bought when it happens)
+        cross_c  EMA Crossback: the board's first pullback to the 10 EMA after a pop that holds the 20 (that day's
+        close), the buy-stop over the pullback day's high
+        ib2_c    two inside days in a row that close over the 20 EMA, the buy-stop over the mother bar's high
+        fine_c: his fine list's low cheat / VCP: a tight 5 days as of the prior close (the list's trend, ADR,
+        near-high and extension screens are the pool's), the buy-stop over the prior day's high.
+        flag_c: a leader's right side as of the prior close -- 10 days within `tight` ADRs and closed within 1 ADR
+        of their high, either tightening with higher lows (the board's breakout base) or an inside day; the
+        buy-stop at the 10-day high. With inside_high, an inside day uses its own high instead.
+        The leader rule itself is strength_by_kind, so it is in the kind's pool."""
+        F = A['F']
+        with np.errstate(invalid='ignore', divide='ignore'):
+            if kind == 'pop_c':
+                o = dict(POP_C, **cfg.get('pop_c', {}))
+                adr, top = F.adr, np.fmax(F.ema(10), F.ema(20))
+                ready = ((F.c <= top) & (F.c >= top * (1 - o['reach'] * adr / 100))
+                         & (F.range(10) <= o['tight'] * adr))
+                return ready, S.lag(top)
+            if kind == 'cross_c':
+                st = S.OliverKell().run(F, cfg.get('pool', {}).get('adr', 3))['setups']
+                ready = [s for s in st if s.name == 'EMA Crossback' and s.kind == 'ready'][0].mask
+                return ready, S.lag(F.h)
+            if kind == 'ib2_c':
+                inside = (F.h <= S.lag(F.h)) & (F.l >= S.lag(F.l))
+                return inside & S.lag(inside) & (F.c > F.ema(20)), S.lag(F.h, 3)
+        if kind == 'fine_c':
+            o = dict(FINE_C, **cfg.get('fine_c', {}))
+            with np.errstate(invalid='ignore'):
+                return F.range(5) <= o['tight'] * F.adr, S.lag(F.h)
+        if kind == 'flag_c':
+            o = dict(FLAG_C, **cfg.get('flag_c', {}))
+            adr = F.adr
+            with np.errstate(invalid='ignore'):
+                base = (F.range(5) < F.range(5, 5)) & (F.lo(5) > S.lag(F.lo(5), 5))
+                inside = (F.h <= S.lag(F.h)) & (F.l >= S.lag(F.l))
+                ready = (F.range(10) <= o['tight'] * adr) & (F.c >= F.hi(10) * (1 - adr / 100)) & (base | inside)
+            pivot = o.get('pivot')
+            if pivot not in (None, 'inside_high'):
+                raise ValueError(f'unknown flag_c pivot {pivot!r}')
+            return ready, S.lag(np.where(inside, F.h, F.hi(10)) if pivot else F.hi(10))
         raise ValueError(kind)
 
     def kind_pools(self, A, cfg, kinds):
@@ -1831,6 +1921,8 @@ class SetupStudy(Study):
                  that turned back at least `rejections` (1) rally in the last 60 sessions (a high at or above the line,
                  a close under it); the open is the day's first price, so this is decided at the open
         Pool: his long pool's floors (20-day turnover >= 20M USD, price >= 5, ADR >= 2%) as of t-1."""
+        if self.short_library:                          # a short side from the shared library (SHORT_LIBRARY)
+            return SHORT_LIBRARY[self.short_library](self, A, sc)
         F = A['F']
         with np.errstate(invalid='ignore', divide='ignore'):
             pool = lag(F.liquid(sc.get('turnover', 20e6)) & (F.adr >= sc.get('adr', 2.0)))
@@ -1863,6 +1955,110 @@ class SetupStudy(Study):
         if cfg.get('stop_cap', 0.0):
             s = max(s, c * (1 - cfg['stop_cap']))
         return (0.0, j, 1, c, s, 'his')
+
+
+# ----- shared short-side library (moved unchanged from the trader studies, P5 batch D): a study names one in
+# short_library; st is the study (for its measures, e.g. low52)
+def wedge_shorts(st, A, sc):
+    """His short side (RULES ⑨; OK6, OK7), the board's Wedge Pop / EMA Crossback turned over, close-confirmed:
+
+    drop     Wedge Drop: within the last `ext_days` (10) sessions before t the close was at least `ext` (30%,
+             his own measure of "extended": the long side sells a third 30% above the 10-day line) above the
+             10-day line, yesterday closed at or above the lower of the 10 / 20 EMA and today closes below it
+    dcross   Downside EMA Crossback: 2-20 sessions after a Wedge Drop, still under the 20 EMA (a close above it
+             ends the drop), the first rally whose high reaches the falling 10 EMA and closes back under the
+             20 EMA ('ready'); the short is the close of a later day (within 5) that closes below that rally
+             day's low (the board's trigger over the ready day's high, mirrored)
+    Pool: 20-day turnover >= `turnover` (100M, his long pool R6 A5) and price >= 5, ADR >= 3, as of t-1."""
+    F = A['F']
+    with np.errstate(invalid='ignore', divide='ignore'):
+        pool = S.lag(F.liquid(sc.get('turnover', 100e6)) & (F.adr >= sc.get('adr', 3.0)))
+        e10, e20 = F.ema(10), F.ema(20)
+        bottom = np.fmin(e10, e20)
+        ext = F.c >= (1 + sc.get('ext', .30)) * F.sma(10)
+        n = sc.get('ext_days', 10)
+        was_ext = np.zeros(ext.shape, bool)
+        for k in range(1, n + 1):
+            was_ext |= S.lag(ext, k)
+        drop = pool & was_ext & (S.lag(F.c) >= S.lag(bottom)) & (F.c < bottom)
+        ready_day = (F.h >= e10) & (F.c < e20) & (e10 < S.lag(e10))
+        above20 = F.c > e20
+    ready = np.zeros_like(drop)
+    after = np.zeros_like(drop)                      # day t: a Wedge Drop 1-20 sessions back, not undone (t-1)
+    since, used = np.full(drop.shape[1], -1), np.zeros(drop.shape[1], bool)
+    for t in range(len(drop)):
+        after[t] = (since >= 0) & (t - since >= 1) & (t - since <= 20)
+        live = (since >= 0) & (t - since >= 2) & (t - since <= 20)
+        ready[t] = live & ~used & ready_day[t]
+        used |= ready[t]
+        dead = above20[t] & (since >= 0) & (t > since)
+        since = np.where(drop[t], t, np.where(dead, -1, since))
+        used = np.where(drop[t] | dead, False, used)
+    trig = np.zeros_like(drop)
+    level, at = np.full(drop.shape[1], np.nan), np.full(drop.shape[1], -99)
+    for t in range(len(drop)):                        # a later close under the ready day's low (within 5 days)
+        with np.errstate(invalid='ignore'):
+            trig[t] = (t - at >= 1) & (t - at <= 5) & (F.c[t] < level) & pool[t]
+        at = np.where(trig[t], -99, at)               # once
+        at, level = np.where(ready[t], t, at), np.where(ready[t], F.l[t], level)
+    out = {}
+    names = sc.get('setups', ['drop', 'dcross'])
+    if 'drop' in names:
+        out['drop'] = drop
+    if 'dcross' in names:
+        out['dcross'] = trig
+    # S2 (his CAVA short, K42: "short CAVA today on the rejection at 50SMA ... my stop is today's high"): the
+    # rally into a falling line after a Wedge Drop as a sell-short limit at the previous day's line, decided at
+    # that close (shorts.level_entries): under the line yesterday, the line falling
+    with np.errstate(invalid='ignore'):
+        for name, line in (('lim20', e20), ('lim10', e10), ('lim50', F.sma(50))):
+            if name in names:
+                armed = pool & after & S.lag((F.c < line) & (line < S.lag(line)))
+                out[name] = dict(armed=armed, level=S.lag(line))
+    return out, pool
+
+
+def failed_base_shorts(st, A, sc):
+    """His short side, "100% Gil Morales" (RULES ⑧; zw96qkUn9_g@00:57:46): late-stage failed bases on former
+    leaders ("when the market turns negative, the former big stocks", @01:24) -- "watching a stock violate that
+    20-day exponential moving average ... a wedging type of price action on low volume into the moving average
+    and I'm timing that intraday as it reverses".  Armed for day t on t-1 data: a former leader (the board's
+    strength >= `leader` (0.9) on some day of the last 60), a close under the 20 EMA on some day of the last
+    `violate` (10) sessions while it is still under it, and the rally into it on low volume (the last 3 sessions'
+    average volume under the 50-day's).
+
+    fb20     a sell-short limit at the previous day's 20 EMA (the rally reaches the line; shorts.level_entries)
+    fb20c    close-confirmed: the day's high reaches the previous 20 EMA, the day closes red under it (his
+             intraday reversal on daily bars), stop at the day's high
+    Pool: his long pool's floors (20-day turnover >= 50M USD, price >= 5, ADR >= 3%) as of t-1."""
+    F = A['F']
+    with np.errstate(invalid='ignore', divide='ignore'):
+        pool = S.lag(F.liquid(sc.get('turnover', 50e6)) & (F.adr >= sc.get('adr', 3.0)))
+        e20 = F.ema(20)
+        strong = S.strength(F) >= sc.get('leader', .9)
+        under = F.c < e20
+        leader = np.zeros(F.c.shape, bool)
+        broke = np.zeros(F.c.shape, bool)
+        for k in range(1, 61):
+            leader |= S.lag(strong, k)
+            if k <= sc.get('violate', 10):
+                broke |= S.lag(under, k)
+        quiet = S.lag(F.vol(3) < F.vol(50))
+        armed = pool & leader & broke & S.lag(under) & quiet
+        if sc.get('run'):                         # late stage: the 3-month high at least (1 + run) x the
+            armed &= S.lag(F.hi(63) >= (1 + sc['run']) * st.low52(F))   # 52-week low (or since listing)
+        level = S.lag(e20)
+        red = (F.h >= level) & (F.c < level) & (F.c < F.o)
+    out = {}
+    names = sc.get('setups', ['fb20'])
+    if 'fb20' in names:
+        out['fb20'] = dict(armed=armed, level=level)
+    if 'fb20c' in names:
+        out['fb20c'] = armed & red
+    return out, pool
+
+
+SHORT_LIBRARY = dict(wedge=wedge_shorts, failed_base=failed_base_shorts)
 
 
 class BurstStudy(SetupStudy):
