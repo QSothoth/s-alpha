@@ -1146,7 +1146,7 @@ def dated_ledger_in(path, market, start="2024-01-02", end=SELECTION_END):
         return False
     with Path(path).open(encoding="utf-8", newline="") as fh:
         return any(row["precision"] in ("exact", "chart") and start <= row["entry_date"] <= end
-                   and ((row.get("market") or "").strip().lower() or ledger_market(row["ticker"])) == market
+                   and ledger_market(row["ticker"]) == market
                    for row in csv.DictReader(fh))
 
 

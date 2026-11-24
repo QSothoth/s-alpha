@@ -57,21 +57,20 @@ class NativeTwoSided(unittest.TestCase):
 
 class PartialRerun(unittest.TestCase):
     def test_a_withdrawn_market_record_goes_and_other_versions_stay(self):
-        old = {'_meta': {}, 'dan_zanger': {'markets': {'us': {'run': {}}, 'cn': {'run': {}}}},
-               'dan_zanger_r13': {'markets': {'cn': {'run': {}}}}}
+        cache = json.loads((C.OUT / 'compare.json').read_text(encoding='utf-8'))
+        self.assertIn('martin_luk_ie47', cache)
+        previous_cn = cache['dan_zanger']['markets']['cn']
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            (out / f'compare{C.SUFFIX}.json').write_text(json.dumps(old), encoding='utf-8')
-            calls = []
-            with mock.patch.object(C, 'OUT', out), \
-                    mock.patch.object(C, 'one', side_effect=lambda name, *a, **k: calls.append(name) or {'run': {}}), \
-                    mock.patch.object(C, 'render'), mock.patch.object(SY, 'study_origin', return_value=(None, None, None)):
+            (out / f'compare{C.SUFFIX}.json').write_text(json.dumps(cache), encoding='utf-8')
+            with mock.patch.object(C, 'OUT', out), mock.patch.object(C, 'one', return_value=previous_cn) as replay:
                 C.run(['dan_zanger'], ['cn'])
+            self.assertTrue((out / f'COMPARISON{C.SUFFIX}_CN.md').is_file())
             saved = json.loads((out / f'compare{C.SUFFIX}.json').read_text(encoding='utf-8'))
         self.assertNotIn('cn', saved['dan_zanger']['markets'])     # withdrawn: deleted and written back
         self.assertIn('us', saved['dan_zanger']['markets'])        # untouched market kept
         self.assertIn('cn', saved['dan_zanger_r13']['markets'])    # its own registered version keeps its row
-        self.assertEqual(calls, ['dan_zanger_r13'])
+        self.assertEqual([c.args[0] for c in replay.call_args_list], ['dan_zanger_r13'])
 
 
 if __name__ == '__main__':

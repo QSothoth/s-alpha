@@ -871,7 +871,8 @@ def his_rows(his, hb):
 def render(res=None):
     res = res or json.loads((OUT / f'compare{SUFFIX}.json').read_text(encoding='utf-8'))
     meta = res['_meta']
-    names = [k for k in res if not k.startswith('_')]
+    from .systems import STRATEGY
+    names = [k for k in res if k in STRATEGY]
     years = sorted({y for k in names for m in res[k]['markets'].values() for y in m['by_year']})
     L = ['# 交易员横向比对（统一数据层）', '',
          f"数据 `{meta['data']}`，评测区间 {meta['window'][0]} → {meta['window'][1]}（各市场相同，2023 年只作指标暖机），"
@@ -973,7 +974,6 @@ def render(res=None):
     L += ['', '## 策略要点（各人当前带入的配置）', '', '| 交易员 | 配置 | 选股与形态 | 入场与止损 | 离场 | 仓位与市况 |',
           '|---|---|---|---|---|---|']
     for k in names:
-        from .systems import STRATEGY
         src, *parts = STRATEGY[k]
         runs = {r['run']['source'] for r in res[k]['markets'].values()}
         if runs != {src}:

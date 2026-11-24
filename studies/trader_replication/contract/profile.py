@@ -115,7 +115,9 @@ def problems(profile):
         ids.add(mid)
         if m.get('layer') not in LAYERS:
             out.append(f'{mid}: layer {m.get("layer")!r} not in {LAYERS}')
-        if m.get('status') not in STATUS:
+        regime_waiver = (m.get('status') == 'waived' and m.get('layer') == 'regime' and m.get('quote')
+                         and any(e.get('kind') == 'quote' for e in m.get('evidence', []) if isinstance(e, dict)))
+        if m.get('status') not in STATUS and not regime_waiver:
             out.append(f'{mid}: status {m.get("status")!r} not in {STATUS}')
         market_params = m.get('market_params', {})
         if not isinstance(market_params, dict) or any(

@@ -703,6 +703,20 @@
      "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ]
+  },
+  {
+   "id": "broad_index_entry_gate",
+   "layer": "regime",
+   "status": "waived",
+   "rule": "不以单一大盘指数作为所有多头入场的必要条件",
+   "quote": "一再止损就收缩，以先前盈利逐步增加风险，观察突破是否成群出现。",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/marios_stamatoudis/notes/RULES_CN.md ⑦⑧，主访谈 @01:52:40–01:53:00、01:11:40–01:12:40"
+    }
+   ],
+   "note": "H2B 好市况加风险收益 +164%，低于 H1C +183%；G2B 曾采用弱宽度减半。当前版本保留最近交易反馈，免用全市场统一多头入场硬闸。P3B-2a 港股本地 RS / 原偏好收益 +157.4% / +130.4%。 港股对照仅消融偏好排序，未单独检验指数闸。"
   }
  ],
  "unknowns": [

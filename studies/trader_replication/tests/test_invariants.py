@@ -491,6 +491,9 @@ class ReviewP3B2AInvariants(unittest.TestCase):
             with path.open('a', encoding='utf-8') as fh:
                 fh.write('A03,600000,long,2024-05-06,2024-05-06,2024-05-06,exact,breakout,,,win,,src,\n')
             self.assertTrue(I.dated_ledger_in(path, 'cn'))
+            path.write_text('ticker,market,precision,entry_date\n09992,us,exact,2025-01-02\n', encoding='utf-8')
+            self.assertTrue(I.dated_ledger_in(path, 'hk'))
+            self.assertFalse(I.dated_ledger_in(path, 'us'))
             self.assertFalse(I.dated_ledger_in(None, 'hk'))
         clement = I.ROOT / 'studies/clement_ang/notes/trades.csv'
         self.assertTrue(I.dated_ledger_in(clement, 'hk'))        # his 2025 POP MART (09992) trades

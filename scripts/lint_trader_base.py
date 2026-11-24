@@ -46,6 +46,10 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if __name__ == '__main__':
+    sys.path.insert(0, str(ROOT))
+from studies.trader_replication.ledger import market as ledger_market
+
 DEBT = Path(__file__).with_name('trader_base_debt.json')
 DEBT_PATH = 'scripts/trader_base_debt.json'
 PRINCIPLE = ('先向用户确认；再增强公共底座 studies/trader_replication 的能力并以参数/开关暴露；'
@@ -960,15 +964,7 @@ def rule_L10(ctx, debt):
 
 
 def _ledger_market(row):
-    """Classify a raw ledger row without importing working-tree code during staged lint."""
-    if row.get('market'):
-        return row['market'].strip().lower()
-    ticker = (row.get('ticker') or '').strip().upper()
-    prefix, dot, _ = ticker.partition('.')
-    exchanges = {'HK': 'hk', 'SH': 'cn', 'SZ': 'cn', 'BJ': 'cn', 'US': 'us'}
-    if dot and prefix in exchanges:
-        return exchanges[prefix]
-    return {5: 'hk', 6: 'cn'}.get(len(ticker), 'us') if ticker.isdigit() else 'us'
+    return ledger_market(row.get('ticker') or '')
 
 
 def rule_L11(ctx, debt):

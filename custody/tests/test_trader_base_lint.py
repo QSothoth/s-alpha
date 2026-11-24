@@ -470,7 +470,7 @@ class ReviewP3B2A(unittest.TestCase):
         from studies.trader_replication.ledger import market as market_of
         for ticker, market in (('09992', 'hk'), ('600000', 'cn'), ('AAPL', 'us'), ('HK.00700', 'hk')):
             self.assertEqual(market_of(ticker), market, ticker)
-            self.assertEqual(L._ledger_market({'ticker': ticker}), market, ticker)
+            self.assertEqual(L._ledger_market({'ticker': ticker, 'market': 'conflicting'}), market, ticker)
 
     def test_L11_hk_admission_with_a_dated_hk_trade_ranks_by_preference(self):
         self.repo.write('studies/trader_replication/systems.py', HK_SYSTEMS)
@@ -584,6 +584,7 @@ class StagedCommit(unittest.TestCase):
             shutil.copytree(ROOT / '.githooks', primary / '.githooks')
             (primary / 'scripts').mkdir()
             shutil.copyfile(ROOT / 'scripts/lint_trader_base.py', primary / 'scripts/lint_trader_base.py')
+            shutil.copyfile(ROOT / 'studies/trader_replication/ledger.py', primary / 'studies/trader_replication/ledger.py')
             git_fixture(primary)
             git(primary, 'config', 'core.hooksPath', str(primary / '.githooks'))
             linked = Path(tmp) / 'linked'

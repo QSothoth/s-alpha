@@ -657,6 +657,20 @@
      "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ]
+  },
+  {
+   "id": "broad_index_entry_gate",
+   "layer": "regime",
+   "status": "waived",
+   "rule": "不以单一大盘指数作为所有多头入场的必要条件",
+   "quote": "由试仓反馈逐步加减风险，胜率下降反映市况恶化。",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/mark_minervini/notes/RULES_CN.md，JS4_6gv0PpI@00:37:30、nV7LpnTieoQ@00:30:30"
+    }
+   ],
+   "note": "G2 的宽度与指数过滤未带入（notes/PROGRESS.md）。保留渐进风险及个股趋势模板，免用全市场单一指数硬闸。P3B-2a 港股无该闸，本地 RS / 原偏好收益 +53.7% / +24.4%。 港股对照仅消融偏好排序，未单独检验指数闸。"
   }
  ]
 }
