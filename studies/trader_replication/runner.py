@@ -82,7 +82,8 @@ def reference(system, market):
     entry = rows.get(system.id) or rows.get(getattr(system, 'trader', '') or system.id, {})
     r = entry.get('markets', {}).get(market)
     trader_key = getattr(system, 'trader', '') or system.id
-    pref_model = system.config.get('pref_model') if isinstance(system.config, dict) else None
+    config = SY.effective_config(system, market)
+    pref_model = config.get('pref_model') if isinstance(config, dict) else None
     st_obj = None
     if hasattr(system, 'study'):
         try:
@@ -103,7 +104,7 @@ def reference(system, market):
             orig_root is not None and orig_root.resolve() != _cmp.ROOT.resolve()
         )
         expected = {scoped} if (custom_pref or custom_origin) else {scoped, code_digest()}
-    if not r or r['run']['config_digest'] != config_digest(system.config) \
+    if not r or r['run']['config_digest'] != config_digest(config) \
             or r['run'].get('code_digest') not in expected:
         return None
     return r
@@ -162,7 +163,7 @@ def run(system, market, mode=None, days=1, A=None, *, execution_audit=None, pend
 
 
 def _run_impl(system, market, mode=None, days=1, A=None, *, execution_audit=None, pending=None):
-    st, cfg = system.study, system.config
+    st, cfg = system.study, SY.effective_config(system, market)
     if pending is None:
         pending = not getattr(panels.load, 'provisional', False)
     owned = A is None                           # loaded here: its bars may be freed once the replay is reported

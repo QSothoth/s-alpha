@@ -966,7 +966,10 @@
    "params": {
     "index_source": "panel"
    },
-   "retired": "2026-11-23 M3.5：官方日 K QQQ / IWM 可用后改回原话指数（benchmark_index_tier）；index_source=panel 只作 M2 对照"
+   "retired": "2026-11-23 M3.5：官方日 K QQQ / IWM 可用后改回原话指数（benchmark_index_tier）；index_source=panel 只作 M2 对照",
+   "market_params": {
+    "cn": {}
+   }
   },
   {
    "id": "benchmark_index_tier",
@@ -983,7 +986,13 @@
     "index_source": "benchmark",
     "rule_opts.exposure.index": "tier"
    },
-   "implementation": "studies/trader_data/benchmarks.py → panels.arrays A[\"benchmarks\"] → regime.benchmark_tier；M3.5 C0 → C1 两年 +112.2% → +122.7%"
+   "implementation": "studies/trader_data/benchmarks.py → panels.arrays A[\"benchmarks\"] → regime.benchmark_tier；M3.5 C0 → C1 两年 +112.2% → +122.7%。A 股按 P3B-2a 使用本地面板双指数计算相同档位。",
+   "market_params": {
+    "cn": {
+     "index_source": "panel",
+     "rule_opts.exposure.index": "tier"
+    }
+   }
   },
   {
    "id": "next_open_execution",

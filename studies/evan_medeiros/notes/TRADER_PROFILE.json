@@ -1,7 +1,7 @@
 {
  "trader": "evan_medeiros",
- "version": "P2-v5",
- "updated": "2026-11-22",
+ "version": "v5 MR-C P3B-2a",
+ "updated": "2026-11-24",
  "replicability_tier": "B-rule",
  "note": "两套口径并存：他文章里写 HV100 ≥ 40、越高越好；基金 Lamorak 公布的平均赢 2.29% 只有低得多的波动才对得上。看板用按基金统计倒推的 15–35，这不是他的原话；上沿 35 是样本内选的，很脆（HVS 预登记已判定为 2024–25 拟合）。",
  "instrument": {
@@ -35,7 +35,7 @@
   }
  },
  "versions": {
-  "board": "evan_medeiros v5 MR-C (L1.5)（研究版，美股）",
+  "board": "v5 MR-C P3B-2a",
   "research_baseline": "evan_medeiros_err6",
   "fast_control": null
  },
@@ -267,7 +267,7 @@
     }
    ],
    "params": {
-    "long.limit": 0.01
+    "long.limit": 0.015
    }
   },
   {
@@ -479,6 +479,36 @@
     "long.hv": 40
    },
    "note": "基金统计不支持；与上面的口径冲突如实保留"
+  },
+  {
+   "id": "p3b2a_capacity",
+   "layer": "execution",
+   "status": "active",
+   "rule": "每天成功新开多空合计最多 4 笔，同时最多 15 只。",
+   "implementation": "统一引擎在每笔成交时计算多空合计数和同时持仓数。",
+   "params": {
+    "rule_opts.max_new_all": 4
+   },
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md"
+    }
+   ]
+  },
+  {
+   "id": "p3b2a_execution",
+   "layer": "execution",
+   "status": "active",
+   "rule": "开仓和加码按含费用敞口上限核算。",
+   "implementation": "统一引擎在逐笔成交时检查费用后敞口与同批上限。",
+   "params": {},
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md"
+    }
+   ]
   }
  ],
  "unknowns": [

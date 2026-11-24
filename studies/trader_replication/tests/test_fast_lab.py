@@ -275,6 +275,17 @@ class ExecutionAudit(unittest.TestCase):
         self.assertEqual(rec['execution_audit']['fills'], rec['execution_audit']['executed'])
         self.assertGreater(rec['execution_audit']['fills'], 0)
 
+    def test_base_rule_schema_also_checks_filled_gross(self):
+        _, run = self.lab.run('mark_minervini', {})
+        A = run['build'].A
+        track = copy.deepcopy(run['track'])
+        row = track['fill_gross'][0]
+        row['gross'] = row['ceiling'] + .01
+        rules = Y.Rules(max_gross=run['rules'].max_gross)
+        audit = FL.execution_audit(A, rules, run['trades'], track)
+        self.assertEqual(audit['fills'], audit['executed'])
+        self.assertEqual(audit['trade_time_breaches'], 1)
+
     def test_breach_at_a_fill_and_price_out_of_range_fail_the_hard_lines(self):
         how, run = self.lab.run('mark_minervini', {})
         run = dict(run, track=copy.deepcopy(run['track']), trades=copy.deepcopy(run['trades']))

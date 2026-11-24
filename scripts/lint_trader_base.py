@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import ast
 import csv
+import copy
 import hashlib
 import json
 import os
@@ -150,6 +151,7 @@ class Index:
 
 class Context:
     def __init__(self, root, tracked=None, index=None, trees=None):
+        self.market = 'us'
         self.root = Path(root)
         self.studies = self.root / 'studies'
         self.engine_dir = self.studies / 'trader_replication'
@@ -166,7 +168,9 @@ class Context:
             self.traders = sorted(q.parent.name for q in self.studies.glob('*/replicate.py'))
         self.extra_engine = ()
         systems = self.parse(self.engine_dir / 'systems.py')
-        self.board, self.system_ids, self.systems_tree = self._board(systems)
+        self.systems_tree = systems
+        self.board_markets, self.system_ids = self._board(systems)
+        self.board = list(self.board_markets)
         self.configs = {t: self.json(self.studies / t / 'reports' / 'v5_chosen.json') for t in self.traders}
         self.profiles = {t: self.json(self.studies / t / 'notes' / 'TRADER_PROFILE.json') for t in self.traders}
 
@@ -244,8 +248,8 @@ class Context:
     @staticmethod
     def _board(tree):
         if tree is None:
-            return [], set(), None
-        board, ids = [], set()
+            return {}, set()
+        board, ids = {}, set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and getattr(node.func, 'id', None) == 'System' and node.args \
                     and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
@@ -258,8 +262,10 @@ class Context:
                     if id(node) in skip or not (isinstance(node, ast.Call) and getattr(node.func, 'id', None) == 'System'):
                         continue
                     if node.args and isinstance(node.args[0], ast.Constant):
-                        board.append(node.args[0].value)
-        return board, ids, tree
+                        markets = next((kw.value for kw in node.keywords if kw.arg == 'markets'), None)
+                        board[node.args[0].value] = (tuple(m.value for m in markets.elts if isinstance(m, ast.Constant))
+                                                     if isinstance(markets, (ast.Tuple, ast.List)) else ('us', 'hk', 'cn'))
+        return board, ids
 
     def files(self):
         """Tracked files (the index: staged additions included); outside git, every file but .git."""
@@ -275,6 +281,31 @@ class Context:
 
     def board_traders(self):
         return [t for t in self.board if t in self.traders]
+
+    def market_views(self):
+        """Read local configurations from the same index blobs as the US checks."""
+        for market in ('hk', 'cn'):
+            view = copy.copy(self)
+            view.market = market
+            view.board, view.configs, view.profiles = [], {}, {}
+            for trader in self.board_traders():
+                spec = self.configs.get(trader) or {}
+                overrides = spec.get('market_overrides', {})
+                profile = self.profiles.get(trader) or {}
+                local_claim = any(isinstance(m.get('market_params'), dict) and market in m['market_params']
+                                  for m in profile.get('mechanisms', ()))
+                selections = spec.get('market_selection_results') or {}
+                if not isinstance(overrides, dict) or not isinstance(overrides.get(market, {}), dict):
+                    continue
+                if market not in self.board_markets[trader] and market not in overrides and market not in selections and not local_claim:
+                    continue
+                view.board.append(trader)
+                cfg = _merge_config(_cfg(self, trader), overrides.get(market, {}))
+                view.configs[trader] = dict(spec, chosen_config=cfg)
+                view.profiles[trader] = profile
+            view.traders = view.board
+            if view.board:
+                yield view
 
 
 def _is_versions(test):
@@ -502,6 +533,15 @@ def _cfg(ctx, t):
     return (spec or {}).get('chosen_config') or {}
 
 
+def _merge_config(base, changes):
+    # This standalone hook reads Git blobs without importing code from the repository it checks.
+    merged = dict(base)
+    for key, value in changes.items():
+        merged[key] = (_merge_config(base[key], value) if isinstance(base.get(key), dict) and isinstance(value, dict)
+                       else value)
+    return merged
+
+
 def _channel_on(cfg, mech):
     if mech.get('layer') == 'short':
         sc = cfg.get('short')
@@ -637,6 +677,11 @@ def rule_L6(ctx, debt):
     for t in ctx.board_traders():
         spec = ctx.configs.get(t) or {}
         items = _dates_of(spec)
+        items.extend(_dates_of(_cfg(ctx, t)))
+        result = (spec.get('selection_result', {}) if ctx.market == 'us'
+                  else spec.get('market_selection_results', {}).get(ctx.market, {}))
+        if isinstance(result, dict) and result.get('period'):
+            items.append(('selection_result.period', result['period'][-1]))
         model, _, location = preference_model(ctx, t)
         fit = preference_fit(model)
         if fit is not None:
@@ -804,6 +849,11 @@ def rule_L9(ctx, debt):
     for t in ctx.board_traders():
         cfg = _cfg(ctx, t)
         cpath, ppath = f'studies/{t}/reports/v5_chosen.json', f'studies/{t}/notes/TRADER_PROFILE.json'
+        overrides = (ctx.configs.get(t) or {}).get('market_overrides', {})
+        if not isinstance(overrides, dict) or any(m not in ('hk', 'cn') or not isinstance(v, dict)
+                                                  for m, v in overrides.items()):
+            out.append(Violation('L9', cpath, 1, f'{t}: invalid market_overrides',
+                                 'market_overrides 仅允许港股或 A 股配置对象', f'{t}:market_overrides'))
         ro = cfg.get('rule_opts') or {}
         if fields:
             for k in sorted(set(ro) - fields):
@@ -818,7 +868,13 @@ def rule_L9(ctx, debt):
             continue
         flat = _flatten(cfg)
         for m in prof.get('mechanisms', []):
-            for key, want in (m.get('params') or {}).items():
+            local = m.get('market_params', {})
+            if not isinstance(local, dict) or any(k not in ('hk', 'cn') or not isinstance(v, dict)
+                                                  for k, v in local.items()):
+                out.append(Violation('L9', ppath, 1, f'{t}: invalid market_params for {m["id"]}',
+                                     '按市场登记机制参数', f'{t}:{m["id"]}:market_params'))
+                continue
+            for key, want in local.get(ctx.market, m.get('params') or {}).items():
                 if m.get('status') == 'active':         # a key build() derives (max_new -> max_new_long, the short
                     if key in flat and not _same(flat[key], want):   # side's maps) is the runtime twin test's
                         out.append(Violation('L9', ppath, 1, f"{t}: active {m['id']} claims {key}={want!r}, config has "
@@ -855,6 +911,13 @@ def rule_L10(ctx, debt):
     out, tree = [], ctx.systems_tree
     if tree is None:
         return out
+    for trader in ctx.board_traders():
+        overrides = (ctx.configs.get(trader) or {}).get('market_overrides', {})
+        for market, fields in overrides.items() if isinstance(overrides, dict) else ():
+            if isinstance(fields, dict) and ('board_run' in fields or 'instrument' in fields):
+                out.append(Violation('L10', f'studies/{trader}/reports/v5_chosen.json', 1,
+                                     f'{trader}/{market}: registration field in strategy overrides',
+                                     '看板资产类型与运行入口由公共登记确定', f'{trader}:{market}:registration'))
     for node in ast.walk(tree):
         if isinstance(node, ast.ClassDef) and node.name == 'System':
             for s in node.body:
@@ -873,16 +936,23 @@ def rule_L10(ctx, debt):
     return out
 
 
+def _ledger_market(row):
+    if row.get('market'):
+        return row['market'].lower()
+    prefix = (row.get('ticker') or '').partition('.')[0]
+    return {'HK': 'hk', 'SH': 'cn', 'SZ': 'cn', 'BJ': 'cn'}.get(prefix, 'us')
+
+
 def rule_L11(ctx, debt):
     out = []
     for t in ctx.board_traders():
         _, rows = ledger_tickers(ctx, t)
-        if not any(r.get('precision') in ('exact', 'chart') for r in rows):
+        if not any(r.get('precision') in ('exact', 'chart') and _ledger_market(r) == ctx.market for r in rows):
             continue
         cfg = _cfg(ctx, t)
         path = f'studies/{t}/reports/v5_chosen.json'
         pr = cfg.get('priority')
-        if not (pr == 'pref' or (pr is None and cfg.get('pref_model'))):
+        if pr not in ('pref', None) or not cfg.get('pref_model'):
             out.append(Violation('L11', path, 1, f'{t}: dated trades but priority {pr!r}',
                                  '主排序走拟合偏好（priority="pref"），不按单一客观指标取极值', f'{t}:priority'))
         model, _, _ = preference_model(ctx, t)
@@ -1058,6 +1128,17 @@ def raw(root=ROOT, rules=RULES, debt=None, extra_engine=(), *, tracked=None, ind
     out = []
     for r in rules:
         out += RULE_FUNCS[r](ctx, debt)
+    config_rules = [r for r in rules if r in ('L4', 'L5', 'L6', 'L8', 'L9', 'L11', 'L12')]
+    if config_rules:
+        inherited = {(v.rule, v.key, v.what) for v in out}
+        for view in ctx.market_views():
+            for r in config_rules:
+                for v in RULE_FUNCS[r](view, debt):
+                    if (v.rule, v.key, v.what) in inherited:
+                        continue
+                    v.key = f'{view.market}:{v.key}'
+                    v.what = f'{view.market}: {v.what}'
+                    out.append(v)
     return out
 
 

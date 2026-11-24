@@ -19,14 +19,16 @@ OFF = ('', None, False)
 
 
 def historical_digest(spec):
-    return spec.get('p3a', {}).get('predecessor_config_digest') or K.digest(spec['chosen_config'])
+    return (spec.get('historical_review_config_digest') or spec.get('p3a', {}).get('predecessor_config_digest')
+            or K.digest(spec['chosen_config']))
 
 
 def active_rule_problems(trader, cfg, profile):
     from studies.trader_replication.invariants import active_problems
+    from studies.trader_replication import systems
 
     _, fixture = synthetic_panel()
-    rules = K.wrapped(trader).build(fixture, cfg)[1]
+    rules = systems.get(trader).study.build(fixture, cfg)[1]
     return list(active_problems(profile, cfg, asdict(rules), asdict(type(rules)())))
 
 
@@ -136,7 +138,7 @@ class TwinChecks:
         cls.profile = profile.load(cls.trader)
 
     def test_profile_active_params_are_the_config_both_ways(self):
-        if self.spec.get('p3a'):
+        if self.spec.get('p3a') or self.spec.get('historical_review_config_digest'):
             self.assertEqual(active_rule_problems(self.trader, self.cfg, self.profile), [])
             return
         flat = flatten(self.cfg)
@@ -158,7 +160,7 @@ class TwinChecks:
         from studies.trader_replication import systems as SY
         x = SY.get(self.trader)
         self.assertEqual(K.digest(x.config), K.digest(self.cfg))
-        self.assertEqual(x.markets, ('us',))
+        self.assertEqual(set(x.markets), {'us', *self.spec.get('market_selection_results', {})})
         self.assertEqual(x.status, 'research')
         self.assertEqual(x.manifest('us', ('2024-01-02', '2026-10-16'), 'frozen').timing.problems(), [])
         legacy = SY.get(self.spec['legacy_id'])

@@ -173,6 +173,30 @@ class LintRules(unittest.TestCase):
     def test_compliant_repository_passes_every_rule(self):
         self.assertEqual(L.check(self.repo.root, L.RULES, {}), [])
 
+    def test_market_overrides_are_linted_after_merging_nested_rules(self):
+        self.repo.config(lambda c: c.update(market_overrides={'hk': {
+            'priority': 'rs', 'pref_model': None, 'rule_opts': {'risk': .004}}}))
+        self.repo.profile(lambda p: p['mechanisms'][0].update(market_params={'hk': {'rule_opts.risk': .004}}))
+        self.assertEqual(L.check(self.repo.root, L.RULES, {}), [])
+        self.repo.config(lambda c: c['market_overrides']['hk'].update(
+            setups=[], filter='', rule_opts={'risk': .006, 'max_open': 16, 'typo': True},
+            pref_model=dict(PREF, fit=dict(PREF['fit'], end='2026-01-01'))))
+        found = L.check(self.repo.root, L.RULES, {})
+        self.assertEqual({v.rule for v in found}, {'L4', 'L6', 'L8', 'L9', 'L12'})
+        self.assertTrue(all(v.key.startswith('hk:') for v in found))
+        self.repo.write('studies/demo/notes/trades.csv', LEDGER.replace('ABCD', 'HK.00700'))
+        self.assertCaught('L11')
+        self.repo.config(lambda c: c['market_overrides']['hk'].update(instrument='option'))
+        self.assertCaught('L10')
+        self.repo.config(lambda c: c.update(market_overrides={'us': {'priority': 'rs'}}))
+        self.assertCaught('L9')
+
+    def test_local_dated_ledger_requires_preference_even_without_overrides(self):
+        self.repo.write('studies/demo/notes/trades.csv', LEDGER.replace('ABCD', 'HK.00700'))
+        self.repo.config(lambda c: c['chosen_config'].update(priority='rs', pref_model=None))
+        found = L.check(self.repo.root, ('L11',), {})
+        self.assertEqual([v.key for v in found], ['hk:demo:priority'])
+
     def test_L1_new_trader_is_declarative(self):
         self.assertClean('L1')
         self.repo.write('studies/demo/tests/test_demo.py', 'def test():\n    pass\n')

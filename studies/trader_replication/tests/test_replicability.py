@@ -103,6 +103,24 @@ class Rules(unittest.TestCase):
         self.add()
         self.assertEqual(self.check([self.system()]), [])
 
+    def test_portable_system_checks_the_effective_market_configuration(self):
+        self.add()
+        x = self.system()
+        x.markets = ('us', 'hk')
+        x.config_for = lambda market: {'pool': {'skip': ['HK.00700']}} if market == 'hk' else x.config
+        self.assertTrue(any('someone/hk: configuration' in p and 'HK.00700' in p
+                            for p in self.check([x])))
+
+    def test_nested_market_overrides_preserve_siblings_and_us_config(self):
+        config = {'rule_opts': {'max_open': 10, 'exposure': {'index': 'ema', 'levels': [1, 2]}}}
+        overrides = {'hk': {'rule_opts': {'exposure': {'levels': [3]}}}}
+        system = SY.System('', 'test', 'research', lambda: (object(), config, overrides), wrap=False)
+        local = system.config_for('hk')
+        self.assertEqual(local['rule_opts'], {'max_open': 10, 'exposure': {'index': 'ema', 'levels': [3]}})
+        local['rule_opts']['exposure']['levels'].append(4)
+        self.assertEqual(system.config_for('us')['rule_opts']['exposure']['levels'], [1, 2])
+        self.assertEqual(system.config_for('hk')['rule_opts']['exposure']['levels'], [3])
+
     def test_tier_c_on_the_board_or_in_versions_fails(self):
         self.add('C')
         x = self.system('C')

@@ -178,5 +178,52 @@
   },
   "ledger_hash": "32726d21d1ebeeeabf9a72ff3727cc4746fe1a01e303f42067d270753d1e7764",
   "curve_hash": "37ff3257bd83a96e7fe53a7818330acb4b42fdf2a4224e02038660504f34b1ce"
+ },
+ "market_overrides": {
+  "hk": {
+   "pref_min": null,
+   "pref_model": null,
+   "priority": "rs",
+   "score_floor": null
+  }
+ },
+ "market_selection_results": {
+  "hk": {
+   "period": [
+    "2024-01-02",
+    "2025-12-31"
+   ],
+   "candidate": "local",
+   "status": "selection_pass",
+   "scorecard": {
+    "frozen": {
+     "2024": 0.005101387417302927,
+     "2025": 1.560775429400941
+    },
+    "win": 0.21994884910485935,
+    "median_gross": 0.24952755732812448,
+    "tickets": null,
+    "two_year": 1.5738389369550254,
+    "maxdd": 0.20291203053366913,
+    "trades": 393,
+    "payoff": 3.1041064496688153,
+    "ledger_hash": "75e22e97bf8072c6f3b3ac2a4c23b7c19af3f13ab411af5ff5f03fa0dd7ae638"
+   },
+   "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+   "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md",
+   "statistics": {
+    "lb": 1.3611020934182516,
+    "mean": 1.4987678320306719,
+    "n": 11,
+    "se": 0.06883286930621009,
+    "up": 11
+   },
+   "cold_curve_hash": "40530ce50500dae529c9da6888210bb0d72b17de63ec95108d069a85fec0fe94"
+  }
+ },
+ "provenance": {
+  "profile": "studies/marios_stamatoudis/notes/TRADER_PROFILE.json",
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md"
  }
 }

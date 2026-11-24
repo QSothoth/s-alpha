@@ -2,6 +2,8 @@
 
 使用说明见 [skills/trader-replication](../../skills/trader-replication/SKILL.md)（研究过程）；冻结后的系统和各交易员的筛选在 [skills/trader-screens](../../skills/trader-screens/SKILL.md)（代码 `studies/trader_screens/`），第一个例子在 [martin_luk/](../martin_luk/README.md)。只读研究，不接 custody。
 
+[P3B-2a 美股增效与港股、A 股准入报告](reports/V5_PERF_BOOST_P3B2A_CN.md)并列记录真票漏斗、偏好消融、换仓归因、选择期账户表现和逐市场验收结果。
+
 | 文件 | 内容 |
 |---|---|
 | `contract/` | 所有结果在比较、汇报、晋升、上看板前共用的规矩（[TRADER_PROTOCOL_CN 第 7–10 节](../../docs/TRADER_PROTOCOL_CN.md)）：`hard_lines` 中央行为硬线（单票、持仓、胜率流派特例与纯正股口径）；`manifest` 结果口径与唯一的比较入口 `compare`；`holdout` 每人一份留出账本；`timing` 决策的可知 / 下单 / 成交时刻；`profile` 交易员档案与机制出处校验 |

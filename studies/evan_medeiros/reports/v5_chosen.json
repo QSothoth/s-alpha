@@ -1,5 +1,5 @@
 {
- "version": "v5 MR-C (L1.5)",
+ "version": "v5 MR-C P3B-2a",
  "legacy_id": "evan_medeiros_err6",
  "selection": [
   "2024-01-02",
@@ -15,7 +15,7 @@
    "down": 3,
    "hv": 15,
    "trend": true,
-   "limit": 0.01,
+   "limit": 0.015,
    "drop": 0.1,
    "either": true,
    "hv_max": 35
@@ -50,7 +50,8 @@
    "sell_cost": 0.0005,
    "borrow_rate": 0.03,
    "gross_cost": true,
-   "strict_batch_gross": true
+   "strict_batch_gross": true,
+   "max_new_all": 4
   },
   "stop": 0.2,
   "open_first": true,
@@ -97,5 +98,43 @@
  ],
  "trader": "evan_medeiros",
  "batch": "wave B",
- "preregistered_at": "2026-11-22T06:33:42+00:00"
+ "preregistered_at": "2026-11-22T06:33:42+00:00",
+ "historical_review_config_digest": "e4e6129ae6b2cb57be15cbe2368046c34f34136bdc56970adf2f0ac5a1060a08",
+ "selection_result": {
+  "period": [
+   "2024-01-02",
+   "2025-12-31"
+  ],
+  "candidate": "cap4__limit15",
+  "status": "selection_pass",
+  "scorecard": {
+   "frozen": {
+    "2024": 0.31012062596744117,
+    "2025": 0.06400510543136329
+   },
+   "win": 0.6652806652806653,
+   "median_gross": 0.4447544634154683,
+   "tickets": null,
+   "two_year": 0.39397503476029083,
+   "maxdd": 0.1383130446963221,
+   "trades": 484,
+   "payoff": 0.7899709703757738,
+   "ledger_hash": "0f1f5773b82fbe16a25d99627b9b5b4a7f1f5366963d7c98500d9442c3c24819"
+  },
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md",
+  "statistics": {
+   "lb": 0.064056396520994,
+   "mean": 0.07540191212815449,
+   "n": 11,
+   "se": 0.005672757803580243,
+   "up": 11
+  },
+  "cold_curve_hash": "6fef7fba7c6eb781f042f582f62c5d7cfeaef8d1a5a54aeb4948b9e06c648f5a"
+ },
+ "provenance": {
+  "profile": "studies/evan_medeiros/notes/TRADER_PROFILE.json",
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md"
+ }
 }

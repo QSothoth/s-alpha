@@ -3,7 +3,6 @@
  "L10": [],
  "L11": [],
  "L12": [
-  "christian_flanders:regime",
   "dan_zanger:regime",
   "marios_stamatoudis:regime",
   "mark_minervini:regime"
@@ -88,13 +87,7 @@
  },
  "L14": [],
  "L15": {
-  "christian_flanders": "9f4e5421c67f345367bfb04acad7197b431bc98c2746ef6e80ef17555a45a6e3",
   "clement_ang": "84646ddc5acbf897bdea1224978dcf937839762a5df53fbac2bba11fa9798237",
-  "dan_zanger": "3c8b23728cf534a2aa8d34216fd8b660724b3a709dc9089ae60363280f224a6b",
-  "evan_medeiros": "73ba4ffdcb1c2709d08eed3cfe15c3c043fd281e805cdec563c00a4ce3416b7c",
-  "marios_stamatoudis": "4ae31b438e38a7140cff4752286aeccc3403174c8df56f520e933c2478a0e1aa",
-  "mark_minervini": "528834345d3c221582f8f50afa73dbcbc925428746422f8cc572f4a8708e62cd",
-  "martin_luk": "cf43d5d5dfcf01388a8793ff0914f7cd2c14a698d0f4d9518c0660fa35ffd0b1",
   "oliver_kell": "a63e4bf50064612217c919c8155a43dfea70a692a1732a785eef06f5e5dedb6c",
   "qullamaggie": "47f40eda3244780295a10112232e7b64190a49eb70825ff17ce8441d5c4b5881"
  },
@@ -1140,10 +1133,6 @@
   "studies/karl_domm/replicate.py:derivative:option_volume"
  ],
  "L8": [
-  "christian_flanders:daily_cap",
-  "christian_flanders:gross_cost",
-  "christian_flanders:strict_batch_gross",
-  "evan_medeiros:daily_cap",
   "oliver_kell:daily_cap",
   "oliver_kell:gross_cost",
   "oliver_kell:strict_batch_gross"
@@ -1152,12 +1141,31 @@
  "engine_modules": [],
  "final_holdout": [],
  "signature_baseline": {
-  "christian_flanders": ["ep_open", "short_r200"],
-  "clement_ang": ["ep_buffered", "short_failed_base"],
-  "evan_medeiros": ["short_extreme"],
-  "marios_stamatoudis": ["ep_range_escape", "short_parabolic"],
-  "martin_luk": ["ep_channel", "short_first_rally"],
-  "oliver_kell": ["short_wedge_drop"],
-  "qullamaggie": ["ep_open", "parabolic_short"]
+  "christian_flanders": [
+   "ep_open",
+   "short_r200"
+  ],
+  "clement_ang": [
+   "ep_buffered",
+   "short_failed_base"
+  ],
+  "evan_medeiros": [
+   "short_extreme"
+  ],
+  "marios_stamatoudis": [
+   "ep_range_escape",
+   "short_parabolic"
+  ],
+  "martin_luk": [
+   "ep_channel",
+   "short_first_rally"
+  ],
+  "oliver_kell": [
+   "short_wedge_drop"
+  ],
+  "qullamaggie": [
+   "ep_open",
+   "parabolic_short"
+  ]
  }
 }

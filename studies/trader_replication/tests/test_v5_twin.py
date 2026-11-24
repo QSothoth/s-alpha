@@ -30,9 +30,10 @@ class RegistrationTests(unittest.TestCase):
     def test_board_runs_the_shared_engine_and_nothing_else(self):
         x = systems.get('martin_luk')
         self.assertIsNone(x.board_run)
-        self.assertEqual((x.instrument, x.markets, x.status), ('stock', ('us',), 'research'))
+        self.assertEqual((x.instrument, x.markets, x.status), ('stock', ('us', 'cn'), 'research'))
         self.assertIs(type(x.study), M.Martin)
         self.assertEqual(x.config, CFG)
+        self.assertEqual(x.config_for('cn'), dict(CFG, index_source='panel'))
         self.assertEqual(x.manifest('us', ('2024-01-02', '2025-12-31'), 'frozen').timing.problems(), [])
         self.assertFalse(hasattr(systems, '_martin_v5'))
         self.assertFalse((ROOT / 'studies/martin_luk/twin_v5.py').exists())

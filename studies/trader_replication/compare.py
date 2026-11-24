@@ -29,7 +29,7 @@ FLOORS = {'us': (5.0, 20e6), 'hk': (1.0, 50e6), 'cn': (3.0, 200e6)}   # common b
 def traders():
     """name -> (study, configuration, version label): the registered systems (systems.py)."""
     from . import systems
-    return {x.id: (x.study, x.config, x.label) for x in systems.all_(versions=True)}
+    return {x.id: (x.study, x.config, x.label) for x in systems.board(versions=True)}
 
 
 def ew_bench(A, seg):
@@ -790,25 +790,32 @@ def run(names=None, markets=MARKETS):
     res = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     res['_meta'] = dict(data=panels.TAG, window=list(panels.WINDOW), draws=DRAWS, gate=dict(
         max_win=G.MAX_WIN, min_trades=G.MIN_TRADES, cuts=G.CUTS))
-    all_ = traders()
     from . import systems
-    registered = {x.id: x for x in systems.all_(versions=True)}
+    registered = systems.board(versions=True)
     for m in markets:
-        for name, (st, cfg, src) in all_.items():
-            if names and name not in names and registered[name].trader not in names:
+        for system in registered:
+            name = system.id
+            if names and name not in names and system.trader not in names:
                 continue
-            if m not in registered[name].markets:
+            if m not in system.markets:
                 continue
-            trader_key = registered[name].trader or name
-            pref_model = cfg.get('pref_model') if isinstance(cfg, dict) else None
+            st, cfg = system.study, system.config_for(m)
             _, orig_mod, orig_root = systems.study_origin(st)
-            code = code_digest(trader_key, pref_model=pref_model, entry_module=orig_mod, root=orig_root)
             row = res.setdefault(name, {})
             row.update(name=st.name, his=st.his, his_behaviour=st.his_behaviour)
-            kept = {k: v for k, v in row.get('markets', {}).items()
-                    if v.get('run', {}).get('config_digest') == config_digest(cfg)
-                    and v['run'].get('code_digest') == code}
-            row['markets'] = {**kept, m: one(name, st, cfg, m, src)}
+            kept = {}
+            for other, record in row.get('markets', {}).items():
+                if other == m or other not in system.markets:
+                    continue
+                other_cfg = system.config_for(other)
+                run_meta = record.get('run', {})
+                if run_meta.get('config_digest') != config_digest(other_cfg):
+                    continue
+                code = code_digest(system.trader or name, pref_model=other_cfg.get('pref_model'),
+                                   entry_module=orig_mod, root=orig_root)
+                if run_meta.get('code_digest') == code:
+                    kept[other] = record
+            row['markets'] = {**kept, m: one(name, st, cfg, m, system.label)}
             OUT.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(res, indent=1, default=float, ensure_ascii=False), encoding='utf-8')
     render(res)

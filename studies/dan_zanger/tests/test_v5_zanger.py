@@ -75,11 +75,11 @@ class Twin(WaveBTwin, unittest.TestCase):
             self.assertLess(r['exposure']['median'], 1.0)
             self.assertGreater(r['exposure']['zero_days_frac'], 0)
 
-    def test_gate_passed_and_the_board_keeps_three_markets(self):
+    def test_original_gate_and_current_market_admissions(self):
         self.assertTrue(all(g['ok'] for g in self.summary()['gate'].values()))
         self.assertEqual(gate.max_win_for('dan_zanger'), .35)
-        self.assertEqual(SY.get('dan_zanger').markets, ('us', 'hk', 'cn'))
-        self.assertEqual([x.id for x in SY.board('hk')], ['dan_zanger'])
+        self.assertEqual(SY.get('dan_zanger').markets, ('us', 'hk'))
+        self.assertIn('dan_zanger', [x.id for x in SY.board('hk')])
 
 
 if __name__ == '__main__':

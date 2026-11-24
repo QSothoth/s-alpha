@@ -310,7 +310,7 @@ def decide_many(P, d, rows, market, L=L_TRUNC, systems=None):
     codes = [str(c) for c in P['codes']]
     with np.errstate(all='ignore'):
         for x in systems or SY.all_():
-            st, cfg = x.study, x.config
+            st, cfg = x.study, SY.effective_config(x, market)
             with shared(cut_at(P, d, rows[names[0]]), market):
                 A = st.arrays(market, mode='live')
                 entries, rules, mask, pool = st.build(A, cfg)

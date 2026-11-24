@@ -1,7 +1,7 @@
 {
  "trader": "christian_flanders",
- "version": "v5-A1",
- "updated": "2026-11-21",
+ "version": "v5 VPE-C + S4 P3B-2a",
+ "updated": "2026-11-24",
  "note": "Batch A1 v5 孪生（2025-26 代际）：配置在任何回放前写定（reports/v5_chosen.json），选择期成套修正（v5.2 与 A1c 边界修正见 rounds）；台账没有 2026 年交易，2026 只看收益与行为（HOLDOUT_LEDGER.jsonl）",
  "instrument": {
   "own": "stock",
@@ -62,7 +62,7 @@
   "user_directives": "/root/.gemini/antigravity-cli/brain/0f7c3f15-3318-4269-a5db-5832e948978f/scratch/waveA_t3_flanders_brief.md"
  },
  "versions": {
-  "board": "v5 VPE-C + S4 (L2.2)（systems.py christian_flanders，研究版，只美股，era 2025-26）",
+  "board": "v5 VPE-C + S4 P3B-2a",
   "legacy_board": "R15 C4 + C1C + S4（systems.py christian_flanders_r15，2026-10-20 用户冻结的看板版）"
  },
  "scoring": {
@@ -439,14 +439,14 @@
    "params": {
     "rule_opts.max_gross": 2.2,
     "rule_opts.winner_only_leverage": true,
-    "rule_opts.max_position": 0.3
+    "rule_opts.max_position": 0.2998560690868383
    }
   },
   {
    "id": "daily_capacity",
    "layer": "execution",
    "status": "active",
-   "rule": "每年约 400–500 笔，EP 约占三成；开盘时关注 3–5 只",
+   "rule": "每天成功新开多空合计最多 4 笔，同时最多 12 只。",
    "evidence": [
     {
      "kind": "aggregate",
@@ -463,9 +463,12 @@
    "params": {
     "max_new": 2,
     "rule_opts.max_new_long": 2,
-    "rule_opts.max_new_by_kind": {"ep_c": 1},
+    "rule_opts.max_new_by_kind": {
+     "ep_c": 1
+    },
     "rule_opts.max_new_by_kind.ep_c": 1,
-    "rule_opts.max_open": 12
+    "rule_opts.max_open": 12,
+    "rule_opts.max_new_all": 4
    }
   },
   {
@@ -520,7 +523,11 @@
      "trim_day_frac": 1.0,
      "max_days": 3
     },
-    "rule_opts.management_by_kind": {"s_r200": {"trail": ""}},
+    "rule_opts.management_by_kind": {
+     "s_r200": {
+      "trail": ""
+     }
+    },
     "rule_opts.short_trim_day": 1,
     "rule_opts.short_trim_day_frac": 1.0
    }
@@ -631,6 +638,39 @@
      "ref": "studies/trader_replication/system.py take()（按 priority 排序；开盘成交带 OPEN_FIRST 前缀，studies/christian_flanders/replicate.py causal_entries、studies/trader_replication/shorts.py level_entries）",
      "proxy": "日 K 不知道各股盘中触发的先后：9:30 开盘即成交的订单（开盘价 ≥ 枢轴；开盘空单）先结算，盘中才触价的订单再按前一日偏好分（同分按 RS）依次占用剩余的每日名额、席位和总仓位；后触价的高分订单不能挤掉开盘成交",
      "impact": "盘中触价订单之间的先后与真实不同：触发更早、分数更低的票可能被名额挡掉；开盘成交不受当天高点影响"
+    }
+   ]
+  },
+  {
+   "id": "p3b2a_execution",
+   "layer": "execution",
+   "status": "active",
+   "rule": "开仓和加码按含费用敞口上限核算。",
+   "implementation": "统一引擎在逐笔成交时检查费用后敞口与同批上限。",
+   "params": {
+    "rule_opts.gross_cost": true,
+    "rule_opts.strict_batch_gross": true
+   },
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md"
+    }
+   ]
+  },
+  {
+   "id": "p3b2a_etf_regime",
+   "layer": "regime",
+   "status": "active",
+   "rule": "指数弱势时收紧新开仓。",
+   "implementation": "用前一日 QQQ 与 IWM 日线阶段门，缺基准时按面板指数计算。",
+   "params": {
+    "etf_tier": 1
+   },
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md"
     }
    ]
   }

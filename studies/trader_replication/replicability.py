@@ -145,9 +145,9 @@ def scorecard(summary):
     return out
 
 
-def timing_problems(system, mode='live'):
+def timing_problems(system, mode='live', market='us'):
     try:
-        return list(system.manifest('us', PERIOD, mode).timing.problems())
+        return list(system.manifest(market, PERIOD, mode).timing.problems())
     except (OSError, ValueError, TypeError) as exc:
         return [f'manifest failed: {type(exc).__name__}: {exc}']
 
@@ -192,6 +192,9 @@ def collect(mode='live', root=ROOT, inventory=INVENTORY, board=None, registered=
                     problems.append(f'{t.id}: no dated eras')
                 for m in profile.active(p):
                     problems += [f'{t.id}: active {m["id"]} {x}' for x in hardcoded(m.get('params', {}))]
+                    problems += [f'{t.id}: active {m["id"]}/{market} {x}'
+                                 for market, params in m.get('market_params', {}).items()
+                                 for x in hardcoded(params)]
             chosen = studies / 'reports' / 'v5_chosen.json'
             spec = read(chosen) if chosen.is_file() else {}
             summary = studies / 'reports' / 'v5_twin_summary.json'
@@ -221,14 +224,17 @@ def collect(mode='live', root=ROOT, inventory=INVENTORY, board=None, registered=
     systems = []
     for x in board:
         trader = x.trader or x.id
-        bad = timing_problems(x, mode)
+        markets = getattr(x, 'markets', ('us',))
+        bad = [f'{market}: {p}' for market in markets for p in timing_problems(x, mode, market)]
         if trader not in known:
             problems.append(f'{x.id}: on the board and not in the inventory')
         elif x.replicability_tier != tiers.get(trader):
             problems.append(f'{x.id}: registered as tier {x.replicability_tier!r}, profile says {tiers.get(trader)!r}')
         problems += [f'{x.id}: timing: {p}' for p in bad]
         try:
-            problems += [f'{x.id}: configuration {p}' for p in hardcoded(x.config)]
+            for market in markets:
+                config = SY.effective_config(x, market)
+                problems += [f'{x.id}/{market}: configuration {p}' for p in hardcoded(config)]
         except (OSError, ValueError, KeyError) as exc:
             problems.append(f'{x.id}: configuration does not load: {exc}')
         systems.append(dict(id=x.id, version=x.version, status=x.status, instrument=x.instrument,

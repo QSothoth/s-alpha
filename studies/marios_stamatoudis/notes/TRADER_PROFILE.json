@@ -191,6 +191,12 @@
     "pref_min": 0.0,
     "priority": "pref",
     "tiebreak": "rs"
+   },
+   "market_params": {
+    "hk": {
+     "priority": "rs",
+     "tiebreak": "rs"
+    }
    }
   },
   {
@@ -564,6 +570,25 @@
      "open_first": true
     },
     "rule_opts.short_max_days": 5
+   },
+   "market_params": {
+    "hk": {
+     "short": {
+      "gate": "below50",
+      "large": 0.5,
+      "max_days": 5,
+      "max_new": 1,
+      "max_width_adr": 1.5,
+      "open_first": true,
+      "setups": [
+       "ptop",
+       "pvwap"
+      ],
+      "small": 3.0,
+      "streak": 3
+     },
+     "rule_opts.short_max_days": 0
+    }
    }
   },
   {

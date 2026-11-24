@@ -290,6 +290,18 @@ class ContractInvariants(unittest.TestCase):
         self.assertEqual(list(I.active_problems(p, cfg, {"max_position": .30}, {})), [])
         self.assertIn("effective 0.5", next(I.active_problems(p, cfg, {"max_position": .50}, {})))
 
+    def test_market_profile_matches_the_effective_config_only_in_its_market(self):
+        prof = {"mechanisms": [{
+            "id": "ranking", "status": "active",
+            "params": {"priority": "pref", "pref_model": "v5_preference.json", "pref_min": 0.},
+            "market_params": {"hk": {"priority": "rs"}},
+        }]}
+        local = {"priority": "rs", "pref_model": None, "pref_min": None}
+        self.assertEqual(list(I.active_problems(prof, local, {}, {}, market="hk")), [])
+        self.assertTrue(list(I.active_problems(prof, local, {}, {}, market="us")))
+        leaked = dict(local, pref_min=.1)
+        self.assertTrue(any("pref_min" in p for p in I.active_problems(prof, leaked, {}, {}, market="hk")))
+
     def test_registered_gate_uses_the_running_rule_schema_defaults(self):
         registered = SimpleNamespace(id="fixture", trader="", board_run=None, instrument="stock",
                                      profile={"mechanisms": [], "scoring": {}}, load=lambda: (None, {}))

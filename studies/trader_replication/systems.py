@@ -7,6 +7,7 @@ record restarts at its freeze day.  docs/TRADER_PROTOCOL_CN.md.
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,7 +21,7 @@ class System:
     id: str
     version: str                      # the research configuration it carries, e.g. 'R15 C4'
     status: str                       # 'frozen' (approved by the user) | 'research' (carried, not frozen) | 'baseline'
-    loader: object = field(repr=False)  # () -> (study, configuration)
+    loader: object = field(repr=False)  # () -> (study, configuration[, market_overrides])
     freeze: str = FREEZE
     registered: str = ''              # the day this version was registered (its commit): records after the freeze day
                                       # and before this day are a continued replay, not observations kept day by day
@@ -90,8 +91,14 @@ class System:
                 delattr(self, '_loaded')
         if not hasattr(self, '_loaded'):
             from .shorts import wrap
-            st, cfg = self.loader()
+            st, cfg, *market_overrides = self.loader()
+            overrides, = market_overrides or ({},)
+            if not isinstance(overrides, dict) or any(
+                market not in ('hk', 'cn') or not isinstance(options, dict) for market, options in overrides.items()
+            ):
+                raise ValueError('market_overrides must map hk or cn to configuration fields')
             self._loaded = (wrap(st) if self.wrap else st), cfg
+            self._market_overrides = overrides
             self._loaded_key = _trader_closure_key(ROOT, trader_id) if trader_id else None
         return self._loaded
 
@@ -102,6 +109,11 @@ class System:
     @property
     def config(self):
         return self.load()[1]
+
+    def config_for(self, market):
+        config = self.config
+        overrides = self._market_overrides.get(market)
+        return merge_config(config, overrides) if overrides else config
 
     @property
     def name(self):
@@ -156,13 +168,28 @@ def stock_costs(buy, sell, margin, borrow, gross=None):
     return rates if gross is None else f'{rates};gross={gross:g}'
 
 
+def merge_config(base, change):
+    """Merge nested configuration objects. Lists and scalar values replace the entire field."""
+    out = deepcopy(base)
+    for key, value in change.items():
+        out[key] = (merge_config(base[key], value) if isinstance(value, dict) and isinstance(base.get(key), dict)
+                    else deepcopy(value))
+    return out
+
+
+def effective_config(system, market):
+    """Read the registered market configuration, including systems supplied as runner fixtures."""
+    config_for = getattr(system, 'config_for', None)
+    return config_for(market) if config_for else system.config
+
+
 def registered_costs(system, market):
     trader = system.trader or system.id
     from .study import COSTS
     if market not in COSTS:
         return 'unknown'
     buy, sell = COSTS[market]
-    config = system.config
+    config = effective_config(system, market)
     short = config.get('short')
     borrow = (short or {}).get('borrow', .03) if market == 'us' and short else 0.
     if trader == 'evan_medeiros':
@@ -227,7 +254,7 @@ def all_(versions=False):
     result = [
             # P3A selection across US, HK and CN: close confirmation with prior-close RS and a 30% position cap.
             System('dan_zanger', 'v5 CVB-P + RS P3A', 'research', _twin('dan_zanger'),
-                   freeze='2025-12-31', registered='2026-11-24',
+                   freeze='2025-12-31', registered='2026-11-24', markets=('us', 'hk'),
                    timing=CLOSE, replicability_tier='B-rule', era='1998-2010')]
     if versions:
         # 2026-10-30: put on the board by the user as a research version (no dated trades of his inside the data;
@@ -582,23 +609,25 @@ def _twin(module, era=None, study='replicate'):
         st = load_study(module, study)
         spec_path = P.resolve_pref_path(st.reports, 'v5_chosen.json')
         spec = json.loads(spec_path.read_text(encoding='utf-8'))
-        return st, spec['eras'][era] if era else spec['chosen_config']
+        if era:
+            return st, spec['eras'][era]
+        return st, spec['chosen_config'], spec.get('market_overrides', {})
     return load
 
 
 def primary_us():
     """Martin Luk P2 K4 retains the M3.5 index tier and unimodal model. See V5_PERF_BOOST_P2_CN.md."""
     return [System('martin_luk', 'v5 MW-b+SKWC P2 K4 (L2.8)', 'research', _twin('martin_luk'),
-                   freeze='2025-12-31', registered='2026-11-24', markets=('us',), wrap=False,
+                   freeze='2025-12-31', registered='2026-11-24', markets=('us', 'cn'), wrap=False,
                    timing=dict(paths=(RESTING, OPEN)), era='2025-26', replicability_tier='A'),
             # P3A selection: a wider resting book, larger pilots and two close adds retain prior-close ranking.
             System('mark_minervini', 'v5 VCP-C P3A', 'research', _twin('mark_minervini'),
                    freeze='2025-12-31', registered='2026-11-24',
-                   markets=('us',), timing=RESTING, replicability_tier='A'),
+                   markets=('us', 'hk'), timing=RESTING, replicability_tier='A'),
             # S4 shorts: a sell limit at the prior close's 200-day line (RESTING); EPs read at the open and bought
             # through a buy-stop above it (EP_ORH)
-            System('christian_flanders', 'v5 VPE-C + S4 (L2.2)', 'research', _twin('christian_flanders'),
-                   registered='2026-11-21', markets=('us',), timing=dict(paths=(RESTING, EP_ORH)), era='2025-26',
+            System('christian_flanders', 'v5 VPE-C + S4 P3B-2a', 'research', _twin('christian_flanders'),
+                   freeze='2025-12-31', registered='2026-11-24', markets=('us',), timing=dict(paths=(RESTING, EP_ORH)), era='2025-26',
                    replicability_tier='A'),
             # S7 shorts: a limit at the prior day's typical price (RESTING; at the open when the day opens at or
             # above it: OPEN) or the open after a red day (OPEN)
@@ -615,14 +644,15 @@ def primary_us():
                    markets=('us',), timing=dict(paths=(RESTING, EP_ORH, OPEN)), era='2025-26',
                    replicability_tier='A'),
             System('marios_stamatoudis', 'v5 FEP-C P3A', 'research', _twin('marios_stamatoudis'),
-                   freeze='2025-12-31', registered='2026-11-24', markets=('us',), timing=dict(paths=(RESTING, EP_ORH, OPEN)),
+                   freeze='2025-12-31', registered='2026-11-24', markets=('us', 'hk'), timing=dict(paths=(RESTING, EP_ORH, OPEN)),
                    era='2023-26', replicability_tier='A')]
 
 
 def new_styles(versions=False):
     """US-only stock-style research versions (2026-11-22 unified stock-only pivot: option systems and stock proxies
     such as Holguin and Emanuela Elias are archived off the board registry)."""
-    result = [System('evan_medeiros', 'v5 MR-C (L1.5)', 'research', _twin('evan_medeiros'), registered='2026-11-22',
+    result = [System('evan_medeiros', 'v5 MR-C P3B-2a', 'research', _twin('evan_medeiros'),
+                     freeze='2025-12-31', registered='2026-11-24',
                      markets=('us',), wrap=False, timing=dict(paths=(OPEN, RESTING)), era='2021-26',
                      replicability_tier='B-rule')]
     if versions:
@@ -680,15 +710,16 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                    '止损保持计划位，收盘 ≥ 1R 且站上 9 EMA 后才上移到买入日低点；收盘跌破 9 EMA 次日开盘卖，浮盈到过 2R 后改为'
                    '21 EMA；5 天没证实且不赚钱就卖；≥ 3R 放量冲顶或远离 9 EMA 各减 15%',
                    'MW-b 动态仓位：新开仓总仓位 ≤ 1.0x、7 只、每天 3 笔；有已证实赢家且最近 10 笔正常时 ≤ 1.8x、8 只、4 笔；'
-                   '最近 10 笔转差时 ≤ 1.0x、5 只；赢家次日开盘加到单只 30%，总仓位 ≤ 2.8x；QQQ 与 IWM 日 K'
-                   '一条在 50 EMA 下方时上限 1.8x，两条都在下方时 1.0x、每天 ≤ 2 笔；账户高位回撤时改用 9 EMA、暂停加码；只做美股多头'),
+                   '最近 10 笔转差时 ≤ 1.0x、5 只；赢家次日开盘加到单只 30%，总仓位 ≤ 2.8x。美股看 QQQ 与 IWM，'
+                   'A 股看面板等权和成交额加权指数。一条在 50 EMA 下方时上限 1.8x，两条都在下方时 1.0x、每天 ≤ 2 笔；'
+                   '账户高位回撤时改用 9 EMA、暂停加码。A 股只做多'),
     'martin_luk_r74': ('R74 + S7（研究版，原冻结看板版）',
                    '流动池里 1 / 3 / 6 月涨幅前 10%（近 5 天出现过）进观察名单；突破、内包、周线突破、基底路径，加 EP 跳空（≥ max(5%, 1 ADR)、2 倍量、收在开盘上方）',
                    '收盘买，当日低点止损，宽度 1% ~ min(5%, 0.5 ADR)，宽了就上移到上限',
                    '+10R 卖 30%，余下收盘跌破 21 日 EMA',
                    '每笔风险 0.5%（近 5 笔赚钱时 0.8%），指数回踩 9 / 21 EMA 时 ×1.6；+10R、+20R 加码；单只 ≤ 50%，总敞口 ≤ 280%；池等权指数在 50 EMA 上方才开新多，每天 ≤ 4 笔。'
                    '空头 S7：前领涨股（成交额 ≥ 1 亿）前一日收在下行 21 EMA 下方，次日反抽到它限价卖空，止损 min(5%, 半个 ADR)；指数 < 50 EMA 才开、每天 1 笔；第 1 天盈利回补一半、余下站上 9 EMA 回补，最多 5 天'),
-    'christian_flanders': ('v5 VPE-C + S4 (L2.2)（研究版，只美股，2025-26 代际）',
+    'christian_flanders': ('v5 VPE-C + S4 P3B-2a（研究版，只美股，2025-26 代际）',
                            '池子：前 20 日成交额 ≥ 2000 万、ADR ≥ 2%、前一日收在 50 日线上方，2024–25 拟合的偏好区间分 ≥ 0（成交额、ADR、RS、'
                            '离 52 周低点、离 52 周高、10 日振幅、离 50 日线七项）；形态都按前一日收盘判断：VCP 收缩、power play、离 52 周高 10% 内的'
                            '窄幅枢轴、10 / 20 EMA 回踩；EP：开盘跳空 ≥ 10%、离 52 周低点 ≥ 50%（可来自 ≥ 2 美元、500 万成交额的小盘），不看当天成交量',
@@ -697,7 +728,8 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                            '收盘高于 200 日线 120% 时卖原始仓位 80%（每笔一次），余下收盘跌破 21 EMA 离场',
                            '每笔风险 0.5%（最近 4 笔合计亏时 0.25%、赚时 1%），单只 ≤ 30%；突破每天 ≤ 2 笔、EP 另计 ≤ 1 笔，最多 12 只；'
                            '赢家再出现买点且在成本上方时收盘加半个首仓；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 2.2x；'
-                           '每月按新开交易最多亏 5%，亏损月后依次 3%、2%、1%、0.5%；无市况过滤。'
+                           '每月按新开交易最多亏 5%，亏损月后依次 3%、2%、1%、0.5%。多空合计每天最多 4 笔。'
+                           '美股 QQQ、IWM 的前一日市况档须 ≤ 1。开仓与加码核对费用后敞口。'
                            '空头 S4（原样）：前一日收在下行 200 日线下方、60 天内压回过反抽，在 200 日线挂限价卖空，止损 min(5%, 半个 ADR)；'
                            '指数 < 50 EMA 才开、每天 1 笔；第 1 天盈利全部回补，最多 3 天。研究版：未经用户批准替代 R15 冻结版'),
     'christian_flanders_r15': ('R15 C4 + C1C + S4（研究版，原冻结看板版）',
@@ -761,11 +793,11 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                     '高出 10 日线 30% 卖 1/3（每笔一次，RV1），余下收盘跌破 20 EMA',
                     '每笔风险 0.5%，单只 ≤ 9%，总敞口 ≤ 150%，最多 12 只，每天 ≤ 4 笔；池等权指数在 20 EMA 上方才开新仓。'
                     '空头 S5：Wedge Drop 后反抽到下行 10 / 20 EMA，次日到线限价卖空，止损 min(5%, 半个 ADR)；指数 < 50 EMA 才开、每天 ≤ 2 笔；站上 10 EMA 回补，最多 10 天'),
-    'mark_minervini': ('v5 VCP-C P3A（研究版，只美股）',
+    'mark_minervini': ('v5 VCP-C P3A（研究版）',
                        '流动池（前 20 日成交额 ≥ 2000 万）里前一日站在向上的 200 日线上方、2024–25 拟合的偏好区间分 ≥ 0'
-                       '（成交额、ADR、RS、离 52 周高、离 200 日线、10 日振幅、量缩七项的五档单峰分）；形态都按前一日收盘判断：'
+                       '（成交额、ADR、RS、离 52 周高、离 200 日线、10 日振幅、量缩七项的五档单峰分）。港股移除该阈值，按前收 RS 排序。形态都按前一日收盘判断：'
                        'VCP 收缩、power play（40 日翻倍后窄旗）、离 52 周高 25% 内且收在 10 日高 5% 内的窄幅枢轴',
-                       '每晚按偏好分（同分按 RS）取前 25 只，仅挂买入止损单在 10 日高点（旗面高点）。'
+                       '每晚按当地排序取前 25 只，仅挂买入止损单在 10 日高点（旗面高点）。'
                        '当日最高 ≥ 枢轴按枢轴成交，开盘已 ≥ 枢轴按开盘价。止损在前一日 5 日最低价，夹在成交价下方 1%–8%。'
                        '当天最低触及就当天止损，首仓不超过 10%',
                        '1R 卖原始仓位 45%、4R 再卖 45%，日内到 2R 止损移到成本，剩下约 10% 收盘跌破 50 日线离场',
@@ -777,18 +809,18 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                        '收盘买，当日低点止损（≥ 1%）',
                        '收盘跌破 50 日线',
                        '每笔风险 0.5%，单只 ≤ 30%，总敞口 ≤ 100%，最多 8 只，每天 ≤ 2 笔；无市况过滤'),
-    'marios_stamatoudis': ('v5 FEP-C P3A（研究版，只美股）',
+    'marios_stamatoudis': ('v5 FEP-C P3A（研究版）',
                            '突破：前一日成交额 ≥ 200 万、价格 ≥ 1、ADR ≥ 5%、1 / 3 / 6 月强度前 2%，2023–25 拟合的偏好区间分 ≥ 0（成交额、ADR、'
                            '40 日均量一年分位、1 / 3 / 6 月涨幅、10 日振幅 / ADR），右侧 3 ADR 内收紧或内包日；EP：开盘跳空 ≥ 5% 且高于前 63 个收盘的最高'
                            '（只要前一日成交额 ≥ 200 万、价格 ≥ 1），不看当天成交量',
-                           '突破每晚按偏好分（同分按 RS）取前 20 只挂买入止损单在 10 日高点：当日最高 ≥ 枢轴按枢轴盘中成交，开盘已 ≥ 枢轴按开盘价并先结算，'
+                           '美股突破按偏好分（同分按 RS），港股取消该偏好门槛，按前收 RS。每晚取前 20 只挂买入止损单在 10 日高点：当日最高 ≥ 枢轴按枢轴盘中成交，开盘已 ≥ 枢轴按开盘价并先结算，'
                            '开盘低于枢轴 1 ATR 以上当天不接触价单，止损在前一日低点、不超过 1 ADR；EP 在开盘价上方 0.15 ADR 挂买入止损盘中成交'
                            '（当日最高 ≥ 该价才成交），止损离成交价不超过 1.2 ADR 与 10%；当天最低触及就当天止损',
                            '入场当天收盘仍亏就按该收盘卖（不带亏损过夜，多空相同）；2.75、8 倍 ADR（入场前一日）各卖 1/4，到 2.75 ADR 止损移到成本；'
                            '收盘跌破 10 日线离场，分批后改跌破 20 EMA',
                            '每笔风险 0.35%（最近 5 笔合计亏时 0.2%、赚时 0.5%），单只 ≤ 25%，每天突破 ≤ 3 笔、EP 另计 ≤ 2 笔，'
                            '多空合计 ≤ 4 笔，最多 15 只。收盘 ≥ 2R 加一次、止损移到平均成本。开仓和加码均按费用后总敞口 1.15x 约束。无市况过滤。'
-                           '空头 S1：抛物线（连涨 ≥ 3 天，20 日涨 ≥ 300%，大票 ≥ 50%）收阴的次日开盘卖空、止损在顶部上方；止损宽于 1.5 ADR 时改在反弹到'
+                           '美股空头 S1：抛物线（连涨 ≥ 3 天，20 日涨 ≥ 300%，大票 ≥ 50%）收阴的次日开盘卖空、止损在顶部上方；止损宽于 1.5 ADR 时改在反弹到'
                            ' VWAP 近似价限价卖空；指数 < 50 EMA 才开、每天 1 笔、最多 5 天。研究版：未经用户批准替代 R1 研究版'),
     'marios_stamatoudis_r1': ('R1 L4 + C4B + S1 P4（研究版，B 级，原看板版）',
                            '10 天收紧底部的突破（1 / 3 / 6 月强度前 2%）；EP（高开 ≥ 5%、3 倍量）。池：20 日成交额 ≥ 200 万、价格 ≥ 1 美元、突破另要 ADR ≥ 4%',
@@ -796,7 +828,7 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                            '+3R 卖 1/4 并把止损移到成本（R 是入场到止损的距离；他说的 2.5–3 ADR 只在止损约 1 ADR 时相当），余下收盘跌破 10 日线',
                            '每笔风险 0.3%，单只 ≤ 25%，总敞口 ≤ 100%，最多 15 只，每天突破 ≤ 3 笔、EP 另计 ≤ 2 笔（C4B）；无市况过滤。'
                            '空头 S1：抛物线（连涨 ≥ 3 天，20 日涨 ≥ 300%，大票 ≥ 50%）收阴且收在昨收下方，收盘卖空，止损当日高点；指数 < 50 EMA 才开、每天 1 笔；沿用多头的 +3R 回补 1/4 与 +3R 移到成本，最多 5 天'),
-    'dan_zanger': ('v5 CVB-P + RS P3A（研究版，美股、港股、A 股，无台账）',
+    'dan_zanger': ('v5 CVB-P + RS P3A（研究版，美股、港股，无台账）',
                    '五种形态的收盘突破：25 日底部（深 ≤ 25%）、50 日长底部（≤ 35%）、旗形（10 日旗面 ≤ 15%、之前旗杆 ≥ 30%）、'
                    '上升三角（40 日平顶 + 低点抬高）、下降趋势线，形态与上沿只用前一日及以前。收盘越过上沿不超过 8%，全天成交量 ≥ 20 日均量 3 倍'
                    '（量与收盘按收盘前快照近似）；前一日 RS ≥ 80。池：前一日成交额 ≥ 2000 万、50 日线上方。只按前一日 RS 排先后，没有偏好拟合',
@@ -810,13 +842,13 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                    '收盘买，止损成交价下方 5%；次日收盘仍低于成本就走',
                    '+15% 卖 1/4；余下收盘跌破 10 EMA（卖出 1/4 后改 21 EMA），或收盘不高于 10 天前（“睡着了”）离场；最长 50 个交易日',
                    '每笔风险 1.25%，+10% 加仓一倍，单只 ≤ 50%，总敞口 ≤ 200%，最多 4 只，每天不限只数；池等权指数前一日收在 50 EMA 上方才开新仓'),
-    'evan_medeiros': ('v5 MR-C (L1.5)（研究版，只美股多空）',
+    'evan_medeiros': ('v5 MR-C P3B-2a（研究版，只美股多空）',
                       '都按前一日收盘判断。多：200 日线向上且在其上方、RSI2 首日跌破 5 或 3 日跌 10%（首日）、连跌 ≥ 3 天；'
                       '空：RSI2 首日升破 99、连涨 ≥ 3 天、3 日涨 ≥ 10%。HV100 15–35（按他基金的单笔赚亏倒推的取值；他文章原话是 ≥ 40）；'
                       '池：成交额 ≥ 5000 万、价格 ≥ 5，同批按前一日 HV100 高的先',
-                      '前夜挂限价：多在前收 −1%、空在前收 +1%；开盘已达限价按开盘成交并先结算，其余盘中触及（含恰好等于）按限价成交；20% 灾难止损',
+                      '前夜挂限价：多在前收 −1.5%、空在前收 +1%；开盘已达限价按开盘成交并先结算，其余盘中触及（含恰好等于）按限价成交；20% 灾难止损',
                       '多收盘站上 5 日线卖、最多 10 天；空收盘跌破 5 日线回补、最多 5 天',
-                      '每只 15%，最多 15 只，开仓后总敞口 ≤ 1.5x（持仓涨跌可让收盘敞口略偏离）；前一日池等权指数在 200 日线上方才开多、下方才开空；'
+                      '每只 15%，最多 15 只，每日多空合计新开 ≤ 4 笔，开仓后按费用核算总敞口 ≤ 1.5x；前一日池等权指数在 200 日线上方才开多、下方才开空；'
                       '没有信号就回到现金。研究版：未经用户批准替代 ERR6'),
     'evan_medeiros_err6': ('ERR6 XS5TO50L1（研究版，原看板版，开盘成交未优先于盘中触价）',
                       '200 日线向上且在其上方、RSI2 首日跌破 5 或 3 日跌 10%、连跌 ≥ 3 天；HV100 15–35（按他基金的单笔赚亏倒推，原话是 ≥ 40）；池：成交额 ≥ 5000 万、价格 ≥ 5，同日波动高的先',

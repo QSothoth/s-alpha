@@ -43,7 +43,7 @@ class WaveBTwin:
         return json.loads(path.read_text(encoding='utf-8'))
 
     def test_profile_active_params_are_the_config_both_ways(self):
-        if self.spec.get('p3a'):
+        if self.spec.get('p3a') or self.spec.get('historical_review_config_digest'):
             self.assertEqual(active_rule_problems(self.trader, self.cfg, self.profile), [])
             return
         flat, claimed = flatten(self.cfg), set()

@@ -7,19 +7,20 @@ import numpy as np
 
 from studies.evan_medeiros import replicate as R
 from studies.trader_replication import gate, twin_kit as K
+from studies.trader_replication.tests.v5_shared import historical_digest
 from studies.trader_replication.tests.wave_b_shared import WaveBTwin, arrays
 
 D = 120
 
 
-def panel(side=1):
+def panel(cfg, side=1):
     """Two names on row D: the calm one opens exactly at its limit, the wilder one (higher HV, so first in the
     ranking) is only reached intraday, if its range gets there."""
     T = D + 2
     swing = np.where(np.arange(T) % 2, 1.0, -1.0)
     c = np.column_stack((50 * (1 + .004 * swing), 50 * (1 + .02 * swing)))
     o, h, l = c.copy(), c * 1.002, c * .998
-    level = c[D - 1] * (1 - side * .01)
+    level = c[D - 1] * (1 - side * cfg['long' if side > 0 else 'short']['limit'])
     o[D] = level[0], c[D - 1, 1]
     c[D] = o[D]
     h[D] = np.maximum(o[D], c[D])
@@ -58,21 +59,21 @@ class OpenFirst(unittest.TestCase):
 
     def test_an_open_fill_keeps_its_slot_whatever_is_reached_later(self):
         for side in (1, -1):
-            quiet, level = panel(side)
+            quiet, level = panel(self.cfg, side)
             self.assertEqual(bought(self.cfg, quiet, side), [('US.CALM', level[0])], side)
-            later, _ = panel(side)
+            later, _ = panel(self.cfg, side)
             key = 'low' if side > 0 else 'high'
             later[key][D, 1] = level[1]                      # touched exactly: an intraday fill
             self.assertEqual(bought(self.cfg, later, side), [('US.CALM', level[0])], side)
 
     def test_the_test_sees_the_old_leak(self):
         for side in (1, -1):
-            later, level = panel(side)
+            later, level = panel(self.cfg, side)
             later['low' if side > 0 else 'high'][D, 1] = level[1]
             self.assertEqual(bought(dict(self.cfg, open_first=False), later, side)[0][0], 'US.WILD', side)
 
     def test_open_equal_to_the_limit_is_an_open_fill_and_an_exact_touch_fills(self):
-        p, level = panel()
+        p, level = panel(self.cfg)
         entries = build(self.cfg, p)[1][D]
         self.assertEqual([(e[1], e[3]) for e in entries], [(0, level[0])])
         self.assertLess(entries[0][0], -5e7)
@@ -96,7 +97,7 @@ class BatchCeiling(unittest.TestCase):
                  low=np.vstack([fill, np.minimum(fill, opening)]), close=np.vstack([fill, opening]),
                  dates=np.array(['2025-03-03', '2025-03-04']), codes=np.array([f'US.N{j}' for j in range(N)]))
         orders = [(float(j), j, side, float(fill[j]), float(fill[j] * (1 - side * .2)), 'mr', None) for j in range(N)]
-        rules = Y.Rules(**{**K.spec('evan_medeiros')['chosen_config']['rule_opts'], 'trims': (), **opts},
+        rules = Y.Rules(**{**K.spec('evan_medeiros')['chosen_config']['rule_opts'], 'trims': (), 'max_new_all': N, **opts},
                         intraday_kinds=('mr',))
         track = dict(fill_gross=[])
         day = str(p['dates'][1])
@@ -118,6 +119,12 @@ class BatchCeiling(unittest.TestCase):
         costs_only = self.batch(1, strict_batch_gross=False)[0].max()                   # longs under it
         self.assertGreater(before, 1.5 + 1e-6, 'no costs, open marks')
         self.assertGreater(costs_only, 1.5 + 1e-6, 'costs, open marks')
+
+    def test_registered_daily_cap_limits_either_side(self):
+        cap = K.spec('evan_medeiros')['chosen_config']['rule_opts']['max_new_all']
+        for side in (1, -1):
+            weights, _ = self.batch(side, max_new_all=cap)
+            self.assertEqual(len(weights), 4)
 
     def test_strict_needs_the_cost_and_is_off_by_default(self):
         from studies.trader_replication import system as Y
@@ -141,7 +148,7 @@ class Twin(WaveBTwin, unittest.TestCase):
         disclosed, and nothing is sold for it."""
         import json
         audit = json.loads((R.STUDY.reports / 'v5_exposure_audit.json').read_text(encoding='utf-8'))
-        self.assertEqual(audit['config_digest'], K.digest(self.cfg))
+        self.assertEqual(audit['config_digest'], historical_digest(self.spec))
         report = (R.STUDY.reports / 'V5_TWIN_CN.md').read_text(encoding='utf-8')
         for mode in ('frozen', 'live'):
             r = self.summary()[mode]['v5']

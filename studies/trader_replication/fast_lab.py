@@ -147,15 +147,7 @@ def expand(change):
     return out
 
 
-def merge(base, change):
-    """A deep copy of base with change merged in: dicts recursively, any other value replaced."""
-    out = copy.deepcopy(base)
-    for k, v in change.items():
-        if isinstance(v, dict) and isinstance(out.get(k), dict):
-            out[k] = merge(out[k], v)
-        else:
-            out[k] = copy.deepcopy(v)
-    return out
+merge = SY.merge_config
 
 
 def forbidden(change, path=''):
@@ -388,7 +380,7 @@ class LabSession:
             st, cfg = self._systems[trader]
         else:
             x = SY.get(trader)
-            st, cfg = x.study, x.config
+            st, cfg = x.study, SY.effective_config(x, self.A0.get('market', 'us'))
         return st, copy.deepcopy(cfg)
 
     def _features_for(self, trader):
@@ -666,7 +658,7 @@ def execution_audit(A, rules, trades, track, *, replay=None, ema=None):
     release = allocation.release_options(rules.release)
     for x in fills:
         limit = rules.max_gross
-        if rules.winner_only_leverage and x['action'] == 'entry' and not release:
+        if getattr(rules, 'winner_only_leverage', False) and x['action'] == 'entry' and not release:
             limit = min(1., limit)
         if not (x['gross'] <= x['ceiling'] + TR.FILL_EPS and x['ceiling'] <= limit + TR.FILL_EPS):
             breaches.append(dict(x, limit=limit))

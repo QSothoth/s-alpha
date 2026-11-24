@@ -20,7 +20,11 @@ def confirm_signal(A):
 
 
 def trading_rules(base, *, q1=False, q2=False, q3=False):
-    rules = wf03_engine.Rules(**asdict(base))
+    options = asdict(base)
+    for key in ('release', 'rotate'):
+        if options.pop(key, None):
+            raise ValueError(f'WF03 does not implement {key}')
+    rules = wf03_engine.Rules(**options)
     return replace(rules, proof_stop='stop0' if q1 else rules.proof_stop,
                    confirmed_close_stop=q2,
                    proof_confirm_signal='wf03_confirm' if q3 else rules.proof_confirm_signal)

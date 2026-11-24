@@ -109,5 +109,47 @@
   },
   "ledger_hash": "935df9d4b4fb6824df7045460063cd7a4751c88a26faffee2f0fb85b069c3335",
   "curve_hash": "27fad77bbe5f4f034e4f3e71ab482b4a6d6509b5ac06cbc4e3a02531843374a9"
+ },
+ "market_overrides": {
+  "hk": {}
+ },
+ "market_selection_results": {
+  "hk": {
+   "period": [
+    "2024-01-02",
+    "2025-12-31"
+   ],
+   "candidate": "original",
+   "status": "selection_pass",
+   "scorecard": {
+    "frozen": {
+     "2024": 0.15214276067507715,
+     "2025": 0.32532142179741586
+    },
+    "win": 0.24475524475524477,
+    "median_gross": 0.4838576114770697,
+    "tickets": null,
+    "two_year": 0.5269594816914931,
+    "maxdd": 0.27494221082896997,
+    "trades": 143,
+    "payoff": 4.059917961888528,
+    "ledger_hash": "da11bcd869541c3295ad279866f46dda24233b88537648765a12215d16aa502d"
+   },
+   "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+   "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md",
+   "statistics": {
+    "lb": 0.49908384616469403,
+    "mean": 0.5445003834977421,
+    "n": 11,
+    "se": 0.022708268666524044,
+    "up": 11
+   },
+   "cold_curve_hash": "2b20191c45f9b20f0d8bbbb60d8cec2461e94fa3af14e5e1894338579720d1e9"
+  }
+ },
+ "provenance": {
+  "profile": "studies/dan_zanger/notes/TRADER_PROFILE.json",
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md"
  }
 }

@@ -13,7 +13,7 @@ class RegistrationTests(unittest.TestCase):
     def test_research_version_keeps_frozen_martin_and_default_board_unchanged(self):
         master = systems.get('martin_luk')
         self.assertEqual((master.version, master.status), ('v5 MW-b+SKWC P2 K4 (L2.8)', 'research'))
-        self.assertEqual((master.markets, master.era, master.replicability_tier), (('us',), '2025-26', 'A'))
+        self.assertEqual((master.markets, master.era, master.replicability_tier), (('us', 'cn'), '2025-26', 'A'))
         self.assertTrue(master.board_run is None and not master.skip_provisional)
         self.assertIsNone(master.comparison)
         self.assertIn(master.id, {s.id for s in systems.board('us')})

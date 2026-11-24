@@ -142,7 +142,12 @@ class WF03EntryTests(unittest.TestCase):
         copy = W.trading_rules(base)
         actual = asdict(copy)
         actual.pop('confirmed_close_stop')
-        self.assertEqual(actual, asdict(base))
+        expected = asdict(base)
+        for key in ('release', 'rotate'):
+            self.assertEqual(expected.pop(key), {})
+            with self.assertRaisesRegex(ValueError, key):
+                W.trading_rules(replace(base, **{key: {'enabled': True}}))
+        self.assertEqual(actual, expected)
         source = Path(W.__file__).read_text()
         for forbidden in ('legs_frozen', 'trades.csv', 'labels(', 'notes/'):
             self.assertNotIn(forbidden, source)

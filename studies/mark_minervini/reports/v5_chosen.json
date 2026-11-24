@@ -158,5 +158,52 @@
   },
   "ledger_hash": "a8f549711e355d047b2149beffe8439f62fd1cd468b9512ea20887d557c2a517",
   "curve_hash": "1337d56e7ecf42e1056a452a990c4035e6c0befcd6c76b13a14848dc6883e570"
+ },
+ "market_overrides": {
+  "hk": {
+   "pref_min": null,
+   "pref_model": null,
+   "priority": "rs",
+   "score_floor": null
+  }
+ },
+ "market_selection_results": {
+  "hk": {
+   "period": [
+    "2024-01-02",
+    "2025-12-31"
+   ],
+   "candidate": "local",
+   "status": "selection_pass",
+   "scorecard": {
+    "frozen": {
+     "2024": 0.17533633675319105,
+     "2025": 0.3073436855847196
+    },
+    "win": 0.2660098522167488,
+    "median_gross": 1.0,
+    "tickets": null,
+    "two_year": 0.5365685382925598,
+    "maxdd": 0.17869558002664598,
+    "trades": 215,
+    "payoff": 1.988950023225427,
+    "ledger_hash": "6916d0f391f738a3d109a98924cc06cbbfe2769e716feab0e180f3f0fceac855"
+   },
+   "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+   "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md",
+   "statistics": {
+    "lb": 0.4491089580666425,
+    "mean": 0.49971178898771157,
+    "n": 11,
+    "se": 0.025301415460534514,
+    "up": 11
+   },
+   "cold_curve_hash": "a35ae9f6439bd3fd9bd5282ac41d263ab4eb7a73415c72518836b46d06133d94"
+  }
+ },
+ "provenance": {
+  "profile": "studies/mark_minervini/notes/TRADER_PROFILE.json",
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md"
  }
 }

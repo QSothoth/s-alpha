@@ -191,6 +191,12 @@
     "pref_min": 0.0,
     "priority": "pref",
     "tiebreak": "rs"
+   },
+   "market_params": {
+    "hk": {
+     "priority": "rs",
+     "tiebreak": "rs"
+    }
    }
   },
   {

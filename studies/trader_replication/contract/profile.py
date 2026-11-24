@@ -117,6 +117,11 @@ def problems(profile):
             out.append(f'{mid}: layer {m.get("layer")!r} not in {LAYERS}')
         if m.get('status') not in STATUS:
             out.append(f'{mid}: status {m.get("status")!r} not in {STATUS}')
+        market_params = m.get('market_params', {})
+        if not isinstance(market_params, dict) or any(
+            market not in ('hk', 'cn') or not isinstance(params, dict) for market, params in market_params.items()
+        ):
+            out.append(f'{mid}: market_params must map hk or cn to mechanism parameters')
         ev = m.get('evidence', [])
         out += evidence_problems(mid, ev)
         if m.get('status') == 'active':

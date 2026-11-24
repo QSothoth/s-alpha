@@ -924,11 +924,12 @@ def flatten(config, parent=""):
             yield path, value
 
 
-def active_problems(profile, config, rules, defaults):
+def active_problems(profile, config, rules, defaults, *, market="us"):
     effective = dict(flatten(config))
     claimed = {}
     for mechanism in profile["mechanisms"]:
-        for path, expected in mechanism.get("params", {}).items():
+        params = mechanism.get("market_params", {}).get(market, mechanism.get("params", {}))
+        for path, expected in params.items():
             field = path.removeprefix("rule_opts.")
             if field in rules and (path == field or path.startswith("rule_opts.")):
                 actual = rules[field]
@@ -952,6 +953,10 @@ def active_problems(profile, config, rules, defaults):
         if field in ("buy_cost", "sell_cost", "margin_rate", "borrow_rate"):
             continue
         if canonical(value) != canonical(defaults.get(field)) and value not in (False, None, "", (), [], {}):
+            if isinstance(value, dict) and all(
+                path in claimed for path, _ in flatten({field: value}, "rule_opts.")
+            ):
+                continue
             if field not in claimed and "rule_opts." + field not in claimed and not any(
                 path.startswith(("trade.", "short.")) and path.endswith("." + field) for path in claimed
             ):
@@ -1146,14 +1151,14 @@ def main_source_digest(tracked):
     return h.hexdigest()
 
 
-def runtime_checks(tracked, names=None):
+def runtime_checks(tracked, names=None, markets=("us", "hk", "cn")):
     import numpy as np
     from studies import trader_data
     from studies.trader_data import panel as stock_panel
     from studies.trader_screens import board, data, intraday, scan
     from . import runner, system, systems
 
-    fixtures = {m: MemoryDataset(board_panel(m)) for m in ("us", "hk", "cn")}
+    fixtures = {m: MemoryDataset(board_panel(m)) for m in markets}
 
     def dataset(market, mode=None):
         return fixtures[market]
@@ -1205,7 +1210,8 @@ def runtime_checks(tracked, names=None):
         stack.enter_context(patch.object(data, "industries", return_value={}))
         stack.enter_context(patch.object(system, "simulate", observed))
         # The real CLI refresh branch is used, with only its stock provider replaced.
-        yield from check("scan refresh/us", lambda: scan.main(["refresh", "us"]))
+        if "us" in fixtures:
+            yield from check("scan refresh/us", lambda: scan.main(["refresh", "us"]))
         for market in fixtures:
             default = [s for s in systems.board(market) if names is None or s.id in names]
             if not default:
@@ -1219,7 +1225,7 @@ def runtime_checks(tracked, names=None):
         for registered in systems.board(versions=True):
             if names is not None and registered.id not in names:
                 continue
-            for market in registered.markets:
+            for market in (m for m in registered.markets if m in fixtures):
                 def run_one():
                     calls.clear()
                     result = scan.run(market, mode="frozen", only={registered.id})
@@ -1247,7 +1253,7 @@ def registration_issues(registered):
 def check_registered(registered, market, receipts, code_digest, data_digest, samples, tracked, placebo_ranks,
                      *, load_benchmarks=None, expand_sample=None, fixture_coverage=None):
     from studies import trader_data
-    from . import panels, preference
+    from . import panels, preference, systems
     from .contract import profile
 
     subject = f"{registered.id}/{market}"
@@ -1264,7 +1270,8 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
         if got != want:
             yield Issue("behavior_red", subject, "win_rate_ceiling", f"profile {got}, central stock limit {want}")
         for mechanism in profile.active(p):
-            if not registered.trader and mechanism.get("params", {}).get("entry_day_stop") is False:
+            params = mechanism.get("market_params", {}).get(market, mechanism.get("params", {}))
+            if not registered.trader and params.get("entry_day_stop") is False:
                 yield Issue("causal_red", subject, "entry_day_stop_off", mechanism["id"])
 
     if registered.board_run is not None or registered.instrument != "stock":
@@ -1273,6 +1280,8 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
     try:
         with audited(boundary):
             st, cfg = registered.load()
+            if getattr(registered, "config_for", None):
+                cfg = systems.effective_config(registered, market)
         if market not in samples:
             return  # the unavailable market sample already emitted one gate failure
         panel = samples[market]
@@ -1351,7 +1360,7 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
         yield Issue("behavior_red", subject, "realized_concentration", f"{base['peak']} positions, max {base['weight']:.8f}")
 
     if p:
-        for problem in active_problems(p, cfg, base["rules"], asdict(type(rules)())):
+        for problem in active_problems(p, cfg, base["rules"], asdict(type(rules)()), market=market):
             yield Issue("behavior_red", subject, "active_config", problem)
     model = cfg.get("pref_model")
     size_bytes = None
@@ -1381,14 +1390,14 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
 
     identity = dict(code=code_digest, config=evidence_sha256(cfg), data=data_digest,
                     hard_lines=hard_lines.digest(), period=["2024-01-02", SELECTION_END])
-    has_ledger = getattr(st, "ledger", None)
+    has_ledger = bool(getattr(st, "ledger", None)) and market in getattr(st, "home", ("us",))
     receipt = receipts.get(subject)
     try:
         if isinstance(receipt, dict) and receipt.get("identity") == identity:
             rank = receipt.get("placebo_rank")
             if type(rank) in (float, int) and 0 <= rank <= 1:
                 placebo_ranks[subject] = rank
-        for problem in evidence_problems(trader, receipt, identity, has_ledger=bool(has_ledger)):
+        for problem in evidence_problems(trader, receipt, identity, has_ledger=has_ledger):
             yield Issue("behavior_red", subject, "real_evidence", problem)
     except (KeyError, TypeError, ValueError) as error:
         yield Issue("behavior_red", subject, "real_evidence", f"invalid evidence: {error}")
@@ -1404,6 +1413,8 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--strict-behavior", action="store_true")
     parser.add_argument("--traders", nargs="+", help="check these registered IDs or comma-separated IDs (default is the current board)")
+    parser.add_argument("--markets", nargs="+", choices=("us", "hk", "cn"),
+                        help="check registered replays in these markets (default is all)")
     parser.add_argument("--evidence", type=Path, help="independent selection-period replay evidence JSON")
     args = parser.parse_args(argv)
     explicit = systems.board(versions=True)
@@ -1419,6 +1430,9 @@ def main(argv=None):
     if names is not None and names - registered.keys():
         parser.error("unknown IDs: " + ", ".join(sorted(names - registered.keys())))
     chosen = default if names is None else [r for r in registered.values() if r.id in names]
+    markets = tuple(dict.fromkeys(args.markets or ("us", "hk", "cn")))
+    if args.markets and not any(m in r.markets for r in chosen for m in markets):
+        parser.error("no selected systems trade in the selected markets")
     private = {r.trader or r.id for r in registered.values()}
     tracked = set(subprocess.check_output(("git", "ls-files", "-z"), cwd=ROOT, text=True).split("\0"))
     pins = json.loads((ROOT / "studies/trader_replication/DATA_PIN.json").read_text(encoding="utf-8"))
@@ -1443,9 +1457,9 @@ def main(argv=None):
             verify()
         except Exception as error:
             issues.append(Issue("causal_red", "shared", check, f"{type(error).__name__}: {error}"))
-    issues.extend(runtime_checks(tracked, {r.id for r in chosen}))
+    issues.extend(runtime_checks(tracked, {r.id for r in chosen}, markets))
     samples = {}
-    for m in sorted({market for r in chosen for market in r.markets}):
+    for m in (m for m in markets if any(m in r.markets for r in chosen)):
         try:
             samples[m] = frozen_sample(m)
         except Exception as error:
@@ -1461,12 +1475,12 @@ def main(argv=None):
     def expanded_samples(market):
         # A thin strategy may have no executions in 16 names. Repeat the same causal checks on a broader,
         # deterministic sample of the same bounded source so the comparisons have an execution witness.
-        for size, history_size in ((40, 350), (48, 475)):
+        for size, history_size in ((40, 350), (48, 475), (96, 550)):
             yield wider_sample(market, size, history_size)
 
     for r in chosen:
         issues.extend(registration_issues(r))
-        for m in r.markets:
+        for m in (m for m in r.markets if m in markets):
             issues.extend(check_registered(r, m, receipts, code, pins.get(m), samples, tracked, placebo_ranks,
                                            load_benchmarks=load_benchmarks, expand_sample=expanded_samples,
                                            fixture_coverage=fixture_coverage))
@@ -1483,7 +1497,7 @@ def main(argv=None):
     failed = any(i.category != "behavior_red" or args.strict_behavior or i.check == "promotion_blocked" for i in issues)
     report = dict(ok=not failed, categories=dict(Counter(i.category for i in issues)),
                   elapsed_s=round(elapsed, 3), rss_mib=round(rss, 2), hard_lines=hard_lines.digest(),
-                  code=code, systems=[r.id for r in chosen], issues=[asdict(i) for i in issues],
+                  code=code, systems=[r.id for r in chosen], markets=markets, issues=[asdict(i) for i in issues],
                   diagnostics={"placebo_rank": placebo_ranks, "fixture_coverage": fixture_coverage})
     if args.json:
         print(json.dumps(report, indent=2))
