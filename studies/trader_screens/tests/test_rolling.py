@@ -66,6 +66,19 @@ if __name__ == '__main__':
 class ColumnBlocks(unittest.TestCase):
     """A wide panel is computed COLUMN_BLOCK columns at a time (P5 memory): the same bytes as one pass."""
 
+    def test_signed_zero_ties_across_column_512(self):
+        x = np.ones((16, 513))
+        x[:, [0, 1, 512]] = 0.
+        x[15, 512] = -0.
+        for n in (3, 16):
+            for how in ('max', 'min'):
+                with self.subTest(window=n, extreme=how):
+                    with unittest.mock.patch.object(S, 'COLUMN_BLOCK', x.shape[1]):
+                        whole = S.rolling(x, n, how)
+                    blocks = S.rolling(x, n, how)
+                    np.testing.assert_array_equal(np.signbit(blocks), np.signbit(whole))
+                    self.assertEqual(blocks.tobytes(), whole.tobytes())
+
     def test_blocks_equal_one_pass(self):
         rng = np.random.default_rng(5)
         x = rng.normal(0, 1, (120, 37))

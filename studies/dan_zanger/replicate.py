@@ -183,7 +183,7 @@ class Zanger(study.SetupStudy):
         s = cfg.get('strength', '')
         if not s.startswith('grp'):
             return super().strength_ok(A, cfg)
-        g = FT.industry_group_rank(A, lambda: self.rs(A))
+        g = FT.industry_group_rank(A, lambda: self.rs(A), rs_key=self.rs)
         own = lag(self.rs(A)) >= .8
         with np.errstate(invalid='ignore'):
             return np.where(np.isnan(g), own, g >= int(s[3:]) / 100)

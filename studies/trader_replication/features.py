@@ -300,10 +300,11 @@ def trendline(h, span, recent, lower):
     return S.lag(np.where(ok, line, np.nan))
 
 
-def industry_group_rank(A, rs_of):
+def industry_group_rank(A, rs_of, *, rs_key=None):
     """Per day (as of t-1): the percentile of the name's industry among industries with three or more ranked
     members, by the members' median RS; NaN for names without an industry (OpenD INDUSTRY plates, a current
-    snapshot: membership is taken as fixed over the window).  rs_of() returns the study's RS percentile panel."""
+    snapshot: membership is taken as fixed over the window). rs_of() supplies the RS panel. Pass its stable
+    provider as rs_key to reuse a rank on this panel; an anonymous calculation is evaluated on each call."""
     def f():
         from studies.trader_screens import data as TSD
         ind = TSD.industries([str(c) for c in A['codes']], A['market']) if A['market'] == 'us' else {}
@@ -327,4 +328,4 @@ def industry_group_rank(A, rs_of):
                 out[t, ix] = p
         return S.lag(out)
     with np.errstate(invalid='ignore'):
-        return A['F'].get('industry_group_rank', f)
+        return f() if rs_key is None else A['F'].get(('industry_group_rank', rs_key), f)

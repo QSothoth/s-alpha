@@ -55,8 +55,18 @@ def rolling(x, n, how):
     bit for bit to the lag-by-lag loop (_rolling_extreme_loop, kept for the cases it alone defines)."""
     if getattr(x, 'ndim', 0) == 2 and x.shape[1] > COLUMN_BLOCK:
         out = np.empty(x.shape)
+        signed_zero = False
         for j in range(0, x.shape[1], COLUMN_BLOCK):
-            out[:, j:j + COLUMN_BLOCK] = rolling(x[:, j:j + COLUMN_BLOCK], n, how)
+            part = x[:, j:j + COLUMN_BLOCK]
+            out[:, j:j + COLUMN_BLOCK] = rolling(part, n, how)
+            if not signed_zero and how != 'mean' and len(x) >= n and x.dtype.kind == 'f':
+                signed_zero = np.any((part == 0) & np.signbit(part))
+        if signed_zero:
+            # NumPy's fmax/fmin tie sign can change with the operand strides (e.g. a one-column tail).
+            # Reuse the unblocked loop's original column layout for these ties.
+            if n < BLOCK_FROM:
+                return _rolling_extreme_loop(x, n, how, out)
+            _restore_zero_extremes(x, np.any(x == 0, axis=0), n, how, out)
         return out
     out = np.full(x.shape, np.nan)
     if len(x) < n:
@@ -71,9 +81,6 @@ def rolling(x, n, how):
     if x.ndim != 2 or n < BLOCK_FROM:
         return _rolling_extreme_loop(x, n, how, out)
     v = np.asarray(x, dtype=float)
-    zero = np.any(v == 0, axis=0)                           # a +-0 tie keeps the latest row's sign in the loop
-    if zero.any():
-        exact = _rolling_extreme_loop(x[:, zero], n, how, np.full((len(x), int(zero.sum())), np.nan))
     nan = np.isnan(v)
     big = -np.inf if how == 'max' else np.inf
     op = np.maximum if how == 'max' else np.minimum
@@ -87,13 +94,17 @@ def rolling(x, n, how):
     count = np.vstack([np.zeros((1, v.shape[1]), np.int64), np.cumsum(nan, axis=0)])
     bad = count[n:] - count[:-n] > 0
     out[n - 1:] = np.where(bad, np.nan, op(tail[:T - n + 1], head[n - 1:T]))
-    if zero.any():
-        out[:, zero] = exact
+    _restore_zero_extremes(x, np.any(v == 0, axis=0), n, how, out)
     return out
 
 
+def _restore_zero_extremes(x, zero, n, how, out):
+    if zero.any():
+        out[:, zero] = _rolling_extreme_loop(x[:, zero], n, how, np.full((len(x), int(zero.sum())), np.nan))
+
+
 def _rolling_extreme_loop(x, n, how, out):
-    """rolling max / min one lag at a time (fmax / fmin keep the later row on a tie): the reference the van Herk /
+    """Rolling max / min one lag at a time (including NumPy's sign on ties): the reference the van Herk /
     Gil-Werman blocks above reproduce bit for bit, and the path for 1-D input, short windows and columns holding a zero."""
     f = np.fmax if how == 'max' else np.fmin
     acc = x[n - 1:].astype(float).copy()
