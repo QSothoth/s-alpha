@@ -1074,7 +1074,8 @@
     },
     "seconds": 80.2,
     "rss_mib": 646.7
-   }
+   },
+   "base_status": "admitted"
   },
   {
    "trader": "christian_flanders",
@@ -1854,7 +1855,8 @@
     },
     "seconds": 211.1,
     "rss_mib": 735.3
-   }
+   },
+   "base_status": "admitted"
   },
   {
    "trader": "mark_minervini",
@@ -2629,7 +2631,8 @@
     },
     "seconds": 184.6,
     "rss_mib": 630.2
-   }
+   },
+   "base_status": "admitted"
   },
   {
    "trader": "qullamaggie",
@@ -3371,7 +3374,8 @@
     },
     "seconds": 189.0,
     "rss_mib": 740.2
-   }
+   },
+   "base_status": "admitted"
   },
   {
    "trader": "oliver_kell",
@@ -4165,7 +4169,8 @@
     },
     "seconds": 189.1,
     "rss_mib": 802.6
-   }
+   },
+   "base_status": "admitted"
   },
   {
    "trader": "clement_ang",
@@ -4963,7 +4968,8 @@
     },
     "seconds": 224.8,
     "rss_mib": 735.3
-   }
+   },
+   "base_status": "admitted"
   },
   {
    "trader": "marios_stamatoudis",
@@ -5703,7 +5709,8 @@
     },
     "seconds": 78.5,
     "rss_mib": 644.7
-   }
+   },
+   "base_status": "admitted"
   },
   {
    "trader": "dan_zanger",
@@ -6408,7 +6415,8 @@
     },
     "seconds": 77.5,
     "rss_mib": 724.4
-   }
+   },
+   "base_status": "admitted"
   },
   {
    "trader": "evan_medeiros",
@@ -7079,7 +7087,8 @@
     },
     "seconds": 81.5,
     "rss_mib": 807.9
-   }
+   },
+   "base_status": "admitted"
   },
   {
    "trader": "mark_minervini",
@@ -7423,7 +7432,8 @@
     "trades_closed": 203,
     "win_rate": 0.2660098522167488
    },
-   "sel_base": null
+   "sel_base": null,
+   "base_status": "not_admitted"
   },
   {
    "trader": "marios_stamatoudis",
@@ -7763,7 +7773,8 @@
     "trades_closed": 391,
     "win_rate": 0.21994884910485935
    },
-   "sel_base": null
+   "sel_base": null,
+   "base_status": "not_admitted"
   },
   {
    "trader": "dan_zanger",
@@ -8100,7 +8111,114 @@
     "trades_closed": 143,
     "win_rate": 0.24475524475524477
    },
-   "sel_base": null
+   "sel_base": {
+    "trader": "dan_zanger",
+    "market": "hk",
+    "mode": "frozen",
+    "baseline": true,
+    "version": "v5 CVB-P + RS (L2.0)",
+    "config_sha256": "aeb61c49bd1e5a3cb8b4f184b0fbc593a7f20cc8a0dbc18b726068e17f9df379",
+    "pref_sha256": null,
+    "data": "01e39cba483a7d380a5d4ad38ef9eafc61137aaa0f364eb56c35a6318a52ee95",
+    "last_day": "2025-12-31",
+    "ledger_row": null,
+    "segments": {
+     "2024": {
+      "start": "2024-01-02",
+      "end": "2024-12-31",
+      "sessions": 246,
+      "ret": 0.17227388685677525,
+      "maxdd": 0.3207999510619165
+     },
+     "2025": {
+      "start": "2025-01-02",
+      "end": "2025-12-31",
+      "sessions": 246,
+      "ret": 0.18810164325237788,
+      "maxdd": 0.1700026669983532
+     },
+     "sel_2y": {
+      "start": "2024-01-02",
+      "end": "2025-12-31",
+      "sessions": 492,
+      "ret": 0.3927805313163868,
+      "maxdd": 0.37206369933981853
+     },
+     "frozen_2026": null,
+     "live": null,
+     "ytd_2026": null
+    },
+    "total": 0.3927805313163868,
+    "maxdd_full": 0.37206369933981853,
+    "trades_sel": {
+     "opened": 69,
+     "closed": 69,
+     "shorts": 0,
+     "win": 0.2318840579710145,
+     "payoff": 5.853967519654268,
+     "avg_win": 0.2260774461011602,
+     "avg_loss": -0.03861952519246506,
+     "hold_win": 16.4375,
+     "hold_loss": 2.7735849056603774,
+     "entry_day_stops": 0,
+     "pnl_top10": 0.8955802172701559,
+     "kinds": {
+      "zbase": 41,
+      "ztri": 4,
+      "zlong": 7,
+      "zflag": 3,
+      "zdtl": 14
+     }
+    },
+    "trades_2026": {
+     "opened": 0,
+     "closed": 0,
+     "shorts": 0,
+     "win": null,
+     "payoff": null,
+     "avg_win": null,
+     "avg_loss": null,
+     "hold_win": null,
+     "hold_loss": null,
+     "entry_day_stops": 0,
+     "pnl_top10": null,
+     "kinds": {}
+    },
+    "trades_live": {
+     "opened": 0,
+     "closed": 0,
+     "shorts": 0,
+     "win": null,
+     "payoff": null,
+     "avg_win": null,
+     "avg_loss": null,
+     "hold_win": null,
+     "hold_loss": null,
+     "entry_day_stops": 0,
+     "pnl_top10": null,
+     "kinds": {}
+    },
+    "open_at_end": 0,
+    "ledger_2026": {
+     "ledger": false
+    },
+    "ledger_sel": {
+     "ledger": false
+    },
+    "limits": {
+     "max_position": 0.5,
+     "max_open": 4,
+     "max_new_all": 0
+    },
+    "ledger_hash": "b5f916da31f7e7d937868b7dd537fb8cee9326553d0095bab5473c4d67820c68",
+    "curve_sha256": "0b43af6ff7ba47adc375ce2824f5f02a41a77f3edc041e60d8671b6bf41649a8",
+    "capital": {
+     "fill_bad": 0
+    },
+    "seconds": 5.0,
+    "rss_mib": 188.8
+   },
+   "base_status": "admitted_2026_not_rerun"
   }
  ]
 }
