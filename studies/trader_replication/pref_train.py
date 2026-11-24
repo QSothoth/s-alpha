@@ -20,14 +20,11 @@ def groups(st, cfg, A, sessions):
     if hasattr(st, 'book'):
         orders, _ = st.book(dict(A), cfg)
         return {d: sorted({e[1] for e in orders[d] if e[2] > 0}) for d in sessions}
-    if not hasattr(st, 'setups'):
+    if not hasattr(st, 'overnight_orders'):
         raise ValueError('study has no resting book or causal setups')
-    # Make a new setup map on each call so a previous configuration cannot contribute a kind.
     context = dict(A, v5={})
-    st.setups(context, cfg)
-    masks = [v['armed'] for kind, v in context['v5'].items()
-             if not kind.startswith('s_') and v.get('pivot') is not None]
-    return {d: sorted({int(j) for m in masks for j in np.flatnonzero(m[d])}) for d in sessions}
+    orders, _ = st.overnight_orders(context, dict(cfg, orders=None), sessions, engine=True)
+    return {d: sorted({e[1] for e in orders.get(d, ())}) for d in sessions}
 
 
 @dataclass
@@ -38,6 +35,7 @@ class Samples:
     codes: np.ndarray
     rs: np.ndarray
     ids: list
+    training: np.ndarray
     targets: dict
     start: str
     end: str
@@ -57,7 +55,8 @@ def samples(st, cfg, columns=None, *, market='us', start='2024-01-02', end=END, 
     The loader must truncate before adjustment. Only in-window, same-calendar-year sessions are eligible.
     A possible positive on another night of its chart window is excluded from that night's negatives.
     """
-    if not date.fromisoformat(start) <= date.fromisoformat(end) <= date.fromisoformat(END):
+    start, end = date.fromisoformat(start).isoformat(), date.fromisoformat(end).isoformat()
+    if not start <= end <= END:
         raise ValueError('post-training selection must end by ' + END)
     st = systems._unwrap_study(st)
     A = (load_panel or panels.arrays)(market, upto=end, mode='frozen', bounded=True)
@@ -82,11 +81,15 @@ def samples(st, cfg, columns=None, *, market='us', start='2024-01-02', end=END, 
         if armed:
             possible.update((i, j) for i in armed)
             chosen.setdefault((min(armed, key=lambda i: (abs(i-d), i)), j), []).append(trade)
-    rows = []
+    rows, training = [], []
     for d in sorted({i for i, _ in chosen}):
-        cells = [(d, j) for j in books[d] if (d, j) in chosen or (d, j) not in possible]
-        if any(c not in chosen for c in cells):
-            rows.extend(cells)
+        cells = [(d, j) for j in books[d]]
+        if len(cells) < 2:
+            continue
+        rows.extend(cells)
+        # Ranking sees the entire book. Fitting needs an unambiguous alternative that night.
+        has_negative = any(c not in possible for c in cells)
+        training.extend(has_negative and (c in chosen or c not in possible) for c in cells)
     ds = np.array([d for d, _ in rows], dtype=np.intp)
     js = np.array([j for _, j in rows], dtype=np.intp)
     x = np.empty((len(rows), len(columns)))
@@ -96,7 +99,8 @@ def samples(st, cfg, columns=None, *, market='us', start='2024-01-02', end=END, 
         del values
     rs = st.rs(A)[ds - 1, js]
     return Samples(columns, x, np.asarray(A['days'])[ds], np.asarray(A['codes'])[js], rs,
-                   [chosen.get(c, []) for c in rows], targets, start, end, str(A['days'][-1]), A['digest'],
+                   [chosen.get(c, []) for c in rows], np.asarray(training, bool),
+                   targets, start, end, str(A['days'][-1]), A['digest'],
                    incumbent, cfg.get('tiebreak') == 'rs')
 
 
@@ -109,11 +113,11 @@ def _model(data, rows, columns, penalty, stage_columns):
 
 def fit(data, columns, *, penalty=1., stage_columns=(), path=None):
     """Fit a deployable JSON on the selection sample. Never embed training symbols in the scorer."""
-    model = _model(data, slice(None), columns, penalty, stage_columns)
+    model = _model(data, data.training, columns, penalty, stage_columns)
     model['fit'] = dict(start=data.start, end=data.end, panel_last_day=data.last, data=data.digest,
                         bounded=True, objective='conditional', groups=model['fit_stats']['groups'],
                         negatives_per_group=model['fit_stats']['negatives_per_group'],
-                        trades=sorted(t for ids in data.ids for t in ids))
+                        trades=sorted(t for ids, used in zip(data.ids, data.training) if used for t in ids))
     from .onboard import _validate_preference_model
     encoded = (json.dumps(model, indent=1, sort_keys=True, ensure_ascii=False, allow_nan=False) + '\n').encode('utf-8')
     problems = _validate_preference_model(model, size_bytes=len(encoded))
@@ -142,7 +146,7 @@ def cv(data, columns, *, penalty=1., stage_columns=()):
     folds = {}
     for year, other in [('2024', '2025'), ('2025', '2024')]:
         test = np.char.startswith(data.dates.astype(str), year)
-        train = np.char.startswith(data.dates.astype(str), other)
+        train = np.char.startswith(data.dates.astype(str), other) & data.training
         target_n = sum(v.startswith(year) for v in data.targets.values())
         if not test.any() or not train.any():
             folds[year] = dict(targets=target_n, covered=int(sum(len(ids) for i, ids in enumerate(data.ids) if test[i])),

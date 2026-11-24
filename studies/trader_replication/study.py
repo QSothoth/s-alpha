@@ -1535,6 +1535,13 @@ class SetupStudy(Study):
     def next_orders(self, A, cfg, *, engine=False):
         """The causal buy-stops armed for the last row (with_next_session), through the same setups, strength,
         market filter, ranking and reservation as build; the rest are conditional."""
+        d = len(A['days']) - 1
+        rows, conditional = self.overnight_orders(A, cfg, (d,), engine=engine)
+        out = rows.get(d, [])
+        return (out if engine else sorted(out, key=lambda x: (x['rank'], x['code']))), conditional
+
+    def overnight_orders(self, A, cfg, days, *, engine):
+        """Causal long orders on the requested sessions, with the configured reservation limit."""
         names = list(cfg.get('setups', ()))
         self.stop_buffers(cfg)
         self.causal_options(cfg, names)
@@ -1543,15 +1550,15 @@ class SetupStudy(Study):
         conditional = [dict(setup=k, at='close' if modes[k] in CLOSE_MODES else 'open' if modes[k] == 'open_causal'
                             else 'intraday') for k in names if k not in rests]
         if not rests:
-            return [], conditional
-        d = len(A['days']) - 1
+            return {}, conditional
         gate = self.market_ok(A, cfg)
-        if gate is not None and not gate[d]:
-            return [], conditional
+        if gate is not None:
+            days = [d for d in days if gate[d]]
+        if len(days) == 0:
+            return {}, conditional
         setups = self.setups(A, dict(cfg, setups=rests))
-        rows = self.resting_candidates(A, cfg, setups, self.strength_ok(A, cfg), (d,), engine=engine)
-        out = rows.get(d, [])
-        return (out if engine else sorted(out, key=lambda x: (x['rank'], x['code']))), conditional
+        rows = self.resting_candidates(A, cfg, setups, self.strength_ok(A, cfg), days, engine=engine)
+        return rows, conditional
 
     def resting_candidates(self, A, cfg, setups, ok, days, *, engine):
         """One prior-close nomination path for replay and next-session orders."""
