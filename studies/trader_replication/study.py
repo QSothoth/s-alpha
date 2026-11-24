@@ -932,6 +932,10 @@ class SetupStudy(Study):
 
     def causal_options(self, cfg, names):
         modes = cfg.get('entry_by_kind', {})
+        for kind in cfg.get('rule_opts', {}).get('intraday_kinds', ()):
+            mode = modes.get(kind, cfg.get('entry'))
+            if kind in names and mode in CLOSE_MODES:
+                raise ValueError(f'setup {kind!r} uses {mode!r} entry but rule_opts.intraday_kinds marks it intraday')
         closes = {kind for kind in names if modes.get(kind, cfg.get('entry')) == 'close_causal'}
         if 'ep_c' in names and 'ep_c' not in closes:
             for key in EP_CLOSE_READS:
@@ -1610,6 +1614,7 @@ class SetupStudy(Study):
         return self.market_ok(A, cfg)
 
     def build(self, A, cfg, trace=None):
+        self.causal_options(cfg, cfg.get('setups', ()))
         pool = self.pool(A, cfg)
         ok = self.strength_ok(A, cfg)
         masks = {k: (m & self.kind_strength(A, cfg, k, ok), lv, st)

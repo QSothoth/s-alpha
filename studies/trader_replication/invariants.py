@@ -1213,11 +1213,23 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
             require(not boundary.violations, "registered study suppressed a forbidden access")
             return result
 
+        def check_causality(bars, replay):
+            for action, check in (
+                ("prefix", lambda: compare_prefix(build, bars, [bars["days"][i] for i in (255, 272)], replay)),
+                ("same_day", lambda: same_day(build, bars, replay)),
+            ):
+                try:
+                    check()
+                except Exception as error:
+                    yield Issue("causal_red", subject, action, f"{type(error).__name__}: {error}")
+
         base = build(panel, None)
+        yield from check_causality(panel, base)
         expanded = not any(base["events"]) and expand_sample is not None
         if expanded:
             for panel in expand_sample(market):
                 base = build(panel, None)
+                yield from check_causality(panel, base)
                 if any(base["events"]):
                     break
     except Exception as error:
@@ -1225,15 +1237,6 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
             yield Issue("arch_red", subject, "runtime_access", access)
         yield Issue("causal_red", subject, "replay", f"{type(error).__name__}: {error}")
         return
-
-    for action, check in (
-        ("prefix", lambda: compare_prefix(build, panel, [panel["days"][i] for i in (255, 272)], base)),
-        ("same_day", lambda: same_day(build, panel, base)),
-    ):
-        try:
-            check()
-        except Exception as error:
-            yield Issue("causal_red", subject, action, f"{type(error).__name__}: {error}")
 
     if registered.id == "martin_luk" and market == "us":
         try:

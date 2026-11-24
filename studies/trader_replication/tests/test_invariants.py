@@ -91,6 +91,51 @@ class ExecutionInvariants(unittest.TestCase):
         with self.assertRaisesRegex(I.Violation, "prefix entries differs"):
             I.compare_prefix(lambda p, d: I.strategy_replay(Study(True), {}, p, "us", d), panel, cut)
 
+    def test_expanding_a_fill_free_sample_keeps_its_causal_checks(self):
+        from studies import trader_data
+
+        wide = I.board_panel()
+        original = {k: v[:, :1] if getattr(v, 'ndim', 0) == 2 else v for k, v in wide.items()}
+        original['codes'] = wide['codes'][:1]
+        threshold = (original['close'][255, 0] + original['close'][-1, 0]) / 2
+
+        class Study:
+            def arrays(self, market, mode):
+                return trader_data.dataset(market, mode).panel()
+
+            def build(self, a, cfg, trace):
+                pool = np.ones_like(a['close'], dtype=bool)
+                orders = [[] for _ in a['days']]
+                if len(a['codes']) == 1:
+                    pool[:] = a['close'][-1, 0] > threshold
+                else:
+                    price = float(a['open'][2, 0])
+                    orders[2].append((0, 0, 1, price, price - 3, 'open', None))
+                return orders, I.micro_rules(), np.zeros_like(pool), pool
+
+            def px(self, a):
+                return dict(a, dates=a['days'])
+
+            def ema_inputs(self, a, pool, rules):
+                return {}
+
+        registered = SimpleNamespace(id='fixture', trader='', board_run=None, instrument='stock',
+                                     profile={'mechanisms': [], 'scoring': {}}, load=lambda: (Study(), {}))
+        coverage = {}
+        with patch.object(I, 'compare_prefix', wraps=I.compare_prefix) as prefix_check, \
+                patch.object(I, 'same_day', wraps=I.same_day) as day_check:
+            issues = list(I.check_registered(registered, 'us', {}, 'code', 'data', {'us': original}, set(), {},
+                                             expand_sample=lambda market: iter((wide,)), fixture_coverage=coverage))
+        causal = [issue for issue in issues if issue.category == 'causal_red']
+        self.assertEqual([issue.check for issue in causal], ['prefix'])
+        self.assertIn('prefix pools differs', causal[0].detail)
+        for check in (prefix_check, day_check):
+            self.assertEqual(check.call_count, 2)
+            self.assertIs(check.call_args_list[0].args[1], original)
+            self.assertIs(check.call_args_list[1].args[1], wide)
+        self.assertTrue(coverage['fixture/us']['expanded'])
+        self.assertGreater(coverage['fixture/us']['executions'], 0)
+
     def test_bounded_data_prefix_passes_and_default_assembly_exposes_the_split(self):
         I.bounded_data_prefix()
         with self.assertRaisesRegex(I.Violation, "future split already changes open"):

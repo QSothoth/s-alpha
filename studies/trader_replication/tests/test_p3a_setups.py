@@ -115,6 +115,21 @@ class SetupKnobs(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'map setup names'):
             st.stop_buffers(dict(CFG, stop_buffer_adr_by_kind=None))
 
+    def test_close_entries_cannot_be_declared_intraday(self):
+        st = FixedPivot()
+        panel = close_panel()
+        for mode, entry in (
+            ('close_causal', {'entry_by_kind': {'ep_c': 'close_causal'}}),
+            ('close', {'entry': 'close'}),
+        ):
+            with self.subTest(mode=mode):
+                cfg = dict(CFG, setups=['ep_c'], rule_opts={**CFG['rule_opts'], 'intraday_kinds': ['ep_c']},
+                           **entry)
+                message = rf'ep_c.*\b{mode}\b.*rule_opts\.intraday_kinds'
+                with self.assertRaisesRegex(ValueError, message):
+                    st.build(I.array_view(panel, 'us'), cfg)
+                self.assertRegex('\n'.join(FL.config_problems(st, CFG, cfg, FL.LOCK_END)), message)
+
     def test_close_breakout_requires_a_close_above_the_resting_pivot(self):
         panel = I.board_panel()
         d = 260
