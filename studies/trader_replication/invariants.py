@@ -29,8 +29,8 @@ from .contract import hard_lines
 ROOT = Path(__file__).resolve().parents[2]
 PREFIX = "studies.trader_replication."
 SHARED = frozenset({PREFIX.rstrip(".")}) | frozenset(PREFIX + name for name in """
-    allocation common compare config execution exposure features fidelity funnel gate human ledger
-    mainleg martin negations panels pipeline preference preopen regime runner shorts stage standard_indicators
+    allocation common compare config execution exposure features fidelity gate human ledger
+    mainleg negations panels pipeline preference preopen regime runner shorts stage
     study success system systems twin_kit twin_review
     contract contract.hard_lines contract.holdout contract.manifest contract.profile contract.timing
 """.split())
@@ -42,6 +42,7 @@ DATA = frozenset("studies.trader_data" + suffix for suffix in (
 ))
 PANEL_IMPORTS = frozenset(("studies.trend_breakout.panel", "studies.trend_breakout.sources"))
 ASSEMBLY = PREFIX + "systems"
+LEGACY_ADAPTER = PREFIX + "martin"
 EPS = 1e-9
 SELECTION_END = "2025-12-31"
 FILE_MUTATIONS = frozenset(("os.remove", "os.rename", "os.link", "os.symlink", "os.truncate", "os.mkdir", "os.rmdir",
@@ -107,7 +108,8 @@ def local_import_allowed(source, target, private):
     if target in PANEL_IMPORTS:
         return source in DATA
     if source == ASSEMBLY:
-        return target == "studies." + owner(target) + ".replicate" and owner(target) in private
+        return target == LEGACY_ADAPTER or (
+            target == "studies." + owner(target) + ".replicate" and owner(target) in private)
     return owner(source) in private and owner(source) == owner(target)
 
 
@@ -630,24 +632,39 @@ def compare_prefix(build, panel, cuts, full=None):
 
 
 def adjusted_prefix():
-    """Exercise the shared assembler with an ex-date and a listing beyond the cutoff."""
-    from studies.trader_data.panel import assemble
-    import numpy as np
+    """Exercise the bounded panel loader with an ex-date and a listing beyond the cutoff."""
+    import gzip
+    from tempfile import TemporaryDirectory
 
-    p = board_panel()
-    d = -2
-    cutoff = p["days"][d]
-    old = MemoryDataset(prefix(p, cutoff))
-    new = MemoryDataset(p)
-    code = str(p["codes"][0])
-    ipo = "US.FUTURE"
-    future = str(p["days"][-1])
-    new.actions = lambda: {code: [(future, .5, 0.)]}
-    old.stocks = lambda: [{"code": c} for c in old.names()]
-    new.stocks = lambda: old.stocks() + [{"code": ipo}]
-    original = new.rows
-    new.rows = lambda: (*original(), (ipo, future, (20., 21., 19., 20., 1e6, 2e7)))
-    before, after = assemble(old), prefix(assemble(new), cutoff)
+    import numpy as np
+    from studies import trader_data
+    from . import panels
+
+    cutoff, future = "2025-01-30", "2025-01-31"
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        folder = root / "data" / trader_data.DEFAULT_TAG / "us"
+        folder.mkdir(parents=True)
+        universe = folder / "universe.json"
+        universe.write_text('{"stocks":[{"code":"US.A"}]}', encoding="utf-8")
+        bars = folder / "bars_raw.csv.gz"
+        bars.write_bytes(gzip.compress(
+            b"code,date,open,high,low,close,volume,turnover\nUS.A,2025-01-30,20,21,19,20,1000000,20000000\n"))
+        actions = folder / "actions.csv.gz"
+        actions.write_bytes(gzip.compress(b"code,ex_date,factor_a,factor_b\n"))
+        with patch.object(trader_data, "ROOT", root), patch.dict(os.environ, {"TRADER_DATA_TAG": trader_data.DEFAULT_TAG}):
+            before = panels.load("us", cutoff, "frozen", bounded=True)
+            universe.write_text('{"stocks":[{"code":"US.A"},{"code":"US.FUTURE"}]}', encoding="utf-8")
+            with gzip.open(bars, "at", encoding="utf-8") as stream:
+                stream.write(f"US.A,{future},10,11,9,10,2000000,20000000\n"
+                             f"US.FUTURE,{future},20,21,19,20,1000000,20000000\n")
+            with gzip.open(actions, "at", encoding="utf-8") as stream:
+                stream.write(f"US.A,{future},0.5,0\n")
+            after = panels.load("us", cutoff, "frozen", bounded=True)
+            from studies.trader_data.panel import assemble
+            unbounded = assemble(trader_data.frozen("us"))
+            require(before["open"][0, 0] != unbounded["open"][0, 0], "fixture split did not adjust the unbounded panel")
+    require(np.array_equal(before["days"], after["days"]), "post-cutoff session in the bounded panel")
     require(np.all(np.isnan(after["raw_close"][:, -1])), "future listing has historical bars")
     require(np.array_equal(before["raw_close"], after["raw_close"][:, :-1], equal_nan=True),
             "future action or listing changed raw history")

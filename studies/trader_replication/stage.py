@@ -8,33 +8,7 @@ import numpy as np
 
 from studies.trader_screens import screens
 
-from . import features, regime, standard_indicators
-
-
-DEFAULT_NAMES = ('ext_ema21_adr', 'ext_ema50_adr', 'smc_bos', 'smc_choch')
-
-
-def indicators(arrays, benchmark, extras=None, *, names=DEFAULT_NAMES):
-    """Return the standard indicators for a single aligned OHLCV series."""
-    try:
-        return standard_indicators.per_stock(arrays, benchmark, extras, names=names)
-    except ValueError as exc:
-        if str(exc) != 'unsupported indicator subset' or names is None:
-            raise
-        values = standard_indicators.per_stock(arrays, benchmark, extras)
-        return {name: values[name] for name in names}
-
-
-def snapshot(arrays, benchmark, at, extras=None, *, names=DEFAULT_NAMES):
-    """Only pass observations through ``at`` to the indicator library."""
-    if at < 0 or at >= len(arrays['c']):
-        raise IndexError('snapshot outside the series')
-    clipped = {key: np.asarray(value)[:at + 1] for key, value in arrays.items()}
-    clipped_benchmark = ({key: np.asarray(value)[:at + 1] for key, value in benchmark.items()}
-                         if isinstance(benchmark, dict) else np.asarray(benchmark)[:at + 1])
-    clipped_extras = ({key: np.asarray(value)[:at + 1] for key, value in extras.items()} if extras else None)
-    values = indicators(clipped, clipped_benchmark, clipped_extras, names=names)
-    return {key: float(value[-1]) if np.isfinite(value[-1]) else None for key, value in values.items()}
+from . import features, regime
 
 
 def basket(panel, at, members, *, history):

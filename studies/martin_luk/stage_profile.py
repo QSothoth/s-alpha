@@ -12,7 +12,7 @@ import sys
 
 import numpy as np
 
-from studies.trader_replication import stage
+from studies.trader_replication import stage, standard_indicators
 
 ROOT = Path(__file__).resolve().parents[2]
 FLOW = ROOT / 'studies/martin_luk/flow'
@@ -23,7 +23,7 @@ ETF = DATA / 'martin-luk-etf-v1'
 LEDGER = ROOT / 'studies/martin_luk/notes/trades.csv'
 ACCOUNT = FLOW / 'rounds/R003/work/selection-account-S1.json'
 DIAGNOSIS = FLOW / 'rounds/R004/diagnostic-evidence.json'
-NAMES = stage.DEFAULT_NAMES + ('adr20_pct', 'dollar_vol20_M', 'gap_today_adr', 'rvol20')
+NAMES = standard_indicators.DEFAULT_NAMES + ('adr20_pct', 'dollar_vol20_M', 'gap_today_adr', 'rvol20')
 LABELS = ('上升', '松动', '下跌', '修复')
 PEER = {'correlation': 0.5, 'lookback': 60, 'history': 200, 'minimum': 3}
 
@@ -278,7 +278,7 @@ def run(account_path=ACCOUNT):
         if key not in values_cache:
             label = codes[key] if isinstance(key, int) else key
             values_cache[key] = cached_indicators(indicator_cache, indicator_key, label,
-                                                  lambda: stage.indicators(arrays, benchmark, names=NAMES))
+                                                  lambda: standard_indicators.indicators(arrays, benchmark, names=NAMES))
             if len(values_cache) > 128:
                 values_cache.popitem(last=False)
         else:
@@ -407,7 +407,7 @@ def run(account_path=ACCOUNT):
                 peer_cache[peer_key] = (None, n)
             else:
                 local_benchmark = qqq['c'][t-len(basket['c'])+1:t+1]
-                local_values = stage.indicators(basket, local_benchmark, names=NAMES)
+                local_values = standard_indicators.indicators(basket, local_benchmark, names=NAMES)
                 row = {name: finite(values[-1]) for name, values in local_values.items()}
                 # Avoid caching the full basket after computing its single as-of value.
                 label = classify(row)

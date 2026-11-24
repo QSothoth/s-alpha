@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
+from unittest.mock import patch
 
 from studies.trader_replication import replicability as G, systems as SY
 from studies.trader_replication.contract import Timing, profile
@@ -47,12 +48,11 @@ class Inventory(unittest.TestCase):
 
     def test_live_manifests_are_causal(self):
         from studies import trader_data as TD
-        try:
-            TD.dataset('us', 'live').digest()
-        except (OSError, ValueError):
-            self.skipTest('live cache not present')
-        for x in SY.board('us'):
-            self.assertEqual(G.timing_problems(x, 'live'), [], x.id)
+
+        # The manifest only needs a dataset identity. This check stays offline.
+        with patch.object(TD, 'dataset', return_value=NS(digest=lambda: 'fixture')):
+            for x in SY.board('us'):
+                self.assertEqual(G.timing_problems(x, 'live'), [], x.id)
 
     def test_cli_prints_markdown_and_json(self):
         for fmt in ('md', 'json'):

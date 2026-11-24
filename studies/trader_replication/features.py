@@ -1,9 +1,51 @@
-"""Features every trader reads from the shared daily panel alone (no ETF, side file or trader directory)."""
+"""Features from the shared daily panel and its attached official benchmarks."""
 from __future__ import annotations
 
 import numpy as np
 
 from studies.trader_screens import screens as S
+
+
+def beta60(A, benchmark='qqq', *, include_next=False):
+    """Beta of 60 paired daily returns through t-1, aligned to session t.
+
+    Missing bars, an absent benchmark, and zero benchmark variance give NaN.
+    Both inputs must already be bounded before adjustment for historical replay.
+    include_next adds the next session's value to a resting book.
+    """
+    from .regime import benchmark_close
+
+    close = A['close']
+    n, m = close.shape
+    out = np.full((n + include_next, m), np.nan, np.float32)
+    index = benchmark_close(A, benchmark) if A.get('market', 'us') == 'us' else None
+    if index is None or len(out) < 62:
+        return out
+
+    def returns(prices):
+        prices = prices if include_next else prices[:-1]
+        prev, curr = prices[:-1], prices[1:]
+        valid = np.isfinite(prev) & np.isfinite(curr) & (prev > 0) & (curr > 0)
+        return np.divide(curr, prev, out=np.full(curr.shape, np.nan), where=valid) - 1
+
+    def sum60(values):
+        acc = np.cumsum(values, axis=0, dtype=np.float64)
+        acc[60:] -= acc[:-60].copy()
+        return acc[59:]
+
+    market = returns(index)
+    windows = np.lib.stride_tricks.sliding_window_view(market, 60)
+    mean, var = windows.mean(axis=1), windows.var(axis=1)
+    # A complete 60-return window uses one market mean and variance for every name.
+    for first in range(0, close.shape[1], 64):
+        cols = slice(first, first + 64)
+        stock = returns(close[:, cols])
+        valid = np.isfinite(stock)
+        stock[~valid] = 0
+        cov = sum60(stock * np.nan_to_num(market)[:, None]) - sum60(stock) * mean[:, None]
+        np.divide(cov, 60 * var[:, None], out=out[61:, cols],
+                  where=(sum60(valid) == 60) & np.isfinite(var[:, None]) & (var[:, None] > 1e-24))
+    return out
 
 
 def pool_index(F):

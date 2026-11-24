@@ -1,7 +1,7 @@
 {
  "trader": "martin_luk",
- "version": "P5-v5-m35-fix2",
- "updated": "2026-11-23",
+ "version": "P5-v5-p2-k4",
+ "updated": "2026-11-24",
  "note": "复刻档案：status=active 只标统一底座 martin_luk（studies/martin_luk/replicate.py，v5 MW-b+SKWC，只做多）实际执行的机制，params 与 reports/v5_chosen.json 和实跑 Rules 双向一致（invariants active_config）。2024–25 拟合；2026 已多次看过，只作历史复核。",
  "instrument": {
   "own": "stock",
@@ -23,7 +23,7 @@
   "user_directives": "/root/replication-jobs/USER_DIRECTIVES_CN.md"
  },
  "versions": {
-  "board": "v5 MW-b+SKWC 统一底座 (L2.8) + QQQ/IWM 日 K 档 + 六项单峰偏好（M3.5 C1；systems.py martin_luk，研究版，freeze 2025-12-31、登记 2026-11-23；studies/martin_luk/reports/V5_TWIN_CN.md）",
+  "board": "v5 MW-b+SKWC P2 K4 (L2.8)，2024–25 选择期研究版。见 studies/martin_luk/reports/V5_PERF_BOOST_P2_CN.md。",
   "research_baseline": "v5 / L2.8（studies/martin_luk/flow，v4 得分 57.57）",
   "fast_control": "M（CAL8 / MH1 快工具全池对照，49.95；与 v5 不同口径，只在同口径下比较）",
   "legacy_board": "R74 + S7（systems.py martin_luk_r74，研究版，2026-10-19 至 2026-11-20 的看板版本）",
@@ -224,11 +224,11 @@
      "note": "精选样本，比例不稳"
     }
    ],
-   "implementation": "只执行突破 / 回调：近 5 天有内包、回踩或缩量形态（recent_setup），离 9 EMA −0.8 ~ +0.6 ADR；EP 见 ep_channel（未执行）",
+   "implementation": "突破及回调要求近 5 天有内包、回踩或缩量形态。P2 K4 将 9 EMA 偏离区间扩到 −0.8 至 +1.0 ADR。",
    "params": {
     "universe.near": [
      -0.8,
-     0.6
+     1.0
     ]
    }
   },
@@ -254,9 +254,16 @@
     {
      "kind": "quote",
      "ref": "studies/martin_luk/notes/RULES_CN.md ⑥ VKNE@0:18:13、1:58:18"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 一点五（日 K 止损宽度按结构调整）"
     }
    ],
-   "implementation": "止损在前一天低点（突破 K 的前一根），保持计划位见 keep_planned_stop；宽度上限没有单独执行，只通过 0.5% 风险定仓位"
+   "implementation": "P2 K4 的初始止损在前日低点下方 0.25 个 ADR。价格缓冲取前收乘以 ADR20 再乘以 0.25。初始仓位按每笔 0.5% 风险计算。",
+   "params": {
+    "entry.stop_adr": 0.25
+   }
   },
   {
    "id": "partial_exits",
@@ -812,7 +819,7 @@
    "id": "keep_planned_stop",
    "layer": "stop",
    "status": "active",
-   "rule": "止损保持在计划位（前一天低点），收盘证实（winner_confirmation）后才上移到买入日低点（SK）",
+   "rule": "止损保持在计划位。收盘证实（winner_confirmation）后才尝试上移到买入日低点（SK）。",
    "evidence": [
     {
      "kind": "quote",

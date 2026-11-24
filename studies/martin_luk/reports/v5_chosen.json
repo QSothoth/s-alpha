@@ -1,6 +1,6 @@
 {
  "trader": "martin_luk",
- "version": "v5 MW-b+SKWC shared base (L2.8), QQQ/IWM daily-K tier, unimodal preference (M3.5 C1, fix2)",
+ "version": "v5 MW-b+SKWC P2 K4 (L2.8)",
  "chosen_config": {
   "pref_model": "v5_preference.json",
   "tiebreak": "rs",
@@ -13,10 +13,13 @@
    "strength": 0.45,
    "near": [
     -0.8,
-    0.6
+    1.0
    ],
    "volume_pickup": 1.2,
    "weak": -0.5
+  },
+  "entry": {
+   "stop_adr": 0.25
   },
   "rule_opts": {
    "risk": 0.005,
@@ -110,5 +113,24 @@
  ],
  "legacy": "martin_luk_r74",
  "ladder": "studies/martin_luk/notes/PREREG_M2_SHARED_BASE_CN.md",
- "m35": "studies/martin_luk/notes/PREREG_M35_BENCHMARK_AND_PREF_CN.md (C1 chosen on 2024-25 after M3.5-fix1; C3/C4 fail the 2-ticket gate)"
+ "m35": "studies/martin_luk/notes/PREREG_M35_BENCHMARK_AND_PREF_CN.md (C1 chosen on 2024-25 after M3.5-fix1; C3/C4 fail the 2-ticket gate)",
+ "p2": {
+  "winner": "K4",
+  "preregistration": "studies/martin_luk/notes/PREREG_V5_PERF_BOOST_CN.md"
+ },
+ "selection_result": {
+  "report": "studies/martin_luk/reports/V5_PERF_BOOST_P2_CN.md",
+  "scorecard": {
+   "frozen": {
+    "2024": 0.9401980786811854,
+    "2025": 1.1293628689676103
+   },
+   "tickets": [
+    3,
+    32
+   ],
+   "win": 0.20766773162939298,
+   "median_gross": 0.7253957577073366
+  }
+ }
 }

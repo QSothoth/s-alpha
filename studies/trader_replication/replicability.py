@@ -196,8 +196,12 @@ def collect(mode='live', root=ROOT, inventory=INVENTORY, board=None, registered=
                 row['report'] = report.relative_to(root).as_posix()
             else:
                 problems.append(f'{t.id}: no reports/V5_TWIN_CN.md')
+            chosen = studies / 'reports' / 'v5_chosen.json'
+            selection = read(chosen).get('selection_result') if chosen.is_file() else None
             summary = studies / 'reports' / 'v5_twin_summary.json'
-            if summary.exists():
+            if selection:
+                row['scorecard'], row['report'] = selection['scorecard'], selection['report']
+            elif summary.exists():
                 row['scorecard'] = scorecard(read(summary))
         if t.wave == 'C' and row['tier'] != 'C':
             problems.append(f'{t.id}: Wave C is the Tier C control group, graded {row["tier"]!r}')

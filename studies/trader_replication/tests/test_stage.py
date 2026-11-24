@@ -24,16 +24,16 @@ class StageTests(unittest.TestCase):
     def test_snapshot_and_standard_library_match_at_cutoff(self):
         data = series()
         benchmark = np.linspace(100, 120, len(data['c']))
-        actual = stage.snapshot(data, benchmark, 220)
+        actual = standard_indicators.snapshot(data, benchmark, 220)
         before = {key: values[:221] for key, values in data.items()}
-        expected = standard_indicators.per_stock(before, benchmark[:221], names=stage.DEFAULT_NAMES)
+        expected = standard_indicators.per_stock(before, benchmark[:221], names=standard_indicators.DEFAULT_NAMES)
         for name, value in actual.items():
             self.assertAlmostEqual(value, expected[name][-1])
         changed = {key: values.copy() for key, values in data.items()}
         for values in changed.values():
             values[221:] *= 100
-        self.assertEqual(actual, stage.snapshot(changed, benchmark, 220))
-        self.assertEqual(actual, stage.snapshot(before, benchmark[:221], 220))
+        self.assertEqual(actual, standard_indicators.snapshot(changed, benchmark, 220))
+        self.assertEqual(actual, standard_indicators.snapshot(before, benchmark[:221], 220))
 
     def test_peers_use_only_pool_and_past(self):
         data = series(270)
@@ -73,7 +73,7 @@ class StageTests(unittest.TestCase):
     def test_other_standard_indicators_are_available_without_a_fixed_stage_list(self):
         data = series()
         benchmark = {'c': np.full(len(data['c']), 100.)}
-        actual = stage.snapshot(data, benchmark, 220, names=('cmf20',))
+        actual = standard_indicators.snapshot(data, benchmark, 220, names=('cmf20',))
         expected = standard_indicators.per_stock({k: v[:221] for k, v in data.items()},
                                                  benchmark['c'][:221])['cmf20'][-1]
         self.assertAlmostEqual(actual['cmf20'], expected)

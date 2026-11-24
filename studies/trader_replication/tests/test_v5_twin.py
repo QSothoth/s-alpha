@@ -213,6 +213,75 @@ class CausalityTests(unittest.TestCase):
         np.testing.assert_allclose(a, b, rtol=0, atol=1e-12)
         self.assertTrue(np.isfinite(a).all())
 
+    def test_entry_knobs_default_to_the_registered_book(self):
+        A = sample()
+        orders, pool = M.STUDY.book(A, CFG)
+        explicit = dict(CFG, entry={**M.ENTRY, **CFG.get('entry', {})}, ep={**M.EP, **CFG.get('ep', {})})
+        got, got_pool, entries = M.STUDY._book(sample(), explicit)
+        self.assertEqual(got, orders)
+        np.testing.assert_array_equal(got_pool, pool)
+        self.assertFalse(any(entries))
+
+    def test_stop_buffer_only_lowers_the_stop(self):
+        base, _ = M.STUDY.book(sample(), dict(CFG, entry=dict(stop_adr=0)))
+        wide, _ = M.STUDY.book(sample(), dict(CFG, entry=dict(stop_adr=.25)))
+        pairs = [(a, b) for ra, rb in zip(base, wide) for a, b in zip(ra, rb)]
+        self.assertTrue(pairs)
+        for a, b in pairs:
+            self.assertEqual(a[:4], b[:4])                       # same name, trigger and priority
+            self.assertLess(b[4], a[4])
+            self.assertGreater(b[4], 0)
+        with self.assertRaises(ValueError):                       # the session's own low only at the close
+            M.STUDY.book(sample(), dict(CFG, entry=dict(stop='l0')))
+
+    def test_s7_uses_yesterday_limit_and_stops_an_open_fill_that_day(self):
+        p = 199
+        panel = I.board_panel(benchmarks=True)
+        for name in ('open', 'high', 'low', 'close', 'raw_close'):
+            panel[name][p - 1, 0] *= 1.25
+            panel[name][p, 0] *= .85
+        for symbol in ('US.QQQ', 'US.IWM'):
+            panel['benchmarks'][symbol]['close'][:] = np.linspace(400, 200, len(panel['days']))
+        A = I.array_view(panel, 'us')
+        A['to20'][:, 1:] = 2e6
+        level = A['F'].ema(21)[p, 0]
+        masks, _ = M.STUDY.short_setups(A)
+        self.assertTrue(masks['Z15']['armed'][p+1, 0])
+        self.assertEqual(masks['Z15']['level'][p+1, 0], level)
+        A['open'][p+1, 0] = level * 1.001
+        A['high'][p+1, 0] = level * 1.1
+        cfg = dict(CFG, short=dict(open_first=True))
+        entries, rules, _, pool = M.STUDY.build(A, cfg)
+        self.assertEqual(rules.max_new_all, 5)
+        self.assertEqual(entries[p+1][0][1:4], (0, -1, A['open'][p+1, 0]))
+        ends = str(A['days'][p+1])
+        px = dict(M.STUDY.px(A), resting_orders=[[] for _ in A['resting_orders']])
+        _, _, trades = M.Y.simulate(px, M.STUDY.ema_inputs(A, pool, rules), rules, entries, ends, ends, audit=True)
+        self.assertEqual([x['action'] for x in trades[0]['executions']], ['entry', 'stop_day0'])
+        for symbol in ('US.QQQ', 'US.IWM'):
+            A['benchmarks'][symbol]['close'][:p+1] = np.linspace(200, 400, p+1)
+        self.assertFalse(M.STUDY.short_setups(A)[0]['Z15']['armed'][p+1, 0])
+
+    def test_close_entries_and_eps_declare_their_phase_and_fill_inside_the_bar(self):
+        A = sample()
+        cfg = dict(CFG, entry=dict(mode='close'), ep=dict(gap=.02))
+        entries, rules, mask, pool = M.STUDY.build(A, cfg)
+        self.assertFalse(any(A['resting_orders']))               # nothing rests: bought at the close or the EP level
+        kinds = {e[5] for row in entries for e in row}
+        self.assertIn(M.CLOSE_KIND, kinds)
+        self.assertEqual(rules.phase_by_kind[M.CLOSE_KIND], 'close')
+        if M.EP_KIND in kinds:
+            self.assertEqual(rules.phase_by_kind[M.EP_KIND], 'intraday')
+        F = A['F']
+        for d, row in enumerate(entries):
+            for e in row:
+                j, fill, stop = e[1], e[3], e[4]
+                if e[5] == M.CLOSE_KIND:
+                    self.assertEqual(fill, float(np.float32(F.c[d, j])))
+                self.assertTrue(F.l[d, j] * (1 - 1e-6) <= fill <= F.h[d, j] * (1 + 1e-6))
+                self.assertLess(stop, fill)
+                self.assertTrue(mask[d, j] or e[5] == M.EP_KIND)
+
     def test_every_fill_is_inside_its_bar_and_the_entry_day_stop_runs(self):
         A = sample()
         out = I.strategy_replay(M.STUDY, CFG, I.board_panel(), 'us',

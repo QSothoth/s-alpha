@@ -343,6 +343,7 @@ class LabSession:
         self._stages = {}
         self._builds = OrderedDict()
         self._safe = {}                          # (trader, upstream key, rule_opts key) -> True / False
+        self.seed = 0                            # > 0: every replay drops drop_mask(seed)'s 2% of candidates
 
     # -- what a trader is
     def system(self, trader):
@@ -405,6 +406,13 @@ class LabSession:
             if px.get('kind_pools') is not None:
                 px['kind_pools'] = dict(px['kind_pools'])
             entries = [list(row) for row in b.entries]
+            mask = drop_mask(b.pool.shape, self.seed)
+            if mask is not None:                 # the DK2 / DN1 perturbation: 2% of the (day, name) candidates go
+                entries = [[e for e in row if not mask[d, e[1]]] if d < len(mask) else row
+                           for d, row in enumerate(entries)]
+                if px.get('resting_orders') is not None:
+                    px['resting_orders'] = [[e for e in row if not mask[d, e[1]]] if d < len(mask) else row
+                                            for d, row in enumerate(px['resting_orders'])]
             curve, dates, tr = Y.simulate(px, ema, rules, entries, self.start, end or self.end, audit=True,
                                           track=track)
         return np.asarray(curve, float), [str(d) for d in dates], tr, entries
@@ -506,6 +514,27 @@ class LabSession:
         rec = record(trader, self, run, how, funnel=funnel)
         rec.update(label=label, override=canon(expand(override)))
         return rec
+
+
+_MASKS = {}
+
+
+def drop_mask(shape, seed):
+    """None for seed 0; else the (days x names) cells whose candidates a perturbed replay drops: 2% of them, drawn a
+    row at a time from default_rng(1000 + seed) exactly as the Martin lab's DK2 / DN1 / MS1 seed tracks.  A
+    diagnostic of how much a result rests on a few names: registered numbers are seed 0."""
+    if not seed:
+        return None
+    key = (tuple(shape), int(seed))
+    if key not in _MASKS:
+        rng = np.random.default_rng(1000 + int(seed))
+        mask = np.empty(shape, dtype=bool)
+        for row in mask:
+            row[:] = rng.random(shape[1]) < .02
+        mask.setflags(write=False)
+        _MASKS.clear()
+        _MASKS[key] = mask
+    return _MASKS[key]
 
 
 def up_key(cfg):
@@ -690,6 +719,8 @@ def ledger_funnel(trader, lab, run, deep=False):
             continue
         (gaps if info.get('pivot') is None else armed)[...] |= info['armed']
     resting = A.get('resting_orders')
+    if resting is not None and not any(len(row) for row in resting):
+        resting = None                          # nothing rests (close entries): armed is the build's own mask
     if resting is not None:
         for d, row in enumerate(resting[:shape[0]]):
             for e in row:
@@ -1115,35 +1146,88 @@ def cmd_baseline(args):
     return 0
 
 
+SUMMARY_KEYS = ('ret_2y', 'ret_2024', 'ret_2025', 'maxdd', 'win_rate', 'payoff_invested', 'entry_day_stop_rate',
+                'gross_median', 'trades_2024', 'trades_2025')
+
+
+def paired_summary(rows):
+    """Per trader and setting over the seeds: the median of each SUMMARY_KEYS value and the paired difference to the
+    same seed's baseline (mean, standard error, how many seeds it is positive), plus his tickets bought."""
+    from statistics import median
+    out = {}
+    base = {(r['trader'], r['seed']): r for r in rows if r['label'] == 'baseline' and 'error' not in r}
+    for trader, label in sorted({(r['trader'], r['label']) for r in rows}):
+        mine = [r for r in rows if r['trader'] == trader and r['label'] == label and 'error' not in r]
+        if not mine:
+            continue
+        row = dict(seeds=len(mine))
+        for k in SUMMARY_KEYS:
+            vals = [r[k] for r in mine if r.get(k) is not None]
+            row[k] = median(vals) if vals else None
+            diff = [r[k] - base[trader, r['seed']][k] for r in mine
+                    if (trader, r['seed']) in base and r.get(k) is not None and base[trader, r['seed']].get(k) is not None]
+            if diff and label != 'baseline':
+                m = float(np.mean(diff))
+                se = float(np.std(diff, ddof=1) / math.sqrt(len(diff))) if len(diff) > 1 else float('nan')
+                row[f'd_{k}'] = dict(mean=m, se=se, up=sum(x > 0 for x in diff), n=len(diff))
+        bought = [(r.get('funnel') or {}).get('bought') for r in mine]
+        bought = [x for x in bought if x is not None]
+        row['his_bought'] = median(bought) if bought else None
+        row['seed0'] = {k: next((r[k] for r in mine if r['seed'] == 0), None) for k in ('ret_2y', 'ret_2024', 'ret_2025')}
+        out[f'{trader}|{label}'] = row
+    return out
+
+
 def cmd_sweep(args):
+    """spec: traders, base (an override under every setting, the baseline included), candidates, ablate (see the
+    module docstring), funnel, recheck, seeds ([0] by default; e.g. [0, 1, ..., 10] for the paired perturbation
+    summary written to <out>.summary.json)."""
     spec = json.loads(Path(args.spec).read_text(encoding='utf-8'))
     traders = board_traders() if spec.get('traders', 'all') == 'all' else list(spec['traders'])
     settings = [('baseline', {})] + [(c['name'], c.get('override', {})) for c in spec.get('candidates', [])]
     settings += [(f'ablate:{k}', {k: v}) for k, v in spec.get('ablate', {}).items()]
+    base = expand(spec.get('base', {}))       # under every setting, the baseline included: the paired reference
+    settings = [(name, merge(base, expand(ov))) for name, ov in settings]
     funnel = 'full' if spec.get('funnel') == 'full' else ('fast' if spec.get('funnel') else None)
+    seeds = [int(x) for x in spec.get('seeds', [0])]
     lab = LabSession()
     out = Path(args.out) if args.out else None
+    rows = []
     for trader in traders:
-        base_hash = None
-        for name, ov in settings:
-            try:
-                rec = lab.evaluate(trader, ov, funnel=funnel, recheck=bool(spec.get('recheck')), label=name)
-            except (TypeError, ValueError, KeyError) as error:     # e.g. a misspelt rule_opts field
-                st, base = lab.system(trader)
-                rec = dict(trader=trader, label=name, override=canon(expand(ov)), error=f'{type(error).__name__}: {error}',
-                           new_keys=new_keys(base, expand(ov)))
-                print(trader, name, 'ERROR', rec['error'], rec['new_keys'], flush=True)
+        base_hash = {}
+        for name, ov in settings:                # settings outside the seeds: one build serves every seed
+            for seed in seeds:
+                lab.seed = seed
+                try:
+                    rec = lab.evaluate(trader, ov, funnel=funnel, recheck=bool(spec.get('recheck')), label=name)
+                except (TypeError, ValueError, KeyError) as error:     # e.g. a misspelt rule_opts field
+                    st, base = lab.system(trader)
+                    rec = dict(trader=trader, label=name, override=canon(expand(ov)), seed=seed,
+                               error=f'{type(error).__name__}: {error}', new_keys=new_keys(base, expand(ov)))
+                    print(trader, name, seed, 'ERROR', rec['error'], rec['new_keys'], flush=True)
+                    rows.append(rec)
+                    if out is not None:
+                        with out.open('a', encoding='utf-8') as f:
+                            f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+                    break
+                rec['seed'] = seed
+                if name == 'baseline':
+                    base_hash[seed] = rec['ledger_hash']
+                rec['same_as_baseline'] = rec['ledger_hash'] == base_hash.get(seed)
+                print(trader, name, seed, f"{rec['ret_2y']:+.3f}", rec['path'], f"{rec['elapsed_sec']:.2f}s",
+                      'same' if rec['same_as_baseline'] and name != 'baseline' else '', rec['new_keys'] or '', flush=True)
+                rows.append({k: rec.get(k) for k in ('trader', 'label', 'seed', 'funnel', *SUMMARY_KEYS)})
                 if out is not None:
                     with out.open('a', encoding='utf-8') as f:
-                        f.write(json.dumps(rec, ensure_ascii=False) + '\n')
-                continue
-            base_hash = rec['ledger_hash'] if name == 'baseline' else base_hash
-            rec['same_as_baseline'] = rec['ledger_hash'] == base_hash
-            print(trader, name, f"{rec['ret_2y']:+.3f}", rec['path'], f"{rec['elapsed_sec']:.2f}s",
-                  'same' if rec['same_as_baseline'] and name != 'baseline' else '', rec['new_keys'] or '', flush=True)
-            if out is not None:
-                with out.open('a', encoding='utf-8') as f:
-                    f.write(json.dumps(canon(rec), ensure_ascii=False) + '\n')
+                        f.write(json.dumps(canon(rec), ensure_ascii=False) + '\n')
+    lab.seed = 0
+    if out is not None and len(seeds) > 1:
+        summary = paired_summary(rows)
+        Path(f'{out}.summary.json').write_text(json.dumps(canon(summary), ensure_ascii=False, indent=1), encoding='utf-8')
+        for key, row in summary.items():
+            d = row.get('d_ret_2y')
+            print(key, f"median 2y {row['ret_2y']:+.3f}", '' if d is None else
+                  f"d2y {d['mean']:+.3f}+-{d['se']:.3f} up {d['up']}/{d['n']}", 'his', row['his_bought'], flush=True)
     return 0
 
 

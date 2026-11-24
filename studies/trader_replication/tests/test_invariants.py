@@ -148,7 +148,10 @@ class ArchitectureInvariants(unittest.TestCase):
 
         covered = {I.module_path(I.ROOT, module) for module in I.SHARED | I.BOARD | I.DATA | I.PANEL_IMPORTS}
         fingerprinted = {path for pattern in compare.SHARED_SOURCES for path in I.ROOT.glob(pattern)}
-        self.assertEqual(fingerprinted - covered, set())
+        legacy = {I.module_path(I.ROOT, name) for name in (I.LEGACY_ADAPTER, I.PREFIX + "standard_indicators")}
+        self.assertEqual(fingerprinted - covered, legacy)
+        for name in (I.LEGACY_ADAPTER, I.PREFIX + "standard_indicators", I.PREFIX + "funnel"):
+            self.assertFalse(I.local_import_allowed(I.PREFIX + "stage", name, {"martin_luk"}))
 
     def test_tracked_source_fingerprinting_can_read_source_without_opening_assets(self):
         with TemporaryDirectory() as directory:

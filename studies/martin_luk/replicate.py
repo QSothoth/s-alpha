@@ -29,8 +29,8 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.trader_replication import ledger as L, mainleg, panels, preference as P, regime as RG, stage as SG, study, \
-    system as Y
+from studies.trader_replication import features as FT, ledger as L, mainleg, panels, preference as P, regime as RG, \
+    shorts, stage as SG, study, system as Y
 
 ROOT = Path(__file__).resolve().parents[2]
 KIND = 'pdh_break'
@@ -49,6 +49,19 @@ TIE_RS = .05            # the prior close's RS percentile breaks the coarse pref
 BLOCK = 256
 UNIVERSE = dict(turnover=30e6, liquidity=65e6, adr_low=.04, adr_high=.12, strength=.45, near=(-.8, .6),
                 volume_pickup=1.2, weak=-.5)
+# the breakout's entry and stop (defaults: the registered resting buy-stop over the prior high, stop at the prior
+# low).  stop: 'l1' prior low, 'l2' / 'l3' the lowest low of the last two / three sessions, 'l0' the session's own
+# low (close entries only); stop_adr: that many ADRs under it; stop_cap_adr > 0: never wider than that many ADRs
+# under the trigger.  mode 'close': bought at the close of a session that closed over the prior high (the armed
+# order's level), no more than close_ext ADRs over it (0: no cap) and in the top of its range (close_cloc), ranked
+# by the prior close's score (contract CLOSE: signal close, rank prior close, fill close).
+ENTRY = dict(mode='resting', stop='l1', stop_adr=0.0, stop_cap_adr=0.0, close_ext=0.0, close_cloc=0.0)
+# EP (off at gap 0): a session opening gap or more over the prior close, a name of the prior close's watch list,
+# bought through a buy-stop buf ADRs over the open when the session trades there (contract EP_ORH: signal open, rank
+# prior close, fill intraday); stop stop_adr ADRs under the open
+EP = dict(gap=0.0, buf=.15, stop_adr=1.0)
+CLOSE_KIND, EP_KIND = 'pdh_close', 'ep_orh'
+SHORT_S7 = dict(open_first=True, trail='e9', trims=(), trim_day=1, trim_day_frac=.5, max_days=5)
 
 
 def lag(x, n=1):
@@ -342,13 +355,40 @@ class Martin(study.Study):
 
     # ----- the night's book
     def book(self, A, cfg):
-        """(resting orders for sessions 0 .. days, eligible pool as of each prior close)."""
+        orders, pool, _ = self._book(A, cfg)
+        return orders, pool
+
+    def _book(self, A, cfg):
+        """(resting orders for sessions 0 .. days, eligible pool as of each prior close, entries of each session:
+        the close entries and EPs when the configuration has them)."""
         o = dict(UNIVERSE, **cfg.get('universe', {}))
+        en = dict(ENTRY, **cfg.get('entry', {}))
+        ep = dict(EP, **cfg.get('ep', {}))
+        if en['mode'] not in ('resting', 'close'):
+            raise ValueError(f"entry.mode {en['mode']!r}: 'resting' or 'close'")
+        if en['stop'] not in ('l0', 'l1', 'l2', 'l3') or (en['stop'] == 'l0' and en['mode'] != 'close'):
+            raise ValueError(f"entry.stop {en['stop']!r}: l1 / l2 / l3, or l0 for close entries")
         b = self.bars(A)
         stock, theme = self.stages(A)
         T, m = b.c.shape
+        opens = np.asarray(A['F'].o, np.float32)
         codes = [str(c) for c in A['codes']]
         orders, pool = [[] for _ in range(T + 1)], np.zeros((T, m), bool)
+        entries = [[] for _ in range(T)]
+        closes, eps = [], []
+        beta_range = o.get('beta60')
+        beta = A['F'].get('martin_beta60', lambda: FT.beta60(A, include_next=True)) if beta_range is not None else None
+        sector_min = o.get('etf_sector_min')
+        sector = RG.etf_stages(A, include_next=True)['sector_mean'] if sector_min is not None else None
+
+        def stop_of(d, p, j, trigger):
+            k = {'l1': 1, 'l2': 2, 'l3': 3}.get(en['stop'])
+            ref = float(b.l[d, j]) if k is None else float(np.min(b.l[p - k + 1:p + 1, j]))
+            stop = ref - en['stop_adr'] * float(b.adr[p, j]) * float(b.c[p, j])
+            if en['stop_cap_adr'] > 0:
+                stop = max(stop, trigger * (1 - en['stop_cap_adr'] * float(b.adr[p, j])))
+            return stop
+
         with np.errstate(all='ignore'):
             for d in range(127, T + 1):
                 p = d - 1
@@ -357,22 +397,60 @@ class Martin(study.Study):
                                                                               | (theme[p] >= o['weak']))
                 watch = ((b.tv20[p] >= o['turnover']) & (adr >= o['adr_low']) & (adr <= o['adr_high'])
                          & (active | b.strong(p, o['strength'])) & b.liquid(d, o['liquidity']))
+                if beta is not None:
+                    value = beta[d]
+                    watch &= ~np.isfinite(value) | ((value >= beta_range[0]) & (value <= beta_range[1]))
+                if sector is not None and np.isfinite(sector[d]):
+                    watch &= sector[d] >= sector_min
                 extension = (b.c[p] / b.fast[p] - 1) / adr
                 near = (extension >= o['near'][0]) & (extension <= o['near'][1])
                 armed = watch & near & b.recent[p] & (b.l[p] > 0) & (b.h[p] > b.l[p])
                 if d < T:
                     pool[d] = watch
                 for j in np.flatnonzero(armed):
-                    orders[d].append((None, int(j), 1, float(b.h[p, j]), float(b.l[p, j]), KIND))
-        cells = [(d, e[1]) for d, row in enumerate(orders) for e in row]
+                    trigger = float(b.h[p, j])
+                    if en['mode'] == 'resting':
+                        stop = stop_of(d, p, j, trigger) if en['stop'] != 'l1' or en['stop_adr'] or en['stop_cap_adr'] \
+                            else float(b.l[p, j])
+                        orders[d].append((None, int(j), 1, trigger, stop, KIND))
+                        continue
+                    orders[d].append((None, int(j), 1, trigger, float(b.l[p, j]), KIND))   # armed (the funnel)
+                    if d >= T:
+                        continue
+                    close = float(b.c[d, j])
+                    if not (close > trigger and np.isfinite(close)):
+                        continue
+                    if en['close_ext'] > 0 and close > trigger * (1 + en['close_ext'] * float(adr[j])):
+                        continue
+                    if en['close_cloc'] > 0 and not float(b.cloc[d, j]) >= en['close_cloc']:
+                        continue
+                    stop = stop_of(d, p, j, close)
+                    if 0 < stop < close:
+                        closes.append((d, int(j), close, stop))
+                if ep['gap'] > 0 and d < T:
+                    gap = opens[d] / b.c[p] - 1
+                    for j in np.flatnonzero(watch & (gap >= ep['gap']) & np.isfinite(adr)):
+                        level = float(opens[d, j]) * (1 + ep['buf'] * float(adr[j]))
+                        if float(b.h[d, j]) >= level:
+                            eps.append((d, int(j), level, float(opens[d, j]) * (1 - ep['stop_adr'] * float(adr[j]))))
+        if en['mode'] == 'close':                # the armed levels stay listed only for the funnel: nothing rests
+            armed_cells = [(d, e[1]) for d, row in enumerate(orders) for e in row]
+            orders = [[] for _ in range(T + 1)]
+        else:
+            armed_cells = []
+        cells = [(d, e[1]) for d, row in enumerate(orders) for e in row] + [(d, j) for d, j, _, _ in closes + eps]
         scores = self.cell_scores(A, cfg, [c[0] for c in cells], [c[1] for c in cells]) if cells else []
+        rank = [((-x if np.isfinite(x) else np.inf),) for x in scores]
         k = 0
         for d, row in enumerate(orders):
             for i, e in enumerate(row):
-                rank = -scores[k] if np.isfinite(scores[k]) else np.inf
-                row[i] = ((rank, codes[e[1]]),) + e[1:]
+                row[i] = ((rank[k][0], codes[e[1]]),) + e[1:]
                 k += 1
-        return orders, pool
+        for (d, j, fill, stop), kind in [(x, CLOSE_KIND) for x in closes] + [(x, EP_KIND) for x in eps]:
+            entries[d].append(((rank[k][0], codes[j]), j, 1, fill, stop, kind))
+            k += 1
+        self._armed_cells = armed_cells
+        return orders, pool, entries
 
     def named(self, A, pool, name):
         F = A['F']
@@ -386,24 +464,73 @@ class Martin(study.Study):
             return self.index_tier(A)
         return super().named(A, pool, name)
 
+    def short_setups(self, A):
+        """S7's prior-day 21 EMA limit after a former leader breaks below the falling line."""
+        F = A['F']
+        c, e21 = F.c, F.ema(21)
+        pool = lag((F.raw >= 5) & (A['to20'] >= 100e6) & (A['adr'] >= 4))
+        last_leading = np.full(c.shape[1], -46)
+        armed = np.zeros(c.shape, bool)
+        tier = RG.benchmark_tier(A)
+        if tier is None:
+            return {'Z15': dict(armed=armed, level=lag(e21))}, armed.copy()
+        with np.errstate(invalid='ignore', divide='ignore'):
+            rank = F.rank('martin_short21', F.ret(21))
+            for p in range(1, len(c) - 1):
+                move = c[p] / c[p - 1] - 1
+                liquid = pool[p] & np.isfinite(move)
+                leading = rank[p] >= .9
+                if liquid.any():
+                    leading |= liquid & (move >= np.quantile(move[liquid], .98))
+                last_leading[leading] = p
+                if tier[p] == 2:
+                    armed[p + 1] = (pool[p + 1] & (p - last_leading < 40)
+                                    & (c[p] < e21[p]) & (e21[p] < e21[p - 1]))
+        return {'Z15': dict(armed=armed, level=lag(e21))}, pool
+
     def build(self, A, cfg, trace=None):
-        orders, pool = self.book(A, cfg)
+        orders, pool, entries = self._book(A, cfg)
         A['resting_orders'] = orders
-        A['kind_pools'] = {KIND: pool}
+        kinds = {e[5] for row in entries for e in row}
+        A['kind_pools'] = {KIND: pool, **{k: pool for k in kinds}}
         T = len(A['days'])
         mask = np.zeros(pool.shape, bool)
         for d in range(T):
             for e in orders[d]:
                 mask[d, e[1]] = True
+        for d, j in self._armed_cells:
+            if d < T:
+                mask[d, j] = True
+        self._armed_cells = []
         if trace is not None:
             trace.update(pool=pool, raw=orders)
         A['climax'], A['extended'] = self.bars(A).trims()     # what the engine reads by name, then the rest goes
         A['tier'] = self.index_tier(A, cfg)
         for key in ('_martin_bars', '_martin_stages', '_martin_trims'):
             A.pop(key, None)
-        rules = Y.rules_with(Y.Rules(), **{k: tuple(v) if isinstance(v, list) and k != 'proof_targets' else v
-                                           for k, v in cfg['rule_opts'].items()})
-        return [[] for _ in range(T)], rules, mask, pool
+        ro = {k: tuple(v) if isinstance(v, list) and k != 'proof_targets' else v for k, v in cfg['rule_opts'].items()}
+        if kinds:                               # each new kind's phase, declared as the engine requires
+            ro['phase_by_kind'] = {**ro.get('phase_by_kind', {}),
+                                   **{k: {CLOSE_KIND: 'close', EP_KIND: 'intraday'}[k] for k in kinds}}
+            if EP_KIND in kinds:
+                ro['intraday_kinds'] = tuple(ro.get('intraday_kinds', ())) + (EP_KIND,)
+        rules = Y.rules_with(Y.Rules(), **ro)
+        if cfg.get('short') and A['market'] == 'us':
+            if rules.max_new_all != 5 or cfg['short'].get('open_first') is not True:
+                raise ValueError('S7 requires max_new_all=5 and open_first=True')
+            masks, short_pool = self.short_setups(A)
+            short_rows = [row[:1] for row in shorts.short_entries(A, masks, SHORT_S7)]
+            kind = 's_Z15'
+            # Combine same-phase priorities, leaving open-before-touch to the engine.
+            A['resting_orders'] = [[((0, e[0]), *e[1:]) for e in row] for row in orders]
+            A['kind_pools'][kind] = short_pool
+            entries = shorts.combine(entries, short_rows)
+            rules = shorts.short_rules(rules, SHORT_S7, (kind,))
+            management = {**rules.management_by_kind, kind: {
+                **rules.management_by_kind[kind], 'stop_ema_buffer': -1., 'arm_trail_on_entry': True}}
+            rules = Y.rules_with(rules, phase_by_kind={**rules.phase_by_kind, kind: 'resting'},
+                                 management_by_kind=management, short_trim_next_open=True, trail_next_open=True)
+        return entries, rules, mask, pool
 
     def market_gate(self, A, cfg):
         """New names are allowed on every session; the tier sets how much (exposure.index_gross)."""
@@ -412,7 +539,7 @@ class Martin(study.Study):
     # ----- the preference fit (selection period only)
     def fit(self, write=True, unimodal=None, path=None, *, mode=None, features=None, mainleg_expand=None,
             penalty=None, n_knots=None, stage_columns=None, stage_interactions=None, nb_features=None,
-            nb_unimodal=None):
+            nb_unimodal=None, universe=None):
         """Fit UnimodalPreference or RankLogisticPreference strictly on the bounded dataset cut at FIT['end']
         before forward adjustment. When `mainleg_expand=True`, uncensored main-leg setup days (`horizon=60, big=0.30`,
         strictly `anchor + 60 < len(days_upto_end)`) are added alongside dated longs — zero bars after FIT['end']."""
@@ -445,7 +572,7 @@ class Martin(study.Study):
         all_longs = [t for t in L.load(ledger_path) if t.side == 'long']
         trades = [t for t in all_longs if t.dated and FIT['start'] <= t.entry_date <= FIT['end']]
         col = {str(c): j for j, c in enumerate(A['codes'])}
-        o = dict(UNIVERSE, **cfg.get('universe', {}))
+        o = dict(UNIVERSE, **(cfg.get('universe', {}) if universe is None else universe))   # the reference pool
         stock, theme = self.stages(A)
         positives, used = {}, set()
         for t in trades:
@@ -531,6 +658,8 @@ class Martin(study.Study):
             fit_meta['benchmarks_digest'] = A['benchmarks_digest']
         if mainleg_meta is not None:
             fit_meta['mainleg'] = mainleg_meta
+        if universe is not None:
+            fit_meta['universe'] = {k: list(v) if isinstance(v, tuple) else v for k, v in o.items()}
         if fit_mode != 'rank_logistic':
             fit_meta['unimodal'] = bool(unimodal)
         model['fit'] = fit_meta

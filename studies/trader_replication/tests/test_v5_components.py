@@ -265,9 +265,10 @@ class SystemResolutionTests(unittest.TestCase):
         from studies.trader_replication import systems as SY
         x = SY.get('martin_luk')
         self.assertEqual((x.status, x.freeze), ('research', '2025-12-31'))
-        self.assertEqual(x.label, 'v5 MW-b+SKWC shared base (L2.8)（研究版）')
+        self.assertEqual(x.label, 'v5 MW-b+SKWC P2 K4 (L2.8)（研究版）')
         text = ''.join(SY.STRATEGY['martin_luk'])
-        for words in ('研究版', '只做美股多头', '买入当天触及就按止损卖', 'MW-b', '偏好区间分'):
+        for words in ('研究版', '只做美股多头', '买入当天触及即止损', 'MW-b', '偏好区间分',
+                      '−0.8 至 +1.0 ADR', '前日低点下方 0.25 个 ADR'):
             self.assertIn(words, text)
         self.assertNotIn('已冻结', text)
 

@@ -2,7 +2,7 @@
 
 使用说明见 [skills/trader-screens](../../skills/trader-screens/SKILL.md)。只读，不接 custody。看板上每位交易员就是 [`studies/trader_replication/systems.py`](../trader_replication/systems.py) 登记的系统，由 [`runner.py`](../trader_replication/runner.py) 运行，和横向比对表是同一份实现；数据经 [`studies/trader_data`](../trader_data/README.md)（默认 live）。
 
-2026-11-22（M2）起看板的 `martin_luk` 已迁回统一纯正股底座（`v5 MW-b+SKWC shared base (L2.8)`，研究版，美股多头，走 `studies/martin_luk/replicate.py` + 公共 `system.py` / `runner.py`，不再使用 `board_run` 旁路、ETF 或 `refs.npz`；盘中临时面板也运行；结果与逐层核对见 [V5_TWIN_CN](../martin_luk/reports/V5_TWIN_CN.md)），原 R74 + S7 保留在 `studies/martin_luk/legacy.py` 并登记为研究版 `martin_luk_r74`（`--traders martin_luk_r74`）。下文“原 R74 + S7”指该研究版。
+默认的 `martin_luk` 使用 `v5 MW-b+SKWC P2 K4 (L2.8)` 美股多头研究版。策略使用统一正股日 K 面板及官方 QQQ、IWM 日 K 市况档，盘中临时面板也可运行。原 R74 + S7 仍可通过 `--traders martin_luk_r74` 查看。见 [P2 回放与择优报告](../martin_luk/reports/V5_PERF_BOOST_P2_CN.md)。
 
 2026-11-21 起默认看板上没有冻结版（登记以 `systems.py` 为准）：
 

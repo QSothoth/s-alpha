@@ -109,10 +109,10 @@ def filter_extension(A, book, maximum):
 
 def market_decline(ohlcv):
     """Use the context profile's EMA21/EMA50 and ADR definition on the same bars."""
-    from studies.trader_replication import stage
+    from studies.trader_replication import standard_indicators
 
     arrays = {key: np.asarray(ohlcv[key], dtype=float) for key in ('o', 'h', 'l', 'c', 'v', 't')}
-    values = stage.indicators(arrays, arrays['c'], names=('ext_ema21_adr', 'ext_ema50_adr'))
+    values = standard_indicators.indicators(arrays, arrays['c'], names=('ext_ema21_adr', 'ext_ema50_adr'))
     a, b = values['ext_ema21_adr'], values['ext_ema50_adr']
     return np.where(np.isfinite(a+b), np.where((a > b) & (a < 0), 1, 0), -1).astype(np.int8)
 

@@ -8,7 +8,7 @@ import resource
 
 import numpy as np
 
-from studies.trader_replication import stage
+from studies.trader_replication import stage, standard_indicators
 from studies.martin_luk import stage_profile as S
 
 FLOW = S.FLOW
@@ -88,7 +88,7 @@ def run():
 
     def state(data,t,key,bench=qqq):
         if key not in values_cache:
-            values_cache[key]=stage.indicators(data,bench,names=S.NAMES)
+            values_cache[key]=standard_indicators.indicators(data,bench,names=S.NAMES)
         cache=(key,t)
         if cache not in state_cache:
             v={name:S.finite(values[t]) for name,values in values_cache[key].items()}
@@ -164,7 +164,7 @@ def run():
             if basket is None:peer_cache[key]=(None,n)
             else:
                 local=qqq[t-len(basket['c'])+1:t+1]
-                vals=stage.indicators(basket,local,names=S.NAMES)
+                vals=standard_indicators.indicators(basket,local,names=S.NAMES)
                 v={name:S.finite(data[-1]) for name,data in vals.items()};label=S.classify(v);stable=None
                 if label is not None and v['adr20_pct']:
                     c=float(basket['c'][-1]);adr0=v['adr20_pct']/100

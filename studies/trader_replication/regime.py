@@ -103,6 +103,46 @@ def benchmark_tier(A, symbols=('qqq', 'iwm'), ema_len=50):
     return tier
 
 
+def etf_stages(A, *, include_next=False):
+    """Session-t views of the official index and sector ETFs through t-1.
+
+    The JS1 stage is in ADR units. Relative strength is 21-session relative
+    return against SPY. Unknown values are NaN, including absent sector summaries.
+    ETF adjustment must already respect the panel's replay cutoff.
+    """
+    from studies.trader_data.benchmarks import SYMBOLS
+
+    n = len(A['days']) + include_next
+    benchmarks = (A.get('benchmarks') or {}) if A.get('market', 'us') == 'us' else {}
+    stage = {symbol: np.full(n, np.nan, np.float32) for symbol in SYMBOLS}
+    relative = {symbol: np.full(n, np.nan, np.float32) for symbol in SYMBOLS}
+    spy = benchmarks.get('US.SPY', {}).get('close')
+    for symbol in SYMBOLS:
+        bars = benchmarks.get(symbol)
+        if not bars or not {'close', 'high', 'low'} <= bars.keys() or n < 21:
+            continue
+        use = slice(None) if include_next else slice(None, -1)
+        c, h, l = (np.asarray(bars[name][use], float)[:, None] for name in ('close', 'high', 'low'))
+        adr = np.full(c.shape, np.nan)
+        with np.errstate(invalid='ignore', divide='ignore'):
+            width = np.where((l > 0) & (h >= l), h / l - 1, np.nan)
+            adr[19:, 0] = np.lib.stride_tricks.sliding_window_view(width[:, 0], 20).mean(1) * 100
+            stage[symbol][1:] = features.stage_score(c, h, l, adr)[:, 0]
+            if spy is not None and n > 22:
+                a, b = c[21:, 0], c[:-21, 0]
+                benchmark = np.asarray(spy[use], float)
+                x, y = benchmark[21:], benchmark[:-21]
+                valid = (a > 0) & (b > 0) & (x > 0) & (y > 0) & np.isfinite(a + b + x + y)
+                relative[symbol][22:] = np.divide(a * y, b * x, out=np.full_like(a, np.nan), where=valid) - 1
+
+    sectors = np.stack([stage[symbol] for symbol in SYMBOLS[3:]])
+    known = np.isfinite(sectors)
+    count = known.sum(0)
+    mean = np.divide(np.nansum(sectors, axis=0), count, out=np.full(n, np.nan), where=count > 0)
+    best = np.where(count > 0, np.where(known, sectors, -np.inf).max(0), np.nan)
+    return dict(stage=stage, relative_strength=relative, sector_best=best, sector_mean=mean)
+
+
 def _eligible(A, day, s):
     j = day-1
     return ((A.get('raw', A['close'])[j] >= s['price']) & (A['to20'][j] >= s['turnover'])

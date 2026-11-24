@@ -762,7 +762,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
     for overrides in rules.management_by_kind.values():
         if set(overrides) - allowed_management:
             raise ValueError('unsupported position management override')
-    management = {kind: replace(rules, **overrides) for kind, overrides in rules.management_by_kind.items()}
+    management = {}
+    for kind, overrides in rules.management_by_kind.items():
+        base = replace(rules, close_trail='', close_trail_wide='') if account and kind.startswith('s_') else rules
+        management[kind] = replace(base, **overrides)
     for policy in (rules, *management.values()):
         if policy.stop_ema_only and (not policy.trail or policy.trail not in ema or not 0 <= policy.stop_ema_buffer < 1):
             raise ValueError('EMA-stop-only mode requires an available trail and a buffer in [0, 1)')
