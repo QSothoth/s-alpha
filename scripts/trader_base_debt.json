@@ -1150,5 +1150,14 @@
  ],
  "L9": [],
  "engine_modules": [],
- "final_holdout": []
+ "final_holdout": [],
+ "signature_baseline": {
+  "christian_flanders": ["ep_open", "short_r200"],
+  "clement_ang": ["ep_buffered", "short_failed_base"],
+  "evan_medeiros": ["short_extreme"],
+  "marios_stamatoudis": ["ep_range_escape", "short_parabolic"],
+  "martin_luk": ["ep_channel", "short_first_rally"],
+  "oliver_kell": ["short_wedge_drop"],
+  "qullamaggie": ["ep_open", "parabolic_short"]
+ }
 }

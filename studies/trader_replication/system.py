@@ -1335,7 +1335,8 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                                                    None if release_line is None else release_line[:, q.j], d - 1,
                                                    release_opt)
 
-    def release_room(d, early, cost, exclude=None, prior=None, *, fraction=1., j=None, fill=None, weight=1.):
+    def release_room(d, early, cost, exclude=None, prior=None, *, fraction=1., sale_value=None,
+                     j=None, fill=None, weight=1.):
         """Layer 3: the notional a new (or unsafe) long may add with (risky + haircut x safe) / equity staying
         within release.trial_gross, on trial_marks' marks (prior: the prior close's equity, as the night's
         reservation reads the account; exclude: a long sold first, its fee paid)."""
@@ -1348,8 +1349,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
         for q, price in marks:
             value_ = q.size * price
             if q is exclude:
-                eq -= value_ * fraction * rules.sell_cost
-                value_ *= 1 - fraction
+                sold = value_ * fraction if sale_value is None else sale_value
+                eq -= sold * rules.sell_cost
+                value_ -= sold
             if safe_now(q, d):
                 safe += value_
             else:
@@ -1585,11 +1587,11 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                 trial_gross = sum(q.size * (at_open(q.j,d) if early else last(q.j,d))
                                   for q in pos.values() if not q.confirmed)
                 if victim is not None and not victim.confirmed:
-                    trial_gross -= victim.size * float(c[d,victim.j])
+                    trial_gross -= sale_value
                 room = min(room, (current_equity-trial_gross)/(1+cost))
         if release_opt:
             cost = rules.buy_cost if side > 0 else rules.sell_cost
-            trial_room = release_room(d, early, cost, exclude=victim, fraction=fraction)
+            trial_room = release_room(d, early, cost, exclude=victim, sale_value=sale_value)
             room = min(room, trial_room)
         val = fixed['shares'] * fill if fixed is not None else min(frac * equity / width, cap * equity, room)
         if daily_tolerance is not None and side > 0:
@@ -1620,7 +1622,9 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
                                amount=val if val > .001 * equity else 0.)
         elif trial_weight:
             cost = rules.buy_cost if side > 0 else rules.sell_cost
-            if early:
+            if replacement:
+                equity = current_equity
+            elif early:
                 equity, marked_gross = trial_marks(d, early)
             else:
                 equity = cash + value(d)
@@ -1633,8 +1637,10 @@ def simulate(px, ema, rules, entries, start, end, placebo=None, pool=None, audit
             entry_cap = min(.30 if native_long and not daily_trial else trial_weight, cap)
             cap_room = notional_room(entry_cap, equity, 0, cost)
             gross_room = notional_room(entry_gross, equity, marked_gross, cost)
-            if release_opt:
-                gross_room = min(gross_room, release_room(d, early, cost, exclude=victim, fraction=fraction))
+            if replacement:
+                gross_room = min(gross_room, room)
+            elif release_opt:
+                gross_room = min(gross_room, trial_room)
             risk_room = (.005 if native_long else min(frac, risk_clamp)) * equity / (width + round_trip / fill)
             val = min(cap_room, gross_room, risk_room)
             if rules.max_new_risk:

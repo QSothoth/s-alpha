@@ -20,6 +20,42 @@ def position_rules(**options):
 
 
 class AllocationTests(unittest.TestCase):
+    def test_open_gap_replacement_ignores_the_sold_stocks_close(self):
+        # The opening gap leaves little uncommitted room at the 1.01x cap.
+        # Risk-only margin binds when a half sale funds the replacement.
+        for action, max_open in (('half', 4), ('full', 3)):
+            release_settings = {'trial_gross': 1., 'haircut': .5}
+            for margin, release in ((True, {}), (False, release_settings), (True, release_settings),
+                                    (False, dict(release_settings, r=0.))):
+                with self.subTest(action=action, margin=margin, release=bool(release)):
+                    rules = position_rules(intraday_kinds=('early',), max_open=max_open, max_gross=1.01,
+                        max_position=.30, risk=.05, winner_margin=margin, release=release,
+                        rotate={'mode': 'open_gap', 'action': action})
+
+                    def opening(close):
+                        px = market(days=6, names=4)
+                        for j in range(3):
+                            bar(px, 2, j, 400., 410., 390., 400.)
+                        bar(px, 2, 0, 400., 410., 190., close)
+                        rows = book(px, *((1, (j, j, 1, 100., 95., 'early')) for j in range(3)),
+                                    (2, (0, 3, 1, 100., 92., 'early')))
+                        run = I.replay(px, {}, rules, rows)
+                        I.audit_capital(px, rules, *run)
+                        trades, track = run[2], run[4]
+                        sold = next(t for t in trades if t['code'] == 'US.A')
+                        self.assertEqual(sold['executions'][1]['action'], 'rotate')
+                        self.assertEqual(sold['executions'][1]['price'], 400.)
+                        self.assertEqual(sold['executions'][1]['shares'], sold['executions'][0]['shares'] * (
+                            .5 if action == 'half' else 1.))
+                        new = next(t for t in trades if t['code'] == 'US.D')
+                        fill = next(r for r in track['fill_gross'] if r['code'] == 'US.D')
+                        self.assertEqual(fill['at'], 'open')
+                        if release.get('r') == 0.:
+                            self.assertGreater(fill['safe_gross'], 0.)
+                        return new['executions'][0], fill
+
+                    self.assertEqual(opening(200.), opening(400.))
+
     def test_reservation_overbooks_only_the_nightly_budget(self):
         orders = [RestingOrder(j, j, 1, 100., 95., 'rest') for j in range(3)]
         settings = dict(equity=1., gross=0., gross_cap=.25, max_open=2, max_new=1, weight=.15, risk=.02,

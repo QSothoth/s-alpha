@@ -38,11 +38,15 @@ import os
 import re
 import subprocess
 import sys
+from collections import deque
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEBT = Path(__file__).with_name('trader_base_debt.json')
+DEBT_PATH = 'scripts/trader_base_debt.json'
 PRINCIPLE = ('先向用户确认；再增强公共底座 studies/trader_replication 的能力并以参数/开关暴露；'
              '不在单交易员目录私写策略逻辑，不在公共引擎按人名特判')
 RULES = tuple(f'L{i}' for i in range(1, 16))
@@ -87,54 +91,149 @@ class Violation:
 
 
 # ----- the repository, read once -----
-def _json(path):
-    try:
-        return json.loads(path.read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return None
+class Index:
+    """One Git index listing. Subsequent metadata and content reads address its immutable object IDs."""
 
+    def __init__(self, root):
+        self.git = ['git', '-C', str(root)]
+        self.entries = {}
+        listing = subprocess.check_output([*self.git, 'ls-files', '--stage', '-z'])
+        for row in listing.rstrip(b'\0').split(b'\0') if listing else ():
+            meta, rel = row.split(b'\t', 1)
+            mode, oid, stage = meta.split()
+            if stage != b'0':
+                raise ValueError(f'{os.fsdecode(rel)}: unmerged Git index entry')
+            self.entries[os.fsdecode(rel)] = (mode, oid)
+        objects = dict.fromkeys(oid for mode, oid in self.entries.values() if mode != b'160000')
+        result = subprocess.run([*self.git, 'cat-file', '--batch-check=%(objectname) %(objectsize)'],
+                                input=b'\n'.join(objects) + (b'\n' if objects else b''), stdout=subprocess.PIPE,
+                                check=True)
+        self.sizes = {oid: int(size) for oid, size in (row.split() for row in result.stdout.splitlines())}
+        if self.sizes.keys() != objects.keys():
+            raise ValueError('incomplete Git index object metadata')
 
-_TEXT, _TREE = {}, {}
+    def __enter__(self):
+        self.reader = subprocess.Popen([*self.git, 'cat-file', '--batch'], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE)
+        return self
 
+    def __exit__(self, kind, value, trace):
+        self.reader.stdin.close()
+        self.reader.stdout.close()
+        if self.reader.wait() and kind is None:
+            raise ValueError('cannot read Git index objects')
 
-def _text(path):
-    key = str(path)
-    if key not in _TEXT:
-        try:
-            _TEXT[key] = Path(path).read_text(encoding='utf-8')
-        except (OSError, UnicodeDecodeError):
-            _TEXT[key] = None
-    return _TEXT[key]
+    def regular(self, rel):
+        return rel in self.entries and self.entries[rel][0].startswith(b'100')
 
+    def size(self, rel):
+        entry = self.entries.get(rel)
+        return self.sizes.get(entry[1]) if entry else None
 
-def _parse(path):
-    key = str(path)
-    if key not in _TREE:
-        text = _text(path)
-        try:
-            _TREE[key] = ast.parse(text, filename=key) if text is not None else None
-        except (SyntaxError, ValueError):
-            _TREE[key] = None
-    return _TREE[key]
-
-
-def _reset_cache():
-    _TEXT.clear()
-    _TREE.clear()
+    def read(self, rel):
+        if not self.regular(rel):
+            if rel in self.entries:
+                raise ValueError(f'{rel}: expected a regular staged file')
+            return None
+        oid = self.entries[rel][1]
+        self.reader.stdin.write(oid + b'\n')
+        self.reader.stdin.flush()
+        header = self.reader.stdout.readline().split()
+        size = self.sizes[oid]
+        if header != [oid, b'blob', str(size).encode()]:
+            raise ValueError(f'{rel}: cannot read staged Git blob')
+        value = self.reader.stdout.read(size)
+        if len(value) != size or self.reader.stdout.read(1) != b'\n':
+            raise ValueError(f'{rel}: incomplete staged Git blob')
+        return value
 
 
 class Context:
-    def __init__(self, root, tracked=None):
+    def __init__(self, root, tracked=None, index=None, trees=None):
         self.root = Path(root)
         self.studies = self.root / 'studies'
         self.engine_dir = self.studies / 'trader_replication'
-        self.traders = sorted(q.parent.name for q in self.studies.glob('*/replicate.py'))
+        self.index = index
+        self._files = list(index.entries) if index is not None else None if tracked is None else sorted(filter(None, tracked))
+        parsed = {} if trees is None or index is not None else trees
+        self._trees = {path: tree for path, (tree, _) in parsed.items()}
+        self._nodes = {path: nodes for path, (_, nodes) in parsed.items()}
+        self._text, self._json, self._ledgers = {}, {}, {}
+        if index is not None:
+            self.traders = sorted(rel.split('/')[1] for rel in self._files if rel.startswith('studies/')
+                                  and rel.endswith('/replicate.py') and rel.count('/') == 2)
+        else:
+            self.traders = sorted(q.parent.name for q in self.studies.glob('*/replicate.py'))
         self.extra_engine = ()
-        self._files = None if tracked is None else sorted(filter(None, tracked))
-        systems = _parse(self.engine_dir / 'systems.py')
+        systems = self.parse(self.engine_dir / 'systems.py')
         self.board, self.system_ids, self.systems_tree = self._board(systems)
-        self.configs = {t: _json(self.studies / t / 'reports' / 'v5_chosen.json') for t in self.traders}
-        self.profiles = {t: _json(self.studies / t / 'notes' / 'TRADER_PROFILE.json') for t in self.traders}
+        self.configs = {t: self.json(self.studies / t / 'reports' / 'v5_chosen.json') for t in self.traders}
+        self.profiles = {t: self.json(self.studies / t / 'notes' / 'TRADER_PROFILE.json') for t in self.traders}
+
+    def read(self, path):
+        if self.index is not None:
+            return self.index.read(self.rel(path))
+        try:
+            return path.read_bytes()
+        except OSError:
+            return None
+
+    def text(self, path):
+        if path not in self._text:
+            data = self.read(path)
+            try:
+                self._text[path] = data.decode('utf-8') if data is not None else None
+            except UnicodeDecodeError:
+                self._text[path] = None
+        return self._text[path]
+
+    def json(self, path):
+        if path not in self._json:
+            try:
+                data = json.loads(self.text(path) or 'null')
+            except ValueError:
+                data = None
+            self._json[path] = data if isinstance(data, dict) else None
+        return self._json[path]
+
+    def parse(self, path):
+        if path not in self._trees:
+            text = self.text(path)
+            try:
+                self._trees[path] = ast.parse(text, filename=str(path)) if text is not None else None
+            except (SyntaxError, ValueError):
+                self._trees[path] = None
+        return self._trees[path]
+
+    def nodes(self, path):
+        if path not in self._nodes:
+            tree = self.parse(path)
+            todo = deque([tree] if tree is not None else ())
+            nodes = []
+            while todo:
+                node = todo.popleft()
+                if not isinstance(node, ast.AST):
+                    continue
+                nodes.append(node)
+                for field in node._fields:
+                    value = getattr(node, field, None)
+                    if type(value) is list:
+                        todo.extend(value)
+                    elif isinstance(value, ast.AST):
+                        todo.append(value)
+            self._nodes[path] = nodes
+        return self._nodes[path]
+
+    def exists(self, path):
+        return self.index.regular(self.rel(path)) if self.index is not None else path.is_file()
+
+    def size(self, rel):
+        if self.index is not None:
+            return self.index.size(rel)
+        try:
+            return os.stat(os.path.join(self.root, rel)).st_size
+        except OSError:
+            return None
 
     def rel(self, path):
         try:
@@ -188,26 +287,29 @@ def _strings(tree):
             yield node
 
 
-def _docstring_nodes(tree):
-    out = set()
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
-            first = node.body[0]
-            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
-                out.add(id(first))
-    return out
-
-
 def effective_lines(tree):
     """Lines carrying code: every simple statement's span, the header line of a compound one, no docstrings."""
-    docs, lines = _docstring_nodes(tree), set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.stmt) or id(node) in docs:
+    lines = set()
+    todo = list(tree.body)
+    if ast.get_docstring(tree, clean=False) is not None:
+        todo = todo[1:]
+    compound = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.If, ast.For, ast.While,
+                ast.With, ast.Try, ast.AsyncFor, ast.AsyncWith, ast.Match)
+    while todo:
+        node = todo.pop()
+        if not isinstance(node, ast.stmt):
+            if isinstance(node, (ast.ExceptHandler, ast.match_case)):
+                todo.extend(node.body)
             continue
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.If, ast.For, ast.While,
-                             ast.With, ast.Try, ast.AsyncFor, ast.AsyncWith)) or type(node).__name__ == 'Match':
-            first = min([node.lineno] + [d.lineno for d in getattr(node, 'decorator_list', [])])
+        if isinstance(node, compound):
+            first = min((d.lineno for d in getattr(node, 'decorator_list', ())), default=node.lineno)
             lines.update(range(first, node.lineno + 1))
+            for key, children in ast.iter_fields(node):
+                if key in ('body', 'orelse', 'handlers', 'finalbody', 'cases'):
+                    if key == 'body' and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) \
+                            and ast.get_docstring(node, clean=False) is not None:
+                        children = children[1:]
+                    todo.extend(children)
         else:
             lines.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
     return len(lines)
@@ -321,7 +423,7 @@ def rule_L1(ctx, debt):
         if t in debt.get('L2', {}):
             continue
         path = ctx.studies / t / 'replicate.py'
-        tree = _parse(path)
+        tree = ctx.parse(path)
         if tree is None:
             out.append(Violation('L1', ctx.rel(path), 1, 'replicate.py does not parse', 'fix the syntax', f'{t}:parse'))
             continue
@@ -342,11 +444,11 @@ def _sha(text):
 
 def l2_snapshot(ctx, t):
     path = ctx.studies / t / 'replicate.py'
-    tree = _parse(path)
+    tree = ctx.parse(path)
     if tree is None:
         return None
     return dict(methods=sorted(definitions(tree)), lines=effective_lines(tree), py_files=trader_py(ctx, t),
-                sha256=_sha(_text(path)))
+                sha256=_sha(ctx.text(path)))
 
 
 def rule_L2(ctx, debt):
@@ -355,14 +457,11 @@ def rule_L2(ctx, debt):
         if t not in ctx.traders:
             continue
         path = f'studies/{t}/replicate.py'
-        if base.get('sha256') and _sha(_text(ctx.studies / t / 'replicate.py')) == base['sha256']:
-            now = dict(base, py_files=trader_py(ctx, t))       # the very file the debt measured
-        else:
-            now = l2_snapshot(ctx, t)
+        now = l2_snapshot(ctx, t)
         if now is None:
             out.append(Violation('L2', path, 1, 'replicate.py does not parse', 'fix the syntax', f'{t}:parse'))
             continue
-        text = (ctx.studies / t / 'replicate.py').read_text(encoding='utf-8')
+        text = ctx.text(ctx.root / path)
         for name in sorted(set(now['methods']) - set(base['methods'])):
             out.append(Violation('L2', path, _line_of(text, name.split('.')[-1]), f'{t}: new method {name}',
                                  '欠账只减不增；' + PRINCIPLE, f'{t}:method:{name}'))
@@ -379,7 +478,7 @@ def rule_L2(ctx, debt):
 # ----- L3: the shared engine -----
 def engine_files(ctx):
     names = list(ENGINE) + list(ctx.extra_engine)
-    return [ctx.engine_dir / f'{n}.py' for n in names if (ctx.engine_dir / f'{n}.py').exists()]
+    return [path for n in names if ctx.exists(path := ctx.engine_dir / f'{n}.py')]
 
 
 def rule_L3(ctx, debt):
@@ -389,7 +488,7 @@ def rule_L3(ctx, debt):
         return out
     literal = re.compile(r'([\'"])(%s)\1' % '|'.join(re.escape(t) for t in ctx.traders))
     for path in engine_files(ctx):
-        text = _text(path) or ''
+        text = ctx.text(path) or ''
         for m in literal.finditer(text):
             out.append(Violation('L3', ctx.rel(path), text.count('\n', 0, m.start()) + 1,
                                  f'trader id {m.group(2)!r} in the shared engine', '把差异做成参数/开关；' + PRINCIPLE,
@@ -417,13 +516,19 @@ def _channel_on(cfg, mech):
 
 def rule_L4(ctx, debt):
     out = []
-    for t in ctx.board_traders():
+    baseline = debt.get('signature_baseline', {})
+    for t in dict.fromkeys(ctx.board):
         prof, cfg = ctx.profiles.get(t) or {}, _cfg(ctx, t)
         waived = {w.get('mechanism') for w in prof.get('waivers', []) if w.get('approved') and w.get('quote')}
-        for m in prof.get('mechanisms', []):
-            if not m.get('signature') or m['id'] in waived:
-                continue
+        mechanisms = {m['id']: m for m in prof.get('mechanisms', [])}
+        required = set(baseline.get(t, ())) | {key for key, m in mechanisms.items() if m.get('signature')}
+        for key in sorted(required - waived):
             path = f'studies/{t}/notes/TRADER_PROFILE.json'
+            m = mechanisms.get(key)
+            if m is None:
+                out.append(Violation('L4', path, 1, f'{t}: registered signature {key} is missing',
+                                     '恢复档案条目，或在 waivers 记录用户批准', f'{t}:{key}:missing'))
+                continue
             if m.get('status') != 'active':
                 out.append(Violation('L4', path, 1, f"{t}: signature channel {m['id']} is {m.get('status')}",
                                      '恢复该通道，或在 waivers 记录用户批准（mechanism/approved/quote）', f"{t}:{m['id']}:status"))
@@ -435,18 +540,39 @@ def rule_L4(ctx, debt):
 
 
 def ledger_tickers(ctx, t):
-    path = ctx.studies / t / 'notes' / 'trades.csv'
-    rows = []
-    try:
-        with path.open(encoding='utf-8') as f:
-            rows = list(csv.DictReader(f))
-    except OSError:
-        return set(), []
-    return {r.get('ticker', '').strip() for r in rows if r.get('ticker', '').strip()}, rows
+    if t not in ctx._ledgers:
+        data = ctx.text(ctx.studies / t / 'notes' / 'trades.csv') or ''
+        rows = list(csv.DictReader(data.splitlines(keepends=True)))
+        ctx._ledgers[t] = {ticker for r in rows if (ticker := (r.get('ticker') or '').strip())}, rows
+    return ctx._ledgers[t]
 
 
 def _pref_path(ctx, t, pm):
-    return ctx.studies / t / 'reports' / pm if isinstance(pm, str) else None
+    if (isinstance(pm, str) and pm and pm == pm.strip() and '\\' not in pm and '\x00' not in pm
+            and not Path(pm).is_absolute() and '..' not in Path(pm).parts):
+        return ctx.studies / t / 'reports' / pm
+    return None
+
+
+def preference_model(ctx, t):
+    """The same model, byte count and rule location for inline and file configuration."""
+    pm = _cfg(ctx, t).get('pref_model')
+    if isinstance(pm, dict):
+        size = len(json.dumps(pm, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+        return pm, size, f'studies/{t}/reports/v5_chosen.json'
+    pp = _pref_path(ctx, t, pm)
+    if pp is None or not ctx.exists(pp):
+        return None, 0, f'studies/{t}/reports/v5_chosen.json'
+    rel = ctx.rel(pp)
+    size = ctx.size(rel) or 0
+    return (ctx.json(pp) if size < MAX_PREF_BYTES else None), size, rel
+
+
+def preference_fit(model):
+    if model is None or (model.get('mode') == 'quote_intervals' and 'fit' not in model):
+        return None
+    fit = model.get('fit')
+    return fit if isinstance(fit, dict) else {}
 
 
 def rule_L5(ctx, debt):
@@ -456,11 +582,10 @@ def rule_L5(ctx, debt):
         tickers = {x for x in tickers if len(x) >= 2}
         codes = tickers | {f'US.{x}' for x in tickers} | {f'HK.{x}' for x in tickers}
         path = ctx.studies / t / 'replicate.py'
-        tree = _parse(path)
-        if tree is not None and codes:
-            for node in ast.walk(tree):
-                if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
-                    hit = [e.value for e in node.elts if isinstance(e, ast.Constant) and e.value in codes]
+        if codes:
+            for node in ctx.nodes(path):
+                if type(node) in (ast.List, ast.Tuple, ast.Set):
+                    hit = [e.value for e in node.elts if type(e) is ast.Constant and e.value in codes]
                     if hit:
                         out.append(Violation('L5', ctx.rel(path), node.lineno, f'{t}: ticket list {hit[:4]}',
                                              '选股按偏好区间拟合，不点名他的票', f'{t}:code:{node.lineno}'))
@@ -483,17 +608,16 @@ def rule_L5(ctx, debt):
             if _flatten(cfg).get(k) in SAME_SESSION_RANK:
                 out.append(Violation('L5', cpath, 1, f'{t}: {k} ranks on the session\'s own data',
                                      '排序只用前一日收盘', f'{t}:{k}'))
-        pp = _pref_path(ctx, t, cfg.get('pref_model'))
-        if pp is not None:
-            model = _json(pp)
-            size = pp.stat().st_size if pp.exists() else 0
-            if size >= MAX_PREF_BYTES:
-                out.append(Violation('L5', ctx.rel(pp), 1, f'{t}: preference JSON {size} B >= {MAX_PREF_BYTES}',
-                                     '模型须 < 50 KB', f'{t}:pref_size'))
-            if model is not None and model.get('mode') != 'quote_intervals' \
-                    and (model.get('fit') or {}).get('bounded') is not True:
-                out.append(Violation('L5', ctx.rel(pp), 1, f'{t}: preference fit is not bounded',
-                                     '前复权前硬截断拟合（fit.bounded=true）', f'{t}:pref_bounded'))
+        model, size, location = preference_model(ctx, t)
+        if size >= MAX_PREF_BYTES:
+            out.append(Violation('L5', location, 1, f'{t}: preference JSON {size} B >= {MAX_PREF_BYTES}',
+                                 '模型须 < 50 KB', f'{t}:pref_size'))
+        elif isinstance(cfg.get('pref_model'), str) and model is None:
+            out.append(Violation('L5', location, 1, f'{t}: invalid preference JSON', '偏好文件须为 JSON 对象', f'{t}:pref_json'))
+        fit = preference_fit(model)
+        if fit is not None and fit.get('bounded') is not True:
+            out.append(Violation('L5', location, 1, f'{t}: preference fit is not bounded',
+                                 '前复权前硬截断拟合（fit.bounded=true）', f'{t}:pref_bounded'))
     return out
 
 
@@ -513,11 +637,18 @@ def rule_L6(ctx, debt):
     for t in ctx.board_traders():
         spec = ctx.configs.get(t) or {}
         items = _dates_of(spec)
-        pp = _pref_path(ctx, t, _cfg(ctx, t).get('pref_model'))
-        model = _json(pp) if pp is not None else None
-        if model:
-            fit = model.get('fit') or {}
-            items += [(f'pref.{k}', fit[k]) for k in ('end', 'panel_last_day') if fit.get(k)]
+        model, _, location = preference_model(ctx, t)
+        fit = preference_fit(model)
+        if fit is not None:
+            try:
+                values = [fit.get(k) for k in ('start', 'panel_last_day', 'end')]
+                parsed = [date.fromisoformat(v) for v in values]
+                valid = values == [d.isoformat() for d in parsed] and parsed == sorted(parsed) and values[-1] <= SELECTION_END
+            except (TypeError, ValueError):
+                valid = False
+            if not valid:
+                out.append(Violation('L6', location, 1, f'{t}: preference fit must satisfy start <= panel_last_day <= end <= {SELECTION_END}',
+                                     '用选择期有界面板拟合，并记录 ISO 日期', f'{t}:pref_window'))
         for name, day in items:
             if str(day) > SELECTION_END and f'{t}:{name}' not in final:
                 out.append(Violation('L6', f'studies/{t}/reports/v5_chosen.json', 1, f'{t}: {name} {day} reaches 2026',
@@ -528,16 +659,19 @@ def rule_L6(ctx, debt):
 def l7_files(ctx):
     files = engine_files(ctx) + [ctx.engine_dir / 'runner.py', ctx.engine_dir / 'systems.py']
     files += [ctx.studies / t / 'replicate.py' for t in ctx.traders]
-    return [p for p in files if p.exists()]
+    return [p for p in files if ctx.exists(p)]
 
 
 def rule_L7(ctx, debt):
     out = []
+    fields = {**{word: ('intraday', '只用日 K') for word in INTRADAY},
+              **{word: ('derivative', '不用期权/IV 字段') for word in DERIVATIVE}}
+    private = re.compile('|'.join(map(re.escape, PRIVATE_PATHS)))
     prefilter = re.compile(r'\b(?:%s)\b|%s' % ('|'.join(INTRADAY + DERIVATIVE + SCHEDULERS),
                                                '|'.join(re.escape(p) for p in PRIVATE_PATHS)))
     stop_off = re.compile(r'\bentry_day_stop\s*=\s*False\b')
     for path in l7_files(ctx):
-        text = _text(path)
+        text = ctx.text(path)
         if not text:
             continue
         for m in stop_off.finditer(text):       # the keyword form, wherever it is passed
@@ -546,35 +680,32 @@ def rule_L7(ctx, debt):
                                  '买入当天止损恒开', f'{rel}:entry_day_stop'))
         if not prefilter.search(text):
             continue                            # none of the words: nothing to locate
-        tree = _parse(path)
-        if tree is None:
-            continue
         rel = ctx.rel(path)
         seen = set()
-        for node in ast.walk(tree):
+        for node in ctx.nodes(path):
+            cls = type(node)
             word = None
-            if isinstance(node, ast.Name):
+            if cls is ast.Name:
                 word = node.id
-            elif isinstance(node, ast.Attribute):
+            elif cls is ast.Attribute:
                 word = node.attr
-            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            elif cls is ast.Constant and type(node.value) is str:
                 word = node.value
                 low = word.lower()
-                for p in PRIVATE_PATHS:
-                    if p in low and (rel, 'path', p) not in seen:
+                for p in private.findall(low):
+                    if (rel, 'path', p) not in seen:
                         seen.add((rel, 'path', p))
                         out.append(Violation('L7', rel, node.lineno, f'private file or binary cache {p!r}',
                                              '只读 studies/trader_data 面板与官方日 K ETF', f'{rel}:path:{p}'))
-            elif isinstance(node, (ast.Import, ast.ImportFrom)):
-                mods = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or '']
+            elif cls is ast.Import or cls is ast.ImportFrom:
+                mods = [a.name for a in node.names] if cls is ast.Import else [node.module or '']
                 for m in mods:
                     if m.split('.')[0] in SCHEDULERS:
                         out.append(Violation('L7', rel, node.lineno, f'scheduler import {m}',
                                              '未经用户同意不做后台/定时采集', f'{rel}:sched:{m}'))
-            if word is None:
-                continue
-            for group, words, fix in (('intraday', INTRADAY, '只用日 K'), ('derivative', DERIVATIVE, '不用期权/IV 字段')):
-                if word in words and (rel, group, word) not in seen:
+            if word in fields:
+                group, fix = fields[word]
+                if (rel, group, word) not in seen:
                     seen.add((rel, group, word))
                     out.append(Violation('L7', rel, node.lineno, f'{group} field {word!r}', fix,
                                          f'{rel}:{group}:{word}'))
@@ -583,7 +714,7 @@ def rule_L7(ctx, debt):
 
 
 def hard_line_limits(ctx):
-    tree = _parse(ctx.engine_dir / 'contract' / 'hard_lines.py')
+    tree = ctx.parse(ctx.engine_dir / 'contract' / 'hard_lines.py')
     consts, exceptions = {}, {}
     if tree is None:
         return consts, exceptions
@@ -663,8 +794,8 @@ def class_fields(text, names):
 
 
 def engine_fields(ctx):
-    return (class_fields(_text(ctx.engine_dir / 'system.py'), ('Rules', 'WorkflowRules', 'AccountRules')),
-            class_fields(_text(ctx.engine_dir / 'exposure.py'), ('ExposureEnvelope',)))
+    return (class_fields(ctx.text(ctx.engine_dir / 'system.py'), ('Rules', 'WorkflowRules', 'AccountRules')),
+            class_fields(ctx.text(ctx.engine_dir / 'exposure.py'), ('ExposureEnvelope',)))
 
 
 def rule_L9(ctx, debt):
@@ -712,7 +843,7 @@ def rule_L10_board_run(ctx):
                                      'systems:board_run'))
     for name in ('runner.py', 'scan.py'):
         for path in (ctx.engine_dir / name, ctx.studies / 'trader_screens' / name):
-            t = _parse(path) if path.exists() else None
+            t = ctx.parse(path)
             for node in ast.walk(t) if t is not None else ():
                 if isinstance(node, ast.Attribute) and node.attr == 'board_run':
                     out.append(Violation('L7', ctx.rel(path), node.lineno, 'dispatch on board_run (a bypass engine)',
@@ -754,8 +885,7 @@ def rule_L11(ctx, debt):
         if not (pr == 'pref' or (pr is None and cfg.get('pref_model'))):
             out.append(Violation('L11', path, 1, f'{t}: dated trades but priority {pr!r}',
                                  '主排序走拟合偏好（priority="pref"），不按单一客观指标取极值', f'{t}:priority'))
-        pp = _pref_path(ctx, t, cfg.get('pref_model'))
-        model = _json(pp) if pp is not None else None
+        model, _, _ = preference_model(ctx, t)
         fit_min = ((model or {}).get('fit') or {}).get('pref_min')
         for key in ('pref_min', 'score_floor'):
             value = cfg.get(key)
@@ -787,13 +917,13 @@ def rule_L12(ctx, debt):
 def rule_L13(ctx, debt):
     out, known = [], debt.get('L13', {})
     for rel in ctx.files():
-        path = ctx.root / rel
-        try:
-            size = path.stat().st_size
-        except OSError:
+        size = ctx.size(rel)
+        if size is None:
             continue
         low = rel.lower()
         data = low.endswith(DATA_SUFFIXES)
+        if not data and size <= MAX_FILE_BYTES:
+            continue
         m = LEDGER.match(rel)
         ledger = bool(m and m.group(1) in ctx.traders and size <= MAX_LEDGER_BYTES)
         bad = (data and not ledger) or size > MAX_FILE_BYTES
@@ -813,51 +943,50 @@ def _stdlib():
 
 
 L14_ROOTS = ('studies', 'scripts', 'custody', 'watch')
-IMPORT_LINE = re.compile(r'^[ \t]*(?:import|from)[ \t]+[^\n]+', re.M)
+IMPORT_RE = re.compile(r'\n[ \t]*(?:from[ \t]+(\.*[\w.]*)[ \t]+import\b|'
+                       r'import[ \t]+([\w.]+(?:[ \t]*,[ \t]*[\w.]+)*))')
 
 
 def import_lines(ctx):
     """Read tracked Python source directly, reusing the path list and source cache used by the other checks."""
     for rel in ctx.files():
         if rel.endswith('.py') and rel.partition('/')[0] in L14_ROOTS:
-            source = _text(ctx.root / rel) or ''
-            for match in IMPORT_LINE.finditer(source):
-                yield rel, source.count('\n', 0, match.start()) + 1, match[0]
-
-
-IMPORT_RE = re.compile(r'^\s*(?:from\s+(\.*[\w.]*)\s+import\s|import\s+([\w.]+(?:\s*,\s*[\w.]+)*))')
+            source = '\n' + (ctx.text(ctx.root / rel) or '')
+            for m in IMPORT_RE.finditer(source):
+                yield rel, source, m
 
 
 def rule_L14(ctx, debt):
     out, std = [], _stdlib()
     allowed = {m for mods in LOCK_IMPORTS.values() for m in mods}
-    local = {p.name for p in ctx.root.iterdir() if p.is_dir()} | {p.stem for p in ctx.root.glob('*.py')}
-    local |= {Path(rel).stem for rel in ctx.files() if rel.endswith('.py')}     # project modules on a sys.path
+    files = ctx.files()
+    local = {rel.partition('/')[0] for rel in files if '/' in rel}
+    local |= {rel.rsplit('/', 1)[-1][:-3] for rel in files if rel.endswith('.py')}
     siblings = {}
-    for rel, line, body in import_lines(ctx):
-        m = IMPORT_RE.match(body)
-        if not m:
-            continue
-        names = [m.group(1)] if m.group(1) is not None else [x.strip() for x in m.group(2).split(',')]
+    for rel, source, match in import_lines(ctx):
+        names = (match[1],) if match[1] is not None else (x.strip() for x in match[2].split(','))
         for name in names:
             top = name.split('.')[0]
             if not top or name.startswith('.') or top in std or top in allowed or top in local:
                 continue
             folder = str(Path(rel).parent)
             if folder not in siblings:          # a module next to the file (scripts importing each other)
-                d = ctx.root / folder
-                siblings[folder] = {p.stem for p in d.glob('*.py')} | {p.name for p in d.iterdir() if p.is_dir()}
+                prefix = '' if folder == '.' else folder + '/'
+                siblings[folder] = {f[len(prefix):].partition('/')[0] for f in files
+                                    if f.startswith(prefix) and '/' in f[len(prefix):]}
             if top in siblings[folder]:
                 continue
             heavy = top in HEAVY
-            out.append(Violation('L14', rel, line, f"{'heavy' if heavy else 'unlisted'} import {top}",
+            out.append(Violation('L14', rel, source.count('\n', 0, match.start()) + 1,
+                                 f"{'heavy' if heavy else 'unlisted'} import {top}",
                                  '只用标准库与 requirements.lock（studies/ 可用 numpy）', f'{rel}:{top}'))
     return out
 
 
 def config_digest(ctx, t):
     path = ctx.studies / t / 'reports' / 'v5_chosen.json'
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else ''
+    data = ctx.read(path)
+    return hashlib.sha256(data).hexdigest() if data is not None else ''
 
 
 def rule_L15(ctx, debt):
@@ -880,8 +1009,8 @@ def rule_L15(ctx, debt):
                     out.append(Violation('L15', ppath, 1, f"{t}: active {m['id']} has no evidence", '补证据字段',
                                          f"{t}:{m['id']}:evidence"))
         pp = _pref_path(ctx, t, _cfg(ctx, t).get('pref_model'))
-        if pp is not None and not pp.exists():
-            out.append(Violation('L15', cpath, 1, f'{t}: pref_model {pp.name} missing', '偏好模型文件须存在',
+        if isinstance(_cfg(ctx, t).get('pref_model'), str) and (pp is None or not ctx.exists(pp)):
+            out.append(Violation('L15', cpath, 1, f'{t}: pref_model missing or outside reports/', '偏好模型文件须存在',
                                  f'{t}:pref_model'))
         if spec.get('legacy') and spec['legacy'] not in ctx.system_ids:
             out.append(Violation('L15', cpath, 1, f"{t}: legacy {spec['legacy']!r} is not a registered version",
@@ -890,7 +1019,7 @@ def rule_L15(ctx, debt):
         if isinstance(prov, dict):
             for k in ('profile', 'prereg', 'report'):
                 v = prov.get(k)
-                if not isinstance(v, str) or not (ctx.root / v).exists():
+                if not isinstance(v, str) or Path(v).is_absolute() or '..' in Path(v).parts or not ctx.exists(ctx.root / v):
                     out.append(Violation('L15', cpath, 1, f'{t}: provenance.{k} {v!r} does not exist',
                                          '写入真实存在的档案 / 预登记 / 报告路径', f'{t}:provenance.{k}'))
         elif known.get(t) != config_digest(ctx, t):
@@ -902,34 +1031,44 @@ def rule_L15(ctx, debt):
 RULE_FUNCS = dict(L1=rule_L1, L2=rule_L2, L3=rule_L3, L4=rule_L4, L5=rule_L5, L6=rule_L6, L7=rule_L7, L8=rule_L8,
                   L9=rule_L9, L10=rule_L10, L11=rule_L11, L12=rule_L12, L13=rule_L13, L14=rule_L14, L15=rule_L15)
 KEYED = ('L1', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8', 'L9', 'L10', 'L11', 'L12', 'L14')
+
+
 def load_debt(path=DEBT):
-    return _json(Path(path)) or {}
+    try:
+        data = Path(path).read_bytes()
+    except FileNotFoundError:
+        return {}
+    return decode_debt(data)
 
 
-def raw(root=ROOT, rules=RULES, debt=None, extra_engine=(), *, tracked=None):
+def decode_debt(data):
+    parsed = json.loads(data)
+    if not isinstance(parsed, dict):
+        raise ValueError(f'{DEBT_PATH}: expected an object')
+    return parsed
+
+
+def raw(root=ROOT, rules=RULES, debt=None, extra_engine=(), *, tracked=None, index=None, trees=None):
     """Every violation before the debt is applied (the debt still decides L1 / L2 membership, L13 sizes, L15
     digests)."""
     root = Path(root)
-    if not (root / 'studies').is_dir():
-        return []
     debt = load_debt() if debt is None else debt
-    _reset_cache()
-    try:
-        ctx = Context(root, tracked)
-        ctx.extra_engine = tuple(extra_engine) + tuple(debt.get('engine_modules', ()))
-        out = []
-        for r in rules:
-            out += RULE_FUNCS[r](ctx, debt)
-        return out
-    finally:
-        _reset_cache()
+    ctx = Context(root, tracked, index, trees)
+    ctx.extra_engine = tuple(extra_engine) + tuple(debt.get('engine_modules', ()))
+    out = []
+    for r in rules:
+        out += RULE_FUNCS[r](ctx, debt)
+    return out
 
 
-def check(root=ROOT, rules=RULES, debt=None, extra_engine=(), *, tracked=None):
+def check(root=ROOT, rules=RULES, debt=None, extra_engine=(), *, tracked=None, index=None, trees=None):
     """The violations the debt does not cover."""
-    debt = load_debt() if debt is None else debt
+    if debt is None:
+        path = Path(root) / DEBT_PATH
+        debt = (staged_debt(root, index) if index is not None else
+                check_debt(root, load_debt(path) if path.is_file() else None))
     covered = {rule: set(debt.get(rule, ())) for rule in KEYED}
-    return [v for v in raw(root, rules, debt, extra_engine, tracked=tracked)
+    return [v for v in raw(root, rules, debt, extra_engine, tracked=tracked, index=index, trees=trees)
             if v.key not in covered.get(v.rule, ())]
 
 
@@ -987,26 +1126,25 @@ def never_raised(old, new):
     for t, d in new.get('L15', {}).items():
         if old.get('L15', {}).get(t) != d:
             return False
+    for t, ids in old.get('signature_baseline', {}).items():
+        if set(ids) - set(new.get('signature_baseline', {}).get(t, ())):
+            return False
     return set(new.get('final_holdout', [])) <= set(old.get('final_holdout', []))
 
 
-def staged_debt(root):
-    """At commit time compare the actual staged debt to the previous committed ceiling."""
-    rel = 'scripts/trader_base_debt.json'
+def check_debt(root, debt):
+    result = subprocess.run(['git', '-C', str(root), 'show', f'HEAD:{DEBT_PATH}'], capture_output=True)
+    if result.returncode == 0 and (debt is None or not never_raised(decode_debt(result.stdout), debt)):
+        raise ValueError(f'{DEBT_PATH}: historical debt may only shrink and registered signatures must be retained')
+    return debt if debt is not None else {}
 
-    def blob(ref):
-        result = subprocess.run(['git', '-C', str(root), 'show', f'{ref}:{rel}'], capture_output=True, check=False)
-        if result.returncode != 0:
-            return None
-        data = json.loads(result.stdout)
-        if not isinstance(data, dict):
-            raise ValueError(f'{rel}: expected an object')
-        return data
 
-    old, staged = blob('HEAD'), blob('')
-    if old is not None and (staged is None or not never_raised(old, staged)):
-        raise ValueError('scripts/trader_base_debt.json: historical debt may only shrink')
-    return staged
+def staged_debt(root, index=None):
+    if index is None:
+        with Index(root) as snapshot:
+            return staged_debt(root, snapshot)
+    data = index.read(DEBT_PATH)
+    return check_debt(root, decode_debt(data) if data is not None else None)
 
 
 def main(argv=None):
@@ -1014,27 +1152,33 @@ def main(argv=None):
     p.add_argument('--json', action='store_true')
     p.add_argument('--rule', action='append', choices=RULES)
     p.add_argument('--root', default=str(ROOT))
-    p.add_argument('--check-staged-debt', action='store_true')
+    p.add_argument('--staged', '--check-staged-debt', action='store_true',
+                   help='lint the Git index snapshot and compare its debt to HEAD')
     p.add_argument('--write-debt-shrink', action='store_true', help='drop or lower debt entries (never raise)')
     args = p.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):     # a hook may run under a non-UTF-8 locale
         if hasattr(stream, 'reconfigure'):
             stream.reconfigure(encoding='utf-8', errors='replace')
-    if args.write_debt_shrink:
-        old = load_debt()
-        new = shrunk(args.root, old)
-        if not never_raised(old, new):
-            print('refused: the debt may only shrink', file=sys.stderr)
-            return 2
-        DEBT.write_text(json.dumps(new, ensure_ascii=False, indent=1, sort_keys=True) + '\n', encoding='utf-8')
-        print('debt shrunk' if new != old else 'debt unchanged')
-        return 0
+    root = Path(args.root)
+    path = root / DEBT_PATH
     try:
-        debt = staged_debt(args.root) if args.check_staged_debt else None
-    except (ValueError, OSError) as error:
+        if args.write_debt_shrink:
+            if args.staged:
+                p.error('--write-debt-shrink edits the working tree')
+            old = check_debt(root, load_debt(path) if path.is_file() else None)
+            new = shrunk(root, old)
+            if not never_raised(old, new):
+                raise ValueError('refused: the debt may only shrink')
+            path.write_text(json.dumps(new, ensure_ascii=False, indent=1, sort_keys=True) + '\n', encoding='utf-8')
+            print('debt shrunk' if new != old else 'debt unchanged')
+            return 0
+        with Index(root) if args.staged else nullcontext() as index:
+            debt = (staged_debt(root, index) if index is not None else
+                    check_debt(root, load_debt(path) if path.is_file() else None))
+            found = check(root, tuple(args.rule or RULES), debt=debt, index=index)
+    except (ValueError, TypeError, OSError, subprocess.CalledProcessError) as error:
         print(error, file=sys.stderr)
         return 1
-    found = check(args.root, tuple(args.rule or RULES), debt=debt)
     if args.json:
         print(json.dumps([asdict(v) for v in found], ensure_ascii=False, indent=1))
     else:

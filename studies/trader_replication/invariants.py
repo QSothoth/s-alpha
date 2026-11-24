@@ -9,6 +9,7 @@ from contextlib import ExitStack, contextmanager, redirect_stdout
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from functools import lru_cache
+import gc
 import hashlib
 import importlib
 import io
@@ -73,9 +74,9 @@ def module_path(root, module):
     return file if file.is_file() else path / "__init__.py"
 
 
-def imports(tree, package, has_module):
+def imports(tree, package, has_module, *, nodes=None):
     """Resolve Python import statements and literal dynamic imports to repository modules."""
-    for node in ast.walk(tree):
+    for node in ast.walk(tree) if nodes is None else nodes:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 yield node.lineno, alias.name
@@ -114,7 +115,7 @@ def local_import_allowed(source, target, private):
     return owner(source) in private and owner(source) == owner(target)
 
 
-def static_issues(root, private):
+def static_issues(root, private, *, trees=None):
     modules = SHARED | BOARD | DATA | PANEL_IMPORTS
     for trader in private:
         directory = root / "studies" / trader
@@ -132,8 +133,11 @@ def static_issues(root, private):
         if not path.is_file():
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        nodes = tuple(ast.walk(tree))
+        if trees is not None:
+            trees[path] = tree, nodes
         package = source if path.name == "__init__.py" else source.rpartition(".")[0]
-        for line, target in imports(tree, package, lambda name: module_path(root, name).is_file()):
+        for line, target in imports(tree, package, lambda name: module_path(root, name).is_file(), nodes=nodes):
             if target == "studies":  # package namespace has no trader module by itself
                 continue
             if not local_import_allowed(source, target, private):
@@ -141,7 +145,7 @@ def static_issues(root, private):
             elif target and owner(target) in private:
                 remaining.append(target)
         if source in BOARD or source in SHARED or owner(source) in private:
-            for node in ast.walk(tree):
+            for node in nodes:
                 value = node.value if isinstance(node, ast.Constant) else getattr(node, "attr", "")
                 if isinstance(value, str) and value.lower().endswith((".npz", ".npy")):
                     yield Issue("arch_red", source, "private_asset", f"{node.lineno}: {value}")
@@ -151,11 +155,16 @@ def static_issues(root, private):
                     yield Issue("arch_red", source, "derivative_field", f"{node.lineno}: {value}")
 
 
-def trader_base_issues(root=None, rules=None, *, tracked=None):
+def trader_base_issues(root=None, rules=None, *, tracked=None, trees=None):
     """Run the same L1-L15 rules as the commit hook, CLI and unit tests."""
     from scripts import lint_trader_base as lint
 
-    for v in lint.check(root or ROOT, rules or lint.RULES, tracked=tracked):
+    try:
+        violations = lint.check(root or ROOT, rules or lint.RULES, tracked=tracked, trees=trees)
+    except (OSError, ValueError) as error:
+        yield Issue("arch_red", lint.DEBT_PATH, "trader_base_lint:debt", str(error))
+        return
+    for v in violations:
         yield Issue("arch_red", v.path, f"trader_base_lint:{v.rule}", f"{v.line}: {v.what} — {v.fix}")
 
 
@@ -1416,7 +1425,16 @@ def main(argv=None):
     pins = pins.get("trader-data-v1", {})
     receipts = json.loads(args.evidence.read_text(encoding="utf-8")) if args.evidence else {}
     code = main_source_digest(tracked)
-    issues = registry + list(static_issues(ROOT, private)) + list(trader_base_issues(tracked=tracked))
+    trees = {}
+    auto_gc = gc.isenabled()
+    gc.disable()  # The shared ASTs are acyclic and are dropped before bounded replay starts.
+    try:
+        issues = registry + list(static_issues(ROOT, private, trees=trees))
+        issues.extend(trader_base_issues(tracked=tracked, trees=trees))
+    finally:
+        trees.clear()
+        if auto_gc:
+            gc.enable()
     for check, verify in (("entry_day_stop", verify_entry_stop), ("open_first", verify_open_first),
                           ("capital", verify_exposure), ("data_prefix", adjusted_prefix),
                           ("bounded_data_prefix", bounded_data_prefix), ("fit_boundary", verify_fit_boundary),

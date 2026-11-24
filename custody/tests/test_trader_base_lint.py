@@ -2,6 +2,7 @@
 own counterexample on a small synthetic repository and passes the compliant one, and the debt only shrinks."""
 import copy
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from scripts import lint_trader_base as L
+from scripts.install_secret_guard import configure_hooks
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -215,6 +217,27 @@ class LintRules(unittest.TestCase):
         self.assertFalse(L.never_raised({'L13': {}}, {'L13': {'big.bin': 1}}))
         self.assertFalse(L.never_raised({'L8': []}, {'L8': ['demo:max_position']}))
 
+    def test_L2_recomputes_ast_even_when_the_debt_hash_matches(self):
+        rep = self.repo.write('studies/demo/replicate.py', REPLICATE)
+        original = {'L2': {'demo': L.l2_snapshot(L.Context(self.repo.root), 'demo')}}
+        self.repo.json(L.DEBT_PATH, original)
+        git_fixture(self.repo.root)
+        rep.write_text(REPLICATE.replace("    home = ('us',)\n", "    home = ('us',)\n\n    def private(self):\n        return 1\n"),
+                       encoding='utf-8')
+        edited = L.l2_snapshot(L.Context(self.repo.root), 'demo')
+        same_limits = {'L2': {'demo': dict(original['L2']['demo'], sha256=edited['sha256'])}}
+        self.repo.json(L.DEBT_PATH, same_limits)
+        for staged in (False, True):
+            if staged:
+                git(self.repo.root, 'add', str(rep), L.DEBT_PATH)
+            self.assertIn('new method Demo.private', lint_cli(self.repo.root, staged=staged).stdout)
+        self.repo.json(L.DEBT_PATH, {'L2': {'demo': edited}})
+        git(self.repo.root, 'add', L.DEBT_PATH)
+        for staged in (False, True):
+            result = lint_cli(self.repo.root, staged=staged)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('may only shrink', result.stderr)
+
     def test_L3_no_trader_id_in_the_engine(self):
         self.assertClean('L3')
         self.repo.write('studies/trader_replication/study.py',
@@ -234,6 +257,17 @@ class LintRules(unittest.TestCase):
         self.repo.profile(lambda p: p.update(waivers=[{'mechanism': 'ep_open', 'approved': '2026-11-24',
                                                        'quote': 'user: drop EP for now'}]))
         self.assertClean('L4')
+
+    def test_L4_frozen_signature_survives_deleting_profile_and_setup(self):
+        debt = {'signature_baseline': {'demo': ['ep_open', 'short_fb']}}
+        self.repo.config(lambda c: c['chosen_config'].update(short=None, setups=['brk_c']))
+        self.repo.profile(lambda p: p.update(mechanisms=[m for m in p['mechanisms'] if not m.get('signature')]))
+        keys = {v.key for v in self.assertCaught('L4', debt)}
+        self.assertEqual(keys, {'demo:ep_open:missing', 'demo:short_fb:missing'})
+        self.assertFalse(L.never_raised(debt, {'signature_baseline': {'demo': ['ep_open']}}))
+        self.repo.profile(lambda p: p.update(waivers=[dict(mechanism=m, approved='2026-11-24', quote='user approval')
+                                                   for m in ('ep_open', 'short_fb')]))
+        self.assertClean('L4', debt)
 
     def test_L5_no_tickets_hints_or_same_session_ranking(self):
         self.assertClean('L5')
@@ -259,6 +293,21 @@ class LintRules(unittest.TestCase):
         self.repo.json('studies/demo/reports/v5_chosen.json', CONFIG)
         self.repo.json('studies/demo/reports/v5_preference.json', dict(PREF, fit=dict(PREF['fit'], end='2026-02-01')))
         self.assertCaught('L6')
+
+    def test_inline_and_file_preferences_share_size_and_fit_validation(self):
+        for inline in (False, True):
+            for model, failed in ((PREF, ()), ({'mode': 'quote_intervals'}, ()),
+                    (dict(PREF, fit=dict(PREF['fit'], end='2026-01-02')), ('L6',)),
+                    (dict(PREF, fit=dict(PREF['fit'], panel_last_day='2026-01-02')), ('L6',)),
+                    (dict(PREF, fit=dict(PREF['fit'], start='2025-01-02', panel_last_day='2024-08-01')), ('L6',)),
+                    (dict(PREF, fit=dict(PREF['fit'], bounded=False)), ('L5',)),
+                    (dict(PREF, padding='中' * 17_000), ('L5',))):
+                with self.subTest(inline=inline, failed=failed):
+                    self.repo.config(lambda c: c['chosen_config'].update(pref_model=model if inline else 'v5_preference.json'))
+                    if not inline:
+                        self.repo.json('studies/demo/reports/v5_preference.json', model)
+                    for rule in ('L5', 'L6'):
+                        (self.assertCaught if rule in failed else self.assertClean)(rule)
 
     def test_L7_daily_bars_only_no_bypass(self):
         self.assertClean('L7')
@@ -391,8 +440,8 @@ class RealRepository(unittest.TestCase):
     def test_gate_and_hook_wire_the_lint(self):
         hook = (ROOT / '.githooks/pre-commit').read_text(encoding='utf-8')
         self.assertLess(hook.index('lint_trader_base.py'), hook.index('secret_guard.py'))
-        self.assertIn('--check-staged-debt', hook)
-        self.assertIn('trader_base_issues(tracked=tracked)', (ROOT / 'studies/trader_replication/invariants.py')
+        self.assertIn('--staged', hook)
+        self.assertIn('trader_base_issues(tracked=tracked, trees=trees)', (ROOT / 'studies/trader_replication/invariants.py')
                       .read_text(encoding='utf-8'))
 
     def test_commit_guard_rejects_a_staged_debt_increase(self):
@@ -412,6 +461,72 @@ class RealRepository(unittest.TestCase):
             path.write_text('{}', encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'may only shrink'):
                 L.staged_debt(tmp)
+
+
+def git(root, *args, check=True):
+    return subprocess.run(['git', *args], cwd=root, capture_output=True, text=True, check=check)
+
+
+def git_fixture(root):
+    git(root, 'init', '-q')
+    git(root, 'config', 'user.name', 'Lint Test')
+    git(root, 'config', 'user.email', 'lint@example.invalid')
+    git(root, 'add', '.')
+    git(root, '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Seed lint fixture')
+
+
+def lint_cli(root, *, staged=False):
+    return subprocess.run([sys.executable, str(ROOT / 'scripts/lint_trader_base.py'), '--root', str(root),
+                           *(['--staged'] if staged else [])], capture_output=True, text=True)
+
+
+class StagedCommit(unittest.TestCase):
+    def test_real_worktree_hook_lints_the_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            primary = Path(tmp) / 'primary'
+            Repo(primary)
+            shutil.copytree(ROOT / '.githooks', primary / '.githooks')
+            (primary / 'scripts').mkdir()
+            shutil.copyfile(ROOT / 'scripts/lint_trader_base.py', primary / 'scripts/lint_trader_base.py')
+            git_fixture(primary)
+            git(primary, 'config', 'core.hooksPath', str(primary / '.githooks'))
+            linked = Path(tmp) / 'linked'
+            git(primary, 'worktree', 'add', '-q', '--detach', str(linked))
+            configure_hooks(linked)
+            self.assertEqual(git(linked, 'config', 'core.hooksPath').stdout.strip(), '.githooks')
+            # A stale absolute path would execute the primary checkout's hook.
+            (primary / '.githooks/pre-commit').write_text('#!/bin/sh\nexit 0\n', encoding='utf-8')
+            original = git(linked, 'rev-parse', 'HEAD').stdout
+            binary = linked / 'daily.npz'
+            binary.write_bytes(b'fixture')
+            git(linked, 'add', binary.name)
+            binary.unlink()
+            result = git(linked, 'commit', '-qm', 'Staged binary', check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('daily.npz:1 [L13]', result.stdout + result.stderr)
+            git(linked, 'restore', '--staged', binary.name)
+
+            rel = 'studies/trader_replication/study.py'
+            path = linked / rel
+            clean = path.read_text(encoding='utf-8')
+            path.write_text(clean + "\nIDENTITY = 'demo'\n", encoding='utf-8')
+            git(linked, 'add', rel)
+            path.write_text(clean, encoding='utf-8')
+            result = git(linked, 'commit', '-qm', 'Partially staged source', check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f'{rel}:4 [L3]', result.stdout + result.stderr)
+            self.assertEqual(git(linked, 'rev-parse', 'HEAD').stdout, original)
+            git(linked, 'restore', '--staged', rel)
+
+            rel = 'studies/demo/reports/v5_chosen.json'
+            config = copy.deepcopy(CONFIG)
+            config['chosen_config']['pref_model'] = dict(PREF, fit=dict(PREF['fit'], end='2026-01-02'))
+            (linked / rel).write_text(json.dumps(config), encoding='utf-8')
+            git(linked, 'add', rel)
+            (linked / rel).write_text(json.dumps(CONFIG), encoding='utf-8')
+            result = git(linked, 'commit', '-qm', 'Partially staged JSON', check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f'{rel}:1 [L6]', result.stdout + result.stderr)
 
 
 if __name__ == '__main__':

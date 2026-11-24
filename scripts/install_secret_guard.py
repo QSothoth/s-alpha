@@ -11,12 +11,41 @@ import tarfile
 import tempfile
 import urllib.request
 
-from secret_guard import VERSION, ROOT
+if __package__:
+    from .secret_guard import VERSION, ROOT
+else:
+    from secret_guard import VERSION, ROOT
 
 ARCHIVES = {
     'x86_64': ('linux_x64', '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb'),
     'aarch64': ('linux_arm64', 'e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080'),
 }
+
+
+def check_hook_path(root):
+    git = ['git', '-C', str(root)]
+    configured = subprocess.run([*git, 'config', '--get', 'core.hooksPath'], text=True,
+                                capture_output=True).stdout.strip()
+    if configured:
+        common = Path(subprocess.check_output([*git, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                                              text=True).strip())
+        managed = {(root / '.githooks').resolve()}
+        if common.name == '.git':
+            managed.add((common.parent / '.githooks').resolve())
+        if (root / configured).resolve() not in managed:
+            raise ValueError('Existing core.hooksPath must be integrated manually; nothing overwritten.')
+    else:
+        hooks = subprocess.check_output([*git, 'rev-parse', '--git-path', 'hooks'], text=True).strip()
+        if any(p.is_file() and not p.name.endswith('.sample') for p in (root / hooks).glob('*')):
+            raise ValueError('Existing Git hooks must be integrated manually; nothing overwritten.')
+
+
+def configure_hooks(root):
+    root = Path(root)
+    check_hook_path(root)
+    for name in ('pre-commit', 'pre-push'):
+        (root / '.githooks' / name).chmod(0o755)
+    subprocess.run(['git', '-C', str(root), 'config', '--local', 'core.hooksPath', '.githooks'], check=True)
 
 
 def install():
@@ -26,13 +55,10 @@ def install():
     if platform.system() != 'Linux' or platform.machine() not in ARCHIVES:
         parser.error('The pinned installer supports Linux x86_64 and aarch64.')
     if not args.tools_only:
-        configured = subprocess.run(['git', 'config', '--get', 'core.hooksPath'], cwd=ROOT,
-                                    text=True, capture_output=True).stdout.strip()
-        if configured and (ROOT / configured).resolve() != (ROOT / '.githooks').resolve():
-            parser.error('Existing core.hooksPath must be integrated manually; nothing overwritten.')
-        hooks = subprocess.check_output(['git', 'rev-parse', '--git-path', 'hooks'], cwd=ROOT, text=True).strip()
-        if not configured and any(p.is_file() and not p.name.endswith('.sample') for p in (ROOT / hooks).glob('*')):
-            parser.error('Existing Git hooks must be integrated manually; nothing overwritten.')
+        try:
+            check_hook_path(ROOT)
+        except ValueError as error:
+            parser.error(str(error))
     flavor, expected = ARCHIVES[platform.machine()]
     url = 'https://github.com/gitleaks/gitleaks/releases/download/v%s/gitleaks_%s_%s.tar.gz' % (VERSION, VERSION, flavor)
     target = Path.home() / '.local/share/opend-us-options/gitleaks' / VERSION
@@ -56,9 +82,7 @@ def install():
             temporary.chmod(0o755)
             temporary.replace(target / 'gitleaks')
     if not args.tools_only:
-        for name in ('pre-commit', 'pre-push'):
-            (ROOT / '.githooks' / name).chmod(0o755)
-        subprocess.run(['git', 'config', '--local', 'core.hooksPath', str(ROOT / '.githooks')], cwd=ROOT, check=True)
+        configure_hooks(ROOT)
     print('Installed Gitleaks ' + VERSION + ('; hooks enabled.' if not args.tools_only else '; hooks unchanged.'))
 
 
