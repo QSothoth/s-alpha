@@ -1,6 +1,6 @@
 {
  "trader": "christian_flanders",
- "version": "v5 VPE-C + S4 P3B-2a",
+ "version": "v5 VPE-C + S4 P3B-2b",
  "updated": "2026-11-24",
  "note": "Batch A1 v5 孪生（2025-26 代际）：配置在任何回放前写定（reports/v5_chosen.json），选择期成套修正（v5.2 与 A1c 边界修正见 rounds）；台账没有 2026 年交易，2026 只看收益与行为（HOLDOUT_LEDGER.jsonl）",
  "instrument": {
@@ -62,7 +62,7 @@
   "user_directives": "/root/.gemini/antigravity-cli/brain/0f7c3f15-3318-4269-a5db-5832e948978f/scratch/waveA_t3_flanders_brief.md"
  },
  "versions": {
-  "board": "v5 VPE-C + S4 P3B-2a",
+  "board": "v5 VPE-C + S4 P3B-2b",
   "legacy_board": "R15 C4 + C1C + S4（systems.py christian_flanders_r15，2026-10-20 用户冻结的看板版）"
  },
  "scoring": {
@@ -671,6 +671,32 @@
     {
      "kind": "user_directive",
      "ref": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md"
+    }
+   ]
+  },
+  {
+   "id": "p3b2b_funding",
+   "status": "active",
+   "layer": "sizing",
+   "params": {
+    "rule_opts.release.safe": "confirmed",
+    "rule_opts.release.r": 1.0,
+    "rule_opts.release.trial_gross": 1.2,
+    "rule_opts.release.haircut": 0.5,
+    "rule_opts.resting": "overbook",
+    "rule_opts.overbook": 1.5
+   },
+   "rule": "已有多仓在一次收盘确认达到 1R 后，按一半计入试仓敞口。前夜可超配预留，实际成交受账户上限约束。",
+   "implementation": "共享资金分配器采用 confirmed、1.2 倍试仓总额与 1.5 倍超配。",
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "studies/trader_replication/notes/PREREG_P3B2B2_CONVERGENCE_CN.md"
+    },
+    {
+     "kind": "aggregate",
+     "ref": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2B_ALL_CN.md F1/old：9/11 个配对种子命中更多本人票",
+     "n": 11
     }
    ]
   }

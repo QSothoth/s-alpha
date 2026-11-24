@@ -132,7 +132,15 @@
    },
    "gross_cost": true,
    "max_new_all": 4,
-   "strict_batch_gross": true
+   "strict_batch_gross": true,
+   "release": {
+    "safe": "confirmed",
+    "r": 1.0,
+    "trial_gross": 1.2,
+    "haircut": 0.5
+   },
+   "resting": "overbook",
+   "overbook": 1.5
   },
   "short": {
    "setups": [
@@ -151,46 +159,60 @@
   "ep_orh_adr": 0.2,
   "etf_tier": 1
  },
- "version": "v5 VPE-C + S4 P3B-2a",
+ "version": "v5 VPE-C + S4 P3B-2b",
  "historical_review_config_digest": "b7adc1eadca125fd6efc2580cf163b25350938fd8628d8626d47880864707102",
  "selection_result": {
   "period": [
    "2024-01-02",
    "2025-12-31"
   ],
-  "candidate": "tier1",
-  "status": "compliance_control",
+  "candidate": "F1/old",
+  "status": "selection_pass",
   "scorecard": {
    "frozen": {
-    "2024": 0.20692837656509355,
-    "2025": 0.8418649272103502
+    "2024": 0.858227867591403,
+    "2025": 0.7174116704972711
    },
-   "win": 0.19554455445544555,
-   "median_gross": 0.7866650669781581,
+   "win": 0.18860510805500982,
+   "median_gross": 1.1019008042124687,
    "tickets": [
-    4,
+    5,
     54
    ],
-   "two_year": 1.2229990464501723,
-   "maxdd": 0.39394485150885605,
-   "trades": 408,
-   "payoff": 2.1329171733785657,
-   "ledger_hash": "b36a5ce886291a71ea0b07361a85cf762db5636849954d39b0a7ac57b7c17131"
+   "two_year": 2.1913422262447333,
+   "maxdd": 0.34505761199035556,
+   "trades": 510,
+   "payoff": 2.6405282426336694,
+   "ledger_hash": "ba02a59ac5f287ed4923528313391cc96ba7d6fd1e7a90643694425826192c3e"
   },
-  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
-  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md",
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2B2_CONVERGENCE_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2B_ALL_CN.md",
   "statistics": {
-   "lb": -1.3105276758125066,
-   "mean": -0.5913076910252442,
+   "lb": -0.04794963976568911,
+   "mean": 0.4377470316864233,
    "n": 11,
-   "se": 0.35960999239363123,
-   "up": 6
+   "se": 0.2428483357260562,
+   "up": 8
   },
-  "cold_curve_hash": "4f09ecbfd750e7c528f53aa9b00921a79256eaaa2c215c23a6e49a01f36a612a"
+  "ticket_statistics": {
+   "lb": 0.47763939159865154,
+   "mean": 1.1818181818181819,
+   "n": 11,
+   "se": 0.35208939510976517,
+   "up": 9
+  },
+  "on_off_statistics": {
+   "lb": 1.5115648041013534,
+   "mean": 1.8651850016373974,
+   "n": 11,
+   "se": 0.17681009876802198,
+   "up": 11
+  },
+  "cold_curve_hash": "3ca19a16546643f147b22aa0dbcc590f9122473c68fe5546a01b60927fd31896"
  },
  "provenance": {
   "profile": "studies/christian_flanders/notes/TRADER_PROFILE.json",
-  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
-  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md"
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2B2_CONVERGENCE_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2B_ALL_CN.md"
  }
 }

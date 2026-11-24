@@ -626,7 +626,7 @@ def primary_us():
                    markets=('us', 'hk'), timing=RESTING, replicability_tier='A'),
             # S4 shorts: a sell limit at the prior close's 200-day line (RESTING); EPs read at the open and bought
             # through a buy-stop above it (EP_ORH)
-            System('christian_flanders', 'v5 VPE-C + S4 P3B-2a', 'research', _twin('christian_flanders'),
+            System('christian_flanders', 'v5 VPE-C + S4 P3B-2b', 'research', _twin('christian_flanders'),
                    freeze='2025-12-31', registered='2026-11-24', markets=('us',), timing=dict(paths=(RESTING, EP_ORH)), era='2025-26',
                    replicability_tier='A'),
             # S7 shorts: a limit at the prior day's typical price (RESTING; at the open when the day opens at or
@@ -719,7 +719,7 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                    '+10R 卖 30%，余下收盘跌破 21 日 EMA',
                    '每笔风险 0.5%（近 5 笔赚钱时 0.8%），指数回踩 9 / 21 EMA 时 ×1.6；+10R、+20R 加码；单只 ≤ 50%，总敞口 ≤ 280%；池等权指数在 50 EMA 上方才开新多，每天 ≤ 4 笔。'
                    '空头 S7：前领涨股（成交额 ≥ 1 亿）前一日收在下行 21 EMA 下方，次日反抽到它限价卖空，止损 min(5%, 半个 ADR)；指数 < 50 EMA 才开、每天 1 笔；第 1 天盈利回补一半、余下站上 9 EMA 回补，最多 5 天'),
-    'christian_flanders': ('v5 VPE-C + S4 P3B-2a（研究版，只美股，2025-26 代际）',
+    'christian_flanders': ('v5 VPE-C + S4 P3B-2b（研究版，只美股，2025-26 代际）',
                            '池子：前 20 日成交额 ≥ 2000 万、ADR ≥ 2%、前一日收在 50 日线上方，2024–25 拟合的偏好区间分 ≥ 0（成交额、ADR、RS、'
                            '离 52 周低点、离 52 周高、10 日振幅、离 50 日线七项）；形态都按前一日收盘判断：VCP 收缩、power play、离 52 周高 10% 内的'
                            '窄幅枢轴、10 / 20 EMA 回踩；EP：开盘跳空 ≥ 10%、离 52 周低点 ≥ 50%（可来自 ≥ 2 美元、500 万成交额的小盘），不看当天成交量',
@@ -727,7 +727,8 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                            '夹在成交价下方 1%–6%；EP 在开盘价上方 0.2 ADR 挂买入止损盘中成交（当日最高 ≥ 该价才成交），止损在成交价下方 6%；当天最低触及止损就当天止损',
                            '收盘高于 200 日线 120% 时卖原始仓位 80%（每笔一次），余下收盘跌破 21 EMA 离场',
                            '每笔风险 0.5%（最近 4 笔合计亏时 0.25%、赚时 1%），单只 ≤ 30%；突破每天 ≤ 2 笔、EP 另计 ≤ 1 笔，最多 12 只；'
-                           '赢家再出现买点且在成本上方时收盘加半个首仓；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 2.2x；'
+                           '赢家再出现买点且在成本上方时收盘加半个首仓。隔夜挂单可按 1.5 倍超配预留。'
+                           '已有多仓曾收盘达到 1R 后，按一半计入 1.2 倍试仓敞口，名义总敞口上限为 2.2 倍。'
                            '每月按新开交易最多亏 5%，亏损月后依次 3%、2%、1%、0.5%。多空合计每天最多 4 笔。'
                            '美股 QQQ、IWM 的前一日市况档须 ≤ 1。开仓与加码核对费用后敞口。'
                            '空头 S4（原样）：前一日收在下行 200 日线下方、60 天内压回过反抽，在 200 日线挂限价卖空，止损 min(5%, 半个 ADR)；'

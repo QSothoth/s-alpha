@@ -125,7 +125,6 @@ def perturbed(p, d, seed=11):
 
 class TwinChecks:
     trader = ''
-    exempt = ()            # dotted config keys an active mechanism need not claim (none by default)
     synthetic = {}         # config overrides for the synthetic-panel checks only (a 60-name panel is thin)
     crowded = {}           # tighter daily slots for the open-first comparison only: where a trader's own caps are too
                            # wide for 60 random names to compete for them, the test could not see a leak otherwise
@@ -138,23 +137,7 @@ class TwinChecks:
         cls.profile = profile.load(cls.trader)
 
     def test_profile_active_params_are_the_config_both_ways(self):
-        if self.spec.get('p3a') or self.spec.get('historical_review_config_digest'):
-            self.assertEqual(active_rule_problems(self.trader, self.cfg, self.profile), [])
-            return
-        flat = flatten(self.cfg)
-        claimed = {}
-        for m in self.profile['mechanisms']:
-            for key, want in m.get('params', {}).items():
-                if m['status'] == 'active':
-                    self.assertIn(key, flat, (m['id'], key))
-                    self.assertTrue(same(flat[key], want), (m['id'], key, flat[key], want))
-                    claimed[key] = m['id']
-                elif key in flat and same(flat[key], want) and want not in OFF:
-                    self.fail(f'{m["id"]} is {m["status"]} but the config runs {key}={flat[key]!r}')
-        for key, value in flat.items():
-            if value in OFF or value in ([], {}) or key in self.exempt:
-                continue
-            self.assertIn(key, claimed, f'config key {key}={value!r} is not claimed by an active mechanism')
+        self.assertEqual(active_rule_problems(self.trader, self.cfg, self.profile), [])
 
     def test_registered_system_runs_the_frozen_spec(self):
         from studies.trader_replication import systems as SY
@@ -197,11 +180,14 @@ class TwinChecks:
         st = K.wrapped(self.trader)
         p, A = synthetic_panel()
         ent = st.build(A, self.cfg)[0]
-        rows = [d for d in range(260, len(ent)) if ent[d]]
+        book = A.get('resting_orders')
+        rows = [d for d in range(260, len(ent)) if ent[d] or (book and book[d])]
         self.assertTrue(rows, 'the synthetic panel offers no entry to compare')
         for d in rows[:4]:
             B = perturbed(p, d)
             alt = st.build(B, self.cfg)[0]
+            if book is not None:
+                self.assertEqual(book[:d + 1], B['resting_orders'][:d + 1], d)
             for x in range(d):
                 self.assertEqual([tuple(e) for e in ent[x]], [tuple(e) for e in alt[x]], (d, x))
             key = lambda lst: sorted((e[0], e[1], e[2], e[3], e[4], e[5]) + tuple(e[7:]) for e in lst)
@@ -215,10 +201,15 @@ class TwinChecks:
         slots (own_caps: not applied)."""
         st = K.wrapped(self.trader)
         cfg = {**self.cfg, **self.synthetic, **({} if own_caps else self.crowded)}
+        if without_prefix and st.resting_mode(cfg):
+            # The prefix mutation targets direct entries. A funded book settles open fills in its own batch.
+            cfg['rule_opts'] = dict(cfg['rule_opts'], resting='', overbook=1., top_k=0, rotate=None)
         p, A = synthetic_panel(N=60)
         ent = st.build(A, cfg)[0]
+        resting = A.get('resting_orders')
         rows = [d for d in range(262, len(ent) - 1)
-                if any((e[0][1] if isinstance(e[0], tuple) else e[0]) < -5e7 for e in ent[d])]
+                if any((e[0][1] if isinstance(e[0], tuple) else e[0]) < -5e7 for e in ent[d])
+                or (resting and any(A['open'][d, e[1]] >= e[3] for e in resting[d] if e[2] > 0))]
         moved, checked = [], 0
         from contextlib import ExitStack
         from unittest import mock
@@ -306,36 +297,32 @@ class TwinChecks:
                  and 0 < info['pivot'][d, j] < p['close'][d - 1, j] * 1.09]
         day = lambda d: str(p['days'][d])
 
-        def priority(e):
-            return e[0][1] if isinstance(e[0], tuple) else e[0]
-
         for d, j, kind, pivot in cells:
-            def at(opened, high, trade=True):
+            def at(opened, high):
                 q = {k: (v.copy() if isinstance(v, np.ndarray) else v) for k, v in p.items()}
                 q['open'][d, j], q['high'][d, j] = opened, high
                 q['close'][d, j] = q['raw_close'][d, j] = opened * .998
                 q['low'][d, j] = opened * .995
                 B = with_high_raised(q, d, 1.0)
-                entries = [e for e in st.build(B, cfg)[0][d] if e[1] == j and e[2] > 0 and e[5] == kind]
-                if not trade:
-                    return entries, []
-                run = K.replay(st, cfg, B, day(d), day(d))
-                return entries, [(t['kind'], t['executions'][0]) for t in run['trades']
-                                 if t['code'] == str(p['codes'][j]) and t['entry'] == day(d)]
+                track = {'phases': []}
+                run = K.replay(st, cfg, B, day(d), day(d), track=track)
+                code = str(p['codes'][j])
+                if not any(t['code'] == code and t['kind'] == kind for t in run['trades']):
+                    return []
+                return [(e['phase'], e['price'], e['shares']) for e in track['phases']
+                        if e['code'] == code and e['action'] == 'entry']
 
             raised = at(pivot, pivot * 1.001)
-            if not raised[1] or raised[1][0][0] != kind:        # refused by the account (caps): look at another day
+            if not raised:                                     # refused by the account: try another armed order
                 continue
-            exact = at(pivot, pivot)
-            self.assertEqual(exact, raised)
-            self.assertEqual(len(exact[0]), 1)
-            self.assertEqual(exact[0][0][3], pivot)
-            self.assertLess(priority(exact[0][0]), -5e7)
-            self.assertEqual(at(pivot * .99, pivot * .999, False)[0], [])
-            touched = at(pivot * .99, pivot, False)[0]
-            self.assertEqual(len(touched), 1)
-            self.assertEqual(touched[0][3], pivot)
-            self.assertGreater(priority(touched[0]), -5e7)
+            self.assertEqual([e[:2] for e in raised], [('open', pivot)])
+            self.assertEqual(at(pivot, pivot), raised)
+            self.assertEqual(at(pivot * .99, pivot * .999), [])
+            intraday = at(pivot * .99, pivot * 1.001)
+            if not intraday:                                   # open fills may have taken every slot
+                continue
+            self.assertEqual([e[:2] for e in intraday], [('intraday', pivot)])
+            self.assertEqual(at(pivot * .99, pivot), intraday)
             return
         self.fail('the synthetic panel fills no armed order that opens at its pivot')
 
