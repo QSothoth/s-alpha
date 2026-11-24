@@ -632,6 +632,33 @@ def compare_prefix(build, panel, cuts, full=None):
 
 
 def adjusted_prefix():
+    """Exercise the shared assembler with an ex-date and a listing beyond the cutoff."""
+    from studies.trader_data.panel import assemble
+    import numpy as np
+
+    p = board_panel()
+    d = -2
+    cutoff = p["days"][d]
+    old = MemoryDataset(prefix(p, cutoff))
+    new = MemoryDataset(p)
+    code = str(p["codes"][0])
+    ipo = "US.FUTURE"
+    future = str(p["days"][-1])
+    new.actions = lambda: {code: [(future, .5, 0.)]}
+    old.stocks = lambda: [{"code": c} for c in old.names()]
+    new.stocks = lambda: old.stocks() + [{"code": ipo}]
+    original = new.rows
+    new.rows = lambda: (*original(), (ipo, future, (20., 21., 19., 20., 1e6, 2e7)))
+    before, after = assemble(old), prefix(assemble(new), cutoff)
+    require(np.all(np.isnan(after["raw_close"][:, -1])), "future listing has historical bars")
+    require(np.array_equal(before["raw_close"], after["raw_close"][:, :-1], equal_nan=True),
+            "future action or listing changed raw history")
+    for field in ("open", "high", "low", "close", "volume"):
+        require(np.array_equal(before[field], after[field][:, :-1], equal_nan=True),
+                f"{cutoff}: future split already changes {field} at the shared panel boundary")
+
+
+def bounded_data_prefix():
     """Exercise the bounded panel loader with an ex-date and a listing beyond the cutoff."""
     import gzip
     from tempfile import TemporaryDirectory
@@ -1282,7 +1309,8 @@ def main(argv=None):
     code = main_source_digest(tracked)
     issues = registry + list(static_issues(ROOT, private))
     for check, verify in (("entry_day_stop", verify_entry_stop), ("open_first", verify_open_first),
-                          ("capital", verify_exposure), ("data_prefix", adjusted_prefix), ("fit_boundary", verify_fit_boundary),
+                          ("capital", verify_exposure), ("data_prefix", adjusted_prefix),
+                          ("bounded_data_prefix", bounded_data_prefix), ("fit_boundary", verify_fit_boundary),
                           ("bounded_twin_fit", verify_twin_bounded_fit)):
         try:
             verify()

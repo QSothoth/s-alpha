@@ -24,6 +24,7 @@ The R74 + S7 research (martin_luk_r74) is studies/martin_luk/legacy.py.
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -358,12 +359,25 @@ class Martin(study.Study):
         orders, pool, _ = self._book(A, cfg)
         return orders, pool
 
+    @staticmethod
+    def ep_options(cfg):
+        ep = dict(EP, **cfg.get('ep', {}))
+        if ep['gap'] > 0:
+            for key in ('buf', 'stop_adr'):
+                try:
+                    valid = math.isfinite(ep[key]) and ep[key] > 0
+                except (TypeError, OverflowError):
+                    valid = False
+                if not valid:
+                    raise ValueError(f'ep.{key} must be finite and strictly positive when ep.gap > 0')
+        return ep
+
     def _book(self, A, cfg):
         """(resting orders for sessions 0 .. days, eligible pool as of each prior close, entries of each session:
         the close entries and EPs when the configuration has them)."""
         o = dict(UNIVERSE, **cfg.get('universe', {}))
         en = dict(ENTRY, **cfg.get('entry', {}))
-        ep = dict(EP, **cfg.get('ep', {}))
+        ep = self.ep_options(cfg)
         if en['mode'] not in ('resting', 'close'):
             raise ValueError(f"entry.mode {en['mode']!r}: 'resting' or 'close'")
         if en['stop'] not in ('l0', 'l1', 'l2', 'l3') or (en['stop'] == 'l0' and en['mode'] != 'close'):
@@ -430,9 +444,11 @@ class Martin(study.Study):
                 if ep['gap'] > 0 and d < T:
                     gap = opens[d] / b.c[p] - 1
                     for j in np.flatnonzero(watch & (gap >= ep['gap']) & np.isfinite(adr)):
-                        level = float(opens[d, j]) * (1 + ep['buf'] * float(adr[j]))
-                        if float(b.h[d, j]) >= level:
-                            eps.append((d, int(j), level, float(opens[d, j]) * (1 - ep['stop_adr'] * float(adr[j]))))
+                        opening, width = float(opens[d, j]), float(adr[j])
+                        level = opening * (1 + ep['buf'] * width)
+                        stop = opening * (1 - ep['stop_adr'] * width)
+                        if opening < level <= float(b.h[d, j]) and 0 < stop < level:
+                            eps.append((d, int(j), level, stop))
         if en['mode'] == 'close':                # the armed levels stay listed only for the funnel: nothing rests
             armed_cells = [(d, e[1]) for d, row in enumerate(orders) for e in row]
             orders = [[] for _ in range(T + 1)]

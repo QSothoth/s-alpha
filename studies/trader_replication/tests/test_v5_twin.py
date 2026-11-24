@@ -262,6 +262,21 @@ class CausalityTests(unittest.TestCase):
             A['benchmarks'][symbol]['close'][:p+1] = np.linspace(200, 400, p+1)
         self.assertFalse(M.STUDY.short_setups(A)[0]['Z15']['armed'][p+1, 0])
 
+    def test_enabled_ep_rejects_invalid_buffers_and_stops(self):
+        for key in ('buf', 'stop_adr'):
+            for value in (-.15, 0.0, float('nan'), float('inf')):
+                with self.subTest(key=key, value=value):
+                    cfg = dict(CFG, ep=dict(gap=.02, **{key: value}))
+                    with self.assertRaisesRegex(ValueError, rf'ep\.{key} must be finite and strictly positive'):
+                        M.STUDY.book(sample(), cfg)
+
+    def test_ep_skips_triggers_rounded_to_the_open_and_nonpositive_stops(self):
+        for overrides in (dict(buf=1e-30), dict(stop_adr=100)):
+            with self.subTest(overrides=overrides):
+                cfg = dict(CFG, ep=dict(gap=.02, **overrides))
+                entries = M.STUDY._book(sample(), cfg)[2]
+                self.assertFalse(any(e[5] == M.EP_KIND for row in entries for e in row))
+
     def test_close_entries_and_eps_declare_their_phase_and_fill_inside_the_bar(self):
         A = sample()
         cfg = dict(CFG, entry=dict(mode='close'), ep=dict(gap=.02))
@@ -270,14 +285,17 @@ class CausalityTests(unittest.TestCase):
         kinds = {e[5] for row in entries for e in row}
         self.assertIn(M.CLOSE_KIND, kinds)
         self.assertEqual(rules.phase_by_kind[M.CLOSE_KIND], 'close')
-        if M.EP_KIND in kinds:
-            self.assertEqual(rules.phase_by_kind[M.EP_KIND], 'intraday')
+        self.assertIn(M.EP_KIND, kinds)
+        self.assertEqual(rules.phase_by_kind[M.EP_KIND], 'intraday')
         F = A['F']
         for d, row in enumerate(entries):
             for e in row:
                 j, fill, stop = e[1], e[3], e[4]
                 if e[5] == M.CLOSE_KIND:
                     self.assertEqual(fill, float(np.float32(F.c[d, j])))
+                else:
+                    self.assertGreater(fill, float(np.float32(F.o[d, j])))
+                    self.assertGreater(stop, 0.0)
                 self.assertTrue(F.l[d, j] * (1 - 1e-6) <= fill <= F.h[d, j] * (1 + 1e-6))
                 self.assertLess(stop, fill)
                 self.assertTrue(mask[d, j] or e[5] == M.EP_KIND)

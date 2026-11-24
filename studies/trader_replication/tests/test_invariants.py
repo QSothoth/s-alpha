@@ -84,6 +84,11 @@ class ExecutionInvariants(unittest.TestCase):
         with self.assertRaisesRegex(I.Violation, "prefix entries differs"):
             I.compare_prefix(lambda p, d: I.strategy_replay(Study(True), {}, p, "us", d), panel, cut)
 
+    def test_bounded_data_prefix_passes_and_default_assembly_exposes_the_split(self):
+        I.bounded_data_prefix()
+        with self.assertRaisesRegex(I.Violation, "future split already changes open"):
+            I.adjusted_prefix()
+
     def test_benchmark_causality_detects_future_tier_and_relative_strength(self):
         from studies.trader_replication import systems
 

@@ -179,6 +179,12 @@ def config_problems(st, base, cfg, lock_end):
     from datetime import date
     from . import onboard as O, preference as P
     out = []
+    ep_options = getattr(st, 'ep_options', None)
+    if ep_options is not None:
+        try:
+            ep_options(cfg)
+        except (TypeError, ValueError) as error:
+            out.append(str(error))
     pm = cfg.get('pref_model')
     if pm is not None and (pm != base.get('pref_model') or isinstance(pm, dict)):
         try:

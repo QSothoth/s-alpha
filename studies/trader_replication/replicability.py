@@ -1,7 +1,7 @@
 """The replicability gate over the whole inventory (skills/trader-replication, step 0) and the master gap matrix.
 
 Read-only and offline: every studies/*/notes/TRADER_PROFILE.json loads through contract.profile, every inventoried
-trader has a tier, dated eras and its V5_TWIN_CN.md, no Tier C trader is a registered system, no board configuration
+trader has a tier, dated eras and its active report, no Tier C trader is a registered system, no board configuration
 names a ticker or a date, every US board system's manifest timing is clean, and the two board documents list the ids
 systems.py registers.  Prints Markdown (default) or JSON; exit status 1 when a check fails.
 
@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import systems as SY
+from .preference import safe_subpath
 from .contract import profile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -191,18 +192,23 @@ def collect(mode='live', root=ROOT, inventory=INVENTORY, board=None, registered=
                     problems.append(f'{t.id}: no dated eras')
                 for m in profile.active(p):
                     problems += [f'{t.id}: active {m["id"]} {x}' for x in hardcoded(m.get('params', {}))]
-            report = studies / 'reports' / 'V5_TWIN_CN.md'
-            if report.exists():
-                row['report'] = report.relative_to(root).as_posix()
-            else:
-                problems.append(f'{t.id}: no reports/V5_TWIN_CN.md')
             chosen = studies / 'reports' / 'v5_chosen.json'
-            selection = read(chosen).get('selection_result') if chosen.is_file() else None
+            spec = read(chosen) if chosen.is_file() else {}
             summary = studies / 'reports' / 'v5_twin_summary.json'
-            if selection:
-                row['scorecard'], row['report'] = selection['scorecard'], selection['report']
-            elif summary.exists():
-                row['scorecard'] = scorecard(read(summary))
+            report = f'studies/{t.id}/reports/V5_TWIN_CN.md'
+            try:
+                if 'selection_result' in spec:
+                    selection = spec['selection_result']
+                    report = selection['report']
+                    row['scorecard'] = selection['scorecard']
+                elif summary.exists():
+                    row['scorecard'] = scorecard(read(summary))
+                path = safe_subpath(root, report)
+                if not path.is_file():
+                    raise ValueError(f'no report file at {report}')
+                row['report'] = path.relative_to(root.resolve()).as_posix()
+            except (OSError, TypeError, KeyError, ValueError) as exc:
+                problems.append(f'{t.id}: invalid active report: {exc}')
         if t.wave == 'C' and row['tier'] != 'C':
             problems.append(f'{t.id}: Wave C is the Tier C control group, graded {row["tier"]!r}')
         tiers[t.id] = row['tier']

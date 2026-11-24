@@ -238,6 +238,15 @@ class CausalGate(unittest.TestCase):
     def test_same_session_ranking_is_rejected(self):
         self.assertIn('rvol', self.rejected({'priority': 'rvol'}))
 
+    def test_martin_ep_options_are_validated_before_build(self):
+        st, cfg = self.lab.system('martin_luk')
+        for key in ('buf', 'stop_adr'):
+            for value in (-.15, 0.0, float('nan')):
+                with self.subTest(key=key, value=value):
+                    bad = dict(cfg, ep=dict(gap=.02, **{key: value}))
+                    problems = FL.config_problems(st, cfg, bad, FL.LOCK_END)
+                    self.assertTrue(any(f'ep.{key} must be finite and strictly positive' in p for p in problems))
+
     def test_registered_models_pass(self):
         for trader in FL.BOARD_US:                                    # each registered model checked in full
             st, cfg = self.lab.system(trader)

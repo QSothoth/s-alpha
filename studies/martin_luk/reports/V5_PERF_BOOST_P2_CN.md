@@ -100,9 +100,9 @@ K4 的中位敞口、90 分位和峰值分别为 0.73x、1.27x、2.32x，同时�
 
 ## 门禁与复跑凭据
 
-`invariants --traders martin_luk --strict-behavior` 使用冷回放凭据通过，架构、因果及行为红项均为 0。`active_config` 对过看板登记、档案参数与实跑规则。门禁耗时 40.871 秒，峰值 89.81 MiB。K4 最终冷回放峰值 689.6 MiB，2C 消融峰值 788.2 MiB。
+`invariants --traders martin_luk --strict-behavior` 中，Martin 自身的架构、因果及行为红项均为 0，`active_config` 对过看板登记、档案参数与实跑规则。独立的 `bounded_data_prefix` 通过。严格门禁保留一项基线红项 `causal_red shared data_prefix`，因此整体返回失败。K4 最终冷回放峰值 689.6 MiB，2C 消融峰值 788.2 MiB。
 
-默认看板的阶段计算已与历史指标快照的调用分开，源码门禁仍拒绝生产模块调用历史指标库和评估漏斗。前复权因果探针走真正的 `bounded=True` 入口，并用未截断的合成对照证明分割确实会改变历史报价。
+默认看板的阶段计算已与历史指标快照的调用分开，源码门禁仍拒绝生产模块调用历史指标库和评估漏斗。原有 `data_prefix` 检查默认 `panel.assemble`，可检出截点后的拆股改写历史报价。`bounded_data_prefix` 单独核验先截断、后前复权的加载入口。
 
 | 验证 | 结果 |
 |---|---|

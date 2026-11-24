@@ -155,6 +155,34 @@ class Rules(unittest.TestCase):
         self.add(tier='Z')
         self.assertTrue(any('does not load' in p for p in self.check()))
 
+    def test_active_selection_report_must_be_a_real_file_under_root(self):
+        self.add()
+        relative = 'studies/someone/reports/P2.md'
+        report = self.root / relative
+        legacy = report.with_name('V5_TWIN_CN.md')
+        link = report.with_name('linked.md')
+        link.symlink_to(legacy)
+        chosen = report.with_name('v5_chosen.json')
+        inventory = (G.Trader('someone', 'B', 'm', 'g'),)
+
+        def collect(path):
+            selection = dict(report=path, scorecard={'win': .20})
+            chosen.write_text(json.dumps(dict(selection_result=selection)), encoding='utf-8')
+            return G.collect('frozen', self.root, inventory, [], [])
+
+        for path in (relative, link.relative_to(self.root).as_posix(), str(legacy), '../outside.md'):
+            with self.subTest(path=path):
+                failed = collect(path)
+                self.assertFalse(failed['ok'])
+                self.assertIn('invalid active report', failed['problems'][0])
+                self.assertIsNone(failed['traders'][0]['report'])
+
+        report.write_text('P2 report', encoding='utf-8')
+        legacy.unlink()
+        passed = collect(relative)
+        self.assertTrue(passed['ok'])
+        self.assertEqual(passed['traders'][0]['report'], relative)
+
     def test_wave_c_must_be_tier_c(self):
         self.add('B-rule')
         self.assertTrue(any('control group' in p for p in self.check(wave='C')))
