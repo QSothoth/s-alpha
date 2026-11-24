@@ -115,11 +115,12 @@ def fit(data, columns, *, penalty=1., stage_columns=(), path=None):
                         negatives_per_group=model['fit_stats']['negatives_per_group'],
                         trades=sorted(t for ids in data.ids for t in ids))
     from .onboard import _validate_preference_model
-    problems = _validate_preference_model(model)
+    encoded = (json.dumps(model, indent=1, sort_keys=True, ensure_ascii=False, allow_nan=False) + '\n').encode('utf-8')
+    problems = _validate_preference_model(model, size_bytes=len(encoded))
     if problems:
         raise ValueError(', '.join(problems))
     if path is not None:
-        Path(path).write_text(json.dumps(model, indent=1, sort_keys=True, allow_nan=False) + '\n', encoding='utf-8')
+        Path(path).write_bytes(encoded)
     return model
 
 

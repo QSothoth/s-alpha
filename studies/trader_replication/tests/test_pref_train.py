@@ -78,6 +78,19 @@ class Book(unittest.TestCase):
             got = T.fit(data, ['x'], path=path)
             self.assertEqual(json.loads(path.read_text()), got)
             self.assertEqual(onboard._validate_preference_model(got), [])
+            self.assertEqual(got['mode'], 'rank_logistic')
+            # Replacing a three-byte ASCII ID with one CJK character preserves its UTF-8 length.
+            padding = onboard.MAX_PREF_BYTES - 1 - path.stat().st_size
+            ticket = ['票' + 'a' * padding]
+            ids = [ticket if row == ['one'] else row for row in data.ids]
+            with patch.object(data, 'ids', ids):
+                T.fit(data, ['x'], path=path)
+                accepted = path.read_bytes()
+                self.assertEqual(len(accepted), 49_999)
+                ticket[0] += 'a'
+                with self.assertRaisesRegex(ValueError, '50000 bytes'):
+                    T.fit(data, ['x'], path=path)
+                self.assertEqual(path.read_bytes(), accepted)
         folds = T.cv(data, ['x'])
         self.assertEqual(set(folds['2024']['conditional']['ranks']), {'one'})
         self.assertEqual(set(folds['2025']['conditional']['ranks']), {'two'})
