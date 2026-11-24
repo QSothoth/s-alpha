@@ -96,6 +96,11 @@ class LabEquivalence(unittest.TestCase):
                                rec['ret_2y'], places=9)
 
 
+def safe(lab, trader, key):
+    """The fast-path admissions of key for trader, over every upstream configuration."""
+    return [v for (t, _, k), v in lab._safe.items() if t == trader and k == key]
+
+
 def shifted_panel(N=60):
     """synthetic_panel with its sessions moved into 2024 (runner.run starts every account on 2024-01-02)."""
     _, A = synthetic_panel(N=N)
@@ -128,7 +133,7 @@ class FastPathAdmission(unittest.TestCase):
             self.assertEqual(how['path'], 'rebuild')
             self.assertEqual(FL.ledger_hash(run['trades']), self.cold({'rule_opts.borrow_rate': value})[0])
             self.assertEqual(run['rules'].borrow_rate, .03)          # what the cold build runs, whatever was asked
-        self.assertIs(self.lab._safe[(self.trader, 'borrow_rate')], False)
+        self.assertEqual(safe(self.lab, self.trader, 'borrow_rate'), [False])
 
     def test_a_probe_that_changes_nothing_admits_nothing(self):
         self.lab.run(self.trader, {})
@@ -137,7 +142,7 @@ class FastPathAdmission(unittest.TestCase):
         how, _ = self.lab.run(self.trader, {'rule_opts.trim_day': same})
         self.assertEqual(how['path'], 'probe')
         self.assertFalse(how['probe']['changed'])
-        self.assertNotIn((self.trader, 'trim_day'), self.lab._safe)
+        self.assertEqual(safe(self.lab, self.trader, 'trim_day'), [])
         how, run = self.lab.run(self.trader, {'rule_opts.trim_day': same + 3})
         self.assertEqual(how['path'], 'probe')                        # still probed, now with a real change
         self.assertTrue(how['probe']['changed'])
@@ -147,7 +152,7 @@ class FastPathAdmission(unittest.TestCase):
         risk = self.cfg['rule_opts']['risk']
         self.lab.run(self.trader, {})
         self.lab.run(self.trader, {'rule_opts.risk': risk * .8})      # probe admits risk
-        self.assertTrue(self.lab._safe[(self.trader, 'risk')])
+        self.assertEqual(safe(self.lab, self.trader, 'risk'), [True])
         broken = lambda rules, cfg, changed: rules                    # a fast path that drops the change
         original = FL.derived_rules
         FL.derived_rules = broken
@@ -157,8 +162,50 @@ class FastPathAdmission(unittest.TestCase):
             FL.derived_rules = original
         self.assertFalse(how['recheck'])
         self.assertEqual(how['path'], 'recheck_failed')
-        self.assertIs(self.lab._safe[(self.trader, 'risk')], False)
+        self.assertEqual(safe(self.lab, self.trader, 'risk'), [False])
         self.assertEqual(FL.ledger_hash(run['trades']), self.cold({'rule_opts.risk': risk * .6})[0])
+
+
+class GuardsR2(unittest.TestCase):
+    """P1-R2: an admission holds for its upstream configuration only; a setup decided at the close cannot enter
+    before it; the gross caps accept True only."""
+
+    def setUp(self):
+        _, A = synthetic_panel(N=60)
+        days = [str(d) for d in A['days']]
+        self.start, self.end = days[200], days[-1]
+        self.lab = FL.LabSession(A, start=self.start, end=self.end)
+        self.risk = SY.get('clement_ang').config['rule_opts']['risk']
+
+    def test_an_admission_does_not_cross_upstream_configurations(self):
+        self.lab.run('clement_ang', {})
+        self.lab.run('clement_ang', {'rule_opts.risk': self.risk * .8})
+        how, _ = self.lab.run('clement_ang', {'rule_opts.risk': self.risk * .7})
+        self.assertEqual(how['path'], 'exec')
+        how, _ = self.lab.run('clement_ang', {'orders': 5})                      # another upstream: its own build
+        self.assertEqual(how['path'], 'rebuild')
+        how, run = self.lab.run('clement_ang', {'orders': 5, 'rule_opts.risk': self.risk * .7})
+        self.assertEqual(how['path'], 'probe')                                   # admitted again there, not reused
+        cfg = FL.merge(SY.get('clement_ang').config, FL.expand({'orders': 5, 'rule_opts.risk': self.risk * .7}))
+        self.assertEqual(FL.ledger_hash(run['trades']), official('clement_ang', cfg, self.start, self.end)[0])
+
+    def test_human_sizing_always_rebuilds(self):
+        self.lab.run('clement_ang', {'human': {}})
+        how, _ = self.lab.run('clement_ang', {'human': {}, 'rule_opts.risk': self.risk * .8})
+        self.assertEqual(how['path'], 'rebuild')
+
+    def test_close_decided_setups_cannot_enter_before_the_close(self):
+        for ov in ({'setups': ['ep'], 'entry': 'causal_stop'}, {'setups': ['ep'], 'entry_by_kind': {'ep': 'open_pct'}},
+                   {'setups': ['brkv'], 'entry': 'level'}):
+            with self.assertRaises(ValueError):
+                self.lab.run('clement_ang', ov)
+
+    def test_gross_caps_take_true_only(self):
+        for key in ('rule_opts.gross_cost', 'rule_opts.strict_batch_gross'):
+            for value in (0, None, '', False, 1):
+                with self.assertRaises(ValueError):
+                    self.lab.run('evan_medeiros', {key: value})
+        self.assertFalse(FL.forbidden(FL.expand({'rule_opts.gross_cost': True, 'rule_opts.strict_batch_gross': True})))
 
 
 class CausalGate(unittest.TestCase):

@@ -73,6 +73,9 @@ REBUILD_ONLY = frozenset({
     'short_target_frac', 'short_trim_day', 'short_trim_day_frac'})
 # SetupStudy.priority values that read the prior close only; 'rvol' reads the session's own final turnover
 CAUSAL_PRIORITY = frozenset({'pref', 'strength', 'rs', 'turnover', 'off_low'})
+# SetupStudy.setups kinds decided on the session's own close or whole-day turnover ('ep' with its rvol filter,
+# the default): only a close entry may take them
+CLOSE_SETUPS = frozenset({'brkv'})
 
 
 # ----- small helpers -----
@@ -155,12 +158,12 @@ def merge(base, change):
 
 
 def forbidden(change, path=''):
-    """Dotted names of forbidden keys anywhere in an override: entry_day_stop at any value, the gross caps set to
-    False."""
+    """Dotted names of forbidden keys anywhere in an override: entry_day_stop at any value, the gross caps at any
+    value but True (0, None, '' and False alike)."""
     out = []
     for k, v in change.items():
         name = f'{path}{k}'
-        if str(k) in FORBIDDEN or (str(k) in FORBIDDEN_OFF and v is False):
+        if str(k) in FORBIDDEN or (str(k) in FORBIDDEN_OFF and v is not True):
             out.append(name)
         if isinstance(v, dict):
             out += forbidden(v, name + '.')
@@ -199,6 +202,12 @@ def config_problems(st, base, cfg, lock_end):
                         out.append('pref_model: fit start / end / panel_last_day missing or invalid')
         except (OSError, TypeError, ValueError, AttributeError) as error:
             out.append(f'pref_model: {type(error).__name__}: {error}')
+    names = cfg.get('setups') or ()
+    for kind in names:
+        mode = (cfg.get('entry_by_kind') or {}).get(kind, cfg.get('entry', 'level'))
+        reads_close = kind in CLOSE_SETUPS or (kind == 'ep' and (cfg.get('ep') or {}).get('rvol', True))
+        if reads_close and mode != 'close':
+            out.append(f'setup {kind!r} reads the session\'s close or whole-day volume but enters by {mode!r}')
     pr = cfg.get('priority')
     if pr is not None and pr != base.get('priority') and pr not in CAUSAL_PRIORITY:
         out.append(f'priority {pr!r} is not a prior-close ranking ({sorted(CAUSAL_PRIORITY)})')
@@ -333,7 +342,7 @@ class LabSession:
         self._cache_owner = None
         self._stages = {}
         self._builds = OrderedDict()
-        self._safe = {}                          # (trader, rule_opts key) -> True (probe passed) / False
+        self._safe = {}                          # (trader, upstream key, rule_opts key) -> True / False
 
     # -- what a trader is
     def system(self, trader):
@@ -425,15 +434,15 @@ class LabSession:
         changed = sorted(k for k in set(cfg.get('rule_opts', {})) | set(b.cfg.get('rule_opts', {}))
                          if not same_value(cfg.get('rule_opts', {}).get(k), b.cfg.get('rule_opts', {}).get(k)))
         for k in changed:
-            if k in REBUILD_ONLY:
-                self._safe[(trader, k)] = False
+            if k in REBUILD_ONLY or cfg.get('human') is not None:     # human sizing rewrites the rules in build()
+                self._safe[(trader, b.up_key, k)] = False
         probe = None
         if built or not changed:
             path, use, rules = ('rebuild' if built else 'cached'), b, b.rules
-        elif all(self._safe.get((trader, k)) for k in changed):
+        elif all(self._safe.get((trader, b.up_key, k)) for k in changed):
             path, use, rules = 'exec', b, derived_rules(b.rules, cfg, changed)
         else:
-            probing = not any(self._safe.get((trader, k)) is False for k in changed)
+            probing = not any(self._safe.get((trader, b.up_key, k)) is False for k in changed)
             seen, derived = None, None
             if probing:                          # the cached build's replay with the derived rules, before the rebuild
                 try:
@@ -457,12 +466,12 @@ class LabSession:
                 probe['ledger'] = seen == (ledger_hash(tr2), curve_hash(c2))
             admitted = bool(probe and probe['outputs'] and probe['rules'] and probe.get('ledger'))
             for k in changed:
-                if self._safe.get((trader, k)) is False:
+                if self._safe.get((trader, b.up_key, k)) is False:
                     continue
                 if not admitted:
-                    self._safe[(trader, k)] = False
+                    self._safe[(trader, b.up_key, k)] = False
                 elif probe['changed']:           # a probe whose value equals the cached one proves nothing
-                    self._safe[(trader, k)] = True
+                    self._safe[(trader, b.up_key, k)] = True
         if path in ('probe', 'rebuild'):
             TK.release()                         # what the build or the probe's second replay left goes back
         track = self.track()
@@ -480,7 +489,7 @@ class LabSession:
             how['recheck'] = ledger_hash(tr2) == ledger_hash(tr) and curve_hash(c2) == curve_hash(curve)
             if not how['recheck']:               # never hand back the fast result: the rebuild's stands
                 for k in changed:
-                    self._safe[(trader, k)] = False
+                    self._safe[(trader, b.up_key, k)] = False
                 how['path'] = 'recheck_failed'
                 run = dict(curve=c2, dates=d2, trades=tr2, entries=e2, rules=nb.rules, track=track2, build=nb,
                            cfg=cfg)
