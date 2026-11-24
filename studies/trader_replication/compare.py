@@ -57,7 +57,7 @@ SHARED_SOURCES = (
     'studies/trader_replication/standard_indicators.py', 'studies/trader_replication/study.py',
     'studies/trader_replication/success.py', 'studies/trader_replication/system.py',
     'studies/trader_replication/systems.py', 'studies/trader_replication/twin_kit.py',
-    'studies/trader_replication/twin_review.py',
+    'studies/trader_replication/twin_review.py', 'studies/trader_replication/watch_study.py',
     'studies/trader_replication/contract/*.py',
     'studies/trader_data/__init__.py', 'studies/trader_data/benchmarks.py',
     'studies/trader_data/dataset.py', 'studies/trader_data/hourly.py',

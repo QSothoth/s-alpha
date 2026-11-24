@@ -8,6 +8,8 @@
 
 [P4 留出期回放与终验报告](reports/V5_PERF_BOOST_P4_HOLDOUT_CN.md)记录 12 个冻结看板账户（美股 9、港股 3）在 2026 Frozen 与 Live 段的收益、回撤、成交与资金核验，以及与改造前基线 `48fc02aa` 的对照。
 
+[P5 总验收报告](reports/V5_PERF_BOOST_P5_CN.md)列出各交易员 L2 欠账、12 个账户的峰值内存和回放哈希核验结果。[下代迭代清单](notes/NEXT_ITERATION_BACKLOG_CN.md)记录尚待验证的偏好模型、跨市场执行和内存改进。
+
 | 文件 | 内容 |
 |---|---|
 | `contract/` | 所有结果在比较、汇报、晋升、上看板前共用的规矩（[TRADER_PROTOCOL_CN 第 7–10 节](../../docs/TRADER_PROTOCOL_CN.md)）：`hard_lines` 中央行为硬线（单票、持仓、胜率流派特例与纯正股口径）；`manifest` 结果口径与唯一的比较入口 `compare`；`holdout` 每人一份留出账本；`timing` 决策的可知 / 下单 / 成交时刻；`profile` 交易员档案与机制出处校验 |

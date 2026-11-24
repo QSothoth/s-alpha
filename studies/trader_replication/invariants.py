@@ -34,7 +34,7 @@ PREFIX = "studies.trader_replication."
 SHARED = frozenset({PREFIX.rstrip(".")}) | frozenset(PREFIX + name for name in """
     allocation bars common compare config execution exposure features fidelity gate human ledger
     mainleg negations panels pipeline preference preopen regime runner shorts stage
-    study success system systems twin_kit twin_review
+    study success system systems twin_kit twin_review watch_study
     contract contract.hard_lines contract.holdout contract.manifest contract.profile contract.timing
 """.split())
 BOARD = frozenset({"studies.trader_screens"}) | frozenset("studies.trader_screens." + name for name in """

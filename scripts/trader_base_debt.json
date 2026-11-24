@@ -343,25 +343,21 @@
    "sha256": "84291a54a23f1afad48db3a9003a11bddd59a7484c67476fab3ab1b48040fc34"
   },
   "martin_luk": {
-   "lines": 521,
+   "lines": 360,
    "methods": [
     "Martin",
     "Martin._book",
     "Martin.arrays",
-    "Martin.bars",
     "Martin.book",
     "Martin.build",
     "Martin.cell_scores",
     "Martin.ep_options",
     "Martin.features",
-    "Martin.fit",
-    "Martin.index_tier",
     "Martin.market_gate",
     "Martin.named",
     "Martin.ranking",
     "Martin.rs",
-    "Martin.short_setups",
-    "Martin.stages"
+    "Martin.short_setups"
    ],
    "py_files": [
     "__init__.py",
@@ -1004,7 +1000,7 @@
     "y2_report.py",
     "y2_research.py"
    ],
-   "sha256": "f27a98c7f5e88601abde1952b77412d21dec045231b38f0113d06367c762b3e4"
+   "sha256": "a2e6655f8a93463693f67242882b2080e2cee62745cccf2849b215c9cfa6eb48"
   },
   "oliver_kell": {
    "lines": 87,
