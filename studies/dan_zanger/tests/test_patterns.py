@@ -94,7 +94,7 @@ class GroupTests(unittest.TestCase):
         ind = {f'US.X{j}': f'g{j // 5}' for j in range(25)}
         with mock.patch.object(R.Zanger, 'rs', lambda self, A: rs), \
                 mock.patch.object(TSD, 'industries', lambda codes, market: {c: ind.get(c, '') for c in codes}):
-            g = R.STUDY.group_rank(A)
+            g = R.FT.industry_group_rank(A, lambda: R.STUDY.rs(A))       # moved to the shared base (P5)
             ok = R.STUDY.strength_ok(A, dict(strength='grp80'))
         self.assertTrue(np.isnan(g[0]).all())           # nothing before the first day
         self.assertAlmostEqual(g[3, 0], .1)              # row 3 reads row 2: industry 0 still the weakest

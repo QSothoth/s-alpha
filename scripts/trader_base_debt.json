@@ -170,33 +170,24 @@
    "sha256": "fb0fb58b23ec4035b8c5cdccd0d47cf85921af6c2690195e781ff9a4ab355687"
   },
   "dan_zanger": {
-   "lines": 295,
+   "lines": 186,
    "methods": [
     "Zanger",
     "Zanger.entries",
-    "Zanger.final",
-    "Zanger.group_rank",
     "Zanger.kind_pools",
     "Zanger.ledger_sets",
     "Zanger.named",
     "Zanger.passes",
     "Zanger.pattern",
     "Zanger.robust_variants",
-    "Zanger.segments",
     "Zanger.setups",
-    "Zanger.strength_ok",
-    "Zanger.success",
-    "Zanger.validate",
-    "Zanger.write",
-    "_peak",
-    "facts",
-    "trendline"
+    "Zanger.strength_ok"
    ],
    "py_files": [
     "__init__.py",
     "replicate.py"
    ],
-   "sha256": "6188af41ed39e1d4e6d54ce70543aa3b4254868d4a70569d6c3da01d540752e5"
+   "sha256": "8f0127322d9a7d83b095f7934028c6508a11744fe6f56b7e757dc825c6442629"
   },
   "david_trullas": {
    "lines": 322,
@@ -264,7 +255,7 @@
    "sha256": "d470bb1a995f67e302a45bdd124e518a4b08d57a89bc446fdca9d7b5bc402ff3"
   },
   "evan_medeiros": {
-   "lines": 283,
+   "lines": 252,
    "methods": [
     "Evan",
     "Evan.admitted",
@@ -280,15 +271,13 @@
     "Evan.robust",
     "Evan.robust_variants",
     "Evan.round",
-    "Evan.validate",
-    "rsi",
-    "streak"
+    "Evan.validate"
    ],
    "py_files": [
     "__init__.py",
     "replicate.py"
    ],
-   "sha256": "022f66757c67143610acb908c4e7344e30820461974148de8bcd18a658e977c8"
+   "sha256": "bbc799781cafc632f03160982da599e68e2012c822d37abd9131f7254eaff12a"
   },
   "karl_domm": {
    "lines": 537,
@@ -360,13 +349,8 @@
    "sha256": "84291a54a23f1afad48db3a9003a11bddd59a7484c67476fab3ab1b48040fc34"
   },
   "martin_luk": {
-   "lines": 591,
+   "lines": 521,
    "methods": [
-    "Bars",
-    "Bars.__init__",
-    "Bars.liquid",
-    "Bars.strong",
-    "Bars.trims",
     "Martin",
     "Martin._book",
     "Martin.arrays",
@@ -383,10 +367,7 @@
     "Martin.ranking",
     "Martin.rs",
     "Martin.short_setups",
-    "Martin.stages",
-    "_rolling_mean",
-    "_rolling_min",
-    "lag"
+    "Martin.stages"
    ],
    "py_files": [
     "__init__.py",
@@ -1029,7 +1010,7 @@
     "y2_report.py",
     "y2_research.py"
    ],
-   "sha256": "932e466fa5130bddcef6ccfff4934ba01f8a7b70b389fd2c417b11293b6ac125"
+   "sha256": "f27a98c7f5e88601abde1952b77412d21dec045231b38f0113d06367c762b3e4"
   },
   "oliver_kell": {
    "lines": 162,

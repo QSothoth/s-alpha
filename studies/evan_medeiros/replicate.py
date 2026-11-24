@@ -21,10 +21,11 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.trader_replication import panels, study, system as Y
+from studies.trader_replication import features as FT, panels, study, system as Y
 from studies.trader_replication.study import GoalMixin
 from studies.trader_screens import screens as S
 
+rsi, streak = FT.rsi, FT.streak     # moved to the shared base (P5)
 ROOT = Path(__file__).resolve().parents[2]
 lag = S.lag
 OPEN_FIRST = 1e8       # v5 (cfg open_first): priority prefix of a limit already reached at the open; priorities are
@@ -46,44 +47,6 @@ DRAFT = dict(
                    short_max_days=10, buy_cost=.0005, sell_cost=.0005, borrow_rate=.03),
     stop=.20,                                                        # a wide disaster stop ("20% maximum loss")
 )
-
-
-def rsi(c, n):
-    """Wilder RSI of each column (NaN until n changes are known)."""
-    d = np.diff(c, axis=0, prepend=np.nan)
-    up, dn = np.where(d > 0, d, 0.0), np.where(d < 0, -d, 0.0)
-    up[np.isnan(d)] = np.nan
-    dn[np.isnan(d)] = np.nan
-    out = np.full_like(c, np.nan)
-    au = np.full(c.shape[1], np.nan)
-    ad = np.full(c.shape[1], np.nan)
-    cnt = np.zeros(c.shape[1])
-    for t in range(len(c)):
-        u, w = up[t], dn[t]
-        ok = np.isfinite(u)
-        cnt = np.where(ok, cnt + 1, 0)
-        first = ok & (cnt <= n)
-        au = np.where(first, np.where(cnt == 1, u, (np.nan_to_num(au) * (cnt - 1) + u) / cnt), au)
-        ad = np.where(first, np.where(cnt == 1, w, (np.nan_to_num(ad) * (cnt - 1) + w) / cnt), ad)
-        later = ok & (cnt > n)
-        au = np.where(later, (au * (n - 1) + u) / n, au)
-        ad = np.where(later, (ad * (n - 1) + w) / n, ad)
-        au = np.where(ok, au, np.nan)
-        ad = np.where(ok, ad, np.nan)
-        with np.errstate(invalid='ignore', divide='ignore'):
-            out[t] = np.where(cnt >= n, np.where(ad == 0, 100.0, 100 - 100 / (1 + au / ad)), np.nan)
-    return out
-
-
-def streak(c, sign):
-    """Consecutive closes below (sign -1) or above (+1) the previous close, ending today."""
-    d = np.sign(np.diff(c, axis=0, prepend=np.nan))
-    out = np.zeros(c.shape)
-    run = np.zeros(c.shape[1])
-    for t in range(len(c)):
-        run = np.where(d[t] == sign, run + 1, 0)
-        out[t] = run
-    return out
 
 
 class Evan(GoalMixin, study.Study):

@@ -163,6 +163,23 @@ def gap(ours, his):
     return (float(np.mean(list(parts.values()))) if parts else None), parts
 
 
+def success_facts(st, tr, val, drop, gate, *, card):
+    """What success.judge reads, from the window run (stats with behaviour, trades), the 2026 run, the window run
+    without the best two and the gate's check verdicts.  Rule 3's all-trade mean and longest hold are over closed
+    trades ('end' rows only value open positions)."""
+    closed = [t for t in tr if t['why'] != 'end']
+    ret = np.array([t['ret'] for t in closed], float)
+    days = [t['days'] for t in closed]
+    b = dict(st['behaviour'], days_mean=float(np.mean(days)) if days else None,
+             max_days=float(max(days)) if days else None)
+    return dict(gate=dict(gate), win=float((ret > 0).mean()) if len(ret) else None, closed=len(closed),
+                per_year=b['per_year'], behaviour={k: b.get(k) for k in card['behaviour']},
+                years=st.get('by_year', {}),
+                counts={y: sum(t['entry'].startswith(y) for t in tr) for y in st.get('by_year', {})},
+                total=st['total'], placebo_median=st['placebo']['median'], validate_total=val['total'],
+                validate_placebo_median=val['placebo']['median'], total_drop2=drop['total'])
+
+
 class Study:
     """One trader's market-only facade. Existing build overrides remain legacy."""
     id = ''
@@ -772,9 +789,87 @@ class Study:
                                                                     encoding='utf-8')
         return out
 
+    # ----- research CLI of a study without a dated ledger (moved from studies/dan_zanger, P5 batch B) -----
+    research_segments = ()           # ((name, (start, end)), ...): validate() runs these; success() reads 'window'
+                                     # and 'validate'
+    research_final = ()              # when set, final() runs these segments in every market instead
+    success_card = None              # gate.judge card of success()
+    success_used_validate = ''       # the rounds that had already looked at the validate segment
+
+    def segments(self, report, key, segs, markets=('us',)):
+        cfg = self.config(report, key)
+        out = {'report': report, 'config': cfg}
+        for market in markets:
+            A = self.arrays(market)
+            entries, rules, mask, pool = self.build(A, cfg)
+            for nm, seg in segs:
+                st, tr = self.run(A, entries, seg, pool, rules, audit=True)
+                st.pop('_curve', None)
+                st['ew_hold_lagged'] = ew_hold(A, pool, seg, lagged=True)
+                st['trades_by_year'] = {y: year_trades(tr, y) for y in sorted(st['by_year'])}
+                st['why'] = {w: sum(t['why'] == w for t in tr) for w in sorted({t['why'] for t in tr})}
+                st['top'] = sorted(({k: t[k] for k in ('code', 'entry', 'exit', 'ret', 'r', 'why')} for t in tr),
+                                   key=lambda t: -t['ret'])[:10]
+                out[f'{market}_{nm}'] = st
+                b = st['behaviour']
+                print(market, nm, f"total {st['total']:+.3f} dd {st['maxdd']:.2f} placebo median "
+                      f"{st['placebo']['median']:+.3f} rank {st['placebo']['rank']:.2f} ew {st['ew_hold_lagged']:+.3f}",
+                      {a: round(v, 3) for a, v in st['by_year'].items()}, 'n', st['trades'],
+                      'win', st['win'] and round(st['win'], 3), 'avg', st.get('avg_win'), st.get('avg_loss'),
+                      'hold', b['days_win'], b['days_loss'], flush=True)
+            del A
+        return out
+
+    def validate(self, report, key='chosen'):
+        out = self.segments(report, key, self.research_segments)
+        self.write(f'validate_{self.tag(report, key)}.json', out)
+
+    def success(self, report, key='chosen'):
+        """Current P1 success checks. Same-pool random and drop-two replays are diagnostics;
+        historical reports retain their original verdicts. reports/success_<tag>.json.
+        """
+        from . import gate as G
+        segs = dict(self.research_segments)
+        WINDOW, VALIDATE, CARD = segs['window'], segs['validate'], self.success_card
+        cfg = self.config(report, key)
+        A = self.arrays('us')
+        entries, rules, mask, pool = self.build(A, cfg)
+        st, tr = self.run(A, entries, WINDOW, pool, rules, audit=True)
+        curve = st.pop('_curve')
+        days = A['days'][(A['days'] >= WINDOW[0]) & (A['days'] <= WINDOW[1])]
+        span = [str(days[0]), str(days[-1])] if len(curve) == len(days) else ['?', '?']
+        pin = panels.pinned()
+        checks = dict(data=G.check_data(panels.TAG, A.get('digest'), span, pin['tag'], pin['markets'].get('us'),
+                                        WINDOW, A['days']),
+                      fills=G.check_fills(A, tr), lookahead=G.check_lookahead(self, cfg, 'us', full=A))
+        val, _ = self.run(A, entries, VALIDATE, pool, rules)
+        drop, _ = self.run(A, G.drop_top(A, entries, tr), WINDOW, pool, rules, placebo=0)
+        ours = success_facts(st, tr, val, drop, {k: v['ok'] for k, v in checks.items()}, card=CARD)
+        rows = G.judge(CARD, ours)
+        out = dict(report=report, key=key, config=cfg, card=CARD, used_validate=self.success_used_validate, ours=ours,
+                   rules=[dict(rule=r, ok=ok, why=why) for r, ok, why in rows], passed=G.passed(rows),
+                   gate=checks, by_year=st['by_year'], maxdd=st['maxdd'], behaviour=st['behaviour'],
+                   trades_by_year={y: year_trades(tr, y) for y in sorted(st['by_year'])},
+                   why={w: sum(t['why'] == w for t in tr) for w in sorted({t['why'] for t in tr})},
+                   top=sorted(({k: t[k] for k in ('code', 'entry', 'exit', 'ret', 'days', 'why')} for t in tr),
+                              key=lambda t: -t['ret'])[:10],
+                   drop2=dict(total=drop['total'], by_year=drop['by_year']))
+        for r, ok, why in rows:
+            print('SUCCESS', r, 'pass' if ok else 'FAIL', why, flush=True)
+        self.write(f'success_{self.tag(report, key)}.json', out)
+        return out
+
+    def write(self, name, out):
+        self.out.mkdir(parents=True, exist_ok=True)
+        (self.out / name).write_text(json.dumps(out, indent=1, default=float), encoding='utf-8')
+
     def final(self, report, key='chosen', markets=('us', 'hk', 'cn')):
         """The configuration in all three markets: full period and calendar years against same-pool random
         entries and equal-weight holding of the pool, trade counts by year, and (home market) ledger hits."""
+        if self.research_final:
+            out = self.segments(report, key, self.research_final, markets)
+            self.write(f'final_{self.tag(report, key)}.json', out)
+            return out
         res = json.loads((self.reports / report).read_text(encoding='utf-8')) if report else {}
         cfg = self.config(report, key)
         out = {'report': report, 'chosen': res.get('chosen', key), 'config': cfg, 'his': self.his}

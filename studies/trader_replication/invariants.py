@@ -32,7 +32,7 @@ from .contract import hard_lines
 ROOT = Path(__file__).resolve().parents[2]
 PREFIX = "studies.trader_replication."
 SHARED = frozenset({PREFIX.rstrip(".")}) | frozenset(PREFIX + name for name in """
-    allocation common compare config execution exposure features fidelity gate human ledger
+    allocation bars common compare config execution exposure features fidelity gate human ledger
     mainleg negations panels pipeline preference preopen regime runner shorts stage
     study success system systems twin_kit twin_review
     contract contract.hard_lines contract.holdout contract.manifest contract.profile contract.timing

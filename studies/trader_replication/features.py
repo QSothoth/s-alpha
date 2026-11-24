@@ -235,3 +235,96 @@ def winner_trim_signals(F, volume=3.0, extension=3.0):
         climax = (F.v >= volume * S.lag(F.vol(20))) & (F.h > S.lag(F.hi(20))) & (where <= .4)
         extended = F.c >= F.ema(9) * (1 + extension * F.adr / 100)
     return climax, extended
+
+
+# ----- moved unchanged from the trader studies (P5 batch A) -----
+def rsi(c, n):
+    """Wilder RSI of each column (NaN until n changes are known)."""
+    d = np.diff(c, axis=0, prepend=np.nan)
+    up, dn = np.where(d > 0, d, 0.0), np.where(d < 0, -d, 0.0)
+    up[np.isnan(d)] = np.nan
+    dn[np.isnan(d)] = np.nan
+    out = np.full_like(c, np.nan)
+    au = np.full(c.shape[1], np.nan)
+    ad = np.full(c.shape[1], np.nan)
+    cnt = np.zeros(c.shape[1])
+    for t in range(len(c)):
+        u, w = up[t], dn[t]
+        ok = np.isfinite(u)
+        cnt = np.where(ok, cnt + 1, 0)
+        first = ok & (cnt <= n)
+        au = np.where(first, np.where(cnt == 1, u, (np.nan_to_num(au) * (cnt - 1) + u) / cnt), au)
+        ad = np.where(first, np.where(cnt == 1, w, (np.nan_to_num(ad) * (cnt - 1) + w) / cnt), ad)
+        later = ok & (cnt > n)
+        au = np.where(later, (au * (n - 1) + u) / n, au)
+        ad = np.where(later, (ad * (n - 1) + w) / n, ad)
+        au = np.where(ok, au, np.nan)
+        ad = np.where(ok, ad, np.nan)
+        with np.errstate(invalid='ignore', divide='ignore'):
+            out[t] = np.where(cnt >= n, np.where(ad == 0, 100.0, 100 - 100 / (1 + au / ad)), np.nan)
+    return out
+
+
+def streak(c, sign):
+    """Consecutive closes below (sign -1) or above (+1) the previous close, ending today."""
+    d = np.sign(np.diff(c, axis=0, prepend=np.nan))
+    out = np.zeros(c.shape)
+    run = np.zeros(c.shape[1])
+    for t in range(len(c)):
+        run = np.where(d[t] == sign, run + 1, 0)
+        out[t] = run
+    return out
+
+
+def _peak(h, n, skip):
+    """Per row s: the highest high of rows s-skip-n+1 .. s-skip and its row (the latest one on a tie)."""
+    best, row = np.full(h.shape, -np.inf), np.full(h.shape, np.nan)
+    rows = np.arange(len(h), dtype=float)[:, None]
+    for k in range(skip, skip + n):
+        x = S.lag(h, k) if k else h
+        up = x > best
+        best, row = np.where(up, x, best), np.where(up, rows - k, row)
+    return np.where(np.isfinite(best), best, np.nan), row
+
+
+def trendline(h, span, recent, lower):
+    """Per day t, from the highs of t-1 and earlier: the descending line through the highest high of the span
+    before the last `recent` sessions and the highest high of those `recent` sessions (at least `lower` below
+    it), extended to t; NaN where there is no such pair."""
+    h1, i1 = _peak(h, span - recent, recent)
+    h2, i2 = _peak(h, recent, 0)
+    t = np.arange(len(h), dtype=float)[:, None] + 1          # the line is read one row later
+    with np.errstate(invalid='ignore', divide='ignore'):
+        line = h2 + (h2 - h1) / (i2 - i1) * (t - i2)
+        ok = (h2 <= (1 - lower) * h1) & (i2 > i1)
+    return S.lag(np.where(ok, line, np.nan))
+
+
+def industry_group_rank(A, rs_of):
+    """Per day (as of t-1): the percentile of the name's industry among industries with three or more ranked
+    members, by the members' median RS; NaN for names without an industry (OpenD INDUSTRY plates, a current
+    snapshot: membership is taken as fixed over the window).  rs_of() returns the study's RS percentile panel."""
+    def f():
+        from studies.trader_screens import data as TSD
+        ind = TSD.industries([str(c) for c in A['codes']], A['market']) if A['market'] == 'us' else {}
+        labels = [ind.get(str(c), '') for c in A['codes']]
+        groups = {}
+        for j, g in enumerate(labels):
+            if g:
+                groups.setdefault(g, []).append(j)
+        groups = [np.array(ix) for ix in groups.values() if len(ix) >= 3]
+        rs = rs_of()
+        out = np.full(rs.shape, np.nan)
+        for t in range(len(rs)):
+            med = np.array([np.nanmedian(rs[t, ix]) if np.isfinite(rs[t, ix]).sum() >= 3 else np.nan
+                            for ix in groups])
+            ok = np.isfinite(med)
+            if ok.sum() < 5:
+                continue
+            pct = np.full(len(groups), np.nan)
+            pct[ok] = (np.argsort(np.argsort(med[ok])) + .5) / ok.sum()
+            for ix, p in zip(groups, pct):
+                out[t, ix] = p
+        return S.lag(out)
+    with np.errstate(invalid='ignore'):
+        return A['F'].get('industry_group_rank', f)

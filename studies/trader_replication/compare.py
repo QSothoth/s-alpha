@@ -42,7 +42,8 @@ def ew_bench(A, seg):
 
 SHARED_SOURCES = (
     'studies/trader_replication/__init__.py',
-    'studies/trader_replication/allocation.py', 'studies/trader_replication/common.py',
+    'studies/trader_replication/allocation.py', 'studies/trader_replication/bars.py',
+    'studies/trader_replication/common.py',
     'studies/trader_replication/compare.py', 'studies/trader_replication/config.py',
     'studies/trader_replication/execution.py', 'studies/trader_replication/exposure.py',
     'studies/trader_replication/features.py', 'studies/trader_replication/fidelity.py',
