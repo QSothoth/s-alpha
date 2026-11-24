@@ -4,6 +4,9 @@
  "L11": [],
  "L12": [
   "dan_zanger:regime",
+  "hk:dan_zanger:regime",
+  "hk:marios_stamatoudis:regime",
+  "hk:mark_minervini:regime",
   "marios_stamatoudis:regime",
   "mark_minervini:regime"
  ],
@@ -1140,6 +1143,7 @@
  "L9": [],
  "engine_modules": [],
  "final_holdout": [],
+ "market_scoped": true,
  "signature_baseline": {
   "christian_flanders": [
    "ep_open",

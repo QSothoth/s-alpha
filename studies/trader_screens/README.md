@@ -2,7 +2,7 @@
 
 使用说明见 [skills/trader-screens](../../skills/trader-screens/SKILL.md)。只读，不接 custody。看板上每位交易员就是 [`studies/trader_replication/systems.py`](../trader_replication/systems.py) 登记的系统，由 [`runner.py`](../trader_replication/runner.py) 运行，和横向比对表是同一份实现；数据经 [`studies/trader_data`](../trader_data/README.md)（默认 live）。
 
-P3B-2a 的港股默认名单为 Mark Minervini、Marios Stamatoudis 和 Dan Zanger。A 股登记使用本地面板指数的 Martin Luk。Dan Zanger 原 A 股账户有 19 次涨停价加码，已退出 A 股默认名单。见 [P3B-2a 选择期及逐笔审计](../trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md)。
+P3B-2a 的港股默认名单为 Mark Minervini、Marios Stamatoudis 和 Dan Zanger。A 股暂无默认名单：Martin Luk 的 A 股准入在 R1 审查后撤回（扣费按美股、16 笔当日买入当日止损违反 T+1），待共享引擎补齐 A 股费率、T+1 可卖股数与涨停拦截。Dan Zanger 原 A 股账户有 19 次涨停价加码，已退出 A 股默认名单。见 [P3B-2a 选择期及逐笔审计](../trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md)。
 
 默认的 `martin_luk` 使用 `v5 MW-b+SKWC P2 K4 (L2.8)` 美股多头研究版。策略使用统一正股日 K 面板及官方 QQQ、IWM 日 K 市况档，盘中临时面板也可运行。原 R74 + S7 仍可通过 `--traders martin_luk_r74` 查看。见 [P2 回放与择优报告](../martin_luk/reports/V5_PERF_BOOST_P2_CN.md)。
 

@@ -618,7 +618,7 @@ def _twin(module, era=None, study='replicate'):
 def primary_us():
     """Martin Luk P2 K4 retains the M3.5 index tier and unimodal model. See V5_PERF_BOOST_P2_CN.md."""
     return [System('martin_luk', 'v5 MW-b+SKWC P2 K4 (L2.8)', 'research', _twin('martin_luk'),
-                   freeze='2025-12-31', registered='2026-11-24', markets=('us', 'cn'), wrap=False,
+                   freeze='2025-12-31', registered='2026-11-24', markets=('us',), wrap=False,
                    timing=dict(paths=(RESTING, OPEN)), era='2025-26', replicability_tier='A'),
             # P3A selection: a wider resting book, larger pilots and two close adds retain prior-close ranking.
             System('mark_minervini', 'v5 VCP-C P3A', 'research', _twin('mark_minervini'),
@@ -711,8 +711,8 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                    '21 EMA；5 天没证实且不赚钱就卖；≥ 3R 放量冲顶或远离 9 EMA 各减 15%',
                    'MW-b 动态仓位：新开仓总仓位 ≤ 1.0x、7 只、每天 3 笔；有已证实赢家且最近 10 笔正常时 ≤ 1.8x、8 只、4 笔；'
                    '最近 10 笔转差时 ≤ 1.0x、5 只；赢家次日开盘加到单只 30%，总仓位 ≤ 2.8x。美股看 QQQ 与 IWM，'
-                   'A 股看面板等权和成交额加权指数。一条在 50 EMA 下方时上限 1.8x，两条都在下方时 1.0x、每天 ≤ 2 笔；'
-                   '账户高位回撤时改用 9 EMA、暂停加码。A 股只做多'),
+                   '一条在 50 EMA 下方时上限 1.8x，两条都在下方时 1.0x、每天 ≤ 2 笔；'
+                   '账户高位回撤时改用 9 EMA、暂停加码。只做美股多头'),
     'martin_luk_r74': ('R74 + S7（研究版，原冻结看板版）',
                    '流动池里 1 / 3 / 6 月涨幅前 10%（近 5 天出现过）进观察名单；突破、内包、周线突破、基底路径，加 EP 跳空（≥ max(5%, 1 ADR)、2 倍量、收在开盘上方）',
                    '收盘买，当日低点止损，宽度 1% ~ min(5%, 0.5 ADR)，宽了就上移到上限',

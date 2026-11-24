@@ -267,7 +267,7 @@ class SystemResolutionTests(unittest.TestCase):
         self.assertEqual((x.status, x.freeze), ('research', '2025-12-31'))
         self.assertEqual(x.label, 'v5 MW-b+SKWC P2 K4 (L2.8)（研究版）')
         text = ''.join(SY.STRATEGY['martin_luk'])
-        for words in ('研究版', '美股看 QQQ 与 IWM', 'A 股只做多', '买入当天触及即止损', 'MW-b', '偏好区间分',
+        for words in ('研究版', '美股看 QQQ 与 IWM', '只做美股多头', '买入当天触及即止损', 'MW-b', '偏好区间分',
                       '−0.8 至 +1.0 ADR', '前日低点下方 0.25 个 ADR'):
             self.assertIn(words, text)
         self.assertNotIn('已冻结', text)
@@ -299,7 +299,7 @@ class SystemResolutionTests(unittest.TestCase):
                         sells=[], holdings=[], check=dict(ok=None))
         for argv, want in ((['runner', 'us', 'frozen', 'martin_luk'], ['martin_luk']),
                            (['runner', 'us', 'live', 'martin_luk@2025-26'], ['martin_luk']),
-                           (['runner', 'cn', 'frozen', 'martin_luk'], ['martin_luk']),
+                           (['runner', 'cn', 'frozen', 'martin_luk'], []),
                            (['runner', 'hk', 'frozen', 'martin_luk'], [])):
             seen = []
             with mock.patch.object(RN, 'run', side_effect=fake), contextlib.redirect_stdout(io.StringIO()) as out:

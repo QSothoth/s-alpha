@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import ast
 import builtins
+import csv
 from collections import Counter, defaultdict, deque
 from contextlib import ExitStack, contextmanager, redirect_stdout
 from dataclasses import asdict, dataclass
@@ -924,6 +925,19 @@ def flatten(config, parent=""):
             yield path, value
 
 
+_MISSING = object()
+
+
+def runtime_leaf(rules, field):
+    """The running rules' value at a dotted field ('release.haircut', 'exposure.trial_gross'); _MISSING if absent."""
+    value = rules
+    for part in field.split("."):
+        if not isinstance(value, dict) or part not in value:
+            return _MISSING
+        value = value[part]
+    return value
+
+
 def active_problems(profile, config, rules, defaults, *, market="us"):
     effective = dict(flatten(config))
     claimed = {}
@@ -933,6 +947,9 @@ def active_problems(profile, config, rules, defaults, *, market="us"):
             field = path.removeprefix("rule_opts.")
             if field in rules and (path == field or path.startswith("rule_opts.")):
                 actual = rules[field]
+            elif path.startswith("rule_opts.") and "." in field:
+                leaf = runtime_leaf(rules, field)     # a nested running rule (release, exposure): its own leaf
+                actual = None if leaf is _MISSING else leaf
             else:
                 actual = effective.get(path)
             same = actual is not None and canonical(expected) == canonical(actual)
@@ -1120,6 +1137,19 @@ def funnel_problems(report, expected_keys):
         yield "annual funnel partitions do not conserve the denominator"
 
 
+def dated_ledger_in(path, market, start="2024-01-02", end=SELECTION_END):
+    """Whether a trade ledger holds a dated (exact or chart) trade of this market entered in the selection period: the
+    rows' own market (ledger.market: '09992' HK, '600000' A-shares), not the study's home markets."""
+    from .ledger import market as ledger_market
+
+    if not path or not Path(path).is_file():
+        return False
+    with Path(path).open(encoding="utf-8", newline="") as fh:
+        return any(row["precision"] in ("exact", "chart") and start <= row["entry_date"] <= end
+                   and ((row.get("market") or "").strip().lower() or ledger_market(row["ticker"])) == market
+                   for row in csv.DictReader(fh))
+
+
 def evidence_problems(trader, receipt, identity, *, has_ledger):
     if not isinstance(receipt, dict) or receipt.get("identity") != identity:
         yield "missing or stale selection-period replay evidence"
@@ -1166,7 +1196,7 @@ def runtime_checks(tracked, names=None, markets=("us", "hk", "cn")):
     def load(market, mode=None, upto=None, **kwargs):
         return dataset(market, mode).panel(upto)
 
-    def provisional(market):
+    def provisional(market, only):
         p = fixtures[market].bars
         last = str(p["days"][-1])
         day = str(np.busday_offset(last, 1))
@@ -1178,11 +1208,12 @@ def runtime_checks(tracked, names=None, markets=("us", "hk", "cn")):
             time=now.isoformat(), trading=True) for j, code in enumerate(p["codes"])}
         return intraday.run(market, now=now, provider=SimpleNamespace(snapshot=lambda codes: snaps),
                             calendar=lambda start, end: {last: "WHOLE", day: "WHOLE"},
-                            board=scan.with_confidence, only=names, log=lambda _: None)
+                            board=scan.with_confidence, only=only, log=lambda _: None)
 
     def verify_board(result, expected):
-        missing = sorted(set(expected) - {row["id"] for row in result["traders"]})
-        require(not missing, f"missing board systems {missing}, diagnostics={result['unavailable']}")
+        actual = [row["id"] for row in result["traders"]]
+        require(sorted(actual) == sorted(expected),
+                f"expected board systems {expected}, received {actual}, diagnostics={result['unavailable']}")
         board.render([result])
 
     calls = []
@@ -1213,14 +1244,15 @@ def runtime_checks(tracked, names=None, markets=("us", "hk", "cn")):
         if "us" in fixtures:
             yield from check("scan refresh/us", lambda: scan.main(["refresh", "us"]))
         for market in fixtures:
-            default = [s for s in systems.board(market) if names is None or s.id in names]
-            if not default:
+            roster = systems.board(market)
+            default = [s for s in roster if names is None or s.id in names]
+            if roster and not default:
                 continue
             ids = [s.id for s in default]
-            yield from check("scan " + market, lambda: verify_board(scan.run(market, only=names), ids),
+            yield from check("scan " + market, lambda: verify_board(scan.run(market, only=ids), ids),
                              live_benchmarks=True)
             provisional_ids = [s.id for s in default if not getattr(s, "skip_provisional", False)]
-            yield from check("provisional " + market, lambda: verify_board(provisional(market), provisional_ids),
+            yield from check("provisional " + market, lambda: verify_board(provisional(market, ids), provisional_ids),
                              live_benchmarks=True)
         for registered in systems.board(versions=True):
             if names is not None and registered.id not in names:
@@ -1390,7 +1422,7 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
 
     identity = dict(code=code_digest, config=evidence_sha256(cfg), data=data_digest,
                     hard_lines=hard_lines.digest(), period=["2024-01-02", SELECTION_END])
-    has_ledger = bool(getattr(st, "ledger", None)) and market in getattr(st, "home", ("us",))
+    has_ledger = dated_ledger_in(getattr(st, "ledger", None), market)
     receipt = receipts.get(subject)
     try:
         if isinstance(receipt, dict) and receipt.get("identity") == identity:
@@ -1431,7 +1463,7 @@ def main(argv=None):
         parser.error("unknown IDs: " + ", ".join(sorted(names - registered.keys())))
     chosen = default if names is None else [r for r in registered.values() if r.id in names]
     markets = tuple(dict.fromkeys(args.markets or ("us", "hk", "cn")))
-    if args.markets and not any(m in r.markets for r in chosen for m in markets):
+    if names and args.markets and not any(m in r.markets for r in chosen for m in markets):
         parser.error("no selected systems trade in the selected markets")
     private = {r.trader or r.id for r in registered.values()}
     tracked = set(subprocess.check_output(("git", "ls-files", "-z"), cwd=ROOT, text=True).split("\0"))

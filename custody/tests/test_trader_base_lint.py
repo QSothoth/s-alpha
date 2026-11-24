@@ -287,7 +287,8 @@ class LintRules(unittest.TestCase):
         self.repo.config(lambda c: c['chosen_config'].update(short=None, setups=['brk_c']))
         self.repo.profile(lambda p: p.update(mechanisms=[m for m in p['mechanisms'] if not m.get('signature')]))
         keys = {v.key for v in self.assertCaught('L4', debt)}
-        self.assertEqual(keys, {'demo:ep_open:missing', 'demo:short_fb:missing'})
+        self.assertEqual(keys, {prefix + 'demo:' + channel + ':missing' for prefix in ('', 'hk:', 'cn:')
+                                for channel in ('ep_open', 'short_fb')})
         self.assertFalse(L.never_raised(debt, {'signature_baseline': {'demo': ['ep_open']}}))
         self.repo.profile(lambda p: p.update(waivers=[dict(mechanism=m, approved='2026-11-24', quote='user approval')
                                                    for m in ('ep_open', 'short_fb')]))
@@ -451,7 +452,78 @@ class LintRules(unittest.TestCase):
         self.assertIn('先向用户确认', result.stdout + result.stderr)
 
 
+US_SYSTEMS = SYSTEMS.replace("System('demo')", "System('demo', markets=('us',))")
+HK_SYSTEMS = SYSTEMS.replace("System('demo')", "System('demo', markets=('us', 'hk'))")
+
+
+class ReviewP3B2A(unittest.TestCase):
+    """P3B-2a R1: local ledgers by their own market, a new market never inheriting US debt, strict periods."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_ledger_rows_keep_their_own_market(self):
+        from studies.trader_replication.ledger import market as market_of
+        for ticker, market in (('09992', 'hk'), ('600000', 'cn'), ('AAPL', 'us'), ('HK.00700', 'hk')):
+            self.assertEqual(market_of(ticker), market, ticker)
+            self.assertEqual(L._ledger_market({'ticker': ticker}), market, ticker)
+
+    def test_L11_hk_admission_with_a_dated_hk_trade_ranks_by_preference(self):
+        self.repo.write('studies/trader_replication/systems.py', HK_SYSTEMS)
+        self.repo.config(lambda c: c.update(market_overrides={'hk': {'priority': 'rs'}}))
+        self.assertEqual(self.repo.check('L11'), [])             # no dated HK trade: nothing to hold the HK view to
+        self.repo.write('studies/demo/notes/trades.csv', LEDGER + 'I02,09992,long,2025-03-14,,,chart\n')
+        found = self.repo.check('L11')
+        self.assertTrue(any(v.key == 'hk:demo:priority' for v in found), [v.key for v in found])
+
+    def test_L8_a_new_market_does_not_inherit_the_us_debt(self):
+        self.repo.config(lambda c: c['chosen_config']['rule_opts'].update(max_position=.4))
+        us_debt = {'L8': ['demo:max_position']}
+        self.repo.write('studies/trader_replication/systems.py', US_SYSTEMS)
+        self.assertEqual(self.repo.check('L8', us_debt), [])
+        self.repo.write('studies/trader_replication/systems.py', HK_SYSTEMS)
+        found = self.repo.check('L8', us_debt)
+        self.assertEqual([v.key for v in found], ['hk:demo:max_position'])
+        refined = {'market_scoped': True, 'L8': ['demo:max_position', 'hk:demo:max_position']}
+        self.assertEqual(self.repo.check('L8', refined), [])
+        self.assertFalse(L.never_raised(us_debt, refined))      # strict shrink: no new key
+        self.assertFalse(L.never_raised(us_debt, refined, {}))  # HK was not the trader's at HEAD: new debt
+        self.assertTrue(L.never_raised(us_debt, refined, {'demo': {'hk'}}))     # a split of the same debt
+        self.assertFalse(L.never_raised(us_debt, {'L8': ['demo:max_position', 'hk:demo:max_open']},
+                                        {'demo': {'hk'}}))
+        self.assertFalse(L.never_raised(dict(us_debt, market_scoped=True), refined, {'demo': {'hk'}}))
+        self.assertFalse(L.never_raised(refined, us_debt))
+        self.assertEqual(L.registered_markets(HK_SYSTEMS), {'demo': {'hk'}})
+
+    def test_L6_period_is_a_pair_of_iso_dates_inside_the_selection(self):
+        for bad in ('2026-01-01', '2025-12-31', ['2024-01-02'], ['2024-01-02', '2026-01-30'],
+                    ['2025-12-31', '2024-01-02'], ['2024-1-2', '2025-12-31'], ['x', 'y']):
+            with self.subTest(period=bad):
+                self.assertIsNotNone(L.period_problem(bad))
+                self.repo.config(lambda c: c.update(selection_result={'period': bad}))
+                self.assertTrue(any(v.key == 'demo:selection_result.period:period' for v in self.repo.check('L6')))
+        self.repo.config(lambda c: c.update(selection_result={'period': ['2024-01-02', '2025-12-31']}))
+        self.assertEqual(self.repo.check('L6'), [])
+        self.repo.config(lambda c: c.update(selection='2026-01-01'))
+        self.assertTrue(any(v.key == 'demo:selection:period' for v in self.repo.check('L6')))
+
+
 class RealRepository(unittest.TestCase):
+    def test_kell_hk_admission_must_clear_each_us_guard(self):
+        ctx = L.Context(ROOT)
+        debt = L.load_debt()
+        self.assertEqual(ctx.board_markets['oliver_kell'], ('us',))
+        ctx.board_markets['oliver_kell'] += ('hk',)
+        hk = next(view for view in ctx.market_views() if view.market == 'hk')
+        problems = {'hk:' + v.key for v in L.rule_L8(hk, debt) if v.key.startswith('oliver_kell:')}
+        self.assertEqual(problems, {'hk:oliver_kell:' + guard for guard in
+                                    ('daily_cap', 'gross_cost', 'strict_batch_gross')})
+        self.assertTrue(problems.isdisjoint(debt['L8']))
+
     def test_no_violation_outside_the_debt(self):
         found = L.check(ROOT)
         self.assertEqual([v.text() for v in found], [])

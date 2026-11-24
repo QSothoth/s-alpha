@@ -698,10 +698,25 @@ def metrics(curve, days, tr, entries, d0, d1):
                 candidates_day=float(np.median([len(entries[d]) for d in range(d0, d1)])))
 
 
-def short_columns(st, A, cfg, tr, days, d0, d1, draws, seed):
+def native_short_only(A, built):
+    """A natively two-sided study (not wrapped by shorts.LongShort: its own build reads cfg['short']): the short entries
+    of that same build, its rules, and the union of the short kinds' own pools (the long pool when it has none)."""
+    entries, rules, pool = built
+    only = [[e for e in lst if e[2] < 0] for lst in entries]
+    kinds = {e[5] for lst in only for e in lst}
+    pools = A.get('kind_pools') or {}
+    spool = np.zeros_like(pool, dtype=bool)
+    for kind in kinds:
+        spool |= np.asarray(pools.get(kind, pool), dtype=bool)
+    return only, rules, spool
+
+
+def short_columns(st, A, cfg, tr, days, d0, d1, draws, seed, built=None):
     """Long-short columns: the run's long and short sides, and (with a short side, US only) the short-only account
     of the same system with its same-pool random-short placebo.  Without a short side: no_short; outside the US:
-    not_applicable (docs/TRADER_PROTOCOL_CN.md section 5)."""
+    not_applicable (docs/TRADER_PROTOCOL_CN.md section 5).  built = (entries, rules, pool) of the run: a natively
+    two-sided study's short-only account comes from it (native_short_only), never from a LongShort wrapper that
+    would take cfg['short'] away from its own build."""
     from . import shorts as SH
     out = dict(long=SH.side_stats(tr, 1), short=SH.side_stats(tr, -1))
     if not cfg.get('short'):
@@ -711,8 +726,12 @@ def short_columns(st, A, cfg, tr, days, d0, d1, draws, seed):
         out['status'] = 'not_applicable'
         return out
     out['status'] = 'long_short'
-    se, rules, spool = SH.wrap(st).short_only(A, cfg)
-    curve, _, trs = SH.run(SH.wrap(st), A, se, rules, spool)
+    native = not isinstance(st, SH.LongShort) and 'short' in cfg.get('sides', ())
+    if native and built is None:
+        entries, rules, _, pool = st.build(A, cfg)
+        built = entries, rules, pool
+    se, rules, spool = native_short_only(A, built) if native else SH.wrap(st).short_only(A, cfg)
+    curve, _, trs = SH.run(st if native else SH.wrap(st), A, se, rules, spool)
     m = metrics(curve, days, trs, se, d0, d1)
     px, ema = st.px(A), st.ema_inputs(A, spool, rules)
     m['placebo'] = Y.placebo_rank(px, ema, rules, se, *panels.WINDOW, spool, draws=draws, seed=seed)
@@ -751,7 +770,7 @@ def _one_impl(name, st, cfg, market, src, draws=DRAWS, seed=1):
                ew_by_year={y: ew_bench(A, (f'{y}-01-01', f'{y}-12-31')) for y in years})
     if market == st.home[0] and st.ledger is not None and st.ledger.exists():
         out['exact'] = exact_ledger(st, A, tr)
-    out['sides'] = short_columns(st, A, cfg, tr, days, d0, d1, draws, seed)
+    out['sides'] = short_columns(st, A, cfg, tr, days, d0, d1, draws, seed, built=(entries, rules, pool))
     by_code = {}
     for t in tr:
         n, p = by_code.get(t['code'], (0, 0.0))
@@ -797,7 +816,12 @@ def run(names=None, markets=MARKETS):
             name = system.id
             if names and name not in names and system.trader not in names:
                 continue
-            if m not in system.markets:
+            if m not in system.markets:            # no longer admitted there: its old record goes (other
+                stale = res.get(name, {}).get('markets', {})     # registered versions keep their own rows)
+                if m in stale:
+                    del stale[m]
+                    OUT.mkdir(parents=True, exist_ok=True)
+                    path.write_text(json.dumps(res, indent=1, default=float, ensure_ascii=False), encoding='utf-8')
                 continue
             st, cfg = system.study, system.config_for(m)
             _, orig_mod, orig_root = systems.study_origin(st)

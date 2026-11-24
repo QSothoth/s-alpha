@@ -458,3 +458,53 @@ class ContractInvariants(unittest.TestCase):
         report["total"]["layers"]["L6"] += 1
         self.assertIn("funnel first-failure layers do not conserve the denominator",
                       I.funnel_problems(report, ["leg1"]))
+
+
+class ReviewP3B2AInvariants(unittest.TestCase):
+    """P3B-2a R1: a ledger's HK / A-share rows count for those markets; nested running rules are compared leaf by
+    leaf."""
+    HEADER = 'id,ticker,side,entry_date,window_lo,window_hi,precision,setup,trigger,stop_pct,outcome,r_multiple,source,note\n'
+
+    def test_empty_cn_roster_renders_official_and_provisional(self):
+        import subprocess
+        from studies.trader_screens import board
+
+        tracked = set(subprocess.check_output(['git', 'ls-files', '-z'], cwd=I.ROOT, text=True).split('\0'))
+        with patch.object(board, 'render', wraps=board.render) as render:
+            issues = list(I.runtime_checks(tracked, names=set(), markets=('cn',)))
+        self.assertEqual(issues, [])
+        results = [c.args[0][0] for c in render.call_args_list]
+        self.assertEqual([(r['market'], bool(r.get('provisional')), r['traders']) for r in results],
+                         [('cn', False, []), ('cn', True, [])])
+
+    def test_dated_ledger_by_the_rows_own_market(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'trades.csv'
+            path.write_text(self.HEADER + 'A46,09992,long,2025-03-14,2025-03-14,2025-03-17,chart,vcp,,,win,,src,HK\n'
+                            'A01,AAPL,long,,2025-02-03,2025-02-07,window,breakout,,,win,,src,\n'
+                            'A02,600000,long,2023-05-04,2023-05-04,2023-05-04,exact,breakout,,,win,,src,\n', encoding='utf-8')
+            self.assertTrue(I.dated_ledger_in(path, 'hk'))
+            self.assertFalse(I.dated_ledger_in(path, 'us'))      # its only US row is a window, not dated
+            self.assertFalse(I.dated_ledger_in(path, 'cn'))      # dated, but before the selection period
+            with path.open('a', encoding='utf-8') as fh:
+                fh.write('A03,600000,long,2024-05-06,2024-05-06,2024-05-06,exact,breakout,,,win,,src,\n')
+            self.assertTrue(I.dated_ledger_in(path, 'cn'))
+            self.assertFalse(I.dated_ledger_in(None, 'hk'))
+        clement = I.ROOT / 'studies/clement_ang/notes/trades.csv'
+        self.assertTrue(I.dated_ledger_in(clement, 'hk'))        # his 2025 POP MART (09992) trades
+
+    def test_nested_running_rules_are_compared_leaf_by_leaf(self):
+        profile = dict(mechanisms=[dict(id='release', layer='sizing', status='active',
+                                        params={'rule_opts.release.haircut': .5, 'rule_opts.exposure.trial_gross': 1.4})])
+        config = {'rule_opts': {'release': {'haircut': .5}, 'exposure': {'trial_gross': 1.4}}}
+        good = dict(release={'haircut': .5}, exposure={'trial_gross': 1.4})
+        self.assertEqual(list(I.active_problems(profile, config, good, {'release': {}, 'exposure': {}})), [])
+        bad = dict(release={'haircut': 0.0}, exposure={'trial_gross': 1.0})
+        problems = list(I.active_problems(profile, config, bad, {'release': {}, 'exposure': {}}))
+        self.assertTrue(any('rule_opts.release.haircut' in p and '0.0' in p for p in problems), problems)
+        self.assertTrue(any('rule_opts.exposure.trial_gross' in p for p in problems), problems)
+        missing = list(I.active_problems(profile, config, dict(release={}, exposure={}), {'release': {}, 'exposure': {}}))
+        self.assertTrue(any('effective None' in p for p in missing), missing)
+        self.assertEqual(len(list(I.active_problems(profile, config, {}, {}))), 2)

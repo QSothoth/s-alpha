@@ -20,7 +20,7 @@ class BoardStyles(unittest.TestCase):
         for retired in ('alfredo_holguin', 'alfredo_holguin_err7', 'emanuela_elias', 'emanuela_elias_2025'):
             self.assertNotIn(retired, all_ids)
         self.assertEqual(ids, {'mark_minervini', 'marios_stamatoudis', 'dan_zanger'})
-        self.assertEqual({x.id for x in SY.board('cn')}, {'martin_luk'})
+        self.assertEqual({x.id for x in SY.board('cn')}, set())     # Martin Luk's CN admission withdrawn (P3B-2a R1)
 
     def test_style_column_in_the_overview(self):
         t = dict(id='x', name='Alfredo Holguin', style='卖 Put 收租', version='ERR7', status='research', buys=[put()],

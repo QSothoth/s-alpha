@@ -661,6 +661,22 @@ def rule_L5(ctx, debt):
     return out
 
 
+def period_problem(value):
+    """None when value is a [start, end] pair of ISO dates with start <= end <= SELECTION_END; else what is wrong (a
+    string such as '2026-01-01', a single date or a malformed pair never passes)."""
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        return f'period {value!r} is not a [start, end] pair'
+    try:
+        start, end = (date.fromisoformat(v) for v in value)
+    except (TypeError, ValueError):
+        return f'period {value!r} is not two ISO dates'
+    if list(value) != [start.isoformat(), end.isoformat()]:
+        return f'period {value!r} is not two ISO dates'
+    if not start <= end <= date.fromisoformat(SELECTION_END):
+        return f'period {value!r} must satisfy start <= end <= {SELECTION_END}'
+    return None
+
+
 def _dates_of(spec):
     out = []
     sel = spec.get('selection')
@@ -680,8 +696,15 @@ def rule_L6(ctx, debt):
         items.extend(_dates_of(_cfg(ctx, t)))
         result = (spec.get('selection_result', {}) if ctx.market == 'us'
                   else spec.get('market_selection_results', {}).get(ctx.market, {}))
-        if isinstance(result, dict) and result.get('period'):
-            items.append(('selection_result.period', result['period'][-1]))
+        periods = [(name, source[key]) for name, source, key in (
+            ('selection', spec, 'selection'), ('selection', _cfg(ctx, t), 'selection'),
+            ('selection_result.period', result, 'period')) if isinstance(source, dict) and key in source]
+        for name, value in periods:
+            problem = period_problem(value)
+            if problem and f'{t}:{name}' not in final:
+                out.append(Violation('L6', f'studies/{t}/reports/v5_chosen.json', 1, f'{t}: {name}: {problem}',
+                                     f'写成 [起, 止] 两个 ISO 日期，且起 ≤ 止 ≤ {SELECTION_END}（2026 为留出期）',
+                                     f'{t}:{name}:period'))
         model, _, location = preference_model(ctx, t)
         fit = preference_fit(model)
         if fit is not None:
@@ -937,17 +960,23 @@ def rule_L10(ctx, debt):
 
 
 def _ledger_market(row):
+    """Classify a raw ledger row without importing working-tree code during staged lint."""
     if row.get('market'):
-        return row['market'].lower()
-    prefix = (row.get('ticker') or '').partition('.')[0]
-    return {'HK': 'hk', 'SH': 'cn', 'SZ': 'cn', 'BJ': 'cn'}.get(prefix, 'us')
+        return row['market'].strip().lower()
+    ticker = (row.get('ticker') or '').strip().upper()
+    prefix, dot, _ = ticker.partition('.')
+    exchanges = {'HK': 'hk', 'SH': 'cn', 'SZ': 'cn', 'BJ': 'cn', 'US': 'us'}
+    if dot and prefix in exchanges:
+        return exchanges[prefix]
+    return {5: 'hk', 6: 'cn'}.get(len(ticker), 'us') if ticker.isdigit() else 'us'
 
 
 def rule_L11(ctx, debt):
     out = []
     for t in ctx.board_traders():
         _, rows = ledger_tickers(ctx, t)
-        if not any(r.get('precision') in ('exact', 'chart') and _ledger_market(r) == ctx.market for r in rows):
+        if not any(r.get('precision') in ('exact', 'chart') and _ledger_market(r) == ctx.market
+                   for r in rows):
             continue
         cfg = _cfg(ctx, t)
         path = f'studies/{t}/reports/v5_chosen.json'
@@ -1129,13 +1158,10 @@ def raw(root=ROOT, rules=RULES, debt=None, extra_engine=(), *, tracked=None, ind
     for r in rules:
         out += RULE_FUNCS[r](ctx, debt)
     config_rules = [r for r in rules if r in ('L4', 'L5', 'L6', 'L8', 'L9', 'L11', 'L12')]
-    if config_rules:
-        inherited = {(v.rule, v.key, v.what) for v in out}
-        for view in ctx.market_views():
+    if config_rules:                        # every admitted market answers for itself: a market's violation is
+        for view in ctx.market_views():     # keyed by that market, never covered by the US debt of the same text
             for r in config_rules:
                 for v in RULE_FUNCS[r](view, debt):
-                    if (v.rule, v.key, v.what) in inherited:
-                        continue
                     v.key = f'{view.market}:{v.key}'
                     v.what = f'{view.market}: {v.what}'
                     out.append(v)
@@ -1191,10 +1217,23 @@ def shrunk(root=ROOT, debt=None):
     return out
 
 
-def never_raised(old, new):
-    """True when new holds no entry, method, file, line or size that old does not."""
+def _refines(key, old_keys, markets):
+    """A market-keyed entry ('hk:dan_zanger:regime') that only splits an existing debt ('dan_zanger:regime') out to
+    a market the trader already held at HEAD: the same debt, now answered market by market, not a new one."""
+    market, _, rest = key.partition(':')
+    trader = rest.partition(':')[0]
+    return bool(rest) and rest in old_keys and market in (markets or {}).get(trader, ())
+
+
+def never_raised(old, new, markets=None):
+    """True when new holds no entry, method, file, line or size that old does not (markets: trader -> the non-US
+    markets HEAD registered, inside which a market-keyed split of an existing entry is not new debt)."""
+    if old.get('market_scoped') and new.get('market_scoped') is not True:
+        return False
+    migration = new.get('market_scoped') is True and not old.get('market_scoped')
     for r in KEYED:
-        if set(new.get(r, [])) - set(old.get(r, [])):
+        old_keys = set(old.get(r, []))
+        if any(not (migration and _refines(k, old_keys, markets)) for k in set(new.get(r, [])) - old_keys):
             return False
     for t, b in new.get('L2', {}).items():
         a = old.get('L2', {}).get(t)
@@ -1213,9 +1252,25 @@ def never_raised(old, new):
     return set(new.get('final_holdout', [])) <= set(old.get('final_holdout', []))
 
 
+def registered_markets(text):
+    """trader -> the non-US markets of its System(...) registrations in a systems.py source (markets=(...))."""
+    try:
+        board, _ = Context._board(ast.parse(text))
+    except (SyntaxError, ValueError):
+        return {}
+    return {trader: set(markets) - {'us'} for trader, markets in board.items()}
+
+
+def head_markets(root):
+    result = subprocess.run(['git', '-C', str(root), 'show', 'HEAD:studies/trader_replication/systems.py'],
+                            capture_output=True)
+    return registered_markets(result.stdout.decode('utf-8', 'replace')) if result.returncode == 0 else {}
+
+
 def check_debt(root, debt):
     result = subprocess.run(['git', '-C', str(root), 'show', f'HEAD:{DEBT_PATH}'], capture_output=True)
-    if result.returncode == 0 and (debt is None or not never_raised(decode_debt(result.stdout), debt)):
+    if result.returncode == 0 and (debt is None or not never_raised(decode_debt(result.stdout), debt,
+                                                                   head_markets(root))):
         raise ValueError(f'{DEBT_PATH}: historical debt may only shrink and registered signatures must be retained')
     return debt if debt is not None else {}
 
