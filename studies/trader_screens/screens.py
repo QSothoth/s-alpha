@@ -45,12 +45,19 @@ def lag(x, n=1):
 
 
 BLOCK_FROM = 16                  # rolling max / min: from this window on the blocks beat the loop (same values)
+COLUMN_BLOCK = 512               # a wide 2-D panel is computed this many columns at a time (memory only: every step
+                                 # below works column by column, so the values are the same)
 
 
 def rolling(x, n, how):
     """Max / min / mean of the last n rows including today, NaN unless all n are valid.  Max / min of a 2-D panel
     use van Herk / Gil-Werman blocks (prefix and suffix extremes per block of n rows: O(rows) whatever n), equal
     bit for bit to the lag-by-lag loop (_rolling_extreme_loop, kept for the cases it alone defines)."""
+    if getattr(x, 'ndim', 0) == 2 and x.shape[1] > COLUMN_BLOCK:
+        out = np.empty(x.shape)
+        for j in range(0, x.shape[1], COLUMN_BLOCK):
+            out[:, j:j + COLUMN_BLOCK] = rolling(x[:, j:j + COLUMN_BLOCK], n, how)
+        return out
     out = np.full(x.shape, np.nan)
     if len(x) < n:
         return out

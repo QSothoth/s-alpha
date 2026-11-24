@@ -3,6 +3,7 @@ signed zeros, n = 1 / len / > len, float32 input and random panels with gaps."""
 from __future__ import annotations
 
 import unittest
+import unittest.mock
 
 import numpy as np
 
@@ -60,3 +61,21 @@ class RollingExtremes(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ColumnBlocks(unittest.TestCase):
+    """A wide panel is computed COLUMN_BLOCK columns at a time (P5 memory): the same bytes as one pass."""
+
+    def test_blocks_equal_one_pass(self):
+        rng = np.random.default_rng(5)
+        x = rng.normal(0, 1, (120, 37))
+        x[rng.random(x.shape) < .08] = np.nan
+        x[3:7, 4], x[9, 11], x[2, 30] = 0.0, -0.0, np.inf
+        for how in ('mean', 'max', 'min'):
+            for n in (1, 3, 20, 100, 130):
+                with unittest.mock.patch.object(S, 'COLUMN_BLOCK', 10 ** 9):
+                    whole = S.rolling(x, n, how)
+                with unittest.mock.patch.object(S, 'COLUMN_BLOCK', 8):
+                    blocks = S.rolling(x, n, how)
+                self.assertEqual(whole.tobytes(), blocks.tobytes(), (how, n))
+                self.assertEqual(whole.dtype, blocks.dtype)
