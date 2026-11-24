@@ -1,8 +1,8 @@
 {
  "trader": "clement_ang",
- "version": "v5-A2",
- "updated": "2026-11-21",
- "note": "Batch A2 v5 孪生：配置在这套配置的任何回放之前写定，R1 一轮修正只看选择期（reports/v5_chosen.json rounds）；2026 只在冻结后跑一次并登记为历史复核（HOLDOUT_LEDGER.jsonl）",
+ "version": "v5 FPE-C P3A",
+ "updated": "2026-11-24",
+ "note": "Batch A2 v5 孪生：配置在这套配置的任何回放之前写定，R1 一轮修正只看选择期（reports/v5_chosen.json rounds）；2026 只在冻结后跑一次并登记为历史复核（HOLDOUT_LEDGER.jsonl）。P3A 选择期记录见 studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md。",
  "instrument": {
   "own": "stock",
   "replicated_as": "stock"
@@ -62,7 +62,7 @@
   "user_directives": "/root/.gemini/antigravity-cli/brain/0f7c3f15-3318-4269-a5db-5832e948978f/scratch/waveA_t6_clement_brief.md"
  },
  "versions": {
-  "board": "v5 FPE-C + S5 (L2.0)（systems.py clement_ang，研究版，只美股，2025-26 代际）",
+  "board": "v5 FPE-C P3A（研究版，选择期截至 2025-12-31）",
   "legacy_board": "R15 AA3 + C4A + S5 + RV1 + ADR（systems.py clement_ang_r15，2026-10-20 用户冻结的看板版，v5 未获批准替代它）"
  },
  "scoring": {
@@ -258,7 +258,7 @@
    "id": "ep_buffered",
    "layer": "entry",
    "status": "active",
-   "rule": "EP：财报或催化跳空，开盘区间高点入场",
+   "rule": "按开盘跳空及 ADR 缓冲挂买入止损单。",
    "evidence": [
     {
      "kind": "quote",
@@ -273,6 +273,10 @@
      "ref": "skills/trader-replication/SKILL.md v5.2 铁律 ②",
      "proxy": "开盘跳空 ≥ 8%、前一日成交额 ≥ 3000 万且价格 ≥ 5；在开盘价上方 0.15 倍前一日 ADR 挂买入止损，当日最高 ≥ 该价才按该价盘中成交；止损在开盘价下方 min(4%, 0.45 ADR)，即离成交价不超过 min(4%, 0.6 ADR)",
      "impact": "不看当天成交量与催化；错过没越过缓冲的 EP，越过时比开盘价差约 0.15 ADR"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
    "params": {
@@ -281,9 +285,10 @@
     "ep_pool.price": 5.0,
     "entry_by_kind.ep_c": "open_causal",
     "ep_orh_adr": 0.15,
-    "ep_stop_cap": 0.04,
-    "ep_adr_mult": 0.45
-   }
+    "ep_stop_cap": 0.06,
+    "ep_adr_mult": 0.8
+   },
+   "implementation": "EP 止损宽度限制为开盘价下方 0.8 ADR 与 6%，同时限制相对成交价的宽度。"
   },
   {
    "id": "causal_buy_stop",
@@ -386,7 +391,7 @@
    "id": "daily_and_slot_caps",
    "layer": "execution",
    "status": "active",
-   "rule": "一年 800–1300 笔；每天开仓有上限；同时持仓不超过 15 只",
+   "rule": "每天新开多空合计最多 11 笔，同时最多 15 只。",
    "evidence": [
     {
      "kind": "aggregate",
@@ -402,13 +407,23 @@
      "ref": "R15 AA3 的每日上限",
      "proxy": "突破类每天 ≤ 10 笔，EP 另计 ≤ 1 笔，同时 ≤ 15 只（R15 是 30 只）",
      "impact": "持仓上限是最常见的拒单原因"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
    "params": {
     "max_new": 10,
     "rule_opts.max_new_by_kind.ep_c": 1,
-    "rule_opts.max_open": 15
-   }
+    "rule_opts.max_open": 15,
+    "rule_opts.max_new_all": 11,
+    "rule_opts.max_new_long": 10,
+    "rule_opts.max_new_by_kind": {
+     "ep_c": 1
+    }
+   },
+   "implementation": "引擎成交时核算已开仓笔数，按实跑参数执行。"
   },
   {
    "id": "progressive_risk",
@@ -593,7 +608,13 @@
      "max_days": 5,
      "trail": "ema10",
      "open_first": true
-    }
+    },
+    "rule_opts.management_by_kind": {
+     "s_fb20": {
+      "trail": "ema10"
+     }
+    },
+    "rule_opts.short_max_days": 5
    }
   },
   {
@@ -715,6 +736,23 @@
      "ref": "studies/clement_ang/reports/r15.json",
      "proxy": "收盘确认、当日最低价止损",
      "impact": "均亏 −4%、赢家拿 16 天；已由前夜买入止损、10 EMA 与偏好排序取代"
+    }
+   ]
+  },
+  {
+   "id": "p3_strict_gross",
+   "layer": "execution",
+   "status": "active",
+   "rule": "严格按费用后总敞口控制开仓及加码。",
+   "implementation": "使用 shared system 的逐笔费用后敞口约束与当天同批成交校验。",
+   "params": {
+    "rule_opts.gross_cost": true,
+    "rule_opts.strict_batch_gross": true
+   },
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ]
   }

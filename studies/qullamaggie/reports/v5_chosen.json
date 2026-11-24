@@ -1,6 +1,6 @@
 {
  "trader": "qullamaggie",
- "prereg": "2026-11-21 Batch A1（skills/trader-replication v5.1）：配置、偏好特征与阈值规则在任何回放之前写定；选择期 2024-01-02..2025-12-31（他的带日期交易多在 2023 年，另从 2023-02-01 起跑诊断回放）只用截至 2025-12-31 的面板；≤2 轮有原话出处的成套修正；2026 只在冻结后跑一次",
+ "prereg": "studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md",
  "legacy_id": "qullamaggie_r11",
  "era": "2023-26",
  "selection": [
@@ -102,18 +102,21 @@
    "risk_scale": "lighthalf",
    "max_position": 0.25,
    "max_gross": 1.5,
-   "winner_only_leverage": true,
+   "winner_only_leverage": false,
    "max_open": 15,
    "trims": [],
    "trim_day": 3,
-   "trim_day_frac": 0.5,
+   "trim_day_frac": 0.3333333333333333,
    "trim_day_profit": true,
    "trim_day_breakeven": true,
    "trail": "ema20",
    "arm_trail_on_entry": true,
    "add_signal": "sig_all",
    "add_signal_frac": 0.5,
-   "add_signal_profit": true
+   "add_signal_profit": true,
+   "gross_cost": true,
+   "max_new_all": 7,
+   "strict_batch_gross": true
   },
   "short": {
    "setups": [
@@ -135,5 +138,43 @@
    "open_first": true
   },
   "ep_orh_adr": 0.2
+ },
+ "version": "v5 EPB-C P3A",
+ "selection_result": {
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md",
+  "scorecard": {
+   "frozen": {
+    "2024": 0.35451654369377117,
+    "2025": 0.012051105741005985
+   },
+   "tickets": [
+    1,
+    1
+   ],
+   "win": 0.3457382953181273,
+   "median_gross": 0.5818310113314176
+  },
+  "period": [
+   "2024-01-02",
+   "2025-12-31"
+  ],
+  "status": "winner",
+  "winner": "room_trimthird",
+  "statistics": {
+   "lower": 0.039049460132010466,
+   "mean": 0.07710336536300345,
+   "se": 0.019026952615496494,
+   "wins": 10
+  }
+ },
+ "p3a": {
+  "predecessor_commit": "795c7c63",
+  "predecessor_config_digest": "09cd5fdd31f21ce0226433fdbd4bb011145ed936c3122b8cd2e62de9ba29722b",
+  "changes": {
+   "rule_opts.trim_day_frac": 0.3333333333333333,
+   "rule_opts.winner_only_leverage": false
+  },
+  "ledger_hash": "c90802cb93cb96f1b4e0689fc1a7a6f205a0b86fb794c47ffbde671759240f24",
+  "curve_hash": "46774b826961ab7bd46d6044dba2c4db79346b555f6f7d8232624d8fffce9555"
  }
 }

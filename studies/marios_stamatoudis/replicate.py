@@ -80,7 +80,8 @@ class Marios(study.BurstStudy):
     def causal_pattern(self, A, cfg, kind):
         """flag_c: a leader's right side as of the prior close -- 10 days within `tight` ADRs and closed within 1 ADR
         of their high, either tightening with higher lows (the board's breakout base) or an inside day; the
-        buy-stop at the 10-day high.  The leader rule itself is strength_by_kind, so it is in the kind's pool."""
+        buy-stop at the 10-day high. With inside_high, an inside day uses its own high instead.
+        The leader rule itself is strength_by_kind, so it is in the kind's pool."""
         F = A['F']
         if kind == 'flag_c':
             o = dict(FLAG_C, **cfg.get('flag_c', {}))
@@ -89,7 +90,10 @@ class Marios(study.BurstStudy):
                 base = (F.range(5) < F.range(5, 5)) & (F.lo(5) > lag(F.lo(5), 5))
                 inside = (F.h <= lag(F.h)) & (F.l >= lag(F.l))
                 ready = (F.range(10) <= o['tight'] * adr) & (F.c >= F.hi(10) * (1 - adr / 100)) & (base | inside)
-            return ready, lag(F.hi(10))
+            pivot = o.get('pivot')
+            if pivot not in (None, 'inside_high'):
+                raise ValueError(f'unknown flag_c pivot {pivot!r}')
+            return ready, lag(np.where(inside, F.h, F.hi(10)) if pivot else F.hi(10))
         return super().causal_pattern(A, cfg, kind)
 
     def setups(self, A, cfg):

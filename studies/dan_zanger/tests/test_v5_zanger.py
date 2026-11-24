@@ -52,13 +52,23 @@ class Twin(WaveBTwin, unittest.TestCase):
         for m in A['kind_pools'].values():
             self.assertFalse((m & ~strong).any())
 
-    def test_margin_is_winner_only(self):
+    def test_margin_and_position_caps_follow_the_registered_version(self):
         _, A = synthetic_panel(N=12)
         rules = R.STUDY.build(A, self.cfg)[1]
-        self.assertTrue(rules.winner_only_leverage)
-        self.assertEqual((rules.max_gross, rules.max_open, rules.max_position), (2.0, 4, .5))
+        if self.spec.get('p3a'):
+            self.assertIs(rules.winner_only_leverage, False)
+            max_fee = max(costs[0] for costs in R.study.COSTS.values())
+            self.assertEqual(rules.max_position, .30 / (1 + .30 * max_fee))
+            self.assertEqual((rules.max_gross, rules.max_open), (2.0, 6))
+            self.assertEqual(rules.max_new_all, 4)
+            self.assertTrue(rules.gross_cost and rules.strict_batch_gross)
+        else:
+            self.assertTrue(rules.winner_only_leverage)
+            self.assertEqual((rules.max_gross, rules.max_open, rules.max_position), (2.0, 4, .5))
         self.assertEqual(rules.max_new_long, 4)
         self.assertGreater(rules.add_r, 0)
+        if self.spec.get('p3a'):
+            return
         for mode in ('frozen', 'live'):
             r = self.summary()[mode]['v5']
             self.assertEqual(r['gross_ceiling']['days_above'], 0)

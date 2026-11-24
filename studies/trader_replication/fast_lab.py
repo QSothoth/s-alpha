@@ -185,6 +185,12 @@ def config_problems(st, base, cfg, lock_end):
             ep_options(cfg)
         except (TypeError, ValueError) as error:
             out.append(str(error))
+    if isinstance(SY._unwrap_study(st), ST.SetupStudy):
+        try:
+            st.stop_buffers(cfg)
+            st.causal_options(cfg, cfg.get('setups', ()))
+        except (AttributeError, TypeError, ValueError) as error:
+            out.append(str(error))
     pm = cfg.get('pref_model')
     if pm is not None and (pm != base.get('pref_model') or isinstance(pm, dict)):
         try:
@@ -212,7 +218,7 @@ def config_problems(st, base, cfg, lock_end):
     for kind in names:
         mode = (cfg.get('entry_by_kind') or {}).get(kind, cfg.get('entry', 'level'))
         reads_close = kind in CLOSE_SETUPS or (kind == 'ep' and (cfg.get('ep') or {}).get('rvol', True))
-        if reads_close and mode != 'close':
+        if reads_close and mode not in ST.CLOSE_MODES:
             out.append(f'setup {kind!r} reads the session\'s close or whole-day volume but enters by {mode!r}')
     pr = cfg.get('priority')
     if pr is not None and pr != base.get('priority') and pr not in CAUSAL_PRIORITY:

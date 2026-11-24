@@ -1,9 +1,9 @@
 {
  "trader": "dan_zanger",
- "version": "P5-v5",
- "updated": "2026-11-22",
+ "version": "v5 CVB-P + RS P3A",
+ "updated": "2026-11-24",
  "replicability_tier": "B-rule",
- "note": "按他公开原话搭的规则，没有他在数据期内的带日期交易：量不了“买到他的票”，也不拟合偏好。1998–2000 的成绩在数据期外，不当收益目标。",
+ "note": "按他公开原话搭的规则，没有他在数据期内的带日期交易：量不了“买到他的票”，也不拟合偏好。1998–2000 的成绩在数据期外，不当收益目标。。P3A 选择期记录见 studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md。",
  "instrument": {
   "own": "stock",
   "replicated_as": "stock"
@@ -33,7 +33,7 @@
   }
  },
  "versions": {
-  "board": "dan_zanger v5 CVB-P + RS (L2.0)（研究版，美 / 港 / A）",
+  "board": "v5 CVB-P + RS P3A（研究版，选择期截至 2025-12-31）",
   "research_baseline": "dan_zanger_r13",
   "fast_control": null
  },
@@ -42,8 +42,8 @@
   "hard_lines": {
    "win_rate_max": 0.35,
    "entries_per_year_min": 104,
-   "max_open": 4,
-   "max_position": 0.5,
+   "max_open": 6,
+   "max_position": 0.3,
    "max_gross": 2.0
   },
   "note": "104 笔 / 年是他“23 个月至少 200 笔”的下限；v5 约 58 笔，没达到，照报不改标准"
@@ -137,18 +137,23 @@
   {
    "id": "volume_breakout",
    "layer": "entry",
-   "rule": "收盘越过上沿不超过 5%、全天量 ≥ 20 日均量 3 倍",
+   "rule": "收盘确认突破，追价上限 8%。",
    "status": "active",
    "evidence": [
     {
      "kind": "quote",
      "ref": "studies/dan_zanger/notes/RULES_CN.md ③ 入场（黄金规则 2；相对量至少 300%；Never pay up by more than 5%）"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
    "params": {
     "base.vol": 3.0,
-    "base.chase": 0.05
-   }
+    "base.chase": 0.08
+   },
+   "implementation": "成交量须达先前 20 日均量的 3 倍。"
   },
   {
    "id": "preclose_fill",
@@ -236,19 +241,24 @@
   {
    "id": "stop_5pct",
    "layer": "stop",
-   "rule": "成交价下方 5%",
+   "rule": "首仓硬止损为成交价下方 5%。",
    "status": "active",
    "evidence": [
     {
      "kind": "quote",
      "ref": "studies/dan_zanger/notes/RULES_CN.md ④（Some people employ a 5% stop loss rule）"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
    "params": {
     "stop": "fill",
     "stop_pct": 0.05,
     "stop_min": 0.01
-   }
+   },
+   "implementation": "收盘突破后按成交价确定初始止损。"
   },
   {
    "id": "first_day",
@@ -316,7 +326,7 @@
   {
    "id": "concentrated",
    "layer": "sizing",
-   "rule": "最多 4 只、每天最多新开 4 只、约 25% 首仓",
+   "rule": "每天新开多空合计最多 4 笔，同时最多 6 只。",
    "status": "active",
    "evidence": [
     {
@@ -326,14 +336,21 @@
     {
      "kind": "user_directive",
      "ref": "docs/USER_VIEWS_CN.md 一点五（每天开仓必须有上限；同时持仓 ≤ 15）"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
    "params": {
     "max_new": 4,
-    "rule_opts.max_open": 4,
+    "rule_opts.max_open": 6,
     "rule_opts.risk": 0.0125,
-    "rule_opts.max_position": 0.5
-   }
+    "rule_opts.max_position": 0.2998560690868383,
+    "rule_opts.max_new_all": 4,
+    "rule_opts.max_new_long": 4
+   },
+   "implementation": "引擎成交时核算已开仓笔数，按实跑参数执行。"
   },
   {
    "id": "back_up_the_truck",
@@ -360,24 +377,29 @@
   {
    "id": "winner_margin",
    "layer": "sizing",
-   "rule": "新仓后 ≤ 1.0x，只有给浮盈仓位加码可到 2.0x",
+   "rule": "开仓和加码均受费用后总敞口 2x 约束。",
    "status": "active",
    "evidence": [
     {
      "kind": "quote",
      "ref": "studies/dan_zanger/notes/RULES_CN.md ⑥（领涨股突破时约 2:1 融资；走起来再重仓）"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
    "params": {
     "rule_opts.max_gross": 2.0,
-    "rule_opts.winner_only_leverage": true
-   }
+    "rule_opts.winner_only_leverage": false
+   },
+   "implementation": "使用统一账户的逐笔费用后敞口核算。"
   },
   {
    "id": "market_gate",
    "layer": "regime",
    "rule": "前一日池等权指数在 50 EMA 上方才开新仓",
-   "status": "active",
+   "status": "retired",
    "evidence": [
     {
      "kind": "quote",
@@ -388,11 +410,16 @@
      "ref": "studies/dan_zanger/notes/PREREG_R10.md",
      "proxy": "指数 50 EMA 代替“突破开始失败”",
      "impact": "他说不等指数确认，这是研究者代理"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
    "params": {
     "filter": "IDX50"
-   }
+   },
+   "implementation": "P3A 沿用个股相对强度条件，撤去池等权指数趋势过滤。"
   },
   {
    "id": "rvol_rank_r13",
@@ -409,6 +436,23 @@
     "priority": "rvol"
    },
    "note": "排序读到收盘，时点不因果"
+  },
+  {
+   "id": "p3_strict_gross",
+   "layer": "execution",
+   "status": "active",
+   "rule": "严格按费用后总敞口控制开仓及加码。",
+   "implementation": "使用 shared system 的逐笔费用后敞口约束与当天同批成交校验。",
+   "params": {
+    "rule_opts.gross_cost": true,
+    "rule_opts.strict_batch_gross": true
+   },
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
+    }
+   ]
   }
  ],
  "unknowns": [

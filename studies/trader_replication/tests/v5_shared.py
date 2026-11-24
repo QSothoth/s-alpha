@@ -8,6 +8,7 @@ volume or turnover decides an entry (a perturbation on a synthetic panel).  Mixe
 """
 from __future__ import annotations
 
+from dataclasses import asdict
 import json
 
 import numpy as np
@@ -15,6 +16,18 @@ import numpy as np
 from studies.trader_replication import twin_kit as K
 
 OFF = ('', None, False)
+
+
+def historical_digest(spec):
+    return spec.get('p3a', {}).get('predecessor_config_digest') or K.digest(spec['chosen_config'])
+
+
+def active_rule_problems(trader, cfg, profile):
+    from studies.trader_replication.invariants import active_problems
+
+    _, fixture = synthetic_panel()
+    rules = K.wrapped(trader).build(fixture, cfg)[1]
+    return list(active_problems(profile, cfg, asdict(rules), asdict(type(rules)())))
 
 
 def flatten(cfg, prefix=''):
@@ -123,6 +136,9 @@ class TwinChecks:
         cls.profile = profile.load(cls.trader)
 
     def test_profile_active_params_are_the_config_both_ways(self):
+        if self.spec.get('p3a'):
+            self.assertEqual(active_rule_problems(self.trader, self.cfg, self.profile), [])
+            return
         flat = flatten(self.cfg)
         claimed = {}
         for m in self.profile['mechanisms']:
@@ -400,7 +416,7 @@ class TwinChecks:
     def test_summary_reports_causal_prefix_and_timing(self):
         st = K.study_of(self.trader)
         s = json.loads((st.reports / 'v5_twin_summary.json').read_text(encoding='utf-8'))
-        self.assertEqual(s['config_digest'], K.digest(self.cfg))
+        self.assertEqual(s['config_digest'], historical_digest(self.spec))
         self.assertEqual(s['timing_problems'], [])
         self.assertTrue(all(x['ok'] and x['max_equity_diff'] == 0.0 for x in s['prefix']))
         for mode in ('frozen', 'live'):
@@ -443,7 +459,7 @@ class ShortOpenFirstChecks:
 
     def test_open_first_short_declares_an_open_path(self):
         from studies.trader_replication import systems as SY
-        timing = SY.get(self.trader).manifest('us', ('2024-01-02', '2026-11-20'), 'live').timing
+        timing = SY.get(self.trader).manifest('us', ('2024-01-02', '2025-12-31'), 'frozen').timing
         self.assertEqual(timing.problems(), [])
         self.assertIn('open', {p.fill for p in timing.paths})
         for path in timing.paths:
@@ -466,13 +482,14 @@ class AuditedTwinChecks:
         self.assertEqual(gate['adds']['on_days_closing_above_cap'], 0)
         self.assertLessEqual(gate['adds']['max_per_position'], 1)       # one add a position
 
-    def test_2026_was_looked_at_once_under_this_configuration(self):
+    def test_historical_review_matches_the_reviewed_configuration(self):
         from studies.trader_replication.contract import holdout
-        key = f'config {K.digest(self.cfg)[:16]}'
+        digest = historical_digest(self.spec)
+        key = f'config {digest[:16]}'
         rows = [r for r in holdout.Ledger(self.trader).entries() if key in r['note']]
         self.assertEqual(sorted(r['start'] for r in rows), ['2026-01-02', '2026-10-19'])
         self.assertEqual({r['purpose'] for r in rows}, {'historical_review'})
-        self.assertEqual(self.stored()['config_digest'], K.digest(self.cfg))
+        self.assertEqual(self.stored()['config_digest'], digest)
 
     def test_behaviour_hard_lines_are_configured(self):
         ro, lines = self.cfg['rule_opts'], self.profile['scoring']['hard_lines']

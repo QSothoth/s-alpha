@@ -312,7 +312,7 @@ class MemoryDataset:
         return dict(last_before=last, missing=[], method="", rows=0, actions=0, expected_last_day=last)
 
 
-def frozen_sample(market):
+def frozen_sample(market, *, size=16, history_size=305):
     """Take bounded code groups with enough observed history from the frozen selection period."""
     from studies import trader_data
     from studies.trader_data.dataset import FolderDataset
@@ -324,10 +324,10 @@ def frozen_sample(market):
     retained = {}
     for code, rows in islice(groupby(ds.rows(), key=lambda row: row[0]), 256):
         if code in stocks:
-            history = deque(rows, maxlen=305)
-            if len(history) == 305:
+            history = deque(rows, maxlen=history_size)
+            if len(history) == history_size:
                 retained[code] = history
-        if len(retained) == 16:
+        if len(retained) == size:
             break
     require(bool(retained), f"{market}: frozen price sample is empty")
     selected = [stocks[code] for code in retained]
@@ -387,6 +387,22 @@ def prefix(panel, cut):
 def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"),
                       default=lambda obj: obj.tolist())
+
+
+def same_arrays(left, right):
+    """Exact equality for replay arrays, retaining the signed zeros and NaNs of the JSON comparison."""
+    import numpy as np
+
+    if isinstance(left, dict):
+        return isinstance(right, dict) and left.keys() == right.keys() and all(
+            same_arrays(values, right[name]) for name, values in left.items())
+    a, b = np.asarray(left), np.asarray(right)
+    if a.dtype != b.dtype or not np.array_equal(a, b, equal_nan=True):
+        return False
+    if np.issubdtype(a.dtype, np.floating):
+        zero = a == 0
+        return np.array_equal(np.signbit(a[zero]), np.signbit(b[zero]))
+    return True
 
 
 def evidence_sha256(value):
@@ -625,8 +641,10 @@ def compare_prefix(build, panel, cuts, full=None):
         cut_full = build(panel, cut)
         n = len(short["curve"])
         for key in ("entries", "pools", "signals", "arrays", "rules", "trades", "pending", "fees", "curve"):
-            require(canonical(cut_full[key]) == canonical(short[key]), f"{cut}: prefix {key} differs")
-        require(canonical(full["curve"][:n]) == canonical(short["curve"]), f"{cut}: equity prefix differs")
+            a, b = cut_full[key], short[key]
+            same = same_arrays(a, b) if key in ("pools", "signals", "arrays", "curve") else canonical(a) == canonical(b)
+            require(same, f"{cut}: prefix {key} differs")
+        require(same_arrays(full["curve"][:n], short["curve"]), f"{cut}: equity prefix differs")
         require(canonical(full["events"][:n]) == canonical(short["events"]), f"{cut}: executions prefix differs")
         require(canonical(full["cash"][:n]) == canonical(short["cash"]), f"{cut}: cash or holdings prefix differs")
 
@@ -784,7 +802,7 @@ def same_day(build, panel, base):
                 shared = set(a) & set(b)
                 require([r for r in a if r in shared] == [r for r in b if r in shared],
                         f"{cut}: {field} reordered common candidates")
-                require(canonical(changed["pools"]) == canonical({k: v[:d+1] for k, v in base["pools"].items()}),
+                require(same_arrays(changed["pools"], {k: v[:d+1] for k, v in base["pools"].items()}),
                         f"{cut}: {field} changed eligibility known before today's session")
 
 
@@ -1151,7 +1169,7 @@ def registration_issues(registered):
 
 
 def check_registered(registered, market, receipts, code_digest, data_digest, samples, tracked, placebo_ranks,
-                     *, load_benchmarks=None):
+                     *, load_benchmarks=None, expand_sample=None, fixture_coverage=None):
     from studies import trader_data
     from . import panels, preference
     from .contract import profile
@@ -1196,6 +1214,12 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
             return result
 
         base = build(panel, None)
+        expanded = not any(base["events"]) and expand_sample is not None
+        if expanded:
+            for panel in expand_sample(market):
+                base = build(panel, None)
+                if any(base["events"]):
+                    break
     except Exception as error:
         for access in sorted(boundary.violations):
             yield Issue("arch_red", subject, "runtime_access", access)
@@ -1220,7 +1244,11 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
 
     for access in sorted(boundary.violations):
         yield Issue("arch_red", subject, "runtime_access", access)
-    if not any(base["events"]):
+    executed = sum(map(len, base["events"]))
+    if fixture_coverage is not None:
+        fixture_coverage[subject] = dict(sessions=len(panel["days"]), symbols=len(panel["codes"]),
+                                         executions=executed, expanded=expanded)
+    if not executed:
         yield Issue("causal_red", subject, "fixture_coverage", "bounded real-price replay emitted no executions")
     rules = base["capital_rules"]
     cap = rules.max_new_all
@@ -1230,7 +1258,7 @@ def check_registered(registered, market, receipts, code_digest, data_digest, sam
         yield Issue("behavior_red", subject, problem,
                     f"max_position={rules.max_position}, max_open={rules.max_open}, daily_cap={cap}")
     if base["peak"] > hard_lines.MAX_OPEN or base["weight"] > hard_lines.MAX_POSITION + EPS:
-        yield Issue("behavior_red", subject, "realized_concentration", f"{base['peak']} positions, max {base['weight']:.4f}")
+        yield Issue("behavior_red", subject, "realized_concentration", f"{base['peak']} positions, max {base['weight']:.8f}")
 
     if p:
         for problem in active_problems(p, cfg, base["rules"], asdict(type(rules)())):
@@ -1324,12 +1352,25 @@ def main(argv=None):
         except Exception as error:
             issues.append(Issue("causal_red", m, "real_sample", f"{type(error).__name__}: {error}"))
     placebo_ranks = {}
+    fixture_coverage = {}
     load_benchmarks = benchmark_sample_loader()
+
+    @lru_cache(maxsize=6)
+    def wider_sample(market, size, history_size):
+        return frozen_sample(market, size=size, history_size=history_size)
+
+    def expanded_samples(market):
+        # A thin strategy may have no executions in 16 names. Repeat the same causal checks on a broader,
+        # deterministic sample of the same bounded source so the comparisons have an execution witness.
+        for size, history_size in ((40, 350), (48, 475)):
+            yield wider_sample(market, size, history_size)
+
     for r in chosen:
         issues.extend(registration_issues(r))
         for m in r.markets:
             issues.extend(check_registered(r, m, receipts, code, pins.get(m), samples, tracked, placebo_ranks,
-                                           load_benchmarks=load_benchmarks))
+                                           load_benchmarks=load_benchmarks, expand_sample=expanded_samples,
+                                           fixture_coverage=fixture_coverage))
 
     frozen = {r.id for r in chosen if r.status in ("frozen", "promoted")}
     for issue in tuple(issues):
@@ -1344,7 +1385,7 @@ def main(argv=None):
     report = dict(ok=not failed, categories=dict(Counter(i.category for i in issues)),
                   elapsed_s=round(elapsed, 3), rss_mib=round(rss, 2), hard_lines=hard_lines.digest(),
                   code=code, systems=[r.id for r in chosen], issues=[asdict(i) for i in issues],
-                  diagnostics={"placebo_rank": placebo_ranks})
+                  diagnostics={"placebo_rank": placebo_ranks, "fixture_coverage": fixture_coverage})
     if args.json:
         print(json.dumps(report, indent=2))
     else:

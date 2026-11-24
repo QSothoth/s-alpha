@@ -301,6 +301,8 @@ def _run_impl(system, market, mode=None, days=1, A=None, *, execution_audit=None
     if pending and getattr(st, 'lists_orders', False) and getattr(F, 'c', None) is not None \
             and not cfg.get('common', {}).get('next_day'):
         bars = {k: A[k] for k in ('days', 'codes', 'market', 'F')}
+        if 'benchmarks' in A:
+            bars['benchmarks'] = A['benchmarks']
     if getattr(F, '_c', None) is not None:      # the decisions are made: room for the next session's row
         F._c.clear()
         if owned:

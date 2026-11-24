@@ -15,6 +15,13 @@ from studies.trader_replication.contract import Timing, hard_lines
 
 
 class ExecutionInvariants(unittest.TestCase):
+    def test_numeric_replay_equality_detects_shape_value_and_signed_zero_changes(self):
+        a = np.array([[0., np.nan, 2.]])
+        self.assertTrue(I.same_arrays({'values': a}, {'values': a.copy()}))
+        self.assertFalse(I.same_arrays(a, a.ravel()))
+        self.assertFalse(I.same_arrays(a, np.array([[0., 1., 2.]])))
+        self.assertFalse(I.same_arrays(a, np.array([[-0., np.nan, 2.]])))
+
     def test_open_first_and_later_touch_mutation(self):
         I.verify_open_first()
         with self.assertRaisesRegex(I.Violation, "later touch displaced"):
@@ -244,7 +251,8 @@ class ContractInvariants(unittest.TestCase):
         samples = {"us": {"days": [None] * 273}}
 
         def active_issues(rules):
-            replay = dict(rules=asdict(rules), capital_rules=rules, events=[True], peak=0, weight=0)
+            replay = dict(rules=asdict(rules), capital_rules=rules,
+                          events=[[('US.A', 1, 'close', 100.)]], peak=0, weight=0)
             with patch.object(I, "strategy_replay", return_value=replay), patch.object(I, "compare_prefix"), \
                     patch.object(I, "same_day"):
                 issues = list(I.check_registered(registered, "us", {}, "code", "data", samples, set(), {}))
@@ -342,7 +350,8 @@ class ContractInvariants(unittest.TestCase):
             {"name": "adr", "low": 4., "high": 12., "source": "RULES_CN.md §1"},
         ])
         rules = I.micro_rules()
-        replay = dict(rules=asdict(rules), capital_rules=rules, events=[True], peak=0, weight=0)
+        replay = dict(rules=asdict(rules), capital_rules=rules,
+                      events=[[('US.A', 1, 'close', 100.)]], peak=0, weight=0)
         samples = {"us": {"days": [None] * 273}}
         with TemporaryDirectory() as directory:
             root = Path(directory)

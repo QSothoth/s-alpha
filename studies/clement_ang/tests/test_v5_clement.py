@@ -68,17 +68,21 @@ class Twin(TwinChecks, ShortOpenFirstChecks, AuditedTwinChecks, unittest.TestCas
         self.assertTrue(filled(pivot - .5 * atr))
         self.assertFalse(filled(pivot - .7 * atr))
 
-    def test_stops_are_within_4pct_and_point_six_adr(self):
+    def test_breakout_and_ep_keep_their_own_stop_caps(self):
         st = K.wrapped(self.trader)
         _, A = synthetic_panel(N=60)
         entries = st.build(A, {**self.cfg, **self.synthetic})[0]
         adr, n = S.lag(A['F'].adr), 0
+        if self.spec.get('p3a'):
+            self.assertEqual((self.cfg['ep_stop_cap'], self.cfg['ep_adr_mult']), (.06, .8))
         for d, lst in enumerate(entries):
             for e in lst:
                 if e[2] > 0:
                     n += 1
                     width = 1 - e[4] / e[3]
-                    self.assertLessEqual(width, max(.01, min(.04, .6 * adr[d, e[1]] / 100)) + 1e-9, e)
+                    cap = (self.cfg['ep_stop_cap'] if e[5] == 'ep_c'
+                           else min(.04, .6 * adr[d, e[1]] / 100))
+                    self.assertLessEqual(width, max(.01, cap) + 1e-9, e)
                     self.assertGreaterEqual(width, .01 - 1e-9, e)
         self.assertGreater(n, 0)
 

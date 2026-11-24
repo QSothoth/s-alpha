@@ -225,10 +225,9 @@ def _carried(module, report, key, fix=None):
 def all_(versions=False):
     """Carried stock systems; versions=True also exposes legacy stock baselines for side-by-side comparison."""
     result = [
-            # 2026-11-22 Wave B (research): volume-confirmed close breakouts under the pre-close proxy, ranked by the
-            # prior close's RS, winner-only margin up to 2.0x; on the three markets R13 ran on
-            # (studies/dan_zanger/reports/V5_TWIN_CN.md)
-            System('dan_zanger', 'v5 CVB-P + RS (L2.0)', 'research', _twin('dan_zanger'), registered='2026-11-22',
+            # P3A selection across US, HK and CN: close confirmation with prior-close RS and a 30% position cap.
+            System('dan_zanger', 'v5 CVB-P + RS P3A', 'research', _twin('dan_zanger'),
+                   freeze='2025-12-31', registered='2026-11-24',
                    timing=CLOSE, replicability_tier='B-rule', era='1998-2010')]
     if versions:
         # 2026-10-30: put on the board by the user as a research version (no dated trades of his inside the data;
@@ -592,9 +591,9 @@ def primary_us():
     return [System('martin_luk', 'v5 MW-b+SKWC P2 K4 (L2.8)', 'research', _twin('martin_luk'),
                    freeze='2025-12-31', registered='2026-11-24', markets=('us',), wrap=False,
                    timing=dict(paths=(RESTING, OPEN)), era='2025-26', replicability_tier='A'),
-            # 2026-11-21 Batch A1 (research): causal resting buy-stops, preference ranking, breathing exposure;
-            # configuration written before any replay and 2026 run once (studies/mark_minervini/reports/V5_TWIN_CN.md)
-            System('mark_minervini', 'v5 VCP-C (L1.25)', 'research', _twin('mark_minervini'), registered='2026-11-21',
+            # P3A selection: a wider resting book, larger pilots and two close adds retain prior-close ranking.
+            System('mark_minervini', 'v5 VCP-C P3A', 'research', _twin('mark_minervini'),
+                   freeze='2025-12-31', registered='2026-11-24',
                    markets=('us',), timing=RESTING, replicability_tier='A'),
             # S4 shorts: a sell limit at the prior close's 200-day line (RESTING); EPs read at the open and bought
             # through a buy-stop above it (EP_ORH)
@@ -603,18 +602,20 @@ def primary_us():
                    replicability_tier='A'),
             # S7 shorts: a limit at the prior day's typical price (RESTING; at the open when the day opens at or
             # above it: OPEN) or the open after a red day (OPEN)
-            System('qullamaggie', 'v5 EPB-C + S7 (L1.5)', 'research', _twin('qullamaggie'), registered='2026-11-21',
+            System('qullamaggie', 'v5 EPB-C P3A', 'research', _twin('qullamaggie'),
+                   freeze='2025-12-31', registered='2026-11-24',
                    markets=('us',), timing=dict(paths=(RESTING, EP_ORH, OPEN)), era='2023-26',
                    replicability_tier='A'),
             # 2026-11-21 Batch A2 (research, studies/<id>/reports/V5_TWIN_CN.md).  Their shorts carry open_first: a
             # limit the day opens through, or a parabolic short, sells at the open (OPEN); the rest are RESTING
             System('oliver_kell', 'v5 CYC-C + S5 (L1.5)', 'research', _twin('oliver_kell'), registered='2026-11-21',
                    markets=('us',), timing=dict(paths=(RESTING, OPEN)), era='2023-26', replicability_tier='A'),
-            System('clement_ang', 'v5 FPE-C + S5 (L2.0)', 'research', _twin('clement_ang'), registered='2026-11-21',
+            System('clement_ang', 'v5 FPE-C P3A', 'research', _twin('clement_ang'),
+                   freeze='2025-12-31', registered='2026-11-24',
                    markets=('us',), timing=dict(paths=(RESTING, EP_ORH, OPEN)), era='2025-26',
                    replicability_tier='A'),
-            System('marios_stamatoudis', 'v5 FEP-C + S1 (L1.15)', 'research', _twin('marios_stamatoudis'),
-                   registered='2026-11-21', markets=('us',), timing=dict(paths=(RESTING, EP_ORH, OPEN)),
+            System('marios_stamatoudis', 'v5 FEP-C P3A', 'research', _twin('marios_stamatoudis'),
+                   freeze='2025-12-31', registered='2026-11-24', markets=('us',), timing=dict(paths=(RESTING, EP_ORH, OPEN)),
                    era='2023-26', replicability_tier='A')]
 
 
@@ -705,16 +706,18 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                            '第 3 天卖一半，余下收盘跌破 10 日线',
                            '每笔风险 0.5%，单只 ≤ 30%，总敞口 ≤ 100%，最多 8 只，每天 ≤ 2 笔，当天 EP 先买（C1C）；无市况过滤。'
                            '空头 S4：前一日收在下行 200 日线下方、该线 60 天内压回过反抽，次日反抽到它限价卖空，止损 min(5%, 半个 ADR)；指数 < 50 EMA 才开、每天 1 笔；第 1 天盈利全部回补，最多 3 天'),
-    'clement_ang': ('v5 FPE-C + S5 (L2.0)（研究版，只美股，2025-26 代际）',
+    'clement_ang': ('v5 FPE-C P3A（研究版，只美股）',
                     '精选池：前一日 20 日成交额 ≥ 3000 万、价格 ≥ 5、ADR ≥ 4%、50 / 200 日线上方、离 52 周高 25% 内、高出 50 日线不到 4 ATR，'
                     '2024–25 拟合的偏好区间分 ≥ 0（成交额、ADR、RS、RS phase、离 52 周高、离 50 日线、5 日振幅 / ADR）；形态按前一日收盘判断：'
                     '5 日窄幅的 low cheat、10 / 20 EMA 回踩；EP：开盘跳空 ≥ 8%（只要前一日成交额 ≥ 3000 万、价格 ≥ 5），不看当天成交量',
                     '每晚按偏好分（同分按 RS）取前 20 只挂买入止损单在前一日高点：当日最高 ≥ 枢轴按枢轴盘中成交，开盘已 ≥ 枢轴按开盘价并先结算；'
                     '开盘高于枢轴 0.6 ATR 以上不追，开盘低于枢轴 0.6 ATR 以上当天不接触价单；EP 在开盘价上方 0.15 ADR 挂买入止损盘中成交（当日最高 ≥ 该价才成交）；'
-                    '止损离成交价 1% 到 min(4%, 0.6 ADR)（突破用前一日低点）；当天最低触及就当天止损',
+                    '突破以昨低为止损，离成交价至少 1%，至多 min(4%, 0.6 ADR)。EP 止损在开盘价下方 min(6%, 0.8 ADR)，'
+                    '并限制在成交价下方 6% 以内。当天最低触及就当天止损',
                     '浮盈到 2 倍 ADR（入场前一日的 ADR）卖 1/3 并保本；高出 50 日线 8 ATR 再卖 1/3（每笔一次）；余下收盘跌破 10 EMA 离场',
                     '每笔风险 0.4%（最近 3 笔合计亏时 0.2%；池等权指数在 20 EMA 下方再减半；离净值高点回撤超过 15% 再减半），单只 ≤ 25%，'
-                    '每天突破 ≤ 10 笔、EP 另计 ≤ 1 笔，最多 15 只；当月亏过 5%（亏损月之后 2.5%）就停开新仓，不强平；赢家再出买点时收盘加半个首仓（每笔一次）；'
+                    '每天突破 ≤ 10 笔、EP 另计 ≤ 1 笔，多空合计 ≤ 11 笔，最多 15 只。'
+                    '当月亏过 5%（亏损月之后 2.5%）就停开新仓，不强平。赢家再出买点时收盘加半个首仓（每笔一次）。'
                     '新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 2.0x。'
                     '空头 S5：晚期失败底部的前领涨股缩量反抽到 20 EMA 限价卖空（开盘已 ≥ 限价且低于止损时按开盘价并先结算）；'
                     '指数连续 5 个收盘 < 50 EMA 才开、每天 1 笔；2 ADR 回补 1/3 并保本，站上 10 EMA 回补，最多 5 天。研究版：未经用户批准替代 R15 冻结版'),
@@ -724,17 +727,17 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                     '浮盈到 2 倍 ADR（入场前一日的 ADR）卖 1/3 并保本，高出 50 日线 8 ATR 再卖 1/3（每笔一次，RV1），余下收盘跌破 20 EMA',
                     '每笔风险 0.5%，单只 ≤ 30%，总敞口 ≤ 200%，最多 30 只，每天 ≤ 10 笔（EP 另计，每天 ≤ 1 笔，C4A）；池等权指数在 20 EMA 上方才开新仓。'
                     '空头 S5：晚期失败底部——大型前领涨股（成交额 ≥ 5 亿、3 个月高点 ≥ 52 周低点 2 倍）收破 20 EMA 后缩量反抽，次日到 20 EMA 限价卖空；指数连续 5 个收盘 < 50 EMA 才开、每天 1 笔；沿用多头的 2 ADR 回补 1/3 与 2 ADR 移到成本，站上 10 EMA 回补，最多 5 天'),
-    'qullamaggie': ('v5 EPB-C + S7 (L1.5)（研究版，只美股，2023-26 代际）',
+    'qullamaggie': ('v5 EPB-C P3A（研究版，只美股）',
                     'EP 优先：开盘跳空 ≥ 10%（前一日成交额 ≥ 1000 万、价格 ≥ 5），不看当天成交量；突破：前一日 ADR ≥ 4%、离 52 周高 25% 内、'
                     '10 日振幅 ≤ 15%、1 / 3 / 6 月强度前 2%，2023–25 拟合的偏好区间分 ≥ 0（成交额、ADR、1/3/6 月涨幅、10 日振幅 / ADR、离 20 EMA）',
                     'EP 在开盘价上方 0.2 ADR 挂买入止损盘中成交（当日最高 ≥ 该价才成交），止损在开盘价下方 min(10%, 1 ADR)、且不低于成交价下方 10%；'
                     '突破每晚按偏好分取前 10 只挂买入止损单在 10 日高点：当日最高 ≥ 枢轴按枢轴成交，开盘已 ≥ 枢轴按开盘价；止损在前一日低点、'
                     '不超过 1 ADR；当天最低触及止损就当天止损',
-                    '第 3 天收盘赚钱时卖一半并把止损移到成本（恢复 S01 原话），余下收盘跌破 20 EMA 离场',
-                    '每笔风险 0.5%（最近 5 笔合计亏时 0.25%；池等权指数不是绿灯时再减半，不禁止开仓），单只 ≤ 25%，每天 ≤ 5 笔、最多 15 只；'
-                    '赢家再出现买点且在成本上方时收盘加半个首仓；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 1.5x。'
+                    '第 3 天收盘赚钱时卖三分之一并把止损移到成本，余下收盘跌破 20 EMA 离场',
+                    '每笔风险 0.5%（最近 5 笔合计亏时 0.25%。池等权指数不是绿灯时再减半），单只 ≤ 25%，每天多头 ≤ 5 笔、'
+                    '多空合计 ≤ 7 笔、最多 15 只。赢家再出现买点且在成本上方时收盘加半个首仓。开仓和加码均按费用后总敞口 1.5x 约束。'
                     '空头 S7（开盘单优先）：小盘抛物线（20 日涨 ≥ 300%、连涨 ≥ 3 天）收红后，次日开盘或反弹到 VWAP 近似价卖空（开盘已 ≥ 限价且低于止损时按开盘价，同票只留先成交的一张），止损在顶部上方且 ≤ 1.5 ADR；'
-                    '10 日线回补，最多 10 天。研究版：未经用户批准替代 R11 冻结版；2026 年亏损明显（未拆分 EP 与突破）'),
+                    '10 日线回补，最多 10 天。P3A 选择期截至 2025 年末'),
     'qullamaggie_r11': ('R11 N3 + S7 + P1B + RB1（研究版，原冻结看板版）',
                     'EP 优先；10 天收紧底部的突破（1 / 3 / 6 月强度前 2%）。池：成交额 ≥ 2000 万、ADR ≥ 4%',
                     '收盘买，当日低点止损；突破单止损宽于 1 ADR 就不做',
@@ -758,32 +761,33 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                     '高出 10 日线 30% 卖 1/3（每笔一次，RV1），余下收盘跌破 20 EMA',
                     '每笔风险 0.5%，单只 ≤ 9%，总敞口 ≤ 150%，最多 12 只，每天 ≤ 4 笔；池等权指数在 20 EMA 上方才开新仓。'
                     '空头 S5：Wedge Drop 后反抽到下行 10 / 20 EMA，次日到线限价卖空，止损 min(5%, 半个 ADR)；指数 < 50 EMA 才开、每天 ≤ 2 笔；站上 10 EMA 回补，最多 10 天'),
-    'mark_minervini': ('v5 VCP-C (L1.25)（研究版，只美股）',
+    'mark_minervini': ('v5 VCP-C P3A（研究版，只美股）',
                        '流动池（前 20 日成交额 ≥ 2000 万）里前一日站在向上的 200 日线上方、2024–25 拟合的偏好区间分 ≥ 0'
                        '（成交额、ADR、RS、离 52 周高、离 200 日线、10 日振幅、量缩七项的五档单峰分）；形态都按前一日收盘判断：'
                        'VCP 收缩、power play（40 日翻倍后窄旗）、离 52 周高 25% 内且收在 10 日高 5% 内的窄幅枢轴',
-                       '每晚按偏好分（同分按 RS）取前 10 只挂买入止损单在 10 日高点（旗面高点）：当日最高 ≥ 枢轴按枢轴成交，开盘已 ≥ 枢轴按开盘价；'
-                       '止损在前一日 5 日最低价，夹在成交价下方 1%–8%；当天最低触及就当天止损；首仓不超过 5%',
+                       '每晚按偏好分（同分按 RS）取前 25 只，仅挂买入止损单在 10 日高点（旗面高点）。'
+                       '当日最高 ≥ 枢轴按枢轴成交，开盘已 ≥ 枢轴按开盘价。止损在前一日 5 日最低价，夹在成交价下方 1%–8%。'
+                       '当天最低触及就当天止损，首仓不超过 10%',
                        '1R 卖原始仓位 45%、4R 再卖 45%，日内到 2R 止损移到成本，剩下约 10% 收盘跌破 50 日线离场',
-                       '每笔风险 0.5%（最近 5 笔合计亏时 0.25%、赚时 0.75%），每天 ≤ 2 笔、最多 8 只；赢家再出现合格买点且在成本上方时'
-                       '收盘加一倍首仓，单只 ≤ 25%；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 1.25x；无市况过滤、只做多。'
-                       '研究版：2026 的回放都记为历史复核，未经用户批准替代 R0b 冻结版'),
+                       '每笔风险 0.5%（最近 5 笔合计亏时 0.25%、赚时 0.75%），每天 ≤ 2 笔、最多 12 只。'
+                       '赢家再出现合格买点且在成本上方时，收盘加一倍首仓，最多两次，单只 ≤ 25%。'
+                       '新开仓后总仓位 ≤ 1.0x，给浮盈仓位加码可到 1.25x。无市况过滤，只做多。P3A 选择期截至 2025 年末'),
     'mark_minervini_r0b': ('R0b（B 级，基线，原看板版）',
                        '趋势模板 + VCP 突破（看板初版）。池：成交额 ≥ 2000 万',
                        '收盘买，当日低点止损（≥ 1%）',
                        '收盘跌破 50 日线',
                        '每笔风险 0.5%，单只 ≤ 30%，总敞口 ≤ 100%，最多 8 只，每天 ≤ 2 笔；无市况过滤'),
-    'marios_stamatoudis': ('v5 FEP-C + S1 (L1.15)（研究版，只美股，2023-26 代际）',
+    'marios_stamatoudis': ('v5 FEP-C P3A（研究版，只美股）',
                            '突破：前一日成交额 ≥ 200 万、价格 ≥ 1、ADR ≥ 5%、1 / 3 / 6 月强度前 2%，2023–25 拟合的偏好区间分 ≥ 0（成交额、ADR、'
                            '40 日均量一年分位、1 / 3 / 6 月涨幅、10 日振幅 / ADR），右侧 3 ADR 内收紧或内包日；EP：开盘跳空 ≥ 5% 且高于前 63 个收盘的最高'
                            '（只要前一日成交额 ≥ 200 万、价格 ≥ 1），不看当天成交量',
-                           '突破每晚按偏好分（同分按 RS）取前 10 只挂买入止损单在 10 日高点：当日最高 ≥ 枢轴按枢轴盘中成交，开盘已 ≥ 枢轴按开盘价并先结算，'
+                           '突破每晚按偏好分（同分按 RS）取前 20 只挂买入止损单在 10 日高点：当日最高 ≥ 枢轴按枢轴盘中成交，开盘已 ≥ 枢轴按开盘价并先结算，'
                            '开盘低于枢轴 1 ATR 以上当天不接触价单，止损在前一日低点、不超过 1 ADR；EP 在开盘价上方 0.15 ADR 挂买入止损盘中成交'
                            '（当日最高 ≥ 该价才成交），止损离成交价不超过 1.2 ADR 与 10%；当天最低触及就当天止损',
                            '入场当天收盘仍亏就按该收盘卖（不带亏损过夜，多空相同）；2.75、8 倍 ADR（入场前一日）各卖 1/4，到 2.75 ADR 止损移到成本；'
                            '收盘跌破 10 日线离场，分批后改跌破 20 EMA',
-                           '每笔风险 0.35%（最近 5 笔合计亏时 0.2%、赚时 0.5%），单只 ≤ 25%，每天突破 ≤ 3 笔、EP 另计 ≤ 2 笔，最多 15 只；'
-                           '收盘 ≥ 2R 加一次、止损移到平均成本（free-roll）；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 1.15x；无市况过滤。'
+                           '每笔风险 0.35%（最近 5 笔合计亏时 0.2%、赚时 0.5%），单只 ≤ 25%，每天突破 ≤ 3 笔、EP 另计 ≤ 2 笔，'
+                           '多空合计 ≤ 4 笔，最多 15 只。收盘 ≥ 2R 加一次、止损移到平均成本。开仓和加码均按费用后总敞口 1.15x 约束。无市况过滤。'
                            '空头 S1：抛物线（连涨 ≥ 3 天，20 日涨 ≥ 300%，大票 ≥ 50%）收阴的次日开盘卖空、止损在顶部上方；止损宽于 1.5 ADR 时改在反弹到'
                            ' VWAP 近似价限价卖空；指数 < 50 EMA 才开、每天 1 笔、最多 5 天。研究版：未经用户批准替代 R1 研究版'),
     'marios_stamatoudis_r1': ('R1 L4 + C4B + S1 P4（研究版，B 级，原看板版）',
@@ -792,14 +796,15 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                            '+3R 卖 1/4 并把止损移到成本（R 是入场到止损的距离；他说的 2.5–3 ADR 只在止损约 1 ADR 时相当），余下收盘跌破 10 日线',
                            '每笔风险 0.3%，单只 ≤ 25%，总敞口 ≤ 100%，最多 15 只，每天突破 ≤ 3 笔、EP 另计 ≤ 2 笔（C4B）；无市况过滤。'
                            '空头 S1：抛物线（连涨 ≥ 3 天，20 日涨 ≥ 300%，大票 ≥ 50%）收阴且收在昨收下方，收盘卖空，止损当日高点；指数 < 50 EMA 才开、每天 1 笔；沿用多头的 +3R 回补 1/4 与 +3R 移到成本，最多 5 天'),
-    'dan_zanger': ('v5 CVB-P + RS (L2.0)（研究版，无台账）',
+    'dan_zanger': ('v5 CVB-P + RS P3A（研究版，美股、港股、A 股，无台账）',
                    '五种形态的收盘突破：25 日底部（深 ≤ 25%）、50 日长底部（≤ 35%）、旗形（10 日旗面 ≤ 15%、之前旗杆 ≥ 30%）、'
-                   '上升三角（40 日平顶 + 低点抬高）、下降趋势线，形态与上沿只用前一日及以前；收盘越过上沿不超过 5%、全天成交量 ≥ 20 日均量 3 倍'
+                   '上升三角（40 日平顶 + 低点抬高）、下降趋势线，形态与上沿只用前一日及以前。收盘越过上沿不超过 8%，全天成交量 ≥ 20 日均量 3 倍'
                    '（量与收盘按收盘前快照近似）；前一日 RS ≥ 80。池：前一日成交额 ≥ 2000 万、50 日线上方。只按前一日 RS 排先后，没有偏好拟合',
                    '收盘买（盘中模式按收盘前 10–15 分钟快照下单），止损成交价下方 5%；次日收盘仍低于成本就走',
                    '+15% 卖 1/4；余下收盘跌破 10 EMA（卖出 1/4 后改 21 EMA），或收盘不高于 10 天前（“睡着了”）离场；最长 50 个交易日',
-                   '每笔风险 1.25%（约 25% 首仓），收盘 ≥ +10% 加一次、最多翻倍到单只 50%；最多 4 只、每天最多新开 4 只；新开仓后总仓位 ≤ 1.0x，'
-                   '只有给浮盈仓位加码可到 2.0x；池等权指数前一日收在 50 EMA 上方才开新仓。研究版：未经用户批准替代 R13'),
+                   '每笔风险 1.25%（约 25% 首仓），收盘 ≥ +10% 加一次。单票按三市场最高买入费率预留费用，'
+                   '保证扣费后不超过 30%。同时最多 6 只，每日新开最多 4 只。'
+                   '开仓和加码均受费用后敞口 2.0x 约束。用个股相对强度筛选，停用池等权指数趋势过滤。P3A 选择期截至 2025 年末'),
     'dan_zanger_r13': ('R13 NOCAP_SLEEP10（研究版，原看板版，按当日相对量排序，时点不因果）',
                    '五种形态的收盘突破：25 日底部（深 ≤ 25%）、50 日长底部（≤ 35%）、旗形（10 日旗面 ≤ 15%、之前旗杆 ≥ 30%）、上升三角（40 日平顶 + 低点抬高）、下降趋势线；收盘越过形态上沿不超过 5%、成交量 ≥ 20 日均量 3 倍；个股 RS ≥ 80。池：成交额 ≥ 2000 万、50 日线上方',
                    '收盘买，止损成交价下方 5%；次日收盘仍低于成本就走',

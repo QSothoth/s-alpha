@@ -76,9 +76,11 @@ def with_next_session(A):
         ('raw_close', F.raw))}
     ahead = S.Feat(dict(panel, days=days, codes=A['codes']), A['market'], copy=False)
     ahead.p, ahead.listing, ahead.floor = {}, F.listing, F.floor
+    benchmarks = {symbol: {field: np.append(values, np.nan) for field, values in bars.items()}
+                  for symbol, bars in (A.get('benchmarks') or {}).items()}
     return dict(days=days, codes=A['codes'], market=A['market'], F=ahead, open=ahead.o, high=ahead.h, low=ahead.l,
                 close=ahead.c, turnover=ahead.turnover, raw=ahead.raw, volume=ahead.v, to20=ahead.to20,
-                adr=ahead.adr, has=np.isfinite(ahead.c))
+                adr=ahead.adr, has=np.isfinite(ahead.c), **({'benchmarks': benchmarks} if benchmarks else {}))
 
 
 def ew_hold(A, pool, seg, lagged=False):
@@ -896,6 +898,8 @@ STOP_REFS = ('l1', 'lo5', 'lo10')                     # prior low, 5- / 10-day l
 FEATURES_V5 = ('to20', 'adr', 'rs', 'dist_hi252', 'off_lo252', 'above_sma200', 'above_sma50', 'range10_pct',
                'range10_adr', 'vol10_50', 'ret21', 'ret63', 'ret126', 'dist_ema20_adr')
 CLOSE_READS = ('rvol', 'heavy')                       # options of legacy kinds that read the day's own volume
+EP_CLOSE_READS = (*CLOSE_READS, 'green', 'cloc_min', 'vol_mult')
+CLOSE_MODES = ('close', 'close_causal')
 OPEN_FIRST = 1e8       # priority prefix of a causal order filled at the 9:30 open: it dominates the intraday orders'
                        # (priorities are scores of a few units, a kind_order step of 1e7, 1e6 for a missing score), so
                        # the engine's take() settles the open batch before any order that only touches later (v5.2)
@@ -912,6 +916,31 @@ class SetupStudy(Study):
     """Setups as masks on the daily panel, causal resting orders, preference ranking and the common short
     levels.  A trader subclasses it with his own identity, ledger, configuration and stages."""
     causal_kinds = CAUSAL_KINDS     # a subclass adds its own kinds here and describes them in causal_pattern
+
+    @staticmethod
+    def stop_buffers(cfg):
+        default = cfg.get('stop_buffer_adr', 0.)
+        overrides = cfg.get('stop_buffer_adr_by_kind', {})
+        if not isinstance(overrides, dict):
+            raise ValueError('stop_buffer_adr_by_kind must map setup names to ADR buffers')
+        for key, value in [('stop_buffer_adr', default), *(
+            (f'stop_buffer_adr_by_kind.{kind}', value) for kind, value in overrides.items()
+        )]:
+            if not isinstance(value, (int, float, np.integer, np.floating)) or not np.isfinite(value) or value < 0:
+                raise ValueError(f'{key} must be finite and nonnegative')
+        return default, overrides
+
+    def causal_options(self, cfg, names):
+        modes = cfg.get('entry_by_kind', {})
+        closes = {kind for kind in names if modes.get(kind, cfg.get('entry')) == 'close_causal'}
+        if 'ep_c' in names and 'ep_c' not in closes:
+            for key in EP_CLOSE_READS:
+                if cfg.get('ep_c', {}).get(key):
+                    raise ValueError(f"causal EP cannot read the day's {key}")
+        if closes.difference(self.causal_kinds):
+            raise ValueError('close_causal requires a causal setup')
+        if closes and cfg.get('priority') == 'rvol':
+            raise ValueError('close_causal requires prior-close priority')
 
     def arrays(self, market, upto=None, mode=None):
         return panels.arrays(market, upto, mode)
@@ -1160,18 +1189,17 @@ class SetupStudy(Study):
     def causal_setups(self, A, cfg, names):
         """kind -> (mask, fill level, stop level) of the causal kinds; A['v5'][kind] keeps what the reservation and
         the placebo need: 'armed' (the resting order exists: pattern and pool as of the prior close), 'pivot' (the
-        buy-stop) and 'pool' (the names the kind can come from, as of the prior close).  Every array a decision on
-        row d reads here is lagged (rows <= d-1), except the day's open (EP: the gap) and high (did the stop trade)."""
+        buy-stop) and 'pool' (the names the kind can come from, as of the prior close). The open and resting
+        paths read the day's gap and touches. A declared close_causal path may confirm with the completed bar."""
         F = A['F']
-        for k in CLOSE_READS:                           # the legacy EP's same-day volume reads are not causal
-            if cfg.get('ep_c', {}).get(k):
-                raise ValueError(f'causal EP cannot read the day\'s {k}')
+        self.causal_options(cfg, names)
         base = lag(self.pool(A, cfg))
         out, info = {}, A.setdefault('v5', {})
         stops = {}                                      # one array per stop level, shared by the kinds that use it
         levels = []                                     # and one (pivot, fill level) per distinct pivot
         with np.errstate(invalid='ignore', divide='ignore'):
             for kind in names:
+                close = cfg.get('entry_by_kind', {}).get(kind, cfg.get('entry')) == 'close_causal'
                 if kind == 'ep_c':
                     o = dict(EP_C, **cfg.get('ep_c', {}))
                     pool = lag(self.ep_pool(A, cfg))
@@ -1191,7 +1219,19 @@ class SetupStudy(Study):
                         m &= F.o > lag(top)
                     info[kind] = dict(armed=m, pivot=None, pool=pool)
                     orh = cfg.get('ep_orh_adr')
-                    if orh:                             # v5.2 opening-range buffer: the gap is read at the open and a
+                    if close:
+                        confirmed = m & np.isfinite(F.c)
+                        if o.get('green'):
+                            confirmed &= F.c > F.o
+                        if o.get('cloc_min') is not None:
+                            confirmed &= (F.h > F.l) & ((F.c - F.l) / (F.h - F.l) >= o['cloc_min'])
+                        if o.get('rvol'):
+                            confirmed &= F.turnover >= o['rvol'] * lag(F.to20)
+                        vol_mult = o.get('vol_mult', o.get('heavy'))
+                        if vol_mult:
+                            confirmed &= F.v >= vol_mult * lag(F.vol(20))
+                        out[kind] = (confirmed, F.c, F.l)
+                    elif orh:                           # v5.2 opening-range buffer: the gap is read at the open and a
                         adr = lag(F.adr)                # buy-stop rests `orh` ADRs (t-1) above it; the day trades up
                         trigger = F.o * (1 + orh * adr / 100)   # to it.  No positive buffer (a halted or flat name's
                         buffered = (adr > 0) & (trigger > F.o)  # zero ADR): no entry, never a fill at the open
@@ -1232,7 +1272,7 @@ class SetupStudy(Study):
                 armed = pool_k & lag(ready) & np.isfinite(pivot)      # placebo draws from this, not the wider pool)
                 info[kind] = dict(armed=armed, pivot=pivot, pool=pool_k)
                 # a buy-stop trades at its pivot: an open at or through it fills whatever the high turns out to be
-                trig = armed & (np.fmax(F.o, F.h) >= pivot)
+                trig = armed & ((F.c > pivot) if close else (np.fmax(F.o, F.h) >= pivot))
                 if cfg.get('gap_atr') is not None:      # an open more than gap_atr ATRs (t-1) over the pivot is not
                     runaway = trig & (F.o - pivot > cfg['gap_atr'] * lag(F.atr14))       # chased: known at the open,
                     info[kind]['skipped'] = runaway     # so neither a buy point nor an add signal
@@ -1275,7 +1315,7 @@ class SetupStudy(Study):
 
     def intraday_kinds(self, cfg, kinds):
         """Kinds whose fill is at a level or the open (entry modes other than 'close')."""
-        return tuple(k for k in kinds if cfg.get('entry_by_kind', {}).get(k, cfg.get('entry', 'level')) != 'close')
+        return tuple(k for k in kinds if cfg.get('entry_by_kind', {}).get(k, cfg.get('entry', 'level')) not in CLOSE_MODES)
 
     @staticmethod
     def low52(F):
@@ -1304,6 +1344,8 @@ class SetupStudy(Study):
 
     def entries(self, A, cfg, masks):
         F = A['F']
+        self.stop_buffers(cfg)
+        self.causal_options(cfg, masks)
         c, l, o = F.c, F.l, F.o
         mode, smin, cap = cfg.get('entry', 'level'), cfg.get('stop_min', .01), cfg.get('stop_cap', 0.0)
         prio = self.priority(A, cfg)
@@ -1311,7 +1353,7 @@ class SetupStudy(Study):
         reserved = self.reserve(A, cfg, masks, prio)
         for kind, (m, level, stop) in masks.items():
             mode = cfg.get('entry_by_kind', {}).get(kind, cfg.get('entry', 'level'))
-            if mode in ('causal_stop', 'open_causal'):
+            if mode in ('causal_stop', 'open_causal', 'close_causal'):
                 self.causal_entries(A, cfg, kind, mode, m, level, stop, prio, reserved, out)
                 continue
             for d, j in zip(*np.nonzero(m)):
@@ -1379,7 +1421,8 @@ class SetupStudy(Study):
         kind's prior-close stop level, kept between max_stop (or max_stop_adr[kind] ADRs as of the prior close, the
         tighter) and stop_min below the fill.  'open_causal': bought at the open, the stop min(ep_stop_cap,
         ep_adr_mult ADRs as of the prior close) below it.  Either way the day's low reaching the stop stops it that
-        day (day_exit = stop: the stop is known at the fill, so this is exact up to the same-bar order).  cfg
+        day (day_exit = stop: the stop is known at the fill, so this is exact up to the same-bar order).
+        'close_causal' enters on the close with its stop based on the completed low. cfg
         'pilot': the new position is at most this share of equity (the entry's own cap; adds may take it to the
         rules' max_position)."""
         F = A['F']
@@ -1388,6 +1431,8 @@ class SetupStudy(Study):
         gap_cap = cfg.get('gap_cap')
         adr = lag(F.adr)
         k_adr = cfg.get('max_stop_adr', {}).get(kind)
+        buffer, by_kind = self.stop_buffers(cfg)
+        buffer = by_kind.get(kind, buffer)
         info = A['v5'][kind]
         order = cfg.get('kind_order')
         for d, j in zip(*np.nonzero(m)):
@@ -1402,9 +1447,17 @@ class SetupStudy(Study):
                 if gap_cap is not None and o[d, j] > piv * (1 + gap_cap):
                     continue
                 fill, s = level[d, j], stop[d, j]
+                if buffer:
+                    s -= buffer * (adr[d, j] / 100) * F.c[d - 1, j]
                 w = cap
                 if k_adr and np.isfinite(adr[d, j]):
                     w = min(w, k_adr * adr[d, j] / 100)
+            elif mode == 'close_causal':
+                fill, s = F.c[d, j], l[d, j]
+                w = cfg.get('ep_stop_cap', .10) if kind == 'ep_c' else cap
+                mult = cfg.get('ep_adr_mult', 1.) if kind == 'ep_c' else k_adr
+                if mult and np.isfinite(adr[d, j]):
+                    w = min(w, mult * adr[d, j] / 100)
             elif cfg.get('ep_orh_adr'):
                 # v5.2 opening-range buffer: the buy-stop level (the open plus ep_orh_adr ADRs, level[d, j]) is
                 # known at the open and the day traded up to it (mask); the stop is known at the fill: the open
@@ -1425,7 +1478,7 @@ class SetupStudy(Study):
             if not (np.isfinite(fill) and fill > 0):
                 continue
             s = bounded_stop(fill, s, w, smin)
-            exit0 = float(s) if l[d, j] <= s else None
+            exit0 = float(s) if mode != 'close_causal' and l[d, j] <= s else None
             pr = prio[d, j]
             pr = pr if np.isfinite(pr) else 1e6
             if order:
@@ -1444,9 +1497,11 @@ class SetupStudy(Study):
         """The causal buy-stops armed for the last row (with_next_session), through the same setups, strength,
         market filter, ranking and reservation as build; the rest are conditional."""
         names = list(cfg.get('setups', ()))
+        buffer, by_kind = self.stop_buffers(cfg)
+        self.causal_options(cfg, names)
         modes = {k: cfg.get('entry_by_kind', {}).get(k, cfg.get('entry', 'level')) for k in names}
         rests = [k for k in names if modes[k] == 'causal_stop' and k in self.causal_kinds and k != 'ep_c']
-        conditional = [dict(setup=k, at='close' if modes[k] == 'close' else 'open' if modes[k] == 'open_causal'
+        conditional = [dict(setup=k, at='close' if modes[k] in CLOSE_MODES else 'open' if modes[k] == 'open_causal'
                             else 'intraday') for k in names if k not in rests]
         if not rests:
             return [], conditional
@@ -1467,6 +1522,7 @@ class SetupStudy(Study):
             info = A['v5'][kind]
             armed = info['armed'][d] & self.kind_strength(A, cfg, kind, ok)[d]
             k_adr = cfg.get('max_stop_adr', {}).get(kind)
+            k_buffer = by_kind.get(kind, buffer)
             for j in np.flatnonzero(armed):
                 if reserved is not None and int(j) not in reserved[d]:
                     continue
@@ -1478,8 +1534,11 @@ class SetupStudy(Study):
                 rank = float(prio[d, j]) if np.isfinite(prio[d, j]) else 1e6
                 if order:
                     rank += 1e7 * (order.index(kind) if kind in order else len(order))
+                stop = stops[d, j]
+                if k_buffer:
+                    stop -= k_buffer * (adr[j] / 100) * A['F'].c[d - 1, j]
                 item = dict(code=str(A['codes'][j]), side=1, setup=kind, type='stop', price=trigger, rank=rank,
-                            stop=float(bounded_stop(trigger, stops[d, j], width, cfg.get('stop_min', .01))),
+                            stop=float(bounded_stop(trigger, stop, width, cfg.get('stop_min', .01))),
                             status='reserved' if reserved is not None else 'armed')
                 if cfg.get('pilot'):
                     item['cap'] = float(cfg['pilot'])
@@ -1521,9 +1580,31 @@ class SetupStudy(Study):
 
     def market_ok(self, A, cfg):
         f = cfg.get('filter', '')
-        if not f:
-            return None
-        return lag(FT.index_above(A['F'], int(f[3:])))
+        gate = lag(FT.index_above(A['F'], int(f[3:]))) if f else None
+        return self.etf_market_gate(A, cfg, gate)
+
+    @staticmethod
+    def etf_market_gate(A, cfg, gate):
+        """Intersect the existing gate with the optional prior-close ETF checks."""
+        tier, stage = cfg.get('etf_tier'), cfg.get('etf_stage')
+        if tier is None and stage is None:
+            return gate
+        F = A['F']
+        allowed = np.ones(len(F.c), bool) if gate is None else gate
+        observed = RG.benchmark_tier(A) if tier is not None and A['market'] == 'us' else None
+        sector = RG.etf_stages(A)['sector_mean'] if stage is not None else None
+        if (tier is not None and observed is None) or (sector is not None and not np.isfinite(sector).all()):
+            p = dict(days=A['days'], close=F.c, high=F.h, low=F.l, raw_close=F.raw)
+            score, index_tier = RG.market_stage(p, F.to20, spans=(21, 50))
+            if observed is None:
+                observed = index_tier
+            if sector is not None:
+                sector = np.where(np.isfinite(sector), sector, lag(score))
+        if tier is not None:
+            allowed &= np.r_[False, observed[:-1] <= tier] if len(observed) else False
+        if stage is not None:
+            allowed &= sector >= stage
+        return allowed
 
     def market_gate(self, A, cfg):
         return self.market_ok(A, cfg)
@@ -1674,7 +1755,7 @@ class BurstStudy(SetupStudy):
             s10, s20 = S.rolling(idx[:, None], 10, 'mean')[:, 0], S.rolling(idx[:, None], 20, 'mean')[:, 0]
             with np.errstate(invalid='ignore'):
                 return (s10 > s20) & (s10 > lag(s10)) & (s20 > lag(s20))
-        return lag(F.get(('qull_light', weighted), f))
+        return self.etf_market_gate(A, cfg, lag(F.get(('qull_light', weighted), f)))
 
     def named(self, A, pool, name):
         """'lighthalf': risk x1 on a green light (as of the day before), x0.5 otherwise ("fewer trades or smaller

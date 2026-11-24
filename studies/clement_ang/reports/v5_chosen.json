@@ -1,7 +1,7 @@
 {
  "trader": "clement_ang",
  "batch": "batch A2",
- "prereg": "2026-11-21 Batch A2（skills/trader-replication v5.2）：配置、偏好特征与阈值规则在这套配置的任何回放之前写定；选择期 2024-01-02..2025-12-31 只用截至 2025-12-31 的面板；最多 2 轮有原话出处的成套修正，只看选择期、按保真缺口取舍，不按收益取最优；pref_min 按 twin_kit.fit 预定的规则取值；2026 只在冻结后跑一次，旧看板版已看过 2026，所以登记为历史复核",
+ "prereg": "studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md",
  "legacy_id": "clement_ang_r15",
  "era": "2025-26",
  "selection": [
@@ -78,8 +78,8 @@
    "ep_c": "open_causal"
   },
   "ep_orh_adr": 0.15,
-  "ep_stop_cap": 0.04,
-  "ep_adr_mult": 0.45,
+  "ep_stop_cap": 0.06,
+  "ep_adr_mult": 0.8,
   "gap_atr": 0.6,
   "orders": 20,
   "max_stop": 0.04,
@@ -120,7 +120,10 @@
    "add_signal": "sig_all",
    "add_signal_frac": 0.5,
    "add_signal_max": 1,
-   "add_signal_profit": true
+   "add_signal_profit": true,
+   "gross_cost": true,
+   "max_new_all": 11,
+   "strict_batch_gross": true
   },
   "short": {
    "setups": [
@@ -136,5 +139,43 @@
    "open_first": true
   },
   "lod_atr": 0.6
+ },
+ "version": "v5 FPE-C P3A",
+ "selection_result": {
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md",
+  "scorecard": {
+   "frozen": {
+    "2024": 0.08656852418474492,
+    "2025": 0.1621256129842903
+   },
+   "tickets": [
+    3,
+    12
+   ],
+   "win": 0.218214607754734,
+   "median_gross": 0.5905170161518427
+  },
+  "period": [
+   "2024-01-02",
+   "2025-12-31"
+  ],
+  "status": "winner",
+  "winner": "ep_wide",
+  "statistics": {
+   "lower": 0.12980530885563457,
+   "mean": 0.181640509727292,
+   "se": 0.02591760043582872,
+   "wins": 11
+  }
+ },
+ "p3a": {
+  "predecessor_commit": "795c7c63",
+  "predecessor_config_digest": "41137decf4f287bc53b0aa6d88bc4ea9191202619476c96b4a1d0ff958a49f25",
+  "changes": {
+   "ep_adr_mult": 0.8,
+   "ep_stop_cap": 0.06
+  },
+  "ledger_hash": "7230dff57ef8a9028a2866f42d31385b4fbe9f0dadc8db5b85baa0ac5b8da1fc",
+  "curve_hash": "4973e0361784a253204c9f90bfaf7c3116388e967b14e98f8e6cb9e98005dae9"
  }
 }

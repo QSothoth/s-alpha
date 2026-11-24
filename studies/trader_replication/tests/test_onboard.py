@@ -381,7 +381,8 @@ class OnboardScaffoldTests(unittest.TestCase):
         from studies.trader_replication.contract import holdout
         leg_ledger = self.root / 'HOLDOUT_LEDGER.jsonl'
         shutil.copy2(OB.ROOT / 'studies/mark_minervini/notes/HOLDOUT_LEDGER.jsonl', leg_ledger)
-        min_cdig = K.digest(K.spec('mark_minervini')['chosen_config'])
+        from studies.trader_replication.tests.v5_shared import historical_digest
+        min_cdig = historical_digest(K.spec('mark_minervini'))
         orig_ledger = holdout.Ledger
         with mock.patch.object(holdout, 'Ledger', side_effect=lambda tid: orig_ledger(tid, leg_ledger)):
             with self.assertRaises(SystemExit):

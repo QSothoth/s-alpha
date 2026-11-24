@@ -1,6 +1,6 @@
 {
  "trader": "mark_minervini",
- "prereg": "2026-11-21 Batch A1（skills/trader-replication v5.1）：配置、偏好特征与阈值规则在任何回放之前写定；选择期 2024-01-02..2025-12-31 只用截至 2025-12-31 的面板；≤2 轮有原话出处的成套修正；2026 只在冻结后跑一次（HOLDOUT_LEDGER.jsonl）",
+ "prereg": "studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md",
  "legacy_id": "mark_minervini_r0b",
  "selection": [
   "2024-01-02",
@@ -83,7 +83,7 @@
   "pref_model": "v5_preference.json",
   "pref_min": 0.0,
   "priority": "pref",
-  "orders": 10,
+  "orders": 25,
   "entry": "causal_stop",
   "stop_ref": "lo5",
   "max_stop": 0.08,
@@ -99,7 +99,7 @@
    "max_position": 0.25,
    "max_gross": 1.25,
    "winner_only_leverage": true,
-   "max_open": 8,
+   "max_open": 12,
    "trims": [
     1.0,
     4.0
@@ -111,9 +111,52 @@
    "add_signal": "sig_all",
    "add_signal_frac": 1.0,
    "add_signal_profit": true,
-   "add_signal_max": 1
+   "add_signal_max": 2,
+   "gross_cost": true,
+   "max_new_all": 2,
+   "strict_batch_gross": true
   },
   "tiebreak": "rs",
-  "pilot": 0.05
+  "pilot": 0.1
+ },
+ "version": "v5 VCP-C P3A",
+ "selection_result": {
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md",
+  "scorecard": {
+   "frozen": {
+    "2024": 0.29848423903742183,
+    "2025": 0.19484579957886128
+   },
+   "tickets": [
+    2,
+    18
+   ],
+   "win": 0.23780487804878048,
+   "median_gross": 1.0659148504148803
+  },
+  "period": [
+   "2024-01-02",
+   "2025-12-31"
+  ],
+  "status": "winner",
+  "winner": "orders25_hold12",
+  "statistics": {
+   "lower": 0.3094523822466108,
+   "mean": 0.41378158938466386,
+   "se": 0.052164603569026524,
+   "wins": 11
+  }
+ },
+ "p3a": {
+  "predecessor_commit": "795c7c63",
+  "predecessor_config_digest": "6c59b41d9ebd5e0325ec92fce0e47218bf13099c8d9cd9bc48182be3baeec50c",
+  "changes": {
+   "orders": 25,
+   "pilot": 0.1,
+   "rule_opts.add_signal_max": 2,
+   "rule_opts.max_open": 12
+  },
+  "ledger_hash": "a8f549711e355d047b2149beffe8439f62fd1cd468b9512ea20887d557c2a517",
+  "curve_hash": "1337d56e7ecf42e1056a452a990c4035e6c0befcd6c76b13a14848dc6883e570"
  }
 }

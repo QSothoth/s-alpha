@@ -1,8 +1,8 @@
 {
  "trader": "qullamaggie",
- "version": "v5-A1",
- "updated": "2026-11-21",
- "note": "Batch A1 v5 孪生（2023-26 代际）：配置在任何回放前写定（reports/v5_chosen.json），R0 后只有 v5.2 与 A1c 边界修正（见 rounds）；台账多在 2023 年（另跑 2023-02-01 起的诊断回放），没有 2026 年交易",
+ "version": "v5 EPB-C P3A",
+ "updated": "2026-11-24",
+ "note": "Batch A1 v5 孪生（2023-26 代际）：配置在任何回放前写定（reports/v5_chosen.json），R0 后只有 v5.2 与 A1c 边界修正（见 rounds）；台账多在 2023 年（另跑 2023-02-01 起的诊断回放），没有 2026 年交易。P3A 选择期记录见 studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md。",
  "instrument": {
   "own": "stock",
   "replicated_as": "stock"
@@ -52,7 +52,7 @@
   "user_directives": "/root/.gemini/antigravity-cli/brain/0f7c3f15-3318-4269-a5db-5832e948978f/scratch/waveA_t4_qullamaggie_brief.md"
  },
  "versions": {
-  "board": "v5 EPB-C + S7 (L1.5)（systems.py qullamaggie，研究版，只美股，era 2023-26）",
+  "board": "v5 EPB-C P3A（研究版，选择期截至 2025-12-31）",
   "legacy_board": "R11 N3 + S7 + P1B + RB1（systems.py qullamaggie_r11，2026-10-25 用户冻结的看板版）"
  },
  "scoring": {
@@ -337,7 +337,7 @@
    "id": "position_and_margin",
    "layer": "sizing",
    "status": "active",
-   "rule": "单只隔夜不超过 30%、多数 10–20%；低波动上升趋势里先 20–30%，几周后满仓，再慢慢上保证金",
+   "rule": "开仓和加码均受费用后总敞口 1.5x 约束。",
    "evidence": [
     {
      "kind": "quote",
@@ -354,13 +354,17 @@
     {
      "kind": "user_directive",
      "ref": "2026-11-21 Batch A1 任务书（waveA_t4_qullamaggie_brief）：max_position 0.25、max_gross 1.5、winner_only_leverage=True"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
-   "implementation": "单只 ≤ 25%；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 1.5x",
+   "implementation": "使用统一账户的逐笔费用后敞口核算。",
    "params": {
     "rule_opts.max_position": 0.25,
     "rule_opts.max_gross": 1.5,
-    "rule_opts.winner_only_leverage": true
+    "rule_opts.winner_only_leverage": false
    }
   },
   {
@@ -385,7 +389,7 @@
    "id": "capacity",
    "layer": "execution",
    "status": "active",
-   "rule": "不会再同时持 30 只；2023-05 持仓约 8–12 只",
+   "rule": "每天新开多空合计最多 7 笔，同时最多 15 只。",
    "evidence": [
     {
      "kind": "quote",
@@ -396,18 +400,25 @@
      "ref": "studies/qullamaggie/reports/p1.json P1B",
      "proxy": "每天 ≤ 5 笔、最多 15 只",
      "impact": "沿用登记版取值"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
    "params": {
     "max_new": 5,
-    "rule_opts.max_open": 15
-   }
+    "rule_opts.max_open": 15,
+    "rule_opts.max_new_all": 7,
+    "rule_opts.max_new_long": 5
+   },
+   "implementation": "引擎成交时核算已开仓笔数，按实跑参数执行。"
   },
   {
    "id": "day3_trim_breakeven",
    "layer": "exit",
    "status": "active",
-   "rule": "3–5 天减仓 1/3 到 1/2，再把止损移到成本价",
+   "rule": "第 3 天收盘盈利时减仓并移到成本止损。",
    "evidence": [
     {
      "kind": "quote",
@@ -416,12 +427,16 @@
     {
      "kind": "quote",
      "ref": "studies/qullamaggie/notes/RULES_CN.md 6. 止损 S01"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
-   "implementation": "第 3 个交易日收盘在成本上方时卖原始仓位一半，止损移到成本（RB1 去掉保本的补丁已撤销）",
+   "implementation": "按实跑设置卖出原先仓位的 33.3%。",
    "params": {
     "rule_opts.trim_day": 3,
-    "rule_opts.trim_day_frac": 0.5,
+    "rule_opts.trim_day_frac": 0.3333333333333333,
     "rule_opts.trim_day_profit": true,
     "rule_opts.trim_day_breakeven": true
    }
@@ -478,7 +493,19 @@
      "trims": [],
      "max_days": 10,
      "open_first": true
-    }
+    },
+    "rule_opts.management_by_kind": {
+     "s_ptop": {
+      "trail": ""
+     },
+     "s_pvwap": {
+      "trail": ""
+     }
+    },
+    "rule_opts.short_targets": [
+     "sma10"
+    ],
+    "rule_opts.short_max_days": 10
    }
   },
   {
@@ -587,6 +614,23 @@
      "ref": "studies/trader_replication/system.py take()（按 priority 排序；开盘成交带 OPEN_FIRST 前缀，studies/christian_flanders/replicate.py causal_entries、studies/trader_replication/shorts.py level_entries）",
      "proxy": "日 K 不知道各股盘中触发的先后：9:30 开盘即成交的订单（开盘价 ≥ 枢轴；开盘空单，含开盘已 ≥ 限价的卖空限价单）先结算，盘中才触价的订单再按前一日偏好分（同分按 RS）依次占用剩余的每日名额、席位和总仓位；后触价的高分订单不能挤掉开盘成交",
      "impact": "盘中触价订单之间的先后与真实不同：触发更早、分数更低的票可能被名额挡掉；开盘成交不受当天高点影响"
+    }
+   ]
+  },
+  {
+   "id": "p3_strict_gross",
+   "layer": "execution",
+   "status": "active",
+   "rule": "严格按费用后总敞口控制开仓及加码。",
+   "implementation": "使用 shared system 的逐笔费用后敞口约束与当天同批成交校验。",
+   "params": {
+    "rule_opts.gross_cost": true,
+    "rule_opts.strict_batch_gross": true
+   },
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ]
   }

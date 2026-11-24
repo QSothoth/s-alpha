@@ -1,8 +1,8 @@
 {
  "trader": "marios_stamatoudis",
- "version": "v5-A2",
- "updated": "2026-11-21",
- "note": "Batch A2 v5 孪生：配置在这套配置的任何回放之前写定（含 PRE），R1 一轮修正只看选择期（reports/v5_chosen.json rounds）；2026 只在冻结后跑一次并登记为历史复核（HOLDOUT_LEDGER.jsonl）",
+ "version": "v5 FEP-C P3A",
+ "updated": "2026-11-24",
+ "note": "Batch A2 v5 孪生：配置在这套配置的任何回放之前写定（含 PRE），R1 一轮修正只看选择期（reports/v5_chosen.json rounds）；2026 只在冻结后跑一次并登记为历史复核（HOLDOUT_LEDGER.jsonl）。P3A 选择期记录见 studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md。",
  "instrument": {
   "own": "stock",
   "replicated_as": "stock"
@@ -43,7 +43,7 @@
   "user_directives": "/root/.gemini/antigravity-cli/brain/0f7c3f15-3318-4269-a5db-5832e948978f/scratch/waveA_t7_marios_brief.md"
  },
  "versions": {
-  "board": "v5 FEP-C + S1 (L1.15)（systems.py marios_stamatoudis，研究版，只美股，2023-26 代际）",
+  "board": "v5 FEP-C P3A（研究版，选择期截至 2025-12-31）",
   "legacy_board": "R1 L4 + C4B + S1 P4（systems.py marios_stamatoudis_r1，2026-10-20 用户同意上看板的研究版，v5 未获批准替代它）"
  },
  "scoring": {
@@ -330,24 +330,29 @@
    "id": "resting_reservation",
    "layer": "execution",
    "status": "active",
-   "rule": "每晚只为排名前 N 的突破挂单预留资金",
+   "rule": "每晚按前一日排名最多预留 20 只。",
    "evidence": [
     {
      "kind": "exec_assumption",
      "ref": "studies/christian_flanders/replicate.py Flanders.reserve",
      "proxy": "每晚按前一日偏好分取前 10 只已武装的突破，只有它们次日能成交；EP 开盘才知道，不占预留",
      "impact": "N 取常见值 10，未调参"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
    "params": {
-    "orders": 10
-   }
+    "orders": 20
+   },
+   "implementation": "按偏好分和前一日 RS 预留因果枢轴价单。"
   },
   {
    "id": "daily_and_slot_caps",
    "layer": "execution",
    "status": "active",
-   "rule": "约每天两笔、同时 7–8 只、最多不超过 15 只",
+   "rule": "每天新开多空合计最多 4 笔，同时最多 15 只。",
    "evidence": [
     {
      "kind": "quote",
@@ -358,13 +363,23 @@
      "ref": "R1 L4 + C4B 的每日上限",
      "proxy": "突破每天 ≤ 3 笔、EP 另计 ≤ 2 笔、同时 ≤ 15 只",
      "impact": "与旧版相同"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
    "params": {
     "max_new": 3,
     "rule_opts.max_new_by_kind.ep_c": 2,
-    "rule_opts.max_open": 15
-   }
+    "rule_opts.max_open": 15,
+    "rule_opts.max_new_all": 4,
+    "rule_opts.max_new_long": 3,
+    "rule_opts.max_new_by_kind": {
+     "ep_c": 2
+    }
+   },
+   "implementation": "引擎成交时核算已开仓笔数，按实跑参数执行。"
   },
   {
    "id": "progressive_risk",
@@ -393,7 +408,7 @@
    "id": "position_and_margin",
    "layer": "sizing",
    "status": "active",
-   "rule": "单只最多 25–30%；不用隔夜融资（偶尔 110–120%）",
+   "rule": "开仓和加码均受费用后总敞口 1.15x 约束。",
    "evidence": [
     {
      "kind": "quote",
@@ -402,13 +417,17 @@
     {
      "kind": "user_directive",
      "ref": "2026-11-21 Batch A2 任务书 waveA_t7_marios_brief.md"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ],
-   "implementation": "单只 ≤ 25%；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 1.15x",
+   "implementation": "使用统一账户的逐笔费用后敞口核算。",
    "params": {
     "rule_opts.max_position": 0.25,
     "rule_opts.max_gross": 1.15,
-    "rule_opts.winner_only_leverage": true
+    "rule_opts.winner_only_leverage": false
    }
   },
   {
@@ -541,7 +560,8 @@
      "max_new": 1,
      "max_days": 5,
      "open_first": true
-    }
+    },
+    "rule_opts.short_max_days": 5
    }
   },
   {
@@ -637,6 +657,23 @@
      "ref": "studies/marios_stamatoudis/reports/r1.json",
      "proxy": "收盘确认、当日最低价止损、当日成交量",
      "impact": "已由前夜买入止损、缓冲 EP、收盘口径区间与 ADR 分批取代"
+    }
+   ]
+  },
+  {
+   "id": "p3_strict_gross",
+   "layer": "execution",
+   "status": "active",
+   "rule": "严格按费用后总敞口控制开仓及加码。",
+   "implementation": "使用 shared system 的逐笔费用后敞口约束与当天同批成交校验。",
+   "params": {
+    "rule_opts.gross_cost": true,
+    "rule_opts.strict_batch_gross": true
+   },
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
     }
    ]
   }

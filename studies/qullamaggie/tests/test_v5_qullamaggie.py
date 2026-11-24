@@ -21,6 +21,9 @@ class Twin(TwinChecks, unittest.TestCase):
         self.assertNotIn('breakeven_r', ro)
         self.assertEqual(ro['risk_scale'], 'lighthalf')
         self.assertEqual(self.cfg['filter'], '')
+        if self.spec.get('p3a'):
+            self.assertEqual(ro['trim_day_frac'], 1/3)
+            self.assertIs(ro['winner_only_leverage'], False)
         self.assertEqual(G.max_win_for('qullamaggie'), .35)      # M1-gate-sync: back to his own 25% era, the default
         self.assertEqual(G.max_win_for('qullamaggie', 'qullamaggie'), .35)
         self.assertEqual(G.max_win_for('qullamaggie', 'qullamaggie_r11'), G.MAX_WIN)     # a legacy id keeps 0.35

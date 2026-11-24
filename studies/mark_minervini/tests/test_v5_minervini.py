@@ -16,8 +16,13 @@ class Twin(TwinChecks, unittest.TestCase):
         self.assertEqual(G.max_win_for('mark_minervini', 'mark_minervini'), .55)
         self.assertEqual(G.max_win_for('mark_minervini', 'mark_minervini_r0b'), G.MAX_WIN)   # legacy keeps 0.35
 
-    def test_signal_adds_are_capped_once_a_position(self):
-        self.assertEqual(self.cfg['rule_opts']['add_signal_max'], 1)
+    def test_signal_adds_and_resting_book_follow_the_selected_caps(self):
+        rules = self.cfg['rule_opts']
+        if self.spec.get('p3a'):
+            self.assertEqual((self.cfg['orders'], self.cfg['pilot'], rules['max_open']), (25, .1, 12))
+            self.assertEqual(rules['add_signal_max'], 2)
+        else:
+            self.assertEqual(rules['add_signal_max'], 1)
 
     def test_causal_kinds_only_and_no_close_entry(self):
         self.assertEqual(self.cfg['entry'], 'causal_stop')

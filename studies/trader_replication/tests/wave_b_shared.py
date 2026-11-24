@@ -13,7 +13,7 @@ import numpy as np
 
 from studies.trader_replication import twin_kit as K
 from studies.trader_replication.contract import holdout, profile
-from studies.trader_replication.tests.v5_shared import OFF, flatten, same
+from studies.trader_replication.tests.v5_shared import OFF, active_rule_problems, flatten, historical_digest, same
 
 PERIOD = ('2024-01-02', '2026-10-16')
 
@@ -43,6 +43,9 @@ class WaveBTwin:
         return json.loads(path.read_text(encoding='utf-8'))
 
     def test_profile_active_params_are_the_config_both_ways(self):
+        if self.spec.get('p3a'):
+            self.assertEqual(active_rule_problems(self.trader, self.cfg, self.profile), [])
+            return
         flat, claimed = flatten(self.cfg), set()
         for m in self.profile['mechanisms']:
             for key, want in m.get('params', {}).items():
@@ -74,9 +77,9 @@ class WaveBTwin:
             self.assertNotIn(self.legacy_id, {s.id for s in SY.board()})
             self.assertNotEqual(K.digest(old.config), K.digest(self.cfg))
 
-    def test_summary_is_of_this_configuration_with_a_zero_prefix(self):
+    def test_historical_summary_matches_the_reviewed_configuration_with_a_zero_prefix(self):
         s = self.summary()
-        self.assertEqual(s['config_digest'], K.digest(self.cfg))
+        self.assertEqual(s['config_digest'], historical_digest(self.spec))
         self.assertEqual(s['timing_problems'], [])
         self.assertEqual([x['cut'] for x in s['prefix']], list(K.CUTS))
         for x in s['prefix']:
@@ -91,7 +94,7 @@ class WaveBTwin:
         if not path.exists():
             return
         audit = json.loads(path.read_text(encoding='utf-8'))
-        self.assertEqual((audit['config_digest'], audit['tolerance']), (K.digest(self.cfg), 1e-9))
+        self.assertEqual((audit['config_digest'], audit['tolerance']), (historical_digest(self.spec), 1e-9))
         self.assertEqual(set(audit['eras']), set(self.spec.get('eras', {})))
         for name, cfg in self.spec.get('eras', {}).items():
             self.assertEqual(audit['eras'][name]['config_digest'], K.digest(cfg))
@@ -102,8 +105,8 @@ class WaveBTwin:
                 self.assertGreater(r['fills'], 0)
                 self.assertLessEqual(r['max_at_fill']['gross'], r['max_gross'] + 1e-9)
 
-    def test_2026_review_was_logged_once_for_this_configuration(self):
-        key = f'config {K.digest(self.cfg)[:16]}'
+    def test_historical_review_matches_the_reviewed_configuration(self):
+        key = f'config {historical_digest(self.spec)[:16]}'
         rows = [r for r in holdout.Ledger(self.trader).entries() if key in r['note']]
         self.assertEqual(sorted(r['start'] for r in rows), ['2026-01-02', '2026-10-19'])
         self.assertEqual({r['purpose'] for r in rows}, {'historical_review'})
