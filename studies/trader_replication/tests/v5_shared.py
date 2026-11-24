@@ -181,9 +181,15 @@ class TwinChecks:
         p, A = synthetic_panel()
         ent = st.build(A, self.cfg)[0]
         book = A.get('resting_orders')
-        rows = [d for d in range(260, len(ent)) if ent[d] or (book and book[d])]
-        self.assertTrue(rows, 'the synthetic panel offers no entry to compare')
-        for d in rows[:4]:
+        days = range(260, len(ent))
+        direct_days = [d for d in days if ent[d]][:4]
+        resting_days = [d for d in days if book and book[d]][:4]
+        resting = st.resting_mode(self.cfg)
+        if not resting or set(self.cfg['setups']) - set(st.resting_kinds(self.cfg)) or self.cfg.get('short'):
+            self.assertTrue(direct_days, 'the synthetic panel offers no direct entry to perturb')
+        if resting:
+            self.assertTrue(resting_days, 'the synthetic panel offers no resting order to perturb')
+        for d in sorted(set(direct_days) | set(resting_days)):
             B = perturbed(p, d)
             alt = st.build(B, self.cfg)[0]
             if book is not None:

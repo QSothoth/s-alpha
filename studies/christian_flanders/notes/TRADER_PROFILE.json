@@ -435,7 +435,7 @@
      "ref": "2026-11-21 Batch A1 任务书（waveA_t3_flanders_brief）：max_gross 2.2、winner_only_leverage=True"
     }
    ],
-   "implementation": "新开仓后总仓位 ≤ 1.0x；只有给浮盈仓位加码可到 2.2x（他说保证金也用于赢家在走时的新机会，引擎的赢家确认需要另一套试仓机制，未接）",
+   "implementation": "新开仓或给未确认仓位加码时，试仓敞口上限为权益的 1.2 倍。已有多仓曾在收盘达到 1R 后，按一半计入试仓敞口。所有持仓按全额计入 2.2 倍权益的总敞口上限。",
    "params": {
     "rule_opts.max_gross": 2.2,
     "rule_opts.winner_only_leverage": true,
