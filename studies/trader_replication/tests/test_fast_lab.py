@@ -96,6 +96,167 @@ class LabEquivalence(unittest.TestCase):
                                rec['ret_2y'], places=9)
 
 
+def shifted_panel(N=60):
+    """synthetic_panel with its sessions moved into 2024 (runner.run starts every account on 2024-01-02)."""
+    _, A = synthetic_panel(N=N)
+    days = np.array([str(np.datetime64('2023-12-01') + np.timedelta64(i, 'D')) for i in range(len(A['days']))])
+    A['days'] = days
+    A['F'].days = days
+    return A
+
+
+class FastPathAdmission(unittest.TestCase):
+    """P1-fix 1: a fast-path setting is never one build() would have overwritten (Codex's borrow_rate case), a
+    probe that does not change the cached value admits nothing, and a failed recheck returns the rebuild."""
+    trader = 'clement_ang'
+
+    def setUp(self):
+        _, A = synthetic_panel(N=60)
+        days = [str(d) for d in A['days']]
+        self.start, self.end = days[200], days[-1]
+        self.lab = FL.LabSession(A, start=self.start, end=self.end)
+        self.cfg = copy.deepcopy(SY.get(self.trader).config)
+
+    def cold(self, override):
+        return official(self.trader, FL.merge(self.cfg, FL.expand(override)), self.start, self.end)
+
+    def test_borrow_rate_set_by_the_short_side_always_rebuilds(self):
+        self.assertIn('short', self.cfg)                              # shorts.LongShort sets borrow_rate
+        self.lab.run(self.trader, {})
+        for value in (.03, .25):                                      # .03 is the value short_rules writes
+            how, run = self.lab.run(self.trader, {'rule_opts.borrow_rate': value})
+            self.assertEqual(how['path'], 'rebuild')
+            self.assertEqual(FL.ledger_hash(run['trades']), self.cold({'rule_opts.borrow_rate': value})[0])
+            self.assertEqual(run['rules'].borrow_rate, .03)          # what the cold build runs, whatever was asked
+        self.assertIs(self.lab._safe[(self.trader, 'borrow_rate')], False)
+
+    def test_a_probe_that_changes_nothing_admits_nothing(self):
+        self.lab.run(self.trader, {})
+        b = next(v for k, v in self.lab._builds.items() if k[0] == self.trader)
+        same = b.rules.trim_day                                       # not in the config: the rules' own default
+        how, _ = self.lab.run(self.trader, {'rule_opts.trim_day': same})
+        self.assertEqual(how['path'], 'probe')
+        self.assertFalse(how['probe']['changed'])
+        self.assertNotIn((self.trader, 'trim_day'), self.lab._safe)
+        how, run = self.lab.run(self.trader, {'rule_opts.trim_day': same + 3})
+        self.assertEqual(how['path'], 'probe')                        # still probed, now with a real change
+        self.assertTrue(how['probe']['changed'])
+        self.assertEqual(FL.ledger_hash(run['trades']), self.cold({'rule_opts.trim_day': same + 3})[0])
+
+    def test_a_failed_recheck_returns_the_rebuild(self):
+        risk = self.cfg['rule_opts']['risk']
+        self.lab.run(self.trader, {})
+        self.lab.run(self.trader, {'rule_opts.risk': risk * .8})      # probe admits risk
+        self.assertTrue(self.lab._safe[(self.trader, 'risk')])
+        broken = lambda rules, cfg, changed: rules                    # a fast path that drops the change
+        original = FL.derived_rules
+        FL.derived_rules = broken
+        try:
+            how, run = self.lab.run(self.trader, {'rule_opts.risk': risk * .6}, recheck=True)
+        finally:
+            FL.derived_rules = original
+        self.assertFalse(how['recheck'])
+        self.assertEqual(how['path'], 'recheck_failed')
+        self.assertIs(self.lab._safe[(self.trader, 'risk')], False)
+        self.assertEqual(FL.ledger_hash(run['trades']), self.cold({'rule_opts.risk': risk * .6})[0])
+
+
+class CausalGate(unittest.TestCase):
+    """P1-fix 2: no preference model fitted past the selection period or unbounded, no same-session ranking."""
+
+    @classmethod
+    def setUpClass(cls):
+        _, A = synthetic_panel(N=20, T=60)
+        cls.lab = FL.LabSession(A, start=str(A['days'][30]), end=str(A['days'][-1]))
+        from studies.trader_replication import preference as P
+        st = SY._unwrap_study(SY.get('clement_ang').study)
+        import json
+        cls.model = json.loads(P.resolve_pref_path(st.reports, 'v5_preference.json').read_text(encoding='utf-8'))
+
+    def rejected(self, override):
+        with self.assertRaises(ValueError) as got:
+            self.lab.run('clement_ang', override)
+        return str(got.exception)
+
+    def test_inline_model_fitted_into_2026_is_rejected(self):
+        late = copy.deepcopy(self.model)
+        late['fit'].update(end='2026-01-30', panel_last_day='2026-01-30')
+        self.assertIn('selection period', self.rejected({'pref_model': late}))
+
+    def test_unbounded_fit_is_rejected(self):
+        loose = copy.deepcopy(self.model)
+        loose['fit']['bounded'] = False
+        self.assertIn('bounded', self.rejected({'pref_model': loose}))
+
+    def test_same_session_ranking_is_rejected(self):
+        self.assertIn('rvol', self.rejected({'priority': 'rvol'}))
+
+    def test_registered_models_pass(self):
+        for trader in FL.BOARD_US:                                    # each registered model checked in full
+            st, cfg = self.lab.system(trader)
+            base = {k: v for k, v in cfg.items() if k != 'pref_model'}
+            self.assertEqual(FL.config_problems(st, base, cfg, FL.LOCK_END), [], trader)
+
+
+class ExecutionAudit(unittest.TestCase):
+    """P1-fix 3: a fill above its gross ceiling or outside the day's range fails the hard lines."""
+
+    @classmethod
+    def setUpClass(cls):
+        _, A = synthetic_panel(N=60)
+        days = [str(d) for d in A['days']]
+        cls.lab = FL.LabSession(A, start=days[200], end=days[-1])
+
+    def test_gross_caps_cannot_be_switched_off(self):
+        for key in ('rule_opts.strict_batch_gross', 'rule_opts.gross_cost'):
+            with self.assertRaises(ValueError):
+                self.lab.run('evan_medeiros', {key: False})
+
+    def test_clean_run_passes_and_every_fill_is_audited(self):
+        rec = self.lab.evaluate('mark_minervini', {}, funnel=None)
+        self.assertEqual(rec['trade_time_breaches'], 0)
+        self.assertEqual(rec['price_violations'], 0)
+        self.assertEqual(rec['execution_audit']['fills'], rec['execution_audit']['executed'])
+        self.assertGreater(rec['execution_audit']['fills'], 0)
+
+    def test_breach_at_a_fill_and_price_out_of_range_fail_the_hard_lines(self):
+        how, run = self.lab.run('mark_minervini', {})
+        run = dict(run, track=copy.deepcopy(run['track']), trades=copy.deepcopy(run['trades']))
+        row = run['track']['fill_gross'][0]
+        row['gross'] = row['ceiling'] + .01                           # 1% over the ceiling right after the fill
+        rec = FL.record('mark_minervini', self.lab, run, how, funnel=None)
+        self.assertFalse(rec['hard_lines_ok'])
+        self.assertIn('trade_time_gross', rec['hard_lines_problems'])
+        self.assertEqual(rec['trade_time_breaches'], 1)
+        _, run = self.lab.run('mark_minervini', {})
+        run = dict(run, track=copy.deepcopy(run['track']), trades=copy.deepcopy(run['trades']))
+        ex = run['trades'][0]['executions'][0]
+        ex['price'] = ex['price'] * 10                                # far above that day's high
+        rec = FL.record('mark_minervini', self.lab, run, how, funnel=None)
+        self.assertFalse(rec['hard_lines_ok'])
+        self.assertIn('price_range', rec['hard_lines_problems'])
+        self.assertEqual(rec['price_violations'], 1)
+
+
+class BoardSnapshot(unittest.TestCase):
+    """P1-fix 4: runner.run fed the lab build (base and fast path) gives the same board output as runner.run on a
+    cold panel: account, equity history, buys / sells, wanted, holdings with exit lines, pending orders."""
+
+    def test_runner_snapshot_of_lab_builds_equals_the_cold_one(self):
+        risk = SY.get('clement_ang').config['rule_opts']['risk']
+        for steps in ([{}], [{}, {'rule_opts.risk': risk * .8}, {'rule_opts.risk': risk * .9}]):
+            lab = FL.LabSession(shifted_panel(), start='2024-01-02', end=str(shifted_panel()['days'][-1]))
+            for ov in steps:
+                how, run = lab.run('clement_ang', ov)
+            cached = run['build']
+            mine = FL.board_snapshot(FL.lab_system('clement_ang', cached, run['rules'], run['cfg']))
+            self.assertIsNotNone(cached.A)                            # the lab's own build keeps its panel
+            cold = FL.board_snapshot(FL.registered_with('clement_ang', run['cfg'], load=shifted_panel))
+            self.assertEqual(mine['keys'], cold['keys'], (steps[-1], how['path']))
+            self.assertGreater(mine['counts']['buys'], 0)
+        self.assertEqual(how['path'], 'exec')
+
+
 class OtherTraders(unittest.TestCase):
     def test_each_matches_the_cold_replay_and_caches_never_cross_traders(self):
         _, A = synthetic_panel(N=60)

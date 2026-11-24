@@ -63,6 +63,16 @@ BOARD_US = ('martin_luk', 'mark_minervini', 'christian_flanders', 'qullamaggie',
 FEATURE_MIB = 96                  # one trader's derived-feature cache
 MAX_BUILDS = 2                    # cached builds kept (the current trader's base and one more)
 FORBIDDEN = ('entry_day_stop',)   # never a knob: the engine's entry-day stop stays on
+FORBIDDEN_OFF = ('gross_cost', 'strict_batch_gross')   # gross caps that may not be switched off (False)
+# rule_opts fields that build() or shorts.LongShort assemble, overwrite or append to (short_rules, the kind maps,
+# the costs, the engine phases): a setting that changes one of them always rebuilds, never takes the fast path
+REBUILD_ONLY = frozenset({
+    'borrow_rate', 'buy_cost', 'sell_cost', 'margin_rate', 'max_open_by_kind', 'management_by_kind',
+    'intraday_kinds', 'phase_by_kind', 'resting', 'max_new_long', 'max_new_by_kind', 'max_new_all', 'trail',
+    'trail_after_trim', 'exit_signal', 'short_exit_signal', 'short_trims', 'short_max_days', 'short_targets',
+    'short_target_frac', 'short_trim_day', 'short_trim_day_frac'})
+# SetupStudy.priority values that read the prior close only; 'rvol' reads the session's own final turnover
+CAUSAL_PRIORITY = frozenset({'pref', 'strength', 'rs', 'turnover', 'off_low'})
 
 
 # ----- small helpers -----
@@ -145,14 +155,55 @@ def merge(base, change):
 
 
 def forbidden(change, path=''):
-    """Dotted names of forbidden keys anywhere in an override."""
+    """Dotted names of forbidden keys anywhere in an override: entry_day_stop at any value, the gross caps set to
+    False."""
     out = []
     for k, v in change.items():
         name = f'{path}{k}'
-        if str(k) in FORBIDDEN:
+        if str(k) in FORBIDDEN or (str(k) in FORBIDDEN_OFF and v is False):
             out.append(name)
         if isinstance(v, dict):
             out += forbidden(v, name + '.')
+    return out
+
+
+def config_problems(st, base, cfg, lock_end):
+    """What makes a setting non-causal before anything is built:
+    pref_model (inline dict or a file under the trader's reports/) must be a strict preference JSON
+    (onboard._validate_preference_model, < 50 KB) whose empirical fit is bounded (fit.bounded is True) with
+    start <= panel_last_day <= end <= lock_end; priority must read the prior close (CAUSAL_PRIORITY, or the
+    registered configuration's own value)."""
+    from datetime import date
+    from . import onboard as O, preference as P
+    out = []
+    pm = cfg.get('pref_model')
+    if pm is not None and (pm != base.get('pref_model') or isinstance(pm, dict)):
+        try:
+            if isinstance(pm, dict):
+                model, size = pm, None
+            else:
+                path = P.resolve_pref_path(SY._unwrap_study(st).reports, pm)
+                model, size = json.loads(path.read_text(encoding='utf-8')), path.stat().st_size
+            out += [f'pref_model: {x}' for x in O._validate_preference_model(model, size_bytes=size)]
+            fit = model.get('fit') if isinstance(model, dict) else None
+            if model.get('mode') != 'quote_intervals':
+                if not isinstance(fit, dict) or fit.get('bounded') is not True:
+                    out.append('pref_model: fit.bounded is not True')
+                else:
+                    try:
+                        a, z, last = (date.fromisoformat(fit[k]) for k in ('start', 'end', 'panel_last_day'))
+                        if not a <= last <= z <= date.fromisoformat(lock_end):
+                            out.append(f'pref_model: fit {fit["start"]}..{fit["end"]} (panel {fit["panel_last_day"]}) '
+                                       f'is not inside the selection period ending {lock_end}')
+                    except (KeyError, TypeError, ValueError):
+                        out.append('pref_model: fit start / end / panel_last_day missing or invalid')
+        except (OSError, TypeError, ValueError, AttributeError) as error:
+            out.append(f'pref_model: {type(error).__name__}: {error}')
+    pr = cfg.get('priority')
+    if pr is not None and pr != base.get('priority') and pr not in CAUSAL_PRIORITY:
+        out.append(f'priority {pr!r} is not a prior-close ranking ({sorted(CAUSAL_PRIORITY)})')
+    if pr == 'rvol':
+        out.append("priority 'rvol' ranks on the session's own final turnover (study.priority)")
     return out
 
 
@@ -352,18 +403,30 @@ class LabSession:
     # -- one setting
     def run(self, trader, override=None, *, recheck=False):
         """(record of how it ran, run dict): the setting's replay.  path: 'cached' (same build, same rules),
-        'exec' (cached build, rules with changed rule_opts, all probed), 'probe' (rebuilt to admit new rule_opts
-        keys), 'rebuild'."""
+        'exec' (cached build, rules with changed rule_opts, every key admitted by a probe), 'probe' (rebuilt; the
+        changed keys tested for the fast path), 'rebuild', 'recheck_failed' (the fast result disagreed with a
+        rebuild: the rebuild's result is returned and the keys are never fast again).
+
+        A key is admitted to the fast path only when it is not in REBUILD_ONLY and its probe (a) really changed
+        the cached rules' value, (b) found the rebuilt rules equal in value and type to the cached rules with the
+        change (build() kept the value: it did not overwrite it), (c) found the same build outputs and (d) the
+        same ledger and equity."""
         st, base = self.system(trader)
         change = expand(override)
         bad = forbidden(change)
         if bad:
-            raise ValueError(f'{bad}: entry_day_stop is not a knob (the engine keeps the entry-day stop on)')
+            raise ValueError(f'{bad}: entry_day_stop is not a knob and the gross caps stay on')
         cfg = merge(base, change)
+        problems = config_problems(st, base, cfg, self.end)
+        if problems:
+            raise ValueError(f'{trader}: non-causal setting: {problems}')
         t0 = time.time()
         b, built = self._cached_build(trader, st, cfg)
         changed = sorted(k for k in set(cfg.get('rule_opts', {})) | set(b.cfg.get('rule_opts', {}))
                          if not same_value(cfg.get('rule_opts', {}).get(k), b.cfg.get('rule_opts', {}).get(k)))
+        for k in changed:
+            if k in REBUILD_ONLY:
+                self._safe[(trader, k)] = False
         probe = None
         if built or not changed:
             path, use, rules = ('rebuild' if built else 'cached'), b, b.rules
@@ -371,10 +434,11 @@ class LabSession:
             path, use, rules = 'exec', b, derived_rules(b.rules, cfg, changed)
         else:
             probing = not any(self._safe.get((trader, k)) is False for k in changed)
-            seen = None
+            seen, derived = None, None
             if probing:                          # the cached build's replay with the derived rules, before the rebuild
                 try:
-                    c1, _, tr1, _ = self._replay(b, derived_rules(b.rules, cfg, changed), self.track())
+                    derived = derived_rules(b.rules, cfg, changed)
+                    c1, _, tr1, _ = self._replay(b, derived, self.track())
                     seen = (ledger_hash(tr1), curve_hash(c1))
                     del c1, tr1
                 except (KeyError, TypeError, ValueError):
@@ -384,15 +448,21 @@ class LabSession:
             nb = self._build(trader, st, cfg)
             ok = probe_build(b, nb, cfg, changed) if probing else None
             if ok is not None:
-                probe = dict(keys=changed, outputs=ok['outputs'], rules=ok['rules'])
+                moved = derived is not None and all(
+                    not same_value(getattr(derived, k, None), getattr(b.rules, k, None)) for k in changed)
+                probe = dict(keys=changed, outputs=ok['outputs'], rules=ok['rules'], changed=moved)
             path, use, rules = 'probe' if ok is not None else 'rebuild', nb, nb.rules
             if ok is not None and ok['outputs'] and ok['rules'] and seen is not None:
                 c2, _, tr2, _ = self._replay(nb, nb.rules, self.track())
                 probe['ledger'] = seen == (ledger_hash(tr2), curve_hash(c2))
+            admitted = bool(probe and probe['outputs'] and probe['rules'] and probe.get('ledger'))
             for k in changed:
-                if self._safe.get((trader, k)) is not False:
-                    self._safe[(trader, k)] = bool(probe and probe['outputs'] and probe['rules']
-                                                   and probe.get('ledger'))
+                if self._safe.get((trader, k)) is False:
+                    continue
+                if not admitted:
+                    self._safe[(trader, k)] = False
+                elif probe['changed']:           # a probe whose value equals the cached one proves nothing
+                    self._safe[(trader, k)] = True
         if path in ('probe', 'rebuild'):
             TK.release()                         # what the build or the probe's second replay left goes back
         track = self.track()
@@ -405,14 +475,21 @@ class LabSession:
                    new_keys=new_keys(base, change), probe=probe)
         if recheck and path in ('exec', 'cached'):
             nb = self._build(trader, st, cfg)
-            c2, _, tr2, _ = self._replay(nb, nb.rules, self.track())
+            track2 = self.track()
+            c2, d2, tr2, e2 = self._replay(nb, nb.rules, track2)
             how['recheck'] = ledger_hash(tr2) == ledger_hash(tr) and curve_hash(c2) == curve_hash(curve)
+            if not how['recheck']:               # never hand back the fast result: the rebuild's stands
+                for k in changed:
+                    self._safe[(trader, k)] = False
+                how['path'] = 'recheck_failed'
+                run = dict(curve=c2, dates=d2, trades=tr2, entries=e2, rules=nb.rules, track=track2, build=nb,
+                           cfg=cfg)
         return how, run
 
     @staticmethod
     def track():
         return dict(phases=[], positions=[], budgets=[], pending_orders=[], proof_adds=[], entry_attempts=[],
-                    compact_attempts=True)
+                    compact_attempts=True, fill_gross=[])
 
     def evaluate(self, trader, override=None, *, funnel='fast', recheck=False, label=''):
         """The standard record of one setting (see record())."""
@@ -502,6 +579,26 @@ def daily_cap(rules, cfg):
     return cap
 
 
+def execution_audit(A, rules, trades, track):
+    """Each execution's price inside its day's low..high (gate.check_fills) and each entry / add's gross right after
+    the fill, its fee paid (system.simulate's track['fill_gross'], twin_review.fill_audit's measure): above the
+    ceiling the engine stated, or a stated ceiling above the account's (invariants.audit_capital: max_gross, and 1x
+    for a new position under winner_only_leverage).  No allowance beyond twin_review.FILL_EPS."""
+    from . import gate as G, twin_review as TR
+    fills = list(track.get('fill_gross') or [])
+    executed = sum(e['action'] in ('entry', 'add') for t in trades for e in t.get('executions') or ())
+    breaches = []
+    for x in fills:
+        limit = rules.max_gross
+        if getattr(rules, 'winner_only_leverage', False) and x['action'] == 'entry':
+            limit = min(1., limit)
+        if not (x['gross'] <= x['ceiling'] + TR.FILL_EPS and x['ceiling'] <= limit + TR.FILL_EPS):
+            breaches.append(dict(x, limit=limit))
+    price = G.check_fills(A, trades)
+    return dict(fills=len(fills), executed=executed, trade_time_breaches=len(breaches), breach_rows=breaches[:5],
+                price_violations=price['n_bad'], price_rows=price['bad'][:5])
+
+
 def record(trader, lab, run, how, funnel='fast'):
     from .compare import metrics as M
     A, rules, tr, curve, dates = run['build'].A, run['rules'], run['trades'], run['curve'], run['dates']
@@ -524,6 +621,13 @@ def record(trader, lab, run, how, funnel='fast'):
     problems += HL.limits_problems(rules.max_position, rules.max_open, cap)
     if held.max(initial=0) > HL.MAX_OPEN:
         problems.append('realized_open')
+    ex = execution_audit(A, rules, tr, run['track'])
+    if ex['price_violations']:
+        problems.append('price_range')
+    if ex['trade_time_breaches']:
+        problems.append('trade_time_gross')
+    if ex['fills'] != ex['executed']:
+        problems.append('fill_audit_incomplete')
     out = dict(trader=trader, period=[lab.start, lab.end],
                ret_2024=m['by_year'].get('2024'), ret_2025=m['by_year'].get('2025'), ret_2y=total,
                maxdd=m['maxdd'], trades_closed=len(closed), trades_2024=opened.get('2024', 0),
@@ -538,6 +642,8 @@ def record(trader, lab, run, how, funnel='fast'):
                zero_days_frac=float(np.mean(g <= 1e-9)) if len(g) else None,
                open_max=int(held.max(initial=0)),
                hard_lines_ok=not problems, hard_lines_problems=problems,
+               trade_time_breaches=ex['trade_time_breaches'], price_violations=ex['price_violations'],
+               execution_audit=ex,
                kinds=by_kind(tr, total),
                ledger_hash=ledger_hash(tr), curve_hash=curve_hash(curve),
                rss_mib=round(rss_now(), 1), rss_peak_mib=round(rss_peak(), 1), **how)
@@ -686,13 +792,93 @@ def official(trader, cfg, A, start, end):
                              maxdd=float(np.max(1 - run['curve'] / peak))))
 
 
-def board_account(trader, A):
-    """runner.run (the board's entry) on the same cut panel: its account block (return, closed trades, drawdown)."""
+class PanelStudy:
+    """The registered study, with arrays() reading the cut panel (panels.arrays(..., '2025-12-31', 'frozen',
+    bounded=True)) instead of the uncut release.  Nothing else holds that panel: runner.run owns it, bounds its
+    feature cache, and frees it and what build() added before it lists the next session's orders, as on the
+    board."""
+
+    def __init__(self, st, load=None):
+        self._st, self._load = st, load
+
+    def __getattr__(self, k):
+        return getattr(self._st, k)
+
+    def arrays(self, market, upto=None, mode=None, **kwargs):
+        if market != 'us' or (mode or 'frozen') != 'frozen':
+            raise ValueError('fast_lab snapshots read the frozen US panel only')
+        A = self._load() if self._load else panels.arrays('us', LOCK_END, 'frozen', bounded=True)
+        if str(A['days'][-1]) > LOCK_END:
+            raise ValueError(f'panel reaches {A["days"][-1]}')
+        return A
+
+
+class CachedStudy(PanelStudy):
+    """The registered study whose build() hands back a lab build and its rules (the cached build with derived
+    rules on the fast path) and whose arrays() is that build's panel dict, handed over once: the lab's reference
+    to it is dropped, so runner.run owns it as it owns a panel it loads.  ema_inputs, px, the replay, the holdings
+    and the next session's orders are runner.run's own."""
+
+    def __init__(self, b, rules):
+        from dataclasses import replace
+        super().__init__(b.st)
+        self._b, self._rules = replace(b), rules      # its own Build record: the lab's keeps its panel
+
+    def arrays(self, market, upto=None, mode=None, **kwargs):
+        if self._b.A is None:
+            raise RuntimeError('a lab build hands its panel to runner.run once')
+        A = build_panel(self._b)
+        self._b.A = None
+        return A
+
+    def build(self, A, cfg, trace=None):
+        return [list(row) for row in self._b.entries], self._rules, self._b.mask, self._b.pool
+
+
+SNAPSHOT_DAYS = 10 ** 6           # runner.run's window: every session of the panel (all buys, sells, wanted)
+SNAPSHOT_SKIP = ('check',)        # the comparison-report reference: the same 'missing' on both sides
+
+
+def board_snapshot(system):
+    """runner.run (the board's entry, pending orders included) over the whole cut panel, the panel given by the
+    system's study (PanelStudy / CachedStudy): {top-level key: digest} of its output (account, equity_history,
+    buys / sells with stage, price and weight, wanted, holdings with exit lines, pending_orders in order,
+    exposure_path, ...), and the account and list sizes for the log."""
     from . import runner
-    A['F']._c.clear()
     TK.release()
-    out = runner.run(SY.get(trader), 'us', 'frozen', A=dict(A), pending=False)['account']
-    return dict(ret=float(out['ret']), trades=int(out['trades']), maxdd=float(out['maxdd']))
+    out = runner.run(system, 'us', 'frozen', days=SNAPSHOT_DAYS)
+    TK.release()
+    return dict(keys={k: sha(v) for k, v in out.items() if k not in SNAPSHOT_SKIP}, account=canon(out['account']),
+                counts={k: len(out[k]) for k in ('buys', 'sells', 'wanted', 'holdings', 'pending_orders')})
+
+
+def registered_with(trader, cfg, load=None):
+    """The registered System of trader with cfg in place of its configuration, reading the cut panel (or load(),
+    tests) -- same study, wrapping and id."""
+    from dataclasses import replace
+    x = SY.get(trader)
+    loader = x.loader
+    return replace(x, loader=lambda: (PanelStudy(loader()[0], load), copy.deepcopy(cfg)))
+
+
+def lab_system(trader, b, rules, cfg):
+    """The registered System of trader whose study hands runner.run the lab build b, its rules and its panel."""
+    from dataclasses import replace
+    study, cfg = CachedStudy(b, rules), copy.deepcopy(cfg)       # the loader holds these, not the lab's build
+    return replace(SY.get(trader), loader=lambda: (study, cfg), wrap=False)
+
+
+def build_panel(b):
+    """A copy of a lab build's panel dict for a replay outside the lab, its mutable order lists copied."""
+    A = dict(b.A)
+    if A.get('resting_orders') is not None:
+        A['resting_orders'] = [list(row) for row in A['resting_orders']]
+    if A.get('kind_pools') is not None:
+        A['kind_pools'] = dict(A['kind_pools'])
+    return A
+
+
+SNAPSHOT_VARIANTS = (('martin_luk', 'risk_x0.9'), ('clement_ang', 'risk_x0.9'))   # fast-path settings via runner.run
 
 
 def variants(trader, cfg):
@@ -714,8 +900,13 @@ def variants(trader, cfg):
     return out
 
 
-def cmd_verify(args):
-    traders = traders_of(args)
+def _ref_path(out, phase):
+    return Path(f'{out}.{phase}.json')
+
+
+def verify_official(traders, out):
+    """Phase 1: every setting's registered cold replay (twin_kit.replay) on one cold cut panel, written to
+    <out>.official.json."""
     start, end = SELECTION
     TK.tune_malloc()
     t = time.time()
@@ -729,26 +920,71 @@ def cmd_verify(args):
             if name == 'base_again':
                 continue
             t = time.time()
-            ref[trader, name] = official(trader, merge(cfg0, expand(ov)), A, start, end)
-            print(f'official {trader} {name} {time.time() - t:.1f}s ret {ref[trader, name]["ret"]:+.4f} '
-                  f'trades {ref[trader, name]["trades"]} rss {rss_now():.0f}', flush=True)
-            if name == 'base':
-                board = board_account(trader, A)
-                ref[trader, 'runner'] = board
-                print(f'runner.run {trader} account {board} same as twin_kit.replay: '
-                      f'{board == ref[trader, name]["account"]}', flush=True)
-    del A
-    TK.release()
+            r = official(trader, merge(cfg0, expand(ov)), A, start, end)
+            r['curve_values'] = [float(x) for x in r['curve_values']]
+            ref[f'{trader}|{name}'] = r
+            print(f'official {trader} {name} {time.time() - t:.1f}s ret {r["ret"]:+.4f} trades {r["trades"]} '
+                  f'rss {rss_now():.0f}', flush=True)
+    _ref_path(out, 'official').write_text(json.dumps(dict(ref=ref, rss_peak_mib=round(rss_peak(), 1))), encoding='utf-8')
+
+
+def snapshot_settings(traders):
+    out = [(t, 'base', [{}]) for t in traders]
+    for trader, name in SNAPSHOT_VARIANTS:
+        if trader in traders:
+            risk = SY.get(trader).config['rule_opts']['risk']
+            out.append((trader, name, [{}, {'rule_opts.risk': round(risk * .8, 6)},
+                                       {'rule_opts.risk': round(risk * .9, 6)}]))
+    return out
+
+
+def verify_snapshots(traders, out, side):
+    """Phases 2 and 3: runner.run snapshots (pending orders included), side 'cold' on a cold cut panel it loads
+    itself, side 'lab' fed the lab build (the fast path for SNAPSHOT_VARIANTS) after the lab session is let go;
+    each side its own process, one heavy panel alive at a time.  Written to <out>.snapshots_<side>.json."""
+    TK.tune_malloc()
+    rows = {}
+    for trader, name, steps in snapshot_settings(traders):
+        cfg = merge(SY.get(trader).config, expand(steps[-1]))
+        t, path = time.time(), 'cold'
+        if side == 'cold':
+            snap = board_snapshot(registered_with(trader, cfg))
+        else:
+            lab = LabSession()
+            for ov in steps[:-1]:
+                lab.run(trader, ov)
+            how, run = lab.run(trader, steps[-1])
+            path = how['path']
+            system = lab_system(trader, run['build'], run['rules'], run['cfg'])
+            del run
+            lab.A0['F']._c.clear()               # runner.run would carry the lab's cached features into its own
+            lab._builds.clear()
+            lab.A0 = None
+            del lab
+            TK.release()
+            snap = board_snapshot(system)
+            del system
+            TK.release()
+        rows[f'{trader}|{name}'] = dict(snap, path=path, sec=round(time.time() - t, 1), rss_peak_mib=round(rss_peak(), 1))
+        print(f"runner.run {side} {trader} {name} path {path} counts {snap['counts']} {time.time() - t:.1f}s "
+              f"peak {rss_peak():.0f} MiB", flush=True)
+    _ref_path(out, f'snapshots_{side}').write_text(json.dumps(dict(rows=rows, rss_peak_mib=round(rss_peak(), 1))),
+                                                   encoding='utf-8')
+
+
+def verify_lab(traders, out):
+    """Phase 3: every setting in one lab session against phase 1, trade by trade; written to <out>.lab.json."""
+    ref = json.loads(_ref_path(out, 'official').read_text(encoding='utf-8'))['ref']
     lab = LabSession()
     print(f'lab panel {lab.panel_seconds:.1f}s rss {rss_now():.0f} MiB', flush=True)
-    rows, ok_all = [], True
+    rows = []
     for trader in traders:
         for name, ov in variants(trader, SY.get(trader).config):
             how, run = lab.run(trader, ov)
-            want = ref[trader, 'base' if name == 'base_again' else name]
+            want = ref[f"{trader}|{'base' if name == 'base_again' else name}"]
             mine = [sha(t)[:16] for t in run['trades']]
-            curve_err = float(np.max(np.abs(run['curve'] - want['curve_values']))) \
-                if len(run['curve']) == len(want['curve_values']) else float('inf')
+            values = np.asarray(want['curve_values'], float)
+            curve_err = float(np.max(np.abs(run['curve'] - values))) if len(run['curve']) == len(values) else float('inf')
             first_diff = next((i for i, (p, q) in enumerate(zip(mine, want['rows'])) if p != q), None)
             ok = (ledger_hash(run['trades']) == want['ledger'] and curve_hash(run['curve']) == want['curve']
                   and len(mine) == len(want['rows']))
@@ -756,23 +992,59 @@ def cmd_verify(args):
                 ok &= bool(how['probe'] and how['probe']['outputs'] and how['probe']['rules'] and how['probe'].get('ledger'))
             if name == 'risk_x0.9':
                 ok &= how['path'] == 'exec'
-            board = ref.get((trader, 'runner')) if name in ('base', 'base_again') else None
-            if board is not None:
-                ok &= board == want['account']
-            ok_all &= ok
-            row = dict(trader=trader, variant=name, override=ov, ok=ok, path=how['path'], probe=how['probe'],
-                       trades=len(mine), official_trades=want['trades'], ret=float(run['curve'][-1] - 1),
-                       official_ret=want['ret'], curve_max_abs_err=curve_err, first_trade_diff=first_diff,
-                       ledger_hash=ledger_hash(run['trades']), elapsed_sec=how['elapsed_sec'],
-                       runner_account=board, replay_account=want['account'] if board is not None else None,
-                       rss_mib=round(rss_now(), 1))
-            rows.append(row)
-            print(f"verify {trader} {name} {'PASS' if ok else 'FAIL'} path {how['path']} "
-                  f"{how['elapsed_sec']:.2f}s trades {len(mine)} err {curve_err:.1e} rss {rss_now():.0f}", flush=True)
-    out = dict(ok=ok_all, rows=rows, rss_peak_mib=round(rss_peak(), 1), period=list(SELECTION))
-    write(args.out, out)
-    print('ALL PASS' if ok_all else 'FAIL', f'peak rss {rss_peak():.0f} MiB')
-    return 0 if ok_all else 1
+            rows.append(dict(trader=trader, variant=name, override=ov, ok=ok, path=how['path'], probe=how['probe'],
+                             trades=len(mine), official_trades=want['trades'], ret=float(run['curve'][-1] - 1),
+                             official_ret=want['ret'], curve_max_abs_err=curve_err, first_trade_diff=first_diff,
+                             ledger_hash=ledger_hash(run['trades']), elapsed_sec=how['elapsed_sec'],
+                             rss_mib=round(rss_now(), 1)))
+            print(f"verify {trader} {name} {'PASS' if ok else 'FAIL'} path {how['path']} {how['elapsed_sec']:.2f}s "
+                  f"trades {len(mine)} err {curve_err:.1e} rss {rss_now():.0f}", flush=True)
+    _ref_path(out, 'lab').write_text(json.dumps(canon(dict(rows=rows, rss_peak_mib=round(rss_peak(), 1)))),
+                                     encoding='utf-8')
+
+
+def cmd_verify(args):
+    """The four phases, each its own process run one after another (one heavy panel at a time): the cold replays,
+    the runner.run snapshots on the cold side and on the lab side, then the lab session against the cold replays;
+    then one report.  Every setting is compared trade by trade with its cold replay and every snapshot key by
+    key."""
+    import subprocess
+    traders = traders_of(args)
+    out = args.out or '/tmp/fast_lab_verify.json'
+    phases = ('official', 'snapshots_cold', 'snapshots_lab', 'lab')
+    if args.phase:
+        run_phase = dict(official=verify_official, lab=verify_lab,
+                         snapshots_cold=lambda t, o: verify_snapshots(t, o, 'cold'),
+                         snapshots_lab=lambda t, o: verify_snapshots(t, o, 'lab'))[args.phase]
+        run_phase(traders, out)
+        return 0
+    for phase in phases:
+        code = subprocess.run([sys.executable, '-B', '-m', 'studies.trader_replication.fast_lab', 'verify',
+                               '--phase', phase, '--out', out, *traders]).returncode
+        if code:
+            raise SystemExit(f'verify phase {phase} exited {code}')
+    parts = {phase: json.loads(_ref_path(out, phase).read_text(encoding='utf-8')) for phase in phases}
+    rows, cold, lab = parts['lab']['rows'], parts['snapshots_cold']['rows'], parts['snapshots_lab']['rows']
+    snaps = []
+    for key in cold:
+        a, z = cold[key], lab.get(key, {})
+        diff = sorted(k for k in set(a['keys']) | set(z.get('keys', {})) if a['keys'].get(k) != z.get('keys', {}).get(k))
+        trader, name = key.split('|')
+        snaps.append(dict(trader=trader, variant=name, lab_path=z.get('path'), ok=bool(z) and not diff, diff=diff,
+                          counts=a['counts'], account=a['account']))
+    peaks = {phase: parts[phase]['rss_peak_mib'] for phase in parts}
+    result = dict(ok=all(r['ok'] for r in rows) and all(r['ok'] for r in snaps),
+                  settings=len(rows), passed=sum(r['ok'] for r in rows),
+                  runner_snapshots=len(snaps), runner_same=sum(r['ok'] for r in snaps),
+                  rss_peak_mib=max(peaks.values()), rss_peak_by_phase=peaks, period=list(SELECTION),
+                  rows=rows, snapshots=snaps)
+    write(out, result)
+    for phase in phases:
+        _ref_path(out, phase).unlink()
+    print('ALL PASS' if result['ok'] else 'FAIL', f"{result['passed']}/{result['settings']} settings,",
+          f"{result['runner_same']}/{result['runner_snapshots']} runner.run snapshots, peak rss "
+          f"{result['rss_peak_mib']:.0f} MiB {peaks}")
+    return 0 if result['ok'] else 1
 
 
 def cmd_profile(args):
@@ -882,6 +1154,9 @@ def main(argv=None):
         q.add_argument('--out')
         if name == 'baseline':
             q.add_argument('--start', help='an earlier account start for a diagnostic window (>= 2023-02-01)')
+        if name == 'verify':
+            q.add_argument('--phase', choices=('official', 'snapshots_cold', 'snapshots_lab', 'lab'),
+                           help='one phase only (internal: verify runs each in its own process)')
     q = sub.add_parser('sweep')
     q.add_argument('--spec', required=True)
     q.add_argument('--out')

@@ -1,11 +1,17 @@
 # 高速多旋钮实验台 P1 与九人选择期体检（2026-11-23）
 
-代码：`studies/trader_replication/fast_lab.py`。单测：`tests/test_fast_lab.py`。区间：2024-01-02 至 2025-12-31，冻结面板在前复权前截到 2025-12-31。本轮没读任何 2026 数据，也没改任何共享代码。
+代码：`studies/trader_replication/fast_lab.py`。单测：`tests/test_fast_lab.py`。区间：2024-01-02 至 2025-12-31，冻结面板在前复权前截到 2025-12-31。本轮没读任何 2026 数据，也没改任何共享代码。P1-fix（Codex 第一轮 4 项阻塞的修复）见第八节。
+
+**两条数据层背景（实验台继承，不是它引入的）：**
+
+- **股票池成分来自 2026-10 快照。** `trader-data-v1` 的美股 3433 只是按 2026-10-17 的价格不低于 1 美元、20 日成交额不低于 200 万美元选出的，之后退市的股票不在面板里。所以 2024–25 的行情虽然截到 2025-12-31，“哪些股票在池里”仍带着 2026-10 的信息（幸存者偏差）。
+- **共享面板 `data_prefix` 门禁有既有红项。** 今天实跑 `invariants`，报 `causal_red shared data_prefix`：2025-01-31 处的一次未来拆股，已经改变了共享面板截断边界上的开盘价。实验台读的就是这块截断面板，它的数据结论带着这个已知问题。
 
 ## 一、结论
 
 - **实验台可用，结果与登记路径逐笔一致。**
-  - 9 人共 42 组回放与 `twin_kit.replay` 冷回放逐笔、逐日净值完全相同，误差为 0。其中 9 组走的是快路径（缓存 build 加改动的执行旋钮）。9 人基线的账户另与 `runner.run` 核对，也完全相同。
+  - **逐笔对账 41/41 PASS**：9 人共 41 组设置与 `twin_kit.replay` 冷回放逐笔、逐日净值完全相同，误差为 0。其中 9 组走快路径，即缓存 build 加改动的执行旋钮。
+  - **看板入口快照 11/11 逐键一致**：9 人基线，加上 Martin 和 Clement 各一组快路径设置，都用正式入口 `runner.run` 跑完整选择期（含次日挂单）。拿冷面板的输出和喂入实验台 build 的输出比，账户、净值序列、全部买卖、没做的买点、持仓与离场线、次日挂单、敞口路径都相同。
   - 只改执行层旋钮（`rule_opts`）的设置，热路径 0.2–0.6 秒一次。改上游旋钮（入池、形态、偏好）要重建，Martin 约 2.4 秒，其余人 5–19 秒。冷启动读面板约 37 秒，每个进程只付一次。
 - **买入当天止损普遍，EP 通道最重。** 本轮没有与其他离场原因逐项比较大小，下面只列笔数和亏损。
   - 笔数占比与合计亏损（单位为初始净值，不复利）：
@@ -93,31 +99,38 @@
 
 - **执行层旋钮**（风险、仓位、杠杆、敞口包络、止损与离场、加码等 `rule_opts`）：每个键第一次要探测一次，之后每组 0.2–0.6 秒，达到 0.3–2 秒的目标。
 - **上游旋钮**（入池、形态、偏好、预留数）：Martin 2.4 秒达标，其余人 5–19 秒，没达到 1–3 秒。要再快得改共享的 `screens.rolling`，见第七节第 4 条。
-- **内存**：9 人连跑的峰值 RSS 为 920 MiB（profile）和 944 MiB（verify），离 950 MiB 只剩 6 MiB。修内存之前三次 verify 是 959–975 MiB。跑完一人后常驻 350–500 MiB。
+- **内存**：
+  - 日常单进程（profile / baseline / sweep）的峰值 RSS 为 920 MiB，跑完一人后常驻 350–500 MiB。
+  - `verify --all` 拆成 4 个依次执行的子进程，同一时刻只有一个重进程。各进程峰值：冷回放 771、冷侧 `runner.run` 快照 948、实验台侧快照 966、逐笔对照 951 MiB。
+  - 两个阶段超过 950，超出部分是 `runner.run`（`pending=True`）自身的占用：它为次日挂单复制一份面板，并用自己的 240 MiB 特征缓存。Kell 单独跑一次就要 925–930 MiB。
+  - 不改 `runner.py` 压不下去：运行时改它的常量会被共享代码完整性检查拦下。总控拍板接受低于 1 GiB 的峰值。
   - 每个交易员的特征缓存上限 96 MiB，最多保留 2 份 build。
   - 探测时先算好缓存 build 的回放并清空特征缓存，再整体重建，避免两份 build 的临时数组叠加。
 
-## 四、逐笔零漂移对账（`verify --all`：42 / 42 PASS）
+## 四、逐笔零漂移对账（`verify --all`：41 / 41 设置 PASS，`runner.run` 快照 11 / 11 一致）
 
 **做法：**
-- 先在一块冷面板上逐组跑登记路径 `twin_kit.replay`：每组前清空特征缓存，没有实验台的任何补丁。每人基线再跑一次 `runner.run`（看板入口）。
-- 释放这块面板后，开实验台，按同样顺序跑一遍。
+- **子进程 1（冷回放）**：在一块冷面板上逐组跑登记路径 `twin_kit.replay`。每组前清空特征缓存，没有实验台的任何补丁。
+- **子进程 2（冷侧快照）**：让正式入口 `runner.run` 自己读截断面板、自己拥有它，跑完整选择期，含次日挂单。
+- **子进程 3（实验台侧快照）**：把实验台的 build（快路径设置则是缓存 build 加推导规则）交给 `runner.run`，并放掉实验台会话，其余全由 runner 完成。
+- **子进程 4（逐笔对照）**：开实验台，按同样顺序跑全部设置，与子进程 1 逐笔比对。
 
 **比对：** 两边全部成交逐笔逐字段相同，执行明细的顺序、价格、股数，以及费用、开仓状态都不例外，每日净值逐位相同。
 
-| 交易员 | 基线 | `risk` × 0.8（探测） | `risk` × 0.9（快路径） | 上游变体（重建） | 其他变体 | 再跑基线（缓存） | `runner.run` 账户 = 冷回放 |
+| 交易员 | 基线 | `risk` × 0.8（探测） | `risk` × 0.9（快路径） | 上游变体（重建） | 其他变体 | 再跑基线（缓存） | `runner.run` 快照 |
 |---|---|---|---|---|---|---|---|
-| Martin Luk | PASS 317 笔 | PASS 332 笔 | PASS 320 笔 | PASS（`universe.adr_low` 0.05） | PASS（嵌套 `exposure.trial_gross` 0.8） | PASS | 相同（+122.7%，312 平仓） |
-| Mark Minervini | PASS 151 | PASS 151 | PASS 151 | — | — | PASS | 相同 |
-| Christian Flanders | PASS 352 | PASS 343 | PASS 342 | — | — | PASS | 相同 |
-| Qullamaggie | PASS 835 | PASS 844 | PASS 844 | PASS（`orders` 15，台账与基线相同） | — | PASS | 相同 |
-| Oliver Kell | PASS 657 | PASS 678 | PASS 681 | — | — | PASS | 相同 |
-| Clement Ang | PASS 1059 | PASS 1258 | PASS 1091 | PASS（`orders` 15） | PASS（`winner_only_leverage` 关） | PASS | 相同 |
-| Marios Stamatoudis | PASS 1210 | PASS 1210 | PASS 1210 | — | — | PASS | 相同 |
-| Dan Zanger | PASS 120 | PASS 127 | PASS 124 | — | — | PASS | 相同 |
-| Evan Medeiros | PASS 641 | PASS 641 | PASS 641 | — | — | PASS | 相同 |
+| Martin Luk | PASS 317 笔 | PASS 332 笔 | PASS 320 笔 | PASS（`universe.adr_low` 0.05） | PASS（嵌套 `exposure.trial_gross` 0.8） | PASS | 基线、快路径都一致 |
+| Mark Minervini | PASS 151 | PASS 151 | PASS 151 | — | — | PASS | 基线一致 |
+| Christian Flanders | PASS 352 | PASS 343 | PASS 342 | — | — | PASS | 基线一致 |
+| Qullamaggie | PASS 835 | PASS 844 | PASS 844 | PASS（`orders` 15，台账与基线相同） | — | PASS | 基线一致 |
+| Oliver Kell | PASS 657 | PASS 678 | PASS 681 | — | — | PASS | 基线一致 |
+| Clement Ang | PASS 1059 | PASS 1258 | PASS 1091 | PASS（`orders` 15） | PASS（`winner_only_leverage` 关） | PASS | 基线、快路径都一致 |
+| Marios Stamatoudis | PASS 1210 | PASS 1210 | PASS 1210 | — | — | PASS | 基线一致 |
+| Dan Zanger | PASS 120 | PASS 127 | PASS 124 | — | — | PASS | 基线一致 |
+| Evan Medeiros | PASS 641 | PASS 641 | PASS 641 | — | — | PASS | 基线一致 |
 
-- 42 组的净值最大误差都是 0（不是 < 1e-12，而是逐位相同）。
+- 41 组的净值最大误差都是 0（不是 < 1e-12，而是逐位相同）。组数以 `verify_final.json` 的 `settings` 为准；上一版报告写的 42 是算错了。
+- 每组都是 `runner.run` 完整输出逐键比对：`account`、`equity_history`、`buys` / `sells`（含成交阶段、价格、权重）、`wanted`、`holdings`（含止损与跟踪线）、`pending_orders`（顺序与价格）、`exposure_path` 等。只跳过两边同为 missing 的 `check`。
 - **快路径直接对照过冷回放。** 每人的 `risk` × 0.9 都走快路径（0.13–0.55 秒），与冷回放逐笔相同。
 - **探测本身也查了。** 11 次探测三项全真；verify 规定探测不全真即判失败，否则不全真时会悄悄退回重建、仍显示 PASS。
 - **Qullamaggie 的 `orders` 改为 15 后台账不变。** 它每晚预留前武装的突破中位只有 3 只，10 个名额本来就用不满。这类“拧了没反应”的旋钮，sweep 用 `same_as_baseline` 标出。
@@ -156,6 +169,7 @@
   - 这是门禁的现状，不是实验台的新发现。多头侧其实有 `max_new_long`，空头块有自己的 `max_new`，是否改门禁的读法由 Neon 和 Codex 定。
   - 看板 9 人目前门禁均为红：今天的 invariants 还报了 `real_evidence`、`active_config` 等。
   - Qullamaggie 从 2023-02 起算的胜率是 34.4%，不超线。
+- **成交审计全员干净**：9 人的成交价越界 0 笔、成交后敞口越界 0 次，每笔开仓和加码都核到了。硬线列里没有新增的红项。
 - **利润集中度很高**（前 10% 交易占全部盈利）：Martin 0.97、Flanders 0.97、Kell 0.97、Marios 0.95、Clement 0.90。
 
 ### 真票漏斗
@@ -221,7 +235,41 @@ Martin 的预留按引擎自己的逐晚预留核对：截到前一日回放，�
 
 5. **新旋钮与当天止损。** 实验台的 `FORBIDDEN` 只拦字面上的 `entry_day_stop`。改成交阶段的旋钮（如 `phase_by_kind`，把买点改成收盘成交）同样会让当天止损不再适用。这在引擎的时点契约内是合法的，但这类候选在实验台之外必须过 `invariants`（时点契约、同日扰动）才算数。
 
-## 八、复现
+## 八、P1-fix：Codex 第一轮 4 项阻塞的修复
+
+1. **快路径静默漂移**（Codex 的 `borrow_rate` 用例）。
+
+   原因：探测用了 0.03，恰好等于 `shorts.short_rules` 写入的值，于是被放行；之后 0.25 走了快路径，冷构建却会把它写回 0.03，收益从 +13.3075% 漂到 +13.2550%。
+
+   修复：
+   - `REBUILD_ONLY` 列出 build 或 `shorts.LongShort` 会组装、覆写的规则字段，这些键一律走重建。列表包括 `borrow_rate`、成本、`management_by_kind`、`max_open_by_kind`、`intraday_kinds`、`phase_by_kind`、`resting`、`max_new_*`、`trail`、`exit_signal`、各 `short_*` 字段。
+   - 其余键要放行，探测必须真的改变了缓存规则里的值；值没变的探测不放行。
+   - 放行还要同时满足：重建后的规则与“缓存规则加改动”值和类型相同（即 build 没有覆写）、build 产物相同、台账与净值相同。
+   - `recheck` 不一致时返回重建的结果，路径标 `recheck_failed`，相关键永久不走快路径。
+
+   单测：`borrow_rate` 0.03 再 0.25 都走重建、与冷回放一致；不改值的探测不放行；故意把快路径弄坏后，recheck 会拦下并返回冷结果。
+
+2. **两条因果旁路**。
+   - 构建之前先过 `config_problems`：偏好模型无论是内联 dict 还是 `reports/` 下的文件，都要通过 `onboard._validate_preference_model`（< 50 KB），且 `fit.bounded is True`、`start <= panel_last_day <= end <= 2025-12-31`。
+   - `priority` 只许取按前一日数据排序的值（`pref`、`strength`、`rs`、`turnover`、`off_low`）或登记配置自带的值；`rvol` 读当天成交额，一律拒绝。
+
+   单测：拟合到 2026-01-30 的内联模型被拒、`fit.bounded=False` 被拒、`priority='rvol'` 被拒；9 人登记的模型都能通过。
+
+3. **风控状态误报通过**。
+   - 覆盖里不许把 `gross_cost`、`strict_batch_gross` 设为 False。
+   - 每次回放打开引擎的逐笔 `fill_gross` 记录，按 `twin_review.fill_audit` 与 `invariants.audit_capital` 的判据逐笔检查：成交后敞口不超过当时的上限，上限不超过 `max_gross`（`winner_only_leverage` 下新开仓 ≤ 1 倍）。
+   - 用 `gate.check_fills` 检查成交价在当日区间内。
+   - 任一不满足，写入 `trade_time_gross` / `price_range`，`hard_lines_ok` 为 False；记录里显式输出 `trade_time_breaches`、`price_violations`，审计笔数与成交笔数对不上时报 `fill_audit_incomplete`。
+
+   单测：关掉两个开关被拒；人为制造一次成交后越界、一次成交价越界，都会判红。
+
+4. **正式入口对账与报告。**
+   - `runner.run` 快照对账：11 组完整输出逐键一致，见第四节。
+   - 精确组数 41。
+   - 报告开头补了两条数据层披露。
+   - 内存如实写明，见第三节。
+
+## 九、复现
 
 ```bash
 PY="nice -n 19 env OPENBLAS_NUM_THREADS=1 PYTHONUTF8=1 /opt/opend-us-options/.venv/bin/python -B"
@@ -232,4 +280,4 @@ $PY -m studies.trader_replication.fast_lab baseline qullamaggie marios_stamatoud
 $PY -m studies.trader_replication.fast_lab sweep --spec spec.json --out /tmp/fast_lab/rows.jsonl
 ```
 
-输出只写到 `--out` 指定的路径，不进仓库。本轮原始结果（verify、profile、baseline、分段剖析、invariants 实跑、全量单测日志）存于 `/root/replication-jobs/fast-lab-p1/`，可直接复核，不必重跑。
+输出只写到 `--out` 指定的路径，不进仓库。本轮原始结果存于 `/root/replication-jobs/fast-lab-p1/`，可直接复核，不必重跑：verify（`verify_final.json`）、profile、baseline、分段剖析、invariants 实跑、全量单测与 custody 日志。`verify_final.log` 在一次被中止的重跑开始时被清空，以 JSON 为准。
