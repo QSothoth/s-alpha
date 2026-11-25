@@ -25,8 +25,11 @@ session, stores no data, and writes <market>_<day>_provisional_<HHMM>.json / boa
 from __future__ import annotations
 
 import argparse
+import ctypes
+import gc
 import json
 import time
+import types
 import warnings
 from collections import Counter, defaultdict
 from contextlib import nullcontext
@@ -38,6 +41,25 @@ from studies.trader_replication.features import index_above, pool_index
 from . import aggregation, board, context, data, focus, screens as S
 
 WANTED_N = 8
+
+
+def isolated(panel):
+    """Whether run() replays each trader in its own process (replay.py): the stored-panel boards (panel None),
+    unless a test stands in for runner.run or systems.board (a child process would not see the stand-in).  Code
+    whose fixtures are patched into this process (invariants.py) replaces this function to keep the loop here."""
+    from studies.trader_replication import runner, systems as SY
+    genuine = all(isinstance(f, types.FunctionType) and f.__module__ == m.__name__
+                  for f, m in ((runner.run, runner), (SY.board, SY)))
+    return panel is None and genuine
+
+
+def release_memory():
+    """Collect garbage and hand freed heap back to the OS (glibc malloc_trim; a no-op elsewhere)."""
+    gc.collect()
+    try:
+        ctypes.CDLL('libc.so.6').malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
 
 
 def overlaps(traders, inds):
@@ -72,12 +94,16 @@ def overlaps(traders, inds):
                 in_cash=[t['name'] for t in traders if not t['holdings']])
 
 
-def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
+def run(market, mode='live', days=1, only=None, panel=None, seconds=None, peaks=None):
     """The board of one market: every registered system through the runner on the given data mode; `panel` (the
     provisional panel of intraday.py) is used instead of the dataset's and shared by every system; `seconds`
-    (a dict) receives each system's run time."""
+    (a dict) receives each system's run time.  Without `panel` each system runs in its own short-lived process
+    (replay.py; `peaks`, a dict, receives its peak RSS in MiB), so one market's board never holds two traders'
+    replays at once."""
     from studies import trader_data as TD
     from studies.trader_replication import runner, systems as SY
+    from . import replay
+    separate = isolated(panel)
     warnings.simplefilter('ignore', RuntimeWarning)
     np.seterr(invalid='ignore', divide='ignore')
     from . import intraday
@@ -97,6 +123,7 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
     market_curve = runner.bounded_history(p['days'], pool_index(F), last)
     features = context.market_features(p, market) if panel is None else None
     del F, p
+    release_memory()
     traders, unavailable = [], []
     with intraday.shared(panel, market) if panel is not None else nullcontext():
         for x in SY.board(market, versions=bool(only)):
@@ -104,7 +131,8 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
                 continue
             t0 = time.perf_counter()
             try:
-                t = runner.run(x, market, mode, days)
+                t = (replay.replay(x.id, market, mode, days, bool(only), peaks) if separate
+                     else runner.run(x, market, mode, days))
                 if t['last_day'] != last:
                     raise RuntimeError(f"{x.id}: replay ends {t['last_day']}, data {last}")
             except (RuntimeError, FileNotFoundError) as exc:
@@ -119,6 +147,8 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
             finally:
                 if seconds is not None:
                     seconds[x.id] = round(time.perf_counter() - t0, 2)
+                if not separate:
+                    release_memory()
             t['wanted_n'] = len(t['wanted'])
             t['wanted'] = t['wanted'][:WANTED_N]
             traders.append(t)

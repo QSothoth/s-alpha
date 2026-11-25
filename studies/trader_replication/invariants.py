@@ -1234,6 +1234,8 @@ def runtime_checks(tracked, names=None, markets=("us", "hk", "cn")):
             yield Issue("arch_red", subject, "runtime_access", access)
 
     with ExitStack() as stack:
+        # the fixtures below are patched into this process: the board replays here, not in replay.py children
+        stack.enter_context(patch.object(scan, "isolated", lambda panel: False))
         stack.enter_context(patch.object(trader_data, "dataset", dataset))
         stack.enter_context(patch.object(trader_data, "load", load))
         stack.enter_context(patch.object(trader_data, "load_benchmarks", benchmark_sample_loader()))
