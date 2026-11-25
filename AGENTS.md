@@ -15,6 +15,7 @@
 | [trader-replication](skills/trader-replication/SKILL.md)：按环节逼近一位公开交易员 | [studies/AGENTS.md](studies/AGENTS.md) |
 | [trader-screens](skills/trader-screens/SKILL.md)：交易员看板，各人今天的买卖、持仓与交集 | [studies/AGENTS.md](studies/AGENTS.md) |
 | [market-watch](skills/market-watch/SKILL.md)：盘中只读盯盘 | [watch/AGENTS.md](watch/AGENTS.md) |
+| [paseo-notify](skills/paseo-notify/SKILL.md)：通过本机 Paseo 向手机推送交易提醒 | 本文件 |
 | [near-expiry-session](skills/near-expiry-session/SKILL.md)：近到期期权会话 | [custody/AGENTS.md](custody/AGENTS.md)、[studies/AGENTS.md](studies/AGENTS.md) |
 
 Skill 是任务入口，不改变实现的成熟度、策略资格或交易权限。研究切片不当生产能力用；交易接口仍只属于 custody。凡涉及真实交易指导（买卖、加减仓、止损、仓位分配），必须先读并最高优先级遵守 [trading-rules](skills/trading-rules/SKILL.md)；仅做研究与交易员复刻时保持原策略保真，转为实盘建议时生效。

@@ -13,7 +13,7 @@
 | [martin_luk/](martin_luk/README.md) | 复刻 Martin Luk 动量波段的研究及 `trader-replication` 的第一个例子；当前默认看板为统一纯正股底座 v5 版（官方日 K 公共基准 + 6 维 `UnimodalPreference`），历史 R74 + S7 归档为 `martin_luk_r74`，R75–R108 的方向错误见 [复盘](martin_luk/reports/POSTMORTEM_R75_R108_CN.md)；区间内同段择优结论、无样本外，不接 custody、不当生产能力 |
 | 其余交易员目录：alfredo_holguin、christian_flanders、clement_ang、dan_zanger、[david_trullas](david_trullas/README.md)、emanuela_elias、evan_medeiros、karl_domm、marios_stamatoudis、mark_minervini、oliver_kell、qullamaggie、sam_miesse、sean_ryan | `trader-replication` 的逐人复刻（台账、原话、轮次与报告）；默认看板仅保留 9 个纯正股系统（由 `trader_replication/systems.py` 引用），期权/日内单品种研究留档不上板；登记不等于交易资格 |
 | `trader_options/` | 期权交易员历史研究归档的共用部分（期权统计取数与近似定价）；2026-11-22 起纯正股看板不再依赖或引用期权数据 |
-| `watch_signal/` | `market-watch` 信号研究（W34–W36 多周期雷达与评估）；W1–W33 见 [归档](archive/watch_signal/README.md) |
+| `watch_signal/` | `market-watch` 信号研究的进行中轮次（W34–W36，W37+ 评测统一采用 [盯盘信号评测标准](../docs/WATCH_EVAL_STANDARD_CN.md) 与 `watch_signal/code/watch_eval.py`）；W1–W33 见 [归档](archive/watch_signal/README.md) |
 | [trader_data/](trader_data/README.md) | `trader-replication` 与 `trader-screens` 共用的统一日 K 股票面板与官方日 K 公共基准 ETF 接口（`benchmarks.py`）：冻结 Release 与 live 增量（frozen / live 开关）、前复权前硬截断 |
 | [trader_replication/](trader_replication/README.md) | `trader-replication` 的通用代码：统一纯正股引擎、轻量化偏好建模（`preference.py`）、呼吸式敞口（`exposure.py`）、批量流水线（`onboard.py`）、可执行不变量门禁（`invariants.py` / `replicability.py`） |
 | [trader_screens/](trader_screens/README.md) | `trader-screens`（交易员看板）的实现：运行 `trader_replication/systems.py` 登记的各交易员系统（与横向比对同一实现），看板模板与交集；按原话的买点定义（研究模块引用） |

@@ -30,7 +30,7 @@ cd /opt/opend-us-options
 ```
 
 - 只读状态雷达（7 种互斥状态：`PULLBACK_TURN`、`BASE_BREAKOUT`、`EXTENDED_WARN`、`BREAKDOWN_RISK`、`PULLBACK_WAIT`、`TREND_HOLD`、`RANGE_CHOP`），通过 `--state-file`（带 `flock` 并发锁）识别状态跃迁并去重。
-- **诚实边界（见 [W36 盲测报告](../../studies/watch_signal/reports/W36_MTF_RADAR_RESULTS_CN.md)）**：盲测中相对旧 1m 降噪 97% 且共同 `(标的, 日)` 配对收益显著优于旧 1m（`2R/1R +0.31R..+0.36R`），`EXTENDED_WARN` 在三地呈清晰滞涨回落特征；但做多事件整体尚未跑赢同日随机 15m 安慰剂，`BREAKDOWN_RISK` 仅作防守止损灯、不作追空信号。实盘买卖与做 T 须由人结合 [trading-rules](../trading-rules/SKILL.md) 铁律裁决；定时巡检须获用户明确授权后启动。
+- **诚实边界（历史 W36 报告见 [W36_MTF_RADAR_RESULTS_CN.md](../../studies/watch_signal/reports/W36_MTF_RADAR_RESULTS_CN.md)）**：W36 历史评测仅验证其降噪 97% 与只读结构展示价值（注意 W36 所用的同日安慰剂与同日配对口径已被 [盯盘信号评测标准](../../docs/WATCH_EVAL_STANDARD_CN.md) `watch-eval-v1` 废止，W36 配对数字仅作历史记录、不作新轮次通过依据）；当前一律按**只读结构与预警状态雷达**定位，`BREAKDOWN_RISK` 仅作防守止损灯、不作追空信号。实盘买卖与做 T 须由人结合 [trading-rules](../trading-rules/SKILL.md) 铁律裁决；定时巡检须获用户明确授权后启动。
 
 ## 解读与异常
 
@@ -39,4 +39,4 @@ cd /opt/opend-us-options
 - `left` 是港股余下振幅估计及区间，不预测方向，不保证价格可达；A 股、美股未验证。`ref` 是结构参考位，不能直接当止损；`~` 和 `D±` 的含义及证据按看板说明解释。
 - 缺日线、指数或报价时报告具体缺口，不自行拉新标的历史 K 线补额度；可选背景缺失不隐藏原标注。不为解释某个 case 修改触发或强度阈值。
 
-单股日 K 计划交给 [daily-technical-review](../daily-technical-review/SKILL.md)，期权会话交给 [near-expiry-session](../near-expiry-session/SKILL.md)。修改信号需遵循 `watch/AGENTS.md` 的预登记与验证要求，研究记录在 [watch_signal](../../studies/archive/watch_signal/README.md)。
+单股日 K 计划交给 [daily-technical-review](../daily-technical-review/SKILL.md)，期权会话交给 [near-expiry-session](../near-expiry-session/SKILL.md)。修改信号需遵循 `watch/AGENTS.md` 与 [盯盘信号评测标准](../../docs/WATCH_EVAL_STANDARD_CN.md)（`watch-eval-v1`）的预登记与验证要求，研究记录在 [watch_signal](../../studies/archive/watch_signal/README.md)。
