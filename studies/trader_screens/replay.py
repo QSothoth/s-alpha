@@ -7,12 +7,12 @@ The parent (``replay``) sends the request pickled on stdin; the child (``python 
 OUTPUT``) resolves the system by id from systems.board -- the systems themselves do not pickle -- runs it and writes
 ('ok', result, peak MiB) or ('error', exception, traceback, peak MiB) to OUTPUT.  The child's exception is raised
 again in the parent with its own type, so scan.run treats it exactly as it would in-process; a child that dies
-without a result (killed, out of memory) is a ReplayError naming the system, which stops the board as the death of
-the in-process loop did (the publisher must not post a board that silently lost traders).
+with a non-zero exit (killed, out of memory -- even after writing OUTPUT) is a ReplayError naming the system, which
+stops the board as the death of the in-process loop did (the publisher must not post a board that silently lost
+traders).
 """
 from __future__ import annotations
 
-import importlib
 import os
 import pickle
 import resource
@@ -39,29 +39,23 @@ def _peak_mib(who=resource.RUSAGE_SELF):
     return round(resource.getrusage(who).ru_maxrss / 1024, 1)
 
 
-BOARD, RUN = 'studies.trader_replication.systems:board', 'studies.trader_replication.runner:run'
+ENTRY = 'studies.trader_screens.replay'
 
 
-def _resolve(path):
-    module, _, name = path.partition(':')
-    return getattr(importlib.import_module(module), name)
-
-
-def replay(system_id, market, mode, days, versions, peaks=None, *, board=BOARD, run=RUN):
+def replay(system_id, market, mode, days, versions, peaks=None, *, entry=ENTRY):
     """runner.run of the board system `system_id` (systems.board(market, versions=versions)) in a fresh process;
-    `peaks` (a dict) receives the child's peak RSS in MiB.  `board` / `run` ('module:function') name the two
-    functions the child uses; only tests name others."""
-    request = pickle.dumps(dict(id=system_id, market=market, mode=mode, days=days, versions=versions, board=board,
-                                run=run))
+    `peaks` (a dict) receives the child's peak RSS in MiB.  `entry` is the child's `-m` module (tests run their
+    stand-in systems through their own entry calling _child)."""
+    request = pickle.dumps(dict(id=system_id, market=market, mode=mode, days=days, versions=versions))
     flags = ['-B'] if sys.flags.dont_write_bytecode else []
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(filter(None, (str(ROOT), os.environ.get('PYTHONPATH')))))
     with tempfile.TemporaryDirectory(prefix='trader-screens-replay-') as tmp:
         out = Path(tmp) / 'result.pickle'
         # cwd=ROOT: `-m` puts the working directory first on sys.path, so another checkout's studies/ cannot shadow
         # this one
-        proc = subprocess.run([sys.executable, *flags, '-m', 'studies.trader_screens.replay', str(out)],
+        proc = subprocess.run([sys.executable, *flags, '-m', entry, str(out)],
                               input=request, cwd=ROOT, env=env, check=False)
-        if not out.exists():
+        if proc.returncode != 0 or not out.exists():      # a killed child's result is never read
             raise ReplayError(f'{system_id}: replay process exited {proc.returncode} without a result')
         got = pickle.loads(out.read_bytes())
     if peaks is not None:
@@ -71,13 +65,15 @@ def replay(system_id, market, mode, days, versions, peaks=None, *, board=BOARD, 
     raise got[1] from ReplayTraceback(got[2])
 
 
-def _child(out):
+def _child(out, board=None, run=None):
+    """The child: board / run default to systems.board / runner.run."""
     request = pickle.loads(sys.stdin.buffer.read())
     try:
         import numpy as np
+        from studies.trader_replication import runner, systems as SY
         warnings.simplefilter('ignore', RuntimeWarning)         # as scan.run sets for its in-process replays
         np.seterr(invalid='ignore', divide='ignore')
-        board, run = _resolve(request.get('board', BOARD)), _resolve(request.get('run', RUN))
+        board, run = board or SY.board, run or runner.run
         x = next((s for s in board(request['market'], versions=request['versions']) if s.id == request['id']), None)
         if x is None:
             raise RuntimeError(f"{request['id']}: not on the {request['market']} board")

@@ -38,7 +38,7 @@ SHARED = frozenset({PREFIX.rstrip(".")}) | frozenset(PREFIX + name for name in "
     contract contract.hard_lines contract.holdout contract.manifest contract.profile contract.timing
 """.split())
 BOARD = frozenset({"studies.trader_screens"}) | frozenset("studies.trader_screens." + name for name in """
-    aggregation board confidence context data focus intraday martin_candidates scan screens
+    aggregation board confidence context data focus intraday martin_candidates replay scan screens
 """.split())
 DATA = frozenset("studies.trader_data" + suffix for suffix in (
     "", ".benchmarks", ".dataset", ".hourly", ".live", ".panel", ".providers", ".symbols",

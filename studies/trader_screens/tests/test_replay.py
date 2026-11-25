@@ -14,7 +14,6 @@ from studies.trader_replication import runner, systems
 from studies.trader_replication.tests.test_runner import panel, system
 from studies.trader_screens import replay, scan
 
-HERE = 'studies.trader_screens.tests.test_replay'
 REAL_RUN = runner.run                               # the in-process loop below stands toy_run in for it
 
 
@@ -60,7 +59,7 @@ def toy_run(x, market, mode=None, days=1):
     return REAL_RUN(x, market, mode, days)
 
 
-child = partial(replay.replay, board=f'{HERE}:toy_board', run=f'{HERE}:toy_run')
+child = partial(replay.replay, entry='studies.trader_screens.tests.replay_child')
 
 
 def board_run(isolate, ids, only=None):
@@ -128,6 +127,11 @@ class IsolatedBoardTests(unittest.TestCase):
     def test_other_errors_are_not_swallowed(self):
         with self.assertRaisesRegex(ValueError, 'a bug'):
             board_run(True, {'toy', 'toy_value'})
+
+    def test_a_child_killed_after_its_result_is_not_read(self):
+        with mock.patch.dict(os.environ, TOY_DIE_AFTER_RESULT='1'), \
+                self.assertRaisesRegex(replay.ReplayError, 'toy: replay process exited -9 without a result'):
+            child('toy', 'us', 'frozen', 1, False)
 
     def test_a_killed_replay_stops_the_board(self):
         # in-process the kill took the whole board down (the unit fails and notifies); never a board without him
