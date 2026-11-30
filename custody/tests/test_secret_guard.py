@@ -65,6 +65,14 @@ class SecretGuardTests(unittest.TestCase):
         self.git('add', '-f', '.env')
         self.assert_blocked(self.guard('staged'))
 
+    def test_colab_and_rclone_credential_files_are_rejected(self):
+        for name in ('rclone.conf', 'keyring_pass.cfg'):
+            with self.subTest(name=name):
+                self.file(name, '[gdrive]\ntype = drive\n')
+                self.git('add', '-f', name)
+                self.assert_blocked(self.guard('staged'))
+                self.git('rm', '-q', '--cached', name)
+
     def test_index_is_scanned_even_when_worktree_is_cleaned(self):
         secret = self.token()
         path = self.file('settings.py', 'token = ' + repr(secret) + '\n')
