@@ -1,0 +1,25 @@
+{
+  "r3_config_sha256": "ba994c9a10ea5706263c1ea6cd3fd6f87ef2aacb19560e44de68298131d83d21",
+  "replacements": {
+    "code/w41_data.py": {
+      "original": "59bb58e5e79cb6df24f36aef22953ca59e3d3e240aabc28363e7bac9b0f77b8a",
+      "corrected": "302ce26c9d3955bd15cc7d0361be80ff38dc43f5b52318b35515504bcde0313b"
+    },
+    "code/w41_system.py": {
+      "original": "14d857c476167133d9b7397b33220bb854e4032ec87bee036a7e8c8b5ec65458",
+      "corrected": "046f07547eafbe40692add4a87dde0446f7bef4e2218b13ecd5e8fcb4f1f904b"
+    },
+    "code/w41_r3.py": {
+      "original": "611a78d8adca0a86040991c96f5dc739228baed5b12361d4bd64348454078a98",
+      "corrected": "11efe8c607db5f8251d29338bcc724e7d04315bdcc9648bb07f7e7c1857c270f"
+    },
+    "code/w41_validate.py": {
+      "original": "0d33437020560b4bddd26602c8fe5185bbe2b165d88787d99b7afcec5abb316a",
+      "corrected": "1865d6279fcbdd2b06393ff622b26450a1475aaea1fb53813d352b75ad5c5155"
+    },
+    "code/w41_discovery_proto.py": {
+      "original": "57ff63fb2762d1bcd840ac3275c3df5f1848ef7a2116d014a6007a426689d3e7",
+      "corrected": "036fcce7947988ce0b218308fa208bfba2f131509824480a1dc9733aaae15da7"
+    }
+  }
+}

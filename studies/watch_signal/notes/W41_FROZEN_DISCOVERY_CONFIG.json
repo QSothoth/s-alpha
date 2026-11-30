@@ -1,0 +1,62 @@
+{
+  "clock_mode": "C_ALL_1430",
+  "config_sha256": "e663879b28d53ece3a055933171280b76fae65da94e3c7eb101dde796c659d0b",
+  "cooldown_sessions": 5,
+  "cost_bp": 12.0,
+  "discovery_end": "2026-05-13",
+  "discovery_start": "2025-12-16",
+  "families": {
+    "R2-H1": {
+      "checkpoint": "14:30:00",
+      "codes": [
+        "BV1",
+        "BV2"
+      ],
+      "horizon_sessions": 4,
+      "merged": false,
+      "side": 1,
+      "stop": "ATR_10"
+    },
+    "R2-H2": {
+      "checkpoint": "14:30:00",
+      "codes": [
+        "BF1",
+        "BF2"
+      ],
+      "horizon_sessions": 5,
+      "merged": false,
+      "side": 1,
+      "stop": "ATR_12"
+    },
+    "R2-H4": {
+      "checkpoint": "14:30:00",
+      "codes": [
+        "SX1",
+        "SX2"
+      ],
+      "horizon_sessions": 3,
+      "merged": false,
+      "side": -1,
+      "stop": "HOLD"
+    }
+  },
+  "permutation_draws": 500,
+  "price_cap": "2026-05-20",
+  "priority": [
+    "SX",
+    "SW",
+    "BV",
+    "BF",
+    "BX"
+  ],
+  "round": "W41-R2",
+  "seed": 41,
+  "source_sha256": {
+    "code/w41_data.py": "59bb58e5e79cb6df24f36aef22953ca59e3d3e240aabc28363e7bac9b0f77b8a",
+    "code/w41_discovery_proto.py": "57ff63fb2762d1bcd840ac3275c3df5f1848ef7a2116d014a6007a426689d3e7",
+    "code/w41_discovery_r2.py": "f2440ebab04f19eae2a0bf082cdfe210d6d2d46eb2839b338218d739a5c7f3c3",
+    "code/w41_signals.py": "c96a43270d2b09b2c88d186cccfa170365144999b3066eb088f639813c514317",
+    "notes/W41_PREREG_R2_CN.md": "c36875ed67a2d54a8a5e0ee8689b4945a3762c0a412fa0a0e3de1570055b3869"
+  },
+  "timezone": "Asia/Hong_Kong"
+}
