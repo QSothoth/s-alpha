@@ -1,0 +1,140 @@
+{
+ "version": "v5 MR-C P3B-2a",
+ "legacy_id": "evan_medeiros_err6",
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "chosen_config": {
+  "sides": [
+   "long",
+   "short"
+  ],
+  "long": {
+   "rsi": 5,
+   "down": 3,
+   "hv": 15,
+   "trend": true,
+   "limit": 0.015,
+   "drop": 0.1,
+   "either": true,
+   "hv_max": 35
+  },
+  "short": {
+   "rsi": 99,
+   "up": 3,
+   "hv": 15,
+   "trend": false,
+   "limit": 0.01,
+   "run": 0.1,
+   "hv_max": 35
+  },
+  "pool": {
+   "turnover": 50000000.0,
+   "price": 5.0
+  },
+  "regime": "sma200",
+  "exit_long": "xsma5",
+  "exit_short": "xsma5s",
+  "priority": "hv",
+  "rule_opts": {
+   "risk": 1.0,
+   "max_position": 0.15,
+   "max_gross": 1.5,
+   "max_open": 15,
+   "trail": "",
+   "trims": [],
+   "max_days": 10,
+   "short_max_days": 5,
+   "buy_cost": 0.0005,
+   "sell_cost": 0.0005,
+   "borrow_rate": 0.03,
+   "gross_cost": true,
+   "strict_batch_gross": true,
+   "max_new_all": 4
+  },
+  "stop": 0.2,
+  "open_first": true,
+  "kind_pool": true
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "adopt": "no search: the only configuration",
+   "changes": [
+    "open_first: a limit already reached at the open is settled before one touched later in the day",
+    "kind_pool: HV band, trend and market gate as of the prior close are in each side’s random pool (R03)",
+    "every trading parameter of ERR6 unchanged"
+   ]
+  },
+  {
+   "id": "R1",
+   "at": "2026-11-22T09:37:41+00:00",
+   "kind": "defect fix",
+   "adopt": "adopted whatever the returns: fills passed the 1.5x ceiling (Wave BC audit, gate 3), found after the first 2026 review; the sizing was tried on the selection period only before this spec was written",
+   "changes": [
+    "gross_cost: the room of each order pays its own cost and the costs of the fills before it",
+    "strict_batch_gross: within the day, the earlier fills of the batch are marked at their fill (gross_cost alone left 51 of 642 selection-period fills above 1.5x)"
+   ],
+   "superseded": {
+    "why": "room was sized on the equity of the start of the batch, before its costs",
+    "v5": {
+     "config_digest": "db6136962cb9a6eca516f3448b1c15573f33cd854c731f518c95ab1cb44da2f3",
+     "by_year": {
+      "frozen": {
+       "2024": 0.2692235822967195,
+       "2025": 0.04020561390979149,
+       "2026": 0.12429919230265618
+      },
+      "live": {
+       "2024": 0.269223643394253,
+       "2025": 0.040205674786823575,
+       "2026": 0.08266238271844184
+      }
+     }
+    }
+   }
+  }
+ ],
+ "trader": "evan_medeiros",
+ "batch": "wave B",
+ "preregistered_at": "2026-11-22T06:33:42+00:00",
+ "historical_review_config_digest": "e4e6129ae6b2cb57be15cbe2368046c34f34136bdc56970adf2f0ac5a1060a08",
+ "selection_result": {
+  "period": [
+   "2024-01-02",
+   "2025-12-31"
+  ],
+  "candidate": "cap4__limit15",
+  "status": "selection_pass",
+  "scorecard": {
+   "frozen": {
+    "2024": 0.31012062596744117,
+    "2025": 0.06400510543136329
+   },
+   "win": 0.6652806652806653,
+   "median_gross": 0.4447544634154683,
+   "tickets": null,
+   "two_year": 0.39397503476029083,
+   "maxdd": 0.1383130446963221,
+   "trades": 484,
+   "payoff": 0.7899709703757738,
+   "ledger_hash": "0f1f5773b82fbe16a25d99627b9b5b4a7f1f5366963d7c98500d9442c3c24819"
+  },
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md",
+  "statistics": {
+   "lb": 0.064056396520994,
+   "mean": 0.07540191212815449,
+   "n": 11,
+   "se": 0.005672757803580243,
+   "up": 11
+  },
+  "cold_curve_hash": "6fef7fba7c6eb781f042f582f62c5d7cfeaef8d1a5a54aeb4948b9e06c648f5a"
+ },
+ "provenance": {
+  "profile": "studies/evan_medeiros/notes/TRADER_PROFILE.json",
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md"
+ }
+}

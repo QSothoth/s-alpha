@@ -25,16 +25,16 @@ The draft, rule by rule (RULES_CN sections in brackets):
 """
 from __future__ import annotations
 
-import json
+import functools
 import sys
 from pathlib import Path
 
 import numpy as np
 
-from studies.christian_flanders import replicate as CF
-from studies.trader_replication import study
+from studies.trader_replication import features as FT, study
 from studies.trader_screens import screens as S
 
+_peak, trendline = FT._peak, FT.trendline     # moved to the shared base (P5)
 ROOT = Path(__file__).resolve().parents[2]
 lag = S.lag
 
@@ -85,7 +85,7 @@ DRAFT = dict(
 )
 
 
-class Zanger(CF.Flanders):
+class Zanger(study.SetupStudy):
     id, name = 'dan_zanger', 'Dan Zanger'
     root = ROOT / 'studies' / 'dan_zanger'
     ledger = None
@@ -94,6 +94,9 @@ class Zanger(CF.Flanders):
     home = ('us',)
     his = {}                         # 1998-2000 only; no trade counts or win rate published
     base = DRAFT
+    research_segments = (('select', SELECT), ('validate', VALIDATE), ('window', WINDOW))
+    research_final = (('window', WINDOW),)
+    success_card, success_used_validate = CARD, USED_VALIDATE
 
     def ledger_sets(self, A):
         return [], []
@@ -180,39 +183,22 @@ class Zanger(CF.Flanders):
         s = cfg.get('strength', '')
         if not s.startswith('grp'):
             return super().strength_ok(A, cfg)
-        g = self.group_rank(A)
+        g = FT.industry_group_rank(A, lambda: self.rs(A), rs_key=self.rs)
         own = lag(self.rs(A)) >= .8
         with np.errstate(invalid='ignore'):
             return np.where(np.isnan(g), own, g >= int(s[3:]) / 100)
 
-    def group_rank(self, A):
-        """Per day (as of t-1): the percentile of the name's industry among industries with three or more ranked
-        members, by the members' median RS; NaN for names without an industry (OpenD INDUSTRY plates, a current
-        snapshot: membership is taken as fixed over the window)."""
-        def f():
-            from studies.trader_screens import data as TSD
-            ind = TSD.industries([str(c) for c in A['codes']], A['market']) if A['market'] == 'us' else {}
-            labels = [ind.get(str(c), '') for c in A['codes']]
-            groups = {}
-            for j, g in enumerate(labels):
-                if g:
-                    groups.setdefault(g, []).append(j)
-            groups = [np.array(ix) for ix in groups.values() if len(ix) >= 3]
-            rs = self.rs(A)
-            out = np.full(rs.shape, np.nan)
-            for t in range(len(rs)):
-                med = np.array([np.nanmedian(rs[t, ix]) if np.isfinite(rs[t, ix]).sum() >= 3 else np.nan
-                                for ix in groups])
-                ok = np.isfinite(med)
-                if ok.sum() < 5:
-                    continue
-                pct = np.full(len(groups), np.nan)
-                pct[ok] = (np.argsort(np.argsort(med[ok])) + .5) / ok.sum()
-                for ix, p in zip(groups, pct):
-                    out[t, ix] = p
-            return lag(out)
-        with np.errstate(invalid='ignore'):
-            return A['F'].get('zanger_group_rank', f)
+    def kind_pools(self, A, cfg, kinds):
+        """cfg['kind_pool'] = 'strength' (v5): a pattern's random names come from the names that pattern could buy,
+        i.e. the pool and the strength rule as of the prior close (R03)."""
+        out = super().kind_pools(A, cfg, kinds)
+        rule = cfg.get('kind_pool')
+        if not rule:
+            return out
+        if rule != 'strength':
+            raise ValueError(f"kind_pool {rule!r}: 'strength'")
+        ok = self.strength_ok(A, cfg)
+        return {k: m & ok for k, m in out.items()}
 
     @staticmethod
     def pattern(F, name, b, p):
@@ -254,115 +240,8 @@ class Zanger(CF.Flanders):
             res.append(row)
         return res
 
-    def segments(self, report, key, segs, markets=('us',)):
-        cfg = self.config(report, key)
-        out = {'report': report, 'config': cfg}
-        for market in markets:
-            A = self.arrays(market)
-            entries, rules, mask, pool = self.build(A, cfg)
-            for nm, seg in segs:
-                st, tr = self.run(A, entries, seg, pool, rules, audit=True)
-                st.pop('_curve', None)
-                st['ew_hold_lagged'] = study.ew_hold(A, pool, seg, lagged=True)
-                st['trades_by_year'] = {y: study.year_trades(tr, y) for y in sorted(st['by_year'])}
-                st['why'] = {w: sum(t['why'] == w for t in tr) for w in sorted({t['why'] for t in tr})}
-                st['top'] = sorted(({k: t[k] for k in ('code', 'entry', 'exit', 'ret', 'r', 'why')} for t in tr),
-                                   key=lambda t: -t['ret'])[:10]
-                out[f'{market}_{nm}'] = st
-                b = st['behaviour']
-                print(market, nm, f"total {st['total']:+.3f} dd {st['maxdd']:.2f} placebo median "
-                      f"{st['placebo']['median']:+.3f} rank {st['placebo']['rank']:.2f} ew {st['ew_hold_lagged']:+.3f}",
-                      {a: round(v, 3) for a, v in st['by_year'].items()}, 'n', st['trades'],
-                      'win', st['win'] and round(st['win'], 3), 'avg', st.get('avg_win'), st.get('avg_loss'),
-                      'hold', b['days_win'], b['days_loss'], flush=True)
-            del A
-        return out
 
-    def validate(self, report, key='chosen'):
-        out = self.segments(report, key, (('select', SELECT), ('validate', VALIDATE), ('window', WINDOW)))
-        self.write(f'validate_{self.tag(report, key)}.json', out)
-
-    def final(self, report, key='chosen', markets=('us', 'hk', 'cn')):
-        out = self.segments(report, key, (('window', WINDOW),), markets)
-        self.write(f'final_{self.tag(report, key)}.json', out)
-
-    def success(self, report, key='chosen'):
-        """The seven success rules (skills/trader-replication) for one configuration on the US window: the gate's
-        data / look-ahead / fill checks, the win rate, the count and his behaviour (CARD), the window and 2026
-        against same-pool random entry (2026 already used: a reference only), and the window rerun without the two
-        best trades' entries.  reports/success_<tag>.json."""
-        from studies.trader_replication import gate as G, panels, success as SU
-        cfg = self.config(report, key)
-        A = self.arrays('us')
-        entries, rules, mask, pool = self.build(A, cfg)
-        st, tr = self.run(A, entries, WINDOW, pool, rules, audit=True)
-        curve = st.pop('_curve')
-        days = A['days'][(A['days'] >= WINDOW[0]) & (A['days'] <= WINDOW[1])]
-        span = [str(days[0]), str(days[-1])] if len(curve) == len(days) else ['?', '?']
-        pin = panels.pinned()
-        checks = dict(data=G.check_data(panels.TAG, A.get('digest'), span, pin['tag'], pin['markets'].get('us'),
-                                        WINDOW, A['days']),
-                      fills=G.check_fills(A, tr), lookahead=G.check_lookahead(self, cfg, 'us', full=A))
-        val, _ = self.run(A, entries, VALIDATE, pool, rules)
-        drop, _ = self.run(A, SU.drop_top(A, entries, tr), WINDOW, pool, rules, placebo=0)
-        ours = facts(st, tr, val, drop, {k: v['ok'] for k, v in checks.items()})
-        rows = SU.judge(CARD, ours)
-        out = dict(report=report, key=key, config=cfg, card=CARD, used_validate=USED_VALIDATE, ours=ours,
-                   rules=[dict(rule=r, ok=ok, why=why) for r, ok, why in rows], passed=SU.passed(rows),
-                   gate=checks, by_year=st['by_year'], maxdd=st['maxdd'], behaviour=st['behaviour'],
-                   trades_by_year={y: study.year_trades(tr, y) for y in sorted(st['by_year'])},
-                   why={w: sum(t['why'] == w for t in tr) for w in sorted({t['why'] for t in tr})},
-                   top=sorted(({k: t[k] for k in ('code', 'entry', 'exit', 'ret', 'days', 'why')} for t in tr),
-                              key=lambda t: -t['ret'])[:10],
-                   drop2=dict(total=drop['total'], by_year=drop['by_year']))
-        for r, ok, why in rows:
-            print('SUCCESS', r, 'pass' if ok else 'FAIL', why, flush=True)
-        self.write(f'success_{self.tag(report, key)}.json', out)
-        return out
-
-    def write(self, name, out):
-        self.out.mkdir(parents=True, exist_ok=True)
-        (self.out / name).write_text(json.dumps(out, indent=1, default=float), encoding='utf-8')
-
-
-def _peak(h, n, skip):
-    """Per row s: the highest high of rows s-skip-n+1 .. s-skip and its row (the latest one on a tie)."""
-    best, row = np.full(h.shape, -np.inf), np.full(h.shape, np.nan)
-    rows = np.arange(len(h), dtype=float)[:, None]
-    for k in range(skip, skip + n):
-        x = lag(h, k) if k else h
-        up = x > best
-        best, row = np.where(up, x, best), np.where(up, rows - k, row)
-    return np.where(np.isfinite(best), best, np.nan), row
-
-
-def trendline(h, span, recent, lower):
-    """Per day t, from the highs of t-1 and earlier: the descending line through the highest high of the span
-    before the last `recent` sessions and the highest high of those `recent` sessions (at least `lower` below
-    it), extended to t; NaN where there is no such pair."""
-    h1, i1 = _peak(h, span - recent, recent)
-    h2, i2 = _peak(h, recent, 0)
-    t = np.arange(len(h), dtype=float)[:, None] + 1          # the line is read one row later
-    with np.errstate(invalid='ignore', divide='ignore'):
-        line = h2 + (h2 - h1) / (i2 - i1) * (t - i2)
-        ok = (h2 <= (1 - lower) * h1) & (i2 > i1)
-    return lag(np.where(ok, line, np.nan))
-
-
-def facts(st, tr, val, drop, gate):
-    """What success.judge reads, from the window run (stats with behaviour, trades), the 2026 run, the window run
-    without the best two and the gate's check verdicts.  Rule 3's all-trade mean and longest hold are over closed
-    trades ('end' rows only value open positions)."""
-    closed = [t for t in tr if t['why'] != 'end']
-    ret = np.array([t['ret'] for t in closed], float)
-    days = [t['days'] for t in closed]
-    b = dict(st['behaviour'], days_mean=float(np.mean(days)) if days else None,
-             max_days=float(max(days)) if days else None)
-    return dict(gate=dict(gate), win=float((ret > 0).mean()) if len(ret) else None, closed=len(closed),
-                per_year=b['per_year'], behaviour={k: b.get(k) for k in CARD['behaviour']}, years={},
-                total=st['total'], placebo_median=st['placebo']['median'], validate_total=val['total'],
-                validate_placebo_median=val['placebo']['median'], total_drop2=drop['total'])
-
+facts = functools.partial(study.success_facts, card=CARD)   # moved: study.success_facts (P5)
 
 STUDY = Zanger()
 

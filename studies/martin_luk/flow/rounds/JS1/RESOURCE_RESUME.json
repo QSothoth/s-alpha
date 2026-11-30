@@ -1,0 +1,10 @@
+{
+  "reason": "New owner-l0-search peer task included in all-Python-unit quota accounting; no source/space/selection change.",
+  "retained_rows": {
+    "trials-regime-2024.jsonl": 720,
+    "trials-regime-2025.jsonl": 718
+  },
+  "old_controller": "cap*|js1-audit*",
+  "new_controller": "all Python *.service peers",
+  "reserved_main_percent": 25
+}

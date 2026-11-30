@@ -1,0 +1,181 @@
+{
+ "trader": "clement_ang",
+ "batch": "batch A2",
+ "prereg": "studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md",
+ "legacy_id": "clement_ang_r15",
+ "era": "2025-26",
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "diagnostic_start": "2024-01-02",
+ "fit": {
+  "features": [
+   "to20",
+   "adr20",
+   "rs",
+   "rs_phase",
+   "dist_hi252",
+   "atr50_dist",
+   "range5_adr"
+  ],
+  "liquidity": [
+   "to20",
+   30000000.0
+  ],
+  "start": "2024-01-02",
+  "end": "2025-12-31"
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "change": "预登记配置（任务书骨架）",
+   "selection_result": "2024–25：−11.4%（2024 −19.7%，2025 +10.4%），1215 笔，胜率 20.0%，盈亏比 4.0，赢家持有 12.6 天、亏损持有 1.1 天；他 2025 年 12 笔带日期多头：入池 10、武装 7、送到引擎 4、买到 2（随机期望 0.03）；旧版 R15 同口径买到 4；收盘总敞口中位 0.44x、P90 0.82x、最高 1.10x",
+   "diagnosis": "最大缺口在执行层：1215 笔里 570 笔（47%）入场当天止损。盘中触价单只要开盘低于止损（成交价下方 ≤ 0.6 ADR），当天最低必然触及止损，这类单在日 K 上必亏；而他的原话是已离当日低点超过 0.6 ATR 就不买（RULES ⑤），这些单他本来不会买，初版只翻译了高开追价那一半"
+  },
+  {
+   "id": "R1",
+   "change": "补上 RULES ⑤“通常不买已离当日低点超过 0.6 ATR 的位置”（zw96@03:11:15；档案 CA1）的盘中触价那一半：当日低点不高于开盘价，所以开盘已比枢轴低 0.6 ATR（前一日）以上时，当天不接这张触价单（lod_atr=0.6）。只读开盘价和前一日数据，取值与高开那一半相同",
+   "acceptance": "跑之前写定：入场当天止损占比下降、买到他的票不减少、胜率 ≤ 35%、亏损持有仍 ≤ 1.5 天才采用；不按收益高低取舍",
+   "selection_result": "2024–25：+13.3%（2024 −7.0%，2025 +21.8%），1059 笔，胜率 21.8%，盈亏比 3.9，赢家持有 12.6 天、亏损持有 1.2 天；入场当天止损占比 47%→43%；他 12 笔带日期多头：入池 10、武装 7、送到引擎 4、买到 3（随机期望 0.03）；收盘总敞口中位 0.49x、P90 0.92x、最高 1.09x；去掉最大两笔为 −15.5 个百分点的账面亏损，利润靠头部两笔",
+   "decision": "采用：入场当天止损下降、买到 2→3、胜率 21.8%、亏损持有 1.2 天，符合预先写定的条件。冻结 R1，不做第二轮：剩下最大的缺口是仓位（中位 0.49x，他上限 2.0x），要动的是任务书写定的 winner_only_leverage（新开仓 ≤ 1.0x）和每笔风险，属于任务书与 SKILL v5.2 第 4 条的冲突，留给用户定。2024 年 −7.0% 不过“每年不亏”硬线，照记"
+  }
+ ],
+ "chosen_config": {
+  "pref_model": "v5_preference.json",
+  "pref_min": 0.0,
+  "priority": "pref",
+  "tiebreak": "rs",
+  "entry": "causal_stop",
+  "stop_ref": "l1",
+  "stop_min": 0.01,
+  "strength": "",
+  "filter": "",
+  "setups": [
+   "fine_c",
+   "pb_c",
+   "ep_c"
+  ],
+  "fine_c": {
+   "tight": 2.0
+  },
+  "ep_c": {
+   "gap": 0.08
+  },
+  "pool": {
+   "turnover": 30000000.0,
+   "adr": 4.0,
+   "above50": true,
+   "above200": true,
+   "near": 0.25,
+   "atr50_max": 4.0
+  },
+  "ep_pool": {
+   "turnover": 30000000.0,
+   "price": 5.0
+  },
+  "entry_by_kind": {
+   "ep_c": "open_causal"
+  },
+  "ep_orh_adr": 0.15,
+  "ep_stop_cap": 0.06,
+  "ep_adr_mult": 0.8,
+  "gap_atr": 0.6,
+  "orders": 20,
+  "max_stop": 0.04,
+  "max_stop_adr": {
+   "fine_c": 0.6,
+   "pb_c": 0.6
+  },
+  "max_new": 10,
+  "rule_opts": {
+   "risk": 0.004,
+   "feedback": 3,
+   "risk_low": 0.002,
+   "risk_scale": "idxhalf20",
+   "dd_risk": 0.15,
+   "dd_risk_mult": 0.5,
+   "month_loss_cap": 0.05,
+   "month_cap_ladder": [
+    0.025
+   ],
+   "max_position": 0.25,
+   "max_gross": 2.0,
+   "winner_only_leverage": true,
+   "max_open": 15,
+   "max_new_by_kind": {
+    "ep_c": 1
+   },
+   "unit_adr": "adr",
+   "trims": [
+    2.0
+   ],
+   "trim_frac": 0.3333333333333333,
+   "breakeven_r": 2.0,
+   "trim_signal": "atr50x8",
+   "trim_signal_frac": 0.3333333333333333,
+   "trim_signal_max": 1,
+   "trail": "ema10",
+   "arm_trail_on_entry": true,
+   "add_signal": "sig_all",
+   "add_signal_frac": 0.5,
+   "add_signal_max": 1,
+   "add_signal_profit": true,
+   "gross_cost": true,
+   "max_new_all": 11,
+   "strict_batch_gross": true
+  },
+  "short": {
+   "setups": [
+    "fb20"
+   ],
+   "turnover": 500000000.0,
+   "run": 1.0,
+   "gate": "below50x5",
+   "max_new": 1,
+   "stop_w": "cap",
+   "max_days": 5,
+   "trail": "ema10",
+   "open_first": true
+  },
+  "lod_atr": 0.6
+ },
+ "version": "v5 FPE-C P3A",
+ "selection_result": {
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md",
+  "scorecard": {
+   "frozen": {
+    "2024": 0.08656852418474492,
+    "2025": 0.1621256129842903
+   },
+   "tickets": [
+    3,
+    12
+   ],
+   "win": 0.218214607754734,
+   "median_gross": 0.5905170161518427
+  },
+  "period": [
+   "2024-01-02",
+   "2025-12-31"
+  ],
+  "status": "winner",
+  "winner": "ep_wide",
+  "statistics": {
+   "lower": 0.12980530885563457,
+   "mean": 0.181640509727292,
+   "se": 0.02591760043582872,
+   "wins": 11
+  }
+ },
+ "p3a": {
+  "predecessor_commit": "795c7c63",
+  "predecessor_config_digest": "41137decf4f287bc53b0aa6d88bc4ea9191202619476c96b4a1d0ff958a49f25",
+  "changes": {
+   "ep_adr_mult": 0.8,
+   "ep_stop_cap": 0.06
+  },
+  "ledger_hash": "7230dff57ef8a9028a2866f42d31385b4fbe9f0dadc8db5b85baa0ac5b8da1fc",
+  "curve_hash": "4973e0361784a253204c9f90bfaf7c3116388e967b14e98f8e6cb9e98005dae9"
+ }
+}

@@ -201,6 +201,7 @@ def shared(p, market):
             q = {key: (v[:k] if isinstance(v, np.ndarray) and v.ndim and key != 'codes' else v)
                  for key, v in q.items()}
         return q
+    load.provisional = True                         # runner leaves the next session's order list out
     panels.load = load
     try:
         yield
@@ -318,10 +319,10 @@ def run(market, now=None, provider=None, calendar=None, board=None, only=None, l
                             captured_at=captured_at, rejected_quotes=rejected, coverage=coverage,
                             snapshot_hhmm=captured.strftime('%H%M'),
                             **chk, **timing)
-    from . import aggregation, context
+    from . import aggregation, context, data
     features = context.market_features(p, market, partial=True)
     features['captured_at'] = captured_at
-    aggregation.attach(r, features)
+    aggregation.attach(r, features, industries=data.industries([str(c) for c in p['codes']], market))
     stage('aggregation from original snapshot')
     return r
 

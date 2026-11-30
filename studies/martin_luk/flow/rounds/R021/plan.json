@@ -1,0 +1,144 @@
+{
+  "line": "joint",
+  "scope": "common",
+  "kind": "strategy",
+  "mechanism": [
+    "focus_pullback",
+    "probe_original_stop"
+  ],
+  "quotes": [
+    "RULES_CN ③主名单及9>21>50领涨名单；④2025主力回调至少到9 EMA；⑤越过前一根K线高点，沿用现行日K收盘确认翻译；⑥当日低点、ADR一半和5%上限。"
+  ],
+  "profile_items": [
+    "user.matching",
+    "stage.distribution",
+    "capital.acceptance_profile"
+  ],
+  "context_factors": {
+    "F0": {
+      "decision": "本轮使用",
+      "basis": "本人选择期公开样本 37 条、v5 855 笔，公开样本偏赢单且不完整；逐表保留分母。"
+    },
+    "F1": {
+      "decision": "本轮使用",
+      "basis": "K1、K1b 按当收 EMA9>EMA21>EMA50 且 EMA21 高于五日前；冻结市场、同伴与阶段定仓规则不变。本人相对同池样本的个股延伸和上升比例两年同向，保留连续值。"
+    },
+    "F2": {
+      "decision": "本轮使用",
+      "basis": "回调是本人 2025 主力形态，940 笔对 v5 440 笔；2024 同规则评测，不把年别差异写成跨年保证。"
+    },
+    "F3": {
+      "decision": "不使用",
+      "basis": "冻结资金档、IE47 票档与单票上限；不新增按资金规模或票档选择的参数。"
+    },
+    "F4": {
+      "decision": "本轮使用",
+      "basis": "K4 复用 probe_stop_1r，收盘入场当天不追溯止损；日 K 无法重建本人分时先后，按投入亏损和洗后再买单列。"
+    },
+    "F5": {
+      "decision": "本轮使用",
+      "basis": "此前20交易日的实际多头entry或add构成K1资格，账户路径逐日更新；持有记same_code，仍不加仓、不改观察期、换仓或节流。"
+    },
+    "F6": {
+      "decision": "不使用",
+      "basis": "只用原白名单与截断面板，EMA50因果计算并纳入G1；冻结名单与暖机缺口只报告。"
+    },
+    "F7": {
+      "decision": "证据不足",
+      "basis": "日线跳空和相对量不能确认催化事件，本轮不引入新催化资格。"
+    },
+    "F8": {
+      "decision": "本轮使用",
+      "basis": "逐年报告收益、月度变化、最大回撤和最差单日；本人无有出处月收益，不据留出修正规则。"
+    }
+  },
+  "compare": "v5",
+  "upper_bound": {
+    "value": 64.81,
+    "how": "R020_DIAGNOSE_V4在相同选择期重建：排序61.57、加名额61.57、逆风月停新多64.81；仅事后段内股票52.87且只吃到半段8/28。均为诊断情景，不是数学上限。"
+  },
+  "candidates": {
+    "F1": {
+      "trade": {
+        "focus_pullback": true
+      }
+    },
+    "F2": {
+      "trade": {
+        "focus_pullback": true,
+        "probe_stop_1r": true
+      }
+    },
+    "F3": {
+      "trade": {
+        "focus_pullback": true,
+        "nominated_pullback": true,
+        "probe_stop_1r": true
+      }
+    }
+  },
+  "needs_code": true,
+  "code_paths": [
+    "studies/martin_luk/rflow_focus.py",
+    "studies/martin_luk/rflow_credibility.py",
+    "studies/martin_luk/rflow_evaluator.py",
+    "studies/martin_luk/rflow_adapter.py",
+    "studies/martin_luk/ie47_e1.py",
+    "studies/martin_luk/wf05_engine.py",
+    "studies/trader_replication/rflow/g1_martin.py",
+    "studies/trader_replication/rflow/scoring.py",
+    "studies/trader_replication/rflow/runner.py"
+  ],
+  "timing_tests": [
+    "studies/martin_luk/tests/test_r21_timing.py"
+  ],
+  "g1_all": true,
+  "selection_rule": "max_score_then_first",
+  "credibility_checks": [
+    "positive_all_profiles",
+    "positive_without_top1"
+  ],
+  "overview_targets": {
+    "F1": {
+      "issue": "C-2025-trades",
+      "metric": "C:2025入场笔数",
+      "expected": "相对v5增加至少50笔"
+    },
+    "F2": {
+      "issue": "C-2025-payoff",
+      "metric": "C:2025按投入盈亏比",
+      "expected": "相对v5提高至少0.5"
+    },
+    "F3": {
+      "issue": "A-signal-2025",
+      "metric": "A:2025吃到半段以上段数",
+      "expected": "相对v5至少多1段"
+    }
+  },
+  "rule_sources": {
+    "F1": {
+      "trade.focus_pullback": {
+        "quote_line": 13
+      }
+    },
+    "F2": {
+      "trade.focus_pullback": {
+        "quote_line": 13
+      },
+      "trade.probe_stop_1r": {
+        "quote_line": 15
+      }
+    },
+    "F3": {
+      "trade.focus_pullback": {
+        "quote_line": 13
+      },
+      "trade.nominated_pullback": {
+        "quote_line": 13
+      },
+      "trade.probe_stop_1r": {
+        "quote_line": 15
+      }
+    }
+  }
+}

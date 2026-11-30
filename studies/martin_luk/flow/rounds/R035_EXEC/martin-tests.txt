@@ -1,0 +1,25 @@
+...................................................................................................................................................................................................................................................................................................................................................................................../opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/replicate.py:1165: RuntimeWarning: Mean of empty slice
+  idx = np.cumprod(1 + np.nan_to_num(np.nanmean(r, axis=1)))[:, None]
+..................................s..........E..................................................................................................s.
+======================================================================
+ERROR: test_report_contains_each_factor_and_candidate (test_round_context.RoundContextTests.test_report_contains_each_factor_and_candidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_round_context.py", line 48, in test_report_contains_each_factor_and_candidate
+    round_context.main('R005')
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/round_context.py", line 114, in main
+    lines[2:2] = [*rflow_adapter.process_report(flow, round_id), '## 匹配度与情境对照', '']
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/rflow_adapter.py", line 57, in process_report
+    cfg = profile.load(directory, selection_only=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/rflow/profile.py", line 48, in load
+    files = profile.pop('behaviour_card_files')
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'behaviour_card_files'
+
+----------------------------------------------------------------------
+Ran 519 tests in 5.916s
+
+FAILED (errors=1, skipped=2)
+wrote /tmp/tmprzj12h_7/STAGE_PROFILE_v5_31cdc7ab8dd7d7c8_CN.md

@@ -1,0 +1,248 @@
+{
+  "line": "joint",
+  "scope": "common",
+  "kind": "strategy",
+  "mechanism": [
+    "named_lifecycle",
+    "native_capacity_reserve",
+    "probe_stop_and_sizing",
+    "keep_profitable_positions",
+    "historical_roster"
+  ],
+  "quotes": [
+    "RULES_CN.md第9行主名单/领涨名单、第13行9>21、第15行当日低点及窄止损、第17行风险定仓和顺了才加；M2是PREWORK 1.4拦截证据支持的工程修正；M5精确原话证据不足。"
+  ],
+  "profile_items": [
+    "same_name_style",
+    "substitutes",
+    "user.matching",
+    "capital.acceptance_profile",
+    "stage.distribution"
+  ],
+  "compare": "v5",
+  "upper_bound": {
+    "value": 13,
+    "how": "REVIEW慢组中点名后9段全修复，加现有4段最多13/28；M7另补点名层但覆盖观察尚非收益验证。分层诊断64.81是诊断情景而非数学上限。"
+  },
+  "candidates": {
+    "L1": {
+      "trade": {
+        "persistent_watch": true,
+        "reserve_native_slot": true,
+        "probe_stop_1r": true
+      }
+    },
+    "L2": {
+      "trade": {
+        "persistent_watch": true,
+        "reserve_native_slot": true,
+        "probe_stop_1r": true,
+        "stop_sizing_1r": true
+      }
+    },
+    "L3": {
+      "trade": {
+        "persistent_watch": true,
+        "reserve_native_slot": true,
+        "probe_stop_1r": true,
+        "stop_sizing_1r": true,
+        "rotate_losers_only": true
+      }
+    },
+    "L4": {
+      "trade": {
+        "persistent_watch": true,
+        "reserve_native_slot": true,
+        "probe_stop_1r": true,
+        "stop_sizing_1r": true,
+        "rotate_losers_only": true,
+        "historical_roster": true
+      }
+    },
+    "D1": {
+      "trade": {
+        "historical_roster": true
+      }
+    }
+  },
+  "diagnostic_candidates": [
+    "D1"
+  ],
+  "needs_code": true,
+  "selection_only": true,
+  "selection_rule": "max_score_then_first",
+  "credibility_checks": [
+    "positive_all_profiles",
+    "positive_without_top1"
+  ],
+  "context_factors": {
+    "F0": {
+      "decision": "本轮使用",
+      "basis": "选择期公开台账37条且偏赢单、不完整；28段来自图表锚定，可能有1至2日误差。"
+    },
+    "F1": {
+      "decision": "本轮使用",
+      "basis": "当收EMA9>EMA21作为新信号资格；沿用v5市场、同伴与个股阶段风险。主名单原话第9行，较宽持续形态是本轮工程翻译。"
+    },
+    "F2": {
+      "decision": "本轮使用",
+      "basis": "2024、2025分开评测；回调是2025主力，不预设跨年同形。"
+    },
+    "F3": {
+      "decision": "本轮使用",
+      "basis": "M7用前夜ADR20>=4%、成交额20日均值>=5000万美元；阈值来自事后整数观察，样本内经济学首次测量。单票与杠杆档不变。"
+    },
+    "F4": {
+      "decision": "本轮使用",
+      "basis": "M3未确认仓次日起使用原始1R；收盘入场不追溯当日低点，保留跳空穿价代价和已确认仓原管理。"
+    },
+    "F5": {
+      "decision": "本轮使用",
+      "basis": "M1最新点名或成交后60日保留，止损无额外冷却；M2留一原生名额并原生优先；M4首仓按1倍止损；M5只换浮亏。"
+    },
+    "F6": {
+      "decision": "本轮使用",
+      "basis": "只读冻结选择期面板，禁止新数据与留出；固定60日收益、250日终点记忆、10日隔离和20日流动性暖机缺口如实报告。"
+    },
+    "F7": {
+      "decision": "证据不足",
+      "basis": "历史爆发不是催化事实，日线代理不等同财报或新闻；不新增任何催化来源。"
+    },
+    "F8": {
+      "decision": "本轮使用",
+      "basis": "按选择年报告收益、段内外来源、集中度、三档杠杆及月度情境；不据留出调整。"
+    }
+  },
+  "current_max_loss_layer": "点名",
+  "layer_targets": {
+    "L1": {
+      "layer": "触发",
+      "off_target_reason": "触发损失合并计在点名行内；点名本体由L4瞄准。"
+    },
+    "L2": {
+      "layer": "仓位",
+      "off_target_reason": "95%两倍距离定仓、68%首仓低于10%；与M1成对把及时成交转为吃到。"
+    },
+    "L3": {
+      "layer": "持有",
+      "off_target_reason": "10%盈利换出；SMCI/OKLO/IONQ三段卡持有。"
+    },
+    "L4": {
+      "layer": "点名"
+    },
+    "D1": {
+      "layer": "点名"
+    }
+  },
+  "overview_targets": {
+    "L1": {
+      "issue": "A-signal-2025",
+      "metric": "A:止损后同票再买与2025及时成交",
+      "expected": "再买从0到>50笔，2025及时成交至少多1段"
+    },
+    "L2": {
+      "issue": "C-2025-payoff",
+      "metric": "C:首笔仓位中位",
+      "expected": "首笔中位从5至7%升至至少10%"
+    },
+    "L3": {
+      "issue": "B-carry-2025",
+      "metric": "B:浮盈仓被rotate换出比例",
+      "expected": "从约10%降至0%，另报净R口径差异"
+    },
+    "L4": {
+      "issue": "A-signal-2025",
+      "metric": "A:28段及时信号",
+      "expected": "从11/28升至至少15/28"
+    },
+    "D1": {
+      "issue": "A-signal-2025",
+      "metric": "A:花名册及时信号边际",
+      "expected": "相对11/28测量新增0至17段，只诊断不晋升"
+    }
+  },
+  "code_paths": [
+    "studies/martin_luk/rflow_lifecycle.py",
+    "studies/martin_luk/rflow_evaluator.py",
+    "studies/martin_luk/rflow_focus.py",
+    "studies/martin_luk/wf05_engine.py",
+    "studies/trader_replication/rflow/g1_martin.py",
+    "studies/trader_replication/rflow/diagnostics.py",
+    "studies/trader_replication/rflow/runner.py",
+    "studies/trader_replication/rflow/rounds.py",
+    "studies/trader_replication/rflow/planlint.py",
+    "studies/martin_luk/rflow_adapter.py"
+  ],
+  "timing_tests": [
+    "studies/martin_luk/tests/test_r23_timing.py"
+  ],
+  "rule_sources": {
+    "L1": {
+      "trade.persistent_watch": {
+        "quote_line": 9
+      },
+      "trade.reserve_native_slot": {
+        "common_practice": "试仓是小仓位探路，不挤占新机会的名额；这是我们的工程修正，PREWORK 1.4拦截证据，非本人原话。"
+      },
+      "trade.probe_stop_1r": {
+        "quote_line": 15
+      }
+    },
+    "L2": {
+      "trade.persistent_watch": {
+        "quote_line": 9
+      },
+      "trade.reserve_native_slot": {
+        "common_practice": "试仓是小仓位探路，不挤占新机会的名额；这是我们的工程修正，PREWORK 1.4拦截证据，非本人原话。"
+      },
+      "trade.probe_stop_1r": {
+        "quote_line": 15
+      },
+      "trade.stop_sizing_1r": {
+        "quote_line": 17
+      }
+    },
+    "L3": {
+      "trade.persistent_watch": {
+        "quote_line": 9
+      },
+      "trade.reserve_native_slot": {
+        "common_practice": "试仓是小仓位探路，不挤占新机会的名额；这是我们的工程修正，PREWORK 1.4拦截证据，非本人原话。"
+      },
+      "trade.probe_stop_1r": {
+        "quote_line": 15
+      },
+      "trade.stop_sizing_1r": {
+        "quote_line": 17
+      },
+      "trade.rotate_losers_only": {
+        "common_practice": "盈利中的赢家不轻易换掉，换仓先处理浮亏弱仓；RULES_CN无绝不换出的精确原话。"
+      }
+    },
+    "L4": {
+      "trade.persistent_watch": {
+        "quote_line": 9
+      },
+      "trade.reserve_native_slot": {
+        "common_practice": "试仓是小仓位探路，不挤占新机会的名额；这是我们的工程修正，PREWORK 1.4拦截证据，非本人原话。"
+      },
+      "trade.probe_stop_1r": {
+        "quote_line": 15
+      },
+      "trade.stop_sizing_1r": {
+        "quote_line": 17
+      },
+      "trade.rotate_losers_only": {
+        "common_practice": "盈利中的赢家不轻易换掉，换仓先处理浮亏弱仓；RULES_CN无绝不换出的精确原话。"
+      },
+      "trade.historical_roster": {
+        "quote_line": 9
+      }
+    },
+    "D1": {
+      "trade.historical_roster": {
+        "quote_line": 9
+      }
+    }
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "ok": true,
+  "report_sha256": "4eacb6617e5b64ca1a3446e848d8f150b30a134a353f9fdc2427c8b002d7e1f2",
+  "candidates": {
+    "P1": {
+      "account_sha256": "4ff0f6841db6c8dab2cffc7896baebe77ebbc0249ac3968954cf56c2d745647e",
+      "summary_sha256": "3d6360be4536f93d4f8f5386b85a5fa106947d5ab7aabb5f3a58410a547d5ba8",
+      "annual": {
+        "2024": {
+          "ok": true,
+          "trades": 390,
+          "annual_return": 3.3560636421208256,
+          "months": 12
+        },
+        "2025": {
+          "ok": true,
+          "trades": 423,
+          "annual_return": 0.8474975903865674,
+          "months": 12
+        }
+      }
+    },
+    "P2": {
+      "account_sha256": "575547d52f3be7cfb5ac7e29d235007d566a537a2d3841c7e5a462c4cb2359d9",
+      "summary_sha256": "60aa5211099518d5981d225c2b5fff741a04da09695bcfd5f3d5ea55224137ee",
+      "annual": {
+        "2024": {
+          "ok": true,
+          "trades": 421,
+          "annual_return": 1.2555456226847368,
+          "months": 12
+        },
+        "2025": {
+          "ok": true,
+          "trades": 439,
+          "annual_return": 1.3515467692518808,
+          "months": 12
+        }
+      }
+    },
+    "P3": {
+      "account_sha256": "b30f2766c395ef5d8eb2e4a651ede6bbec414ad1a1ff6ca071dd808b72243918",
+      "summary_sha256": "a11716066b5a8d45a466a88dee6c8833ea08a1da7da5a0aad59efa4146e2a9e0",
+      "annual": {
+        "2024": {
+          "ok": true,
+          "trades": 432,
+          "annual_return": 0.27578584269463335,
+          "months": 12
+        },
+        "2025": {
+          "ok": true,
+          "trades": 442,
+          "annual_return": 0.8070528300269122,
+          "months": 12
+        }
+      }
+    },
+    "P4": {
+      "account_sha256": "4af4a61f925c922ddc7c4bc24f0aa77fd53c301b2d5ee26dc90036675d72fc31",
+      "summary_sha256": "bb4f70befd26f7e75a79a899ace7621d154723a03e2226c2f3b207a4d3ccae02",
+      "annual": {
+        "2024": {
+          "ok": true,
+          "trades": 359,
+          "annual_return": 0.4088152344776479,
+          "months": 12
+        },
+        "2025": {
+          "ok": true,
+          "trades": 359,
+          "annual_return": 1.4011330645192102,
+          "months": 12
+        }
+      }
+    },
+    "P5": {
+      "account_sha256": "6c8dc505cc9efe4e72b14e56e7c02076a7b72f9e8f2a120df89dd4d90460bda6",
+      "summary_sha256": "bfe955c0f5612fcf69af3e5affd42c2a2ebf2f1aab5be1f9256d93c2857701bd",
+      "annual": {
+        "2024": {
+          "ok": true,
+          "trades": 356,
+          "annual_return": 0.5158257837102138,
+          "months": 12
+        },
+        "2025": {
+          "ok": true,
+          "trades": 362,
+          "annual_return": 1.5884090233018542,
+          "months": 12
+        }
+      }
+    }
+  }
+}

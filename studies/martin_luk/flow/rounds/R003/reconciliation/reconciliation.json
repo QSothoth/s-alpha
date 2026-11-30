@@ -1,0 +1,73 @@
+{
+  "selection_end": "2025-12-31",
+  "numeric_absolute_tolerance": 1e-06,
+  "seed_guard": {
+    "source_round": "R003",
+    "blocked": {
+      "IE9_order": true,
+      "inside": true,
+      "frozen": true,
+      "holdout": true,
+      "other_round_holdout": true
+    }
+  },
+  "candidates": {
+    "S1": {
+      "evaluation": {
+        "leaves": 510,
+        "numbers": 302,
+        "max_absolute_difference": 0.0,
+        "differences": [],
+        "matched": true,
+        "original_sha256": "6faa01ae34cf33066bec113b750b3f83a2ef696f522e97741a11f8afa9a5433c",
+        "recalculated_sha256": "6faa01ae34cf33066bec113b750b3f83a2ef696f522e97741a11f8afa9a5433c"
+      },
+      "account": {
+        "leaves": 168756,
+        "numbers": 47467,
+        "max_absolute_difference": 0.0,
+        "differences": [],
+        "matched": true,
+        "original_sha256": "2e6a5916b7d9279b66c3c217a77fce11f017d0a8b8be8c7438071f9dcc61d512",
+        "recalculated_sha256": "2e6a5916b7d9279b66c3c217a77fce11f017d0a8b8be8c7438071f9dcc61d512"
+      },
+      "recorded_result": {
+        "leaves": 659,
+        "numbers": 401,
+        "max_absolute_difference": 0.0,
+        "differences": [],
+        "matched": true,
+        "g1_sha256": "783b3adbf43d465f02e6d472c5dc7a2da1507621c0142ac747d8de0b58f3dd02"
+      }
+    },
+    "S2": {
+      "evaluation": {
+        "leaves": 506,
+        "numbers": 298,
+        "max_absolute_difference": 0.0,
+        "differences": [],
+        "matched": true,
+        "original_sha256": "704520d3b9136ee2ec72fafcaa2d385acae120ca69369b9733dbb2b1d2b3a9f6",
+        "recalculated_sha256": "bf96f11385b22f4fce02e9eb669a176f8d536440aca9897847a8457d49d7a409"
+      },
+      "account": {
+        "leaves": 161836,
+        "numbers": 45819,
+        "max_absolute_difference": 0.0,
+        "differences": [],
+        "matched": true,
+        "original_sha256": "c51978f29f45bc42d9aec38987cf3cc4775270a9a1d3175b1e7b37d20b3659f1",
+        "recalculated_sha256": "c51978f29f45bc42d9aec38987cf3cc4775270a9a1d3175b1e7b37d20b3659f1"
+      },
+      "recorded_result": {
+        "leaves": 655,
+        "numbers": 397,
+        "max_absolute_difference": 0.0,
+        "differences": [],
+        "matched": true,
+        "g1_sha256": "30026d07380168f33590e03066bc38d6f4fb805e03646472a350b02677f1582b"
+      }
+    }
+  },
+  "matched": true
+}

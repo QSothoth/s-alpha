@@ -1,0 +1,40 @@
+{
+  "cached_signals_equal": true,
+  "signal_counts": {
+    "book": 233,
+    "short_cache": 233
+  },
+  "identity_equal": true,
+  "pnl_equal": false,
+  "annual": {
+    "2024": {
+      "registered": {
+        "trades": 42,
+        "closed": 42,
+        "pnl": 0.1279003423049921
+      },
+      "replayed": {
+        "trades": 42,
+        "closed": 42,
+        "pnl": 0.1279003431581261
+      }
+    },
+    "2025": {
+      "registered": {
+        "trades": 60,
+        "closed": 60,
+        "pnl": 0.09686202289707702
+      },
+      "replayed": {
+        "trades": 60,
+        "closed": 60,
+        "pnl": 0.09686202354317736
+      }
+    }
+  },
+  "missing_trade_keys": [],
+  "extra_trade_keys": [],
+  "max_pnl_difference": 1.8197470197378607e-09,
+  "peak_rss_kib": 210688,
+  "ok": false
+}

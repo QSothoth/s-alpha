@@ -1,0 +1,1 @@
+{"candidate": {"data": {"ok": true, "why": [], "span": ["2024-01-02", "2025-12-31"], "guard_blocked": {"IE9_order": true, "inside": true}}, "fills": {"ok": true, "executions": 2374, "bad": [], "n_bad": 0}, "win_rate": {"ok": true, "status": "checked", "win": 0.24081115335868186, "trades": 789, "max_win": 0.35, "note": ""}, "trades": 793, "equity_end": 3.9014355635234437}}

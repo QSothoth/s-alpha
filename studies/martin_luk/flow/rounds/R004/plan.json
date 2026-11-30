@@ -1,0 +1,39 @@
+{
+  "line": "trading",
+  "scope": "common",
+  "kind": "strategy",
+  "mechanism": ["persistent_watch_retry", "z15_daily_order_limit"],
+  "quotes": [
+    "主名单、领涨（9 > 21 > 50 EMA）、中等、落后；扫描里新出现、从中等升级到领涨的要重点看：notes/RULES_CN.md ③，lS9z@1:35:15–1:38:21；VKNE@2:32:35",
+    "回调至少到日线 9 EMA；21 EMA 回调胜率高于 9 EMA：notes/RULES_CN.md ④，VKNE@1:01:28、1:10:18、1:24:23",
+    "同时 3–4 只，最多 11 只；最大约 280% 多头；按权益百分比加码；新仓顺利才继续加：notes/RULES_CN.md ⑦，VKNE@0:16:11、0:41:12、0:43:45、3:03:16",
+    "2025 年 209 胜 731 负（940 笔）；12 月约 70–80 笔：notes/RULES_CN.md 交易量，VKNE@0:20:24、0:49:29"
+  ],
+  "profile_items": ["user.matching", "capital.acceptance_profile", "capital.deleverage_methods", "regime_status"],
+  "compare": "v4",
+  "upper_bound": {
+    "value": 1698,
+    "how": "2025 固定多头规则有 555 条触发，Z15 去每日一单限制后日 K 触价合格 1143 条，共 1698 条；全部放宽持仓和每日限额但保留同股、资金及其他规则时成交 1168 笔、收益 +18.79%，其中空头 700 笔。日 K 不确定跨股票触价先后；固定多头只有 555 条，难同时匹配 940 笔和本人公开样本 11/41 的空单比例。"
+  },
+  "candidates": {
+    "W1": {"trade": {"watch_retry": "trend"}},
+    "W2": {"trade": {"watch_retry": "trend30"}},
+    "S2": {"trade": {"short_daily_limit": 2}}
+  },
+  "needs_code": true,
+  "code_paths": [
+    "studies/martin_luk/rflow_evaluator.py",
+    "studies/martin_luk/rflow_shorts.py",
+    "studies/martin_luk/e16_research.py",
+    "studies/martin_luk/rflow_adapter.py",
+    "studies/martin_luk/rflow_selection_seed.py",
+    "studies/martin_luk/rflow_g1.py",
+    "studies/trader_replication/rflow/g1_martin.py"
+  ],
+  "timing_tests": [
+    "studies/martin_luk/tests/test_rflow_watch_timing.py",
+    "studies/martin_luk/tests/test_rflow_shorts_timing.py"
+  ],
+  "selection_rule": "max_score_then_first",
+  "g1_all": false
+}

@@ -1,0 +1,180 @@
+{
+ "trader": "qullamaggie",
+ "prereg": "studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md",
+ "legacy_id": "qullamaggie_r11",
+ "era": "2023-26",
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "diagnostic_start": "2023-02-01",
+ "fit": {
+  "features": [
+   "to20",
+   "adr",
+   "ret21",
+   "ret63",
+   "ret126",
+   "range10_adr",
+   "dist_ema20_adr"
+  ],
+  "liquidity": [
+   "to20",
+   10000000.0
+  ],
+  "start": "2023-02-01",
+  "end": "2025-12-31"
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "change": "—",
+   "selection_result": "从 2023-02-01 起：+11.4%（2023 −6.8%，2024 +47.7%，2025 −19.1%），1300 笔，胜率 29.0%，盈亏比 2.1，赢家持有 17.7 天；他的 28 笔带日期多头：入池 23、挂单 16、送到引擎 16、买到 13（随机期望 0.09）；R11 同口径买到 5；收盘总敞口中位 0.53x、P90 0.89x、最高 1.19x",
+   "decision": "冻结 R0，不做修正轮：买到他的票已从 5/28 升到 13/28；收益差距的主因（EP 开盘 15–20 分钟成交量确认、当天在下跌的 EP 不做，S04、2UgJ5CvVVK4@00:21:30）都要盘中数据，日 K 上没有有原话出处的替代"
+  },
+  {
+   "id": "V5.2",
+   "change": "Codex 审计（Batch A1）后的 v5.2 成套修正，只用选择期（≤ 2025-12-31）核对，来源是 SKILL.md v5.2 与审计报告，不是 2026 结果：开盘成交先于盘中触价（开盘单带 OPEN_FIRST 优先级前缀）；偏好分同分按前一日 RS × 0.05 连续破平局；kind_pools 含各通道事前资格（pool、偏好、通道强度）；EP 改为开盘区间上破缓冲（ep_orh_adr=0.2，同 Flanders）；S7 空头开盘单优先于盘中限价单并按票去重（short.open_first）",
+   "selection_result": "从 2023-02-01 起：+13.9%（2023 −9.2%，2024 +30.5%，2025 −3.8%），1162 笔，胜率 34.5%，盈亏比 1.8，赢家持有 16.7 天；他的 28 笔带日期多头：入池 23、挂单 16、送到引擎 16、买到 13（随机期望 0.07）；收盘总敞口中位 0.48x、P90 0.84x、最高 1.03x",
+   "decision": "冻结 V5.2，不再改配置：ep_orh_adr 取手册给的 0.2，没有试别的值"
+  },
+  {
+   "id": "A1c",
+   "change": "Codex A1b 审计的边界修正（配置不变）：突破改为开盘或最高 ≥ 枢轴、EP 改为最高 ≥ 开盘价加 0.2 ADR 即触发；short.open_first 的卖空限价单在开盘已 ≥ 限价且低于止损时按开盘价成交",
+   "selection_result": "从 2023-02-01 起：+12.3%（2023 −9.7%，2024 +29.3%，2025 −3.8%），1166 笔，胜率 34.4%，盈亏比 1.8，赢家持有 16.7 天；他的 28 笔带日期多头：入池 23、挂单 16、送到引擎 16、买到 13（随机期望 0.07）；收盘总敞口中位 0.48x、P90 0.84x、最高 1.03x",
+   "decision": "按审计意见保留 ≥ 口径，没有按收益选择；开盘限价空单在同票去重后都让位给同价的 s_ptop，登记配置里没有因此新增空单"
+  }
+ ],
+ "chosen_config": {
+  "setups": [
+   "ep_c",
+   "brk_c"
+  ],
+  "ep_c": {
+   "gap": 0.1
+  },
+  "brk_c": {
+   "near": 0.25,
+   "tight": 15.0
+  },
+  "strength_by_kind": {
+   "brk_c": [
+    "st98"
+   ]
+  },
+  "pool": {
+   "turnover": 10000000.0,
+   "adr": 4.0,
+   "above50": false
+  },
+  "ep_pool": {
+   "turnover": 10000000.0,
+   "price": 5.0
+  },
+  "pref_model": "v5_preference.json",
+  "pref_min": 0.0,
+  "priority": "pref",
+  "tiebreak": "rs",
+  "orders": 10,
+  "kind_order": [
+   "ep_c",
+   "brk_c"
+  ],
+  "entry": "causal_stop",
+  "entry_by_kind": {
+   "ep_c": "open_causal"
+  },
+  "stop_ref": "l1",
+  "max_stop": 0.1,
+  "max_stop_adr": {
+   "brk_c": 1.0
+  },
+  "stop_min": 0.01,
+  "ep_stop_cap": 0.1,
+  "ep_adr_mult": 1.0,
+  "max_new": 5,
+  "strength": "",
+  "filter": "",
+  "rule_opts": {
+   "risk": 0.005,
+   "feedback": 5,
+   "risk_low": 0.0025,
+   "risk_scale": "lighthalf",
+   "max_position": 0.25,
+   "max_gross": 1.5,
+   "winner_only_leverage": false,
+   "max_open": 15,
+   "trims": [],
+   "trim_day": 3,
+   "trim_day_frac": 0.3333333333333333,
+   "trim_day_profit": true,
+   "trim_day_breakeven": true,
+   "trail": "ema20",
+   "arm_trail_on_entry": true,
+   "add_signal": "sig_all",
+   "add_signal_frac": 0.5,
+   "add_signal_profit": true,
+   "gross_cost": true,
+   "max_new_all": 7,
+   "strict_batch_gross": true
+  },
+  "short": {
+   "setups": [
+    "pvwap",
+    "ptop"
+   ],
+   "streak": 3,
+   "large": 99.0,
+   "small": 3.0,
+   "max_new": 2,
+   "max_width_adr": 1.5,
+   "targets": [
+    "sma10"
+   ],
+   "target_frac": 0.0,
+   "trail": "",
+   "trims": [],
+   "max_days": 10,
+   "open_first": true
+  },
+  "ep_orh_adr": 0.2
+ },
+ "version": "v5 EPB-C P3A",
+ "selection_result": {
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md",
+  "scorecard": {
+   "frozen": {
+    "2024": 0.35451654369377117,
+    "2025": 0.012051105741005985
+   },
+   "tickets": [
+    1,
+    1
+   ],
+   "win": 0.3457382953181273,
+   "median_gross": 0.5818310113314176
+  },
+  "period": [
+   "2024-01-02",
+   "2025-12-31"
+  ],
+  "status": "winner",
+  "winner": "room_trimthird",
+  "statistics": {
+   "lower": 0.039049460132010466,
+   "mean": 0.07710336536300345,
+   "se": 0.019026952615496494,
+   "wins": 10
+  }
+ },
+ "p3a": {
+  "predecessor_commit": "795c7c63",
+  "predecessor_config_digest": "09cd5fdd31f21ce0226433fdbd4bb011145ed936c3122b8cd2e62de9ba29722b",
+  "changes": {
+   "rule_opts.trim_day_frac": 0.3333333333333333,
+   "rule_opts.winner_only_leverage": false
+  },
+  "ledger_hash": "c90802cb93cb96f1b4e0689fc1a7a6f205a0b86fb794c47ffbde671759240f24",
+  "curve_hash": "46774b826961ab7bd46d6044dba2c4db79346b555f6f7d8232624d8fffce9555"
+ }
+}

@@ -770,7 +770,7 @@ def capdate(sid, report, key):
     return out
 
 
-ORDER = ('christian_flanders', 'clement_ang', 'martin_luk', 'oliver_kell', 'qullamaggie', 'marios_stamatoudis',
+ORDER = ('christian_flanders', 'clement_ang', 'martin_luk_r74', 'oliver_kell', 'qullamaggie', 'marios_stamatoudis',
          'mark_minervini')
 NOTES = Path(__file__).resolve().parent / 'notes'
 

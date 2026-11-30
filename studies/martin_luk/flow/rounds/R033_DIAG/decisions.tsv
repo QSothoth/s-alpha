@@ -1,0 +1,5 @@
+phase	decision	why	evidence	result
+diagnosis	先只读测量，候选账户为0	用户要求第1段先提交	DIAGNOSTIC_PLAN_CN.md	完成
+measurement	第一笔时点与任一及时日分开报告	SMR首信号后回落再次及时；HOOD/ASTS段前已有仓位	DIAGNOSIS_CN.md;diagnosis.json	不改冻结层表/计分
+capital	FIFO金额及逐日敞口独立对账	批次净损益恒等式不足以证明敞口分类正确	capital-daily.tsv;capital-lots.tsv	通过
+base	后续底座选H4，保留B为参照	B的1R全仓保护洗出原大赢家且L1覆盖6降4	B-H4-L1-pairs.tsv	待预登记后跑候选

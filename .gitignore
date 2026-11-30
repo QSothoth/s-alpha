@@ -59,6 +59,19 @@ Thumbs.db
 data/
 *.zip
 
+# 研究中间产物只留本地；报告、任务书、代码与小结果文件入库
+studies/**/*_work/
+studies/**/*_logs/
+studies/**/*_attempt/
+studies/**/logs/
+studies/**/flow/cache/
+studies/**/flow/tmp/
+studies/**/*.partial.json
+studies/martin_luk/reports/e15_train.json
+studies/trader_replication/reports/gap_review/ie12_aborted_run1/
+studies/trader_replication/reports/gap_review/strong_continue_ie23_invalid_group_cache/
+/.venv
+
 # 本地探索脚本和中间结果；正式研究记录在 docs/STRATEGY.md
 /research/
 
@@ -88,3 +101,13 @@ credentials.json
 *service_account*.json
 *.kdbx
 .git-credentials
+rclone.conf
+keyring_pass.cfg
+
+# 复刻轮次的可重算产物：只提交报告、结果摘要和指纹（docs/TRADER_PROTOCOL_CN.md 第 7 节）
+studies/martin_luk/flow/rounds/*/work/
+studies/martin_luk/flow/rounds/*/inputs/
+studies/martin_luk/flow/rounds/*/holdout-inputs/
+studies/martin_luk/flow/rounds/*/g1/
+studies/martin_luk/flow/rounds/*/cli-*.jsonl
+studies/martin_luk/workflow/rounds/*/work/

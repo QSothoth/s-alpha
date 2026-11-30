@@ -1,0 +1,1255 @@
+{
+  "trader": "ark_invest",
+  "version": "P1-ARK1",
+  "updated": "2026-11-22",
+  "note": "参考对象，不是复刻目标：用一位成交记录完整、且有未看过数据的交易员，检验复刻系统本身是否正常。2023–24 为选择期，2025-01-02 → 2026-10-16 未看过，配置冻结后只开一次终验。投入有上限，不挤占 Martin。",
+  "instrument": {
+    "own": "stock",
+    "replicated_as": "stock"
+  },
+  "sources": {
+    "ledger": {
+      "path": "/root/replication-jobs/ark/raw/trades_<FUND>_<YEAR>.json",
+      "funds": [
+        "ARKF",
+        "ARKG",
+        "ARKK",
+        "ARKQ",
+        "ARKW",
+        "ARKX"
+      ],
+      "fields": "date, ticker, direction, shares, etf_percent（只有成交，没有每日持仓快照）",
+      "note": "仓库外原始文件；要用于登记的研究前按 docs/DATA.md 打包为 Release（发布前先问用户）",
+      "selection": {
+        "digest": "f34e5f4a6ce97cd67459e275d405875c110f3681ee347ef7503b582712d9651b",
+        "files": 12,
+        "rows": 7556,
+        "span": [
+          "2023-01-03",
+          "2024-12-31"
+        ]
+      }
+    },
+    "data": {
+      "tag": "trader-data-v1",
+      "reach_2023_2024": {
+        "total_codes": 174,
+        "matched_weight_share": 0.8445661822938423,
+        "categories": {
+          "matched": {
+            "codes": 119,
+            "rows": 6068,
+            "etf_percent": 578.6405
+          },
+          "overseas_listing": {
+            "codes": 12,
+            "rows": 35,
+            "etf_percent": 9.3838
+          },
+          "etf": {
+            "codes": 9,
+            "rows": 81,
+            "etf_percent": 34.7215
+          },
+          "delisted_or_renamed": {
+            "codes": 7,
+            "rows": 270,
+            "etf_percent": 18.0559
+          },
+          "other": {
+            "codes": 27,
+            "rows": 1102,
+            "etf_percent": 44.3317
+          }
+        }
+      }
+    }
+  },
+  "versions": {
+    "board": null,
+    "research_baseline": null,
+    "fast_control": null
+  },
+  "scoring": {
+    "standard": "ark-system-check-v1",
+    "note": "不套 Martin 的 v4 与低胜率准入。核对项：①给他的票和日期时，我们的执行与记账能否重现他的买卖方向和换手（引擎自检）；②只用当时已知信息（他此前已公开的成交），选股与买卖方向在同日同池里比随机强多少；③用选择期定的行为画像（换手、持有期、加减仓节奏），在未看过的 2025–26 上是否保持"
+  },
+  "targets": {
+    "activity_2023": {
+      "value": {
+        "n": 3186,
+        "buy": 1923,
+        "sell": 1263,
+        "buy_share": 0.603578154425612,
+        "sell_share": 0.3964218455743879
+      },
+      "n": 3186,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2023.activity",
+          "n": 3186
+        }
+      ]
+    },
+    "runs_2023": {
+      "value": {
+        "buy": {
+          "n": 168,
+          "mean": 11.446428571428571,
+          "min": 1.0,
+          "p10": 1.0,
+          "p25": 3.0,
+          "median": 8.0,
+          "p75": 17.0,
+          "p90": 26.0,
+          "p99": 51.0,
+          "max": 57.0
+        },
+        "sell": {
+          "n": 136,
+          "mean": 9.286764705882353,
+          "min": 1.0,
+          "p10": 1.0,
+          "p25": 2.0,
+          "median": 5.0,
+          "p75": 11.5,
+          "p90": 21.0,
+          "p99": 58.10000000000019,
+          "max": 84.0
+        }
+      },
+      "n": 304,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2023.runs",
+          "n": 304
+        }
+      ]
+    },
+    "repeat_2023": {
+      "value": {
+        "n": 213,
+        "repeated_pairs": 202,
+        "both_directions_pairs": 52,
+        "adjacent_trades": 2973,
+        "same_direction_adjacencies": 2882,
+        "direction_changes": 91,
+        "same_day_both_directions": 0
+      },
+      "n": 213,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2023.repeat",
+          "n": 213
+        }
+      ]
+    },
+    "trade_weight_2023": {
+      "value": {
+        "buy": {
+          "n": 1923,
+          "mean": 0.06936755070202807,
+          "min": 0.0,
+          "p10": 0.0019,
+          "p25": 0.0072,
+          "median": 0.0231,
+          "p75": 0.07669999999999999,
+          "p90": 0.18445999999999985,
+          "p99": 0.5187059999999999,
+          "max": 4.8859
+        },
+        "sell": {
+          "n": 1263,
+          "mean": 0.10956777513855898,
+          "min": 0.0,
+          "p10": 0.0005,
+          "p25": 0.01105,
+          "median": 0.0517,
+          "p75": 0.135,
+          "p90": 0.2780999999999999,
+          "p99": 0.8865699999999969,
+          "max": 1.6672
+        },
+        "all": {
+          "n": 3186,
+          "mean": 0.08530379786566226,
+          "min": 0.0,
+          "p10": 0.0015,
+          "p25": 0.008025000000000001,
+          "median": 0.0319,
+          "p75": 0.099075,
+          "p90": 0.2102,
+          "p99": 0.7105300000000003,
+          "max": 4.8859
+        }
+      },
+      "n": 3186,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2023.trade_weight",
+          "n": 3186
+        }
+      ]
+    },
+    "concentration_2023": {
+      "value": {
+        "n": 3186,
+        "codes": 129,
+        "fund_code_pairs": 213,
+        "top1_share": 0.06964436769877168,
+        "top5_share": 0.27589329375199384,
+        "top10_share": 0.420597848463764,
+        "hhi": 0.025760597030701115,
+        "top5": [
+          {
+            "code": "US.COIN",
+            "etf_percent": 18.9278
+          },
+          {
+            "code": "US.TSLA",
+            "etf_percent": 17.8018
+          },
+          {
+            "code": "US.SHOP",
+            "etf_percent": 16.2902
+          },
+          {
+            "code": "US.EXAS",
+            "etf_percent": 12.4115
+          },
+          {
+            "code": "US.SQ",
+            "etf_percent": 9.5504
+          }
+        ]
+      },
+      "n": 3186,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2023.concentration",
+          "n": 3186
+        }
+      ]
+    },
+    "activity_2024": {
+      "value": {
+        "n": 4370,
+        "buy": 2340,
+        "sell": 2030,
+        "buy_share": 0.5354691075514875,
+        "sell_share": 0.4645308924485126
+      },
+      "n": 4370,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2024.activity",
+          "n": 4370
+        }
+      ]
+    },
+    "runs_2024": {
+      "value": {
+        "buy": {
+          "n": 202,
+          "mean": 11.584158415841584,
+          "min": 1.0,
+          "p10": 1.0,
+          "p25": 3.0,
+          "median": 6.0,
+          "p75": 14.0,
+          "p90": 27.0,
+          "p99": 67.92000000000007,
+          "max": 75.0
+        },
+        "sell": {
+          "n": 196,
+          "mean": 10.357142857142858,
+          "min": 1.0,
+          "p10": 1.0,
+          "p25": 3.0,
+          "median": 6.0,
+          "p75": 14.0,
+          "p90": 26.5,
+          "p99": 54.0,
+          "max": 60.0
+        }
+      },
+      "n": 398,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2024.runs",
+          "n": 398
+        }
+      ]
+    },
+    "repeat_2024": {
+      "value": {
+        "n": 247,
+        "repeated_pairs": 230,
+        "both_directions_pairs": 100,
+        "adjacent_trades": 4123,
+        "same_direction_adjacencies": 3972,
+        "direction_changes": 151,
+        "same_day_both_directions": 0
+      },
+      "n": 247,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2024.repeat",
+          "n": 247
+        }
+      ]
+    },
+    "trade_weight_2024": {
+      "value": {
+        "buy": {
+          "n": 2340,
+          "mean": 0.08710803418803419,
+          "min": 0.0,
+          "p10": 0.0024,
+          "p25": 0.0099,
+          "median": 0.03295,
+          "p75": 0.101625,
+          "p90": 0.2384099999999999,
+          "p99": 0.6330250000000016,
+          "max": 3.0929
+        },
+        "sell": {
+          "n": 2030,
+          "mean": 0.1032131527093596,
+          "min": 0.0,
+          "p10": 0.0006,
+          "p25": 0.007,
+          "median": 0.047700000000000006,
+          "p75": 0.13095,
+          "p90": 0.25342000000000003,
+          "p99": 0.8857260000000008,
+          "max": 2.0163
+        },
+        "all": {
+          "n": 4370,
+          "mean": 0.09458935926773455,
+          "min": 0.0,
+          "p10": 0.0015,
+          "p25": 0.0088,
+          "median": 0.03925,
+          "p75": 0.1167,
+          "p90": 0.2457,
+          "p99": 0.7600890000000007,
+          "max": 3.0929
+        }
+      },
+      "n": 4370,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2024.trade_weight",
+          "n": 4370
+        }
+      ]
+    },
+    "concentration_2024": {
+      "value": {
+        "n": 4370,
+        "codes": 142,
+        "fund_code_pairs": 247,
+        "top1_share": 0.05992299606513038,
+        "top5_share": 0.2021521426471887,
+        "top10_share": 0.3305938834731847,
+        "hhi": 0.019788934136056632,
+        "top5": [
+          {
+            "code": "US.COIN",
+            "etf_percent": 24.7695
+          },
+          {
+            "code": "US.TSLA",
+            "etf_percent": 21.9217
+          },
+          {
+            "code": "US.PATH",
+            "etf_percent": 12.969
+          },
+          {
+            "code": "US.ROKU",
+            "etf_percent": 12.0919
+          },
+          {
+            "code": "US.ARKB",
+            "etf_percent": 11.8086
+          }
+        ]
+      },
+      "n": 4370,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2024.concentration",
+          "n": 4370
+        }
+      ]
+    },
+    "activity_2023_2024": {
+      "value": {
+        "n": 7556,
+        "buy": 4263,
+        "sell": 3293,
+        "buy_share": 0.5641874007411328,
+        "sell_share": 0.4358125992588671
+      },
+      "n": 7556,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2023_2024.activity",
+          "n": 7556
+        }
+      ]
+    },
+    "runs_2023_2024": {
+      "value": {
+        "buy": {
+          "n": 296,
+          "mean": 14.402027027027026,
+          "min": 1.0,
+          "p10": 1.0,
+          "p25": 3.0,
+          "median": 7.0,
+          "p75": 19.0,
+          "p90": 37.0,
+          "p99": 94.8500000000002,
+          "max": 117.0
+        },
+        "sell": {
+          "n": 283,
+          "mean": 11.636042402826854,
+          "min": 1.0,
+          "p10": 1.0,
+          "p25": 2.5,
+          "median": 6.0,
+          "p75": 16.0,
+          "p90": 27.80000000000001,
+          "p99": 56.54000000000002,
+          "max": 130.0
+        }
+      },
+      "n": 579,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2023_2024.runs",
+          "n": 579
+        }
+      ]
+    },
+    "repeat_2023_2024": {
+      "value": {
+        "n": 287,
+        "repeated_pairs": 273,
+        "both_directions_pairs": 146,
+        "adjacent_trades": 7269,
+        "same_direction_adjacencies": 6977,
+        "direction_changes": 292,
+        "same_day_both_directions": 0
+      },
+      "n": 287,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2023_2024.repeat",
+          "n": 287
+        }
+      ]
+    },
+    "trade_weight_2023_2024": {
+      "value": {
+        "buy": {
+          "n": 4263,
+          "mean": 0.07910546563452966,
+          "min": 0.0,
+          "p10": 0.0022,
+          "p25": 0.0084,
+          "median": 0.0286,
+          "p75": 0.09104999999999999,
+          "p90": 0.2073000000000001,
+          "p99": 0.617976,
+          "max": 4.8859
+        },
+        "sell": {
+          "n": 3293,
+          "mean": 0.10565040996052232,
+          "min": 0.0,
+          "p10": 0.0006,
+          "p25": 0.0083,
+          "median": 0.0492,
+          "p75": 0.133,
+          "p90": 0.25724,
+          "p99": 0.8919399999999998,
+          "max": 2.0163
+        },
+        "all": {
+          "n": 7556,
+          "mean": 0.09067408681842246,
+          "min": 0.0,
+          "p10": 0.0015,
+          "p25": 0.008375,
+          "median": 0.036,
+          "p75": 0.1044,
+          "p90": 0.2403,
+          "p99": 0.7394499999999998,
+          "max": 4.8859
+        }
+      },
+      "n": 7556,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2023_2024.trade_weight",
+          "n": 7556
+        }
+      ]
+    },
+    "concentration_2023_2024": {
+      "value": {
+        "n": 7556,
+        "codes": 174,
+        "fund_code_pairs": 287,
+        "top1_share": 0.06377925817074456,
+        "top5_share": 0.2195006111218633,
+        "top10_share": 0.3392552457667368,
+        "hhi": 0.019982588418273755,
+        "top5": [
+          {
+            "code": "US.COIN",
+            "etf_percent": 43.6973
+          },
+          {
+            "code": "US.TSLA",
+            "etf_percent": 39.7235
+          },
+          {
+            "code": "US.SHOP",
+            "etf_percent": 23.5786
+          },
+          {
+            "code": "US.PATH",
+            "etf_percent": 21.7168
+          },
+          {
+            "code": "US.EXAS",
+            "etf_percent": 21.671
+          }
+        ]
+      },
+      "n": 7556,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#trades.2023_2024.concentration",
+          "n": 7556
+        }
+      ]
+    },
+    "past_percentile_2023_buy_5d": {
+      "value": {
+        "n": 1425,
+        "mean": 0.43748069108808857,
+        "min": 0.0,
+        "p10": 0.02422145328719723,
+        "p25": 0.10689655172413794,
+        "median": 0.3720136518771331,
+        "p75": 0.7750865051903114,
+        "p90": 0.9310344827586207,
+        "p99": 0.993127147766323,
+        "max": 1.0,
+        "missing": {
+          "unmatched": 372,
+          "outside_window": 39,
+          "missing_prior_liquidity": 87
+        }
+      },
+      "n": 1425,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.buy.past_percentile.5",
+          "n": 1425
+        }
+      ]
+    },
+    "past_percentile_2023_buy_20d": {
+      "value": {
+        "n": 1425,
+        "mean": 0.3828559640724331,
+        "min": 0.0,
+        "p10": 0.030821917808219176,
+        "p25": 0.08532423208191127,
+        "median": 0.28620689655172415,
+        "p75": 0.7030716723549488,
+        "p90": 0.903114186851211,
+        "p99": 0.9897260273972602,
+        "max": 1.0,
+        "missing": {
+          "unmatched": 372,
+          "outside_window": 126
+        }
+      },
+      "n": 1425,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.buy.past_percentile.20",
+          "n": 1425
+        }
+      ]
+    },
+    "past_percentile_2023_buy_60d": {
+      "value": {
+        "n": 1202,
+        "mean": 0.35982741931901424,
+        "min": 0.0034129692832764505,
+        "p10": 0.03436426116838488,
+        "p25": 0.07931034482758621,
+        "median": 0.24226767599230015,
+        "p75": 0.6410690848347452,
+        "p90": 0.8896551724137931,
+        "p99": 0.9931269107714185,
+        "max": 1.0,
+        "missing": {
+          "unmatched": 372,
+          "outside_window": 349
+        }
+      },
+      "n": 1202,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.buy.past_percentile.60",
+          "n": 1202
+        }
+      ]
+    },
+    "future_excess_pp_2023_buy_5d": {
+      "value": {
+        "n": 1425,
+        "mean": 2.149186178253958,
+        "min": -22.485592153177812,
+        "p10": -5.892218303944017,
+        "p25": -3.2322174514806457,
+        "median": 0.3226683018955111,
+        "p75": 4.994397808815859,
+        "p90": 12.4633963540999,
+        "p99": 30.945850862212637,
+        "max": 97.83726171077987,
+        "missing": {
+          "unmatched": 372,
+          "missing_prior_liquidity": 126
+        }
+      },
+      "n": 1425,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.buy.future_excess_pp.5",
+          "n": 1425
+        }
+      ]
+    },
+    "future_excess_pp_2023_buy_20d": {
+      "value": {
+        "n": 1425,
+        "mean": 4.519746801293214,
+        "min": -30.712945777755245,
+        "p10": -13.463213782413485,
+        "p25": -6.273729822498406,
+        "median": 0.5803105701542535,
+        "p75": 11.31813705468033,
+        "p90": 24.200731277402827,
+        "p99": 75.75145640974242,
+        "max": 142.95873380439556,
+        "missing": {
+          "unmatched": 372,
+          "missing_prior_liquidity": 126
+        }
+      },
+      "n": 1425,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.buy.future_excess_pp.20",
+          "n": 1425
+        }
+      ]
+    },
+    "future_excess_pp_2023_buy_60d": {
+      "value": {
+        "n": 1425,
+        "mean": 3.5417992721362404,
+        "min": -45.50355460358746,
+        "p10": -23.610493551283113,
+        "p25": -14.08485922521789,
+        "median": -2.59859784855814,
+        "p75": 14.55303214456293,
+        "p90": 37.523289531727926,
+        "p99": 86.80871175766791,
+        "max": 172.89338263725975,
+        "missing": {
+          "unmatched": 372,
+          "missing_prior_liquidity": 126
+        }
+      },
+      "n": 1425,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.buy.future_excess_pp.60",
+          "n": 1425
+        }
+      ]
+    },
+    "past_percentile_2023_sell_5d": {
+      "value": {
+        "n": 791,
+        "mean": 0.5379834534912711,
+        "min": 0.0034129692832764505,
+        "p10": 0.07216494845360824,
+        "p25": 0.18974122212352146,
+        "median": 0.5171232876712328,
+        "p75": 0.9322033898305084,
+        "p90": 0.9897260273972602,
+        "p99": 1.0,
+        "max": 1.0,
+        "missing": {
+          "outside_window": 22,
+          "unmatched": 413,
+          "missing_prior_liquidity": 34,
+          "missing_stock_bar": 3
+        }
+      },
+      "n": 791,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.sell.past_percentile.5",
+          "n": 791
+        }
+      ]
+    },
+    "past_percentile_2023_sell_20d": {
+      "value": {
+        "n": 791,
+        "mean": 0.6926153446089487,
+        "min": 0.0034129692832764505,
+        "p10": 0.11262798634812286,
+        "p25": 0.4030716723549488,
+        "median": 0.8719723183391004,
+        "p75": 0.9759029719865384,
+        "p90": 0.9864406779661017,
+        "p99": 1.0,
+        "max": 1.0,
+        "missing": {
+          "outside_window": 59,
+          "unmatched": 413
+        }
+      },
+      "n": 791,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.sell.past_percentile.20",
+          "n": 791
+        }
+      ]
+    },
+    "past_percentile_2023_sell_60d": {
+      "value": {
+        "n": 648,
+        "mean": 0.7130544625817798,
+        "min": 0.010273972602739725,
+        "p10": 0.1437931034482759,
+        "p25": 0.4772301988937272,
+        "median": 0.8902200776744733,
+        "p75": 0.9587628865979382,
+        "p90": 0.986159169550173,
+        "p99": 0.9966101694915255,
+        "max": 1.0,
+        "missing": {
+          "outside_window": 202,
+          "unmatched": 413
+        }
+      },
+      "n": 648,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.sell.past_percentile.60",
+          "n": 648
+        }
+      ]
+    },
+    "future_excess_pp_2023_sell_5d": {
+      "value": {
+        "n": 791,
+        "mean": -0.42873789110821536,
+        "min": -23.824392055867936,
+        "p10": -7.630613713213849,
+        "p25": -4.246999141688159,
+        "median": -0.7690009491519807,
+        "p75": 2.8612261174853346,
+        "p90": 7.152881078958299,
+        "p99": 17.752626352640338,
+        "max": 29.353416459273777,
+        "missing": {
+          "missing_prior_liquidity": 54,
+          "unmatched": 413,
+          "missing_stock_bar": 5
+        }
+      },
+      "n": 791,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.sell.future_excess_pp.5",
+          "n": 791
+        }
+      ]
+    },
+    "future_excess_pp_2023_sell_20d": {
+      "value": {
+        "n": 791,
+        "mean": -1.0215680392690845,
+        "min": -32.363513359697826,
+        "p10": -15.857458923569414,
+        "p25": -10.249656945598447,
+        "median": -2.007420503104877,
+        "p75": 5.586990612867192,
+        "p90": 15.723898838078028,
+        "p99": 32.14245167446051,
+        "max": 47.46728884272167,
+        "missing": {
+          "missing_prior_liquidity": 54,
+          "unmatched": 413,
+          "missing_stock_bar": 5
+        }
+      },
+      "n": 791,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.sell.future_excess_pp.20",
+          "n": 791
+        }
+      ]
+    },
+    "future_excess_pp_2023_sell_60d": {
+      "value": {
+        "n": 791,
+        "mean": 2.1530939345773468,
+        "min": -56.89700608825802,
+        "p10": -21.380422156357387,
+        "p25": -13.771322038048606,
+        "median": -0.7808963954169899,
+        "p75": 13.842016421631229,
+        "p90": 31.18891432174061,
+        "p99": 52.99644303876009,
+        "max": 73.50153346268438,
+        "missing": {
+          "missing_prior_liquidity": 54,
+          "unmatched": 413,
+          "missing_stock_bar": 5
+        }
+      },
+      "n": 791,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2023.sell.future_excess_pp.60",
+          "n": 791
+        }
+      ]
+    },
+    "past_percentile_2024_buy_5d": {
+      "value": {
+        "n": 2134,
+        "mean": 0.4393619438519438,
+        "min": 0.0,
+        "p10": 0.01975638353309015,
+        "p25": 0.09884759498082955,
+        "median": 0.37745139927365945,
+        "p75": 0.7953795379537953,
+        "p90": 0.936542789172507,
+        "p99": 0.9869706840390879,
+        "max": 1.0,
+        "missing": {
+          "unmatched": 191,
+          "missing_stock_bar": 8,
+          "missing_prior_liquidity": 7
+        }
+      },
+      "n": 2134,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.buy.past_percentile.5",
+          "n": 2134
+        }
+      ]
+    },
+    "past_percentile_2024_buy_20d": {
+      "value": {
+        "n": 2134,
+        "mean": 0.3770359746374098,
+        "min": 0.0,
+        "p10": 0.019953488372093025,
+        "p25": 0.0749185667752443,
+        "median": 0.24271844660194175,
+        "p75": 0.6964790845191153,
+        "p90": 0.9150326797385621,
+        "p99": 0.9902174746119946,
+        "max": 1.0,
+        "missing": {
+          "unmatched": 191,
+          "missing_stock_bar": 10,
+          "missing_prior_liquidity": 5
+        }
+      },
+      "n": 2134,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.buy.past_percentile.20",
+          "n": 2134
+        }
+      ]
+    },
+    "past_percentile_2024_buy_60d": {
+      "value": {
+        "n": 2100,
+        "mean": 0.34289047163666336,
+        "min": 0.0,
+        "p10": 0.013289036544850499,
+        "p25": 0.061488673139158574,
+        "median": 0.23462505236698783,
+        "p75": 0.5922330097087378,
+        "p90": 0.8645459611221847,
+        "p99": 0.9867109634551495,
+        "max": 1.0,
+        "missing": {
+          "unmatched": 191,
+          "missing_stock_bar": 44,
+          "missing_prior_liquidity": 5
+        }
+      },
+      "n": 2100,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.buy.past_percentile.60",
+          "n": 2100
+        }
+      ]
+    },
+    "future_excess_pp_2024_buy_5d": {
+      "value": {
+        "n": 2101,
+        "mean": 0.4776403021601072,
+        "min": -51.577721026419795,
+        "p10": -8.728203613144931,
+        "p25": -4.409857605825311,
+        "median": -0.2487774720742587,
+        "p75": 4.431761497066162,
+        "p90": 9.764372484465763,
+        "p99": 33.96212292515459,
+        "max": 71.6371735795962,
+        "missing": {
+          "unmatched": 191,
+          "missing_prior_liquidity": 15,
+          "outside_window": 33
+        }
+      },
+      "n": 2101,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.buy.future_excess_pp.5",
+          "n": 2101
+        }
+      ]
+    },
+    "future_excess_pp_2024_buy_20d": {
+      "value": {
+        "n": 2040,
+        "mean": -1.207231682225885,
+        "min": -58.80386728889654,
+        "p10": -19.904816313524034,
+        "p25": -11.033701471682654,
+        "median": -1.8285903942707522,
+        "p75": 7.022963759496657,
+        "p90": 18.37885015434406,
+        "p99": 44.67919856180287,
+        "max": 139.2462384411294,
+        "missing": {
+          "unmatched": 191,
+          "missing_prior_liquidity": 15,
+          "outside_window": 94
+        }
+      },
+      "n": 2040,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.buy.future_excess_pp.20",
+          "n": 2040
+        }
+      ]
+    },
+    "future_excess_pp_2024_buy_60d": {
+      "value": {
+        "n": 1734,
+        "mean": -4.906689039919472,
+        "min": -79.76783788309332,
+        "p10": -39.23136279815491,
+        "p25": -25.693819394548754,
+        "median": -8.261089782138708,
+        "p75": 11.236830109726641,
+        "p90": 32.511322533237774,
+        "p99": 78.36331094368472,
+        "max": 262.7602274883063,
+        "missing": {
+          "unmatched": 191,
+          "missing_prior_liquidity": 15,
+          "outside_window": 400
+        }
+      },
+      "n": 1734,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.buy.future_excess_pp.60",
+          "n": 1734
+        }
+      ]
+    },
+    "past_percentile_2024_sell_5d": {
+      "value": {
+        "n": 1518,
+        "mean": 0.5033249686835615,
+        "min": 0.0,
+        "p10": 0.0462046204620462,
+        "p25": 0.15361471861471862,
+        "median": 0.48534201954397393,
+        "p75": 0.8648681016862545,
+        "p90": 0.9768441413677792,
+        "p99": 1.0,
+        "max": 1.0,
+        "missing": {
+          "unmatched": 512
+        }
+      },
+      "n": 1518,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.sell.past_percentile.5",
+          "n": 1518
+        }
+      ]
+    },
+    "past_percentile_2024_sell_20d": {
+      "value": {
+        "n": 1518,
+        "mean": 0.5203811316413338,
+        "min": 0.0,
+        "p10": 0.0392156862745098,
+        "p25": 0.13725490196078433,
+        "median": 0.4959061488673139,
+        "p75": 0.9226416670146573,
+        "p90": 0.9770940353500294,
+        "p99": 1.0,
+        "max": 1.0,
+        "missing": {
+          "unmatched": 512
+        }
+      },
+      "n": 1518,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.sell.past_percentile.20",
+          "n": 1518
+        }
+      ]
+    },
+    "past_percentile_2024_sell_60d": {
+      "value": {
+        "n": 1518,
+        "mean": 0.5328902971643261,
+        "min": 0.0,
+        "p10": 0.0195249376031135,
+        "p25": 0.11551155115511551,
+        "median": 0.5913621262458472,
+        "p75": 0.9354316734523436,
+        "p90": 0.976897689768977,
+        "p99": 0.9967320261437909,
+        "max": 1.0,
+        "missing": {
+          "unmatched": 512
+        }
+      },
+      "n": 1518,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.sell.past_percentile.60",
+          "n": 1518
+        }
+      ]
+    },
+    "future_excess_pp_2024_sell_5d": {
+      "value": {
+        "n": 1496,
+        "mean": 0.16989715908125366,
+        "min": -27.12260553245256,
+        "p10": -8.395331755197374,
+        "p25": -4.003446835998763,
+        "median": -0.43304404782490935,
+        "p75": 3.205931594066632,
+        "p90": 9.08549707987451,
+        "p99": 27.420469085541075,
+        "max": 41.390652098331316,
+        "missing": {
+          "unmatched": 512,
+          "outside_window": 22
+        }
+      },
+      "n": 1496,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.sell.future_excess_pp.5",
+          "n": 1496
+        }
+      ]
+    },
+    "future_excess_pp_2024_sell_20d": {
+      "value": {
+        "n": 1462,
+        "mean": 1.9372931117505274,
+        "min": -56.94959902570943,
+        "p10": -16.475274006238845,
+        "p25": -8.18275151683606,
+        "median": -0.48127115048854296,
+        "p75": 10.811991626917683,
+        "p90": 23.834758245037612,
+        "p99": 52.807773989250485,
+        "max": 103.34510202828038,
+        "missing": {
+          "unmatched": 512,
+          "outside_window": 56
+        }
+      },
+      "n": 1462,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.sell.future_excess_pp.20",
+          "n": 1462
+        }
+      ]
+    },
+    "future_excess_pp_2024_sell_60d": {
+      "value": {
+        "n": 1272,
+        "mean": 5.1766321964314415,
+        "min": -74.14090114661182,
+        "p10": -28.15917755657613,
+        "p25": -16.829533407963368,
+        "median": -3.4875795829585825,
+        "p75": 14.457300512767546,
+        "p90": 37.20217162018766,
+        "p99": 198.69016085732218,
+        "max": 269.5037074462634,
+        "missing": {
+          "unmatched": 512,
+          "outside_window": 246
+        }
+      },
+      "n": 1272,
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json#prices.result.2024.sell.future_excess_pp.60",
+          "n": 1272
+        }
+      ]
+    }
+  },
+  "mechanisms": [
+    {
+      "id": "ark1_trade_weight_replay",
+      "layer": "execution",
+      "status": "active",
+      "evidence": [
+        {
+          "kind": "user_directive",
+          "ref": "/root/replication-jobs/task-ark1.md §3(a)"
+        },
+        {
+          "kind": "exec_assumption",
+          "ref": "notes/PREREG_ARK1_CN.md",
+          "proxy": "成交日原始收盘和固定权重百分点",
+          "impact": "零期初下卖单未覆盖差额单列，无持仓漂移或净值收益"
+        }
+      ]
+    },
+    {
+      "id": "ark1_recent",
+      "layer": "selection",
+      "status": "exploration",
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/SELECTION_2023.json#calibration_evidence",
+          "n": 3186
+        },
+        {
+          "kind": "exec_assumption",
+          "ref": "notes/PREREG_ARK1_CN.md",
+          "proxy": "成交通知按 T+2 开盘可用",
+          "impact": "原档无披露时间，实际信息集可能更窄或更宽"
+        }
+      ]
+    }
+  ],
+  "unknowns": [
+    "期初持仓（只有成交，没有持仓快照）",
+    "成交价（只有日期，按日 K 近似）",
+    "成交实际披露时间（认票暂用成交日后第二个交易日的开盘为首个可用时点）"
+  ],
+  "replicability_tier": "B-rule",
+  "eras": [
+    {
+      "id": "2023-24",
+      "period": [
+        "2023-01-03",
+        "2024-12-31"
+      ],
+      "summary": "选择期的公开成交披露：逆势买入、连续同向小额调仓；2025-01-02 起留作单次终验，未读",
+      "evidence": [
+        {
+          "kind": "ledger_stat",
+          "ref": "/root/replication-jobs/ark1/RESULTS_2023_2024.json",
+          "n": 7556
+        }
+      ]
+    }
+  ]
+}

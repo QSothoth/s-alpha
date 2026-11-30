@@ -7,7 +7,9 @@ NAMES = {'us': '美股', 'hk': '港股', 'cn': 'A 股'}
 STATUS = {'frozen': '已冻结', 'research': '研究中', 'baseline': 'B 级基线'}
 KIND = {'n1': '收盘买入', 'hi52': '52 周新高', 'brk52': '52 周突破', 'ep': 'EP', 'fine': '精选突破', 'pb': '均线回踩',
         'pop': 'Wedge Pop', 'cross': 'EMA Crossback', 'vcp': 'VCP', 'vcp_mm': 'VCP', 'ib2': '内包突破',
-        'ur': '收回 20 EMA', 'brk': '收紧突破', 'pp': 'Power Play', '加码': '加码'}
+        'ur': '收回 20 EMA', 'brk': '收紧突破', 'pp': 'Power Play', '加码': '加码',
+       'vcp_c': 'VCP', 'pp_c': 'Power Play', 'brk_c': '窄幅突破', 'pb_c': '均线回踩', 'ep_c': 'EP',
+       'pop_c': 'Wedge Pop', 'cross_c': 'EMA Crossback', 'ib2_c': '内包突破', 'fine_c': '精选突破', 'flag_c': '旗形突破'}
 LINE = {'e9': 'EMA9', 'e21': 'EMA21', 'e50': 'EMA50', 'w9': '周 EMA9'}
 WHY = {'跌破止损': '止损', '跳空跌破止损': '跳空止损', '收盘跌破跟踪线': '破跟踪线', '按 R 分批': '分批',
        '到期分批': '到期分批', '信号分批': '分批', '当天止损': '当天止损', '涨破止损回补': '止损',
@@ -15,7 +17,7 @@ WHY = {'跌破止损': '止损', '跳空跌破止损': '跳空止损', '收盘�
        '当天止损回补': '当天止损', '持有到期回补': '到期', '到达目标线回补': '到目标线',
        'day_trim': '第 N 天盈利平空'}
 STAGE = {'open': '开盘', 'intraday': '盘中', 'close': '收盘'}
-SIGNAL = {'atr50x8': '高出 50 日线 8 ATR', 'ext10_30': '高出 10 日线 30%'}
+SIGNAL = {'atr50x8': '高出 50 日线 8 ATR', 'ext10_30': '高出 10 日线 30%', 'below_ema10': '跌破 10 EMA'}
 SHORT_KIND = {'Z1': '首次反抽 50 EMA', 'Z2': '反抽下行均线', 'Z5': '收紧后跌破前低', 'Z6': '前领涨股反抽 9 EMA',
               'Z8': '高开到 21 EMA 被拒'}
 
@@ -109,6 +111,8 @@ def exit_text(h):
         parts.append(f"到 {px(h['breakeven'])} 止损移到成本")
     if h.get('trim_signal'):
         parts.append(f"收盘{SIGNAL.get(h['trim_signal'], h['trim_signal'])}卖{h['trim_signal_frac']:.0%}")
+    if h.get('trim_signal2'):
+        parts.append(f"收盘{SIGNAL.get(h['trim_signal2'], h['trim_signal2'])}卖{h['trim_signal2_frac']:.0%}")
     if h.get('day_trim_pending'):
         left = h['trim_day'] - h['days']
         parts.append(f"第{h['trim_day']}天{'盈利' if h.get('trim_day_profit') else ''}卖{h['trim_day_frac']:.0%}"
@@ -270,6 +274,33 @@ def cross_stock(run):
     return lines + ['', '</details>', '']
 
 
+def candidate_stock(row):
+    name = (row.get('name') or '名称未缓存').strip()
+    industry = row.get('industry') or '行业未缓存'
+    return f"{name}（{ticker(row['code'])}；{industry}）"
+
+
+def research_candidates(run):
+    pool = run.get('martin_candidates')
+    if not pool:
+        return []
+    lines = ['### Martin Luk 候选池 · 研究观察版、未验证', '',
+             f"观察日期 {pool['asof']}；共 {pool['count']} 只，展开前 {min(5, pool['count'])} 只。"
+             '完整名单及因子数值见附带 JSON 的 martin_candidates。', '', pool['note'], '']
+    for row in pool['candidates'][:5]:
+        lines += [f"- **{candidate_stock(row)}**｜研究观察版、未验证｜排名参考 {row['rank']}："
+                  f"{row['ranking_reason']}。{row['reason']}"]
+    if not pool['candidates']:
+        lines += ['当晚没有可展示的候选。' if pool['status'] != 'unavailable'
+                  else '输入不足，未生成完整候选名单。']
+    return lines + ['']
+
+
+def unavailable_lines(r):
+    """One warning line per trader whose run stopped on missing inputs (scan.run kept the other traders)."""
+    return [f"> ⚠ {u['name']}（{u['label']}）本期不可用，未计入下表：{u['error']}" for u in r.get('unavailable', [])]
+
+
 def market(r):
     days = r['days']
     st = r['state']
@@ -281,6 +312,8 @@ def market(r):
     if r.get('provisional'):
         p = r['provisional']
         lines += [f"盘中临时 · {p['now'][11:16]} 快照，持仓为临时情形的模拟结果。", '']
+    bad = unavailable_lines(r)
+    lines += bad + ([''] if bad else [])
     lines += cross_stock(r)
     groups = focus.stock_groups(r)
     primary = [g for g in groups if g['focus']]
@@ -298,6 +331,7 @@ def market(r):
     if r.get('provisional'):
         lines += ['<details><summary>盘中动作、价格与执行时点</summary>', '']
         lines += orders(r) + confidence(r) + ['</details>', '']
+    lines += research_candidates(r)
     lines += [f"<details><summary>交易员账户概览（{len(r['traders'])} 位）</summary>", '']
     lines += table(['交易员', '流派', '版本', '仓位', '市况', '账户', '冻结后', '今天' if days == 1 else f'近 {days} 天'], [
         [t['name'], t.get('style') or '—', f"{t['version']}（{STATUS[t['status']]}）", pct(t['account']['exposure'], False), gate_text(t),
@@ -317,6 +351,22 @@ def market(r):
     return lines
 
 
+def replay_note(results):
+    """Versions registered after their freeze day: the days between the two are a historical review replay (the
+    configuration was written at registration, so those days were not observed one day at a time); only the sessions
+    after the registered day are live forward observations."""
+    seen, late = set(), []
+    for r in results:
+        for t in r['traders']:
+            if t['id'] not in seen and t.get('registered') and t['registered'] > t['freeze']:
+                seen.add(t['id'])
+                late.append(t)
+    if not late:
+        return ''
+    return ('冻结日到登记日之间是历史复核续跑（配置在登记当天才写定），登记日之后才是前向观察：'
+            + '；'.join(f"{t['name']} {t['freeze']}→{t['registered']}" for t in late) + '。')
+
+
 def render(results):
     results = results if isinstance(results, list) else [results]
     lines = ['# 交易员看板' + ('（盘中临时）' if any(r.get('provisional') for r in results) else ''), '',
@@ -327,10 +377,16 @@ def render(results):
     lines += table(['分类', '判定条件'], focus.RULES.items())
     lines += ['', focus.ORDERING, '', '</details>', '']
     scope = ['<details><summary>模拟口径与执行时点</summary>', '',
-             '> 各交易员按研究里登记的系统（与横向比对表同一版本）从 2024-01-02 回放到最新收盘。多头买入和跟踪线离场按收盘价；'
-             '卖空（开盘或反抽到价位）、跳空止损、盘中止损和按 R 分批发生在盘中，表里标了（开盘）（盘中）。'
+             '> 各交易员按研究里登记的系统从 2024-01-02 回放到最新收盘。'
+             '横向比对表（compare.py）只覆盖 all_(versions=True) 登记的系统（含旧版 ID），不含 v5 研究版和其他流派；'
+             '是否核对过以“回放核对”一行为准，比对表没有同配置、同代码的结果时就是未核对。'
+             '各系统按其声明时点成交（前夜触价、开盘或收盘前快照近似，详见各策略栏）；'
+             '共享引擎的股票入场只分收盘与盘中：开盘与盘中触价统称盘中成交，买入和卖空都标（盘中）；'
+             '独立引擎（Martin Luk v5、卖 Put）按自己的阶段标（开盘）或（盘中）；'
+             '止损和按 R 分批标（盘中），跳空止损标（开盘）。'
              '离场线是下一交易日的计划：盘中破止损即卖，收盘破跟踪线即卖；均线值是今天的，明天收盘时的线会变。'
              '冻结日 2026-10-16 之前全是样本内。不是投资建议或订单。'
+             + replay_note(results)
              + ('卖 Put 在开盘按模型估价成交、持有到周五到期，权利金是估算值。'
                 if any(h.get('option') for r in results for t in r['traders'] for h in t['buys'] + t['holdings'])
                 else ''), '', '</details>', '']

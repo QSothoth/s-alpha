@@ -1,0 +1,18 @@
+/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/shorts.py:78: RuntimeWarning: Mean of empty slice
+  mean = np.nanmean(r, axis=1)
+oracle S L1 a 9
+oracle S L1 b 6
+oracle S L2.8 a 13
+oracle S L2.8 b 6
+oracle R L1 a 9
+oracle R L1 b 6
+oracle R L2.8 a 13
+oracle R L2.8 b 6
+oracle M L1 a 10
+oracle M L1 b 9
+oracle M L2.8 a 14
+oracle M L2.8 b 12
+oracle SRM L1 a 10
+oracle SRM L1 b 9
+oracle SRM L2.8 a 14
+oracle SRM L2.8 b 11

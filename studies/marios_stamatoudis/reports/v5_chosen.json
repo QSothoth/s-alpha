@@ -1,0 +1,229 @@
+{
+ "trader": "marios_stamatoudis",
+ "batch": "batch A2",
+ "prereg": "studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md",
+ "legacy_id": "marios_stamatoudis_r1",
+ "era": "2023-26",
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "diagnostic_start": "2023-02-01",
+ "fit": {
+  "features": [
+   "to20",
+   "adr20",
+   "vol40_rank252",
+   "ret21",
+   "ret63",
+   "ret126",
+   "range10_adr"
+  ],
+  "liquidity": [
+   "to20",
+   2000000.0
+  ],
+  "start": "2023-02-01",
+  "end": "2025-12-31"
+ },
+ "rounds": [
+  {
+   "id": "PRE",
+   "change": "任何 Marios 回放与偏好拟合之前补入预登记：RULES ⑤“成交价离当日低点超过 1 个 ATR 就不算紧、不做”（@01:39:30–01:40:00）译成只读开盘价的条件：当日低点不高于开盘价，所以开盘已比枢轴低 1 ATR（前一日）以上时，当天不接这张触价单（lod_atr=1.0）。译法来自同批 Clement R1 的机制诊断（同一句话型），不来自 Marios 的数据",
+   "decision": "预登记"
+  },
+  {
+   "id": "R0",
+   "change": "预登记配置（任务书骨架 + PRE）",
+   "selection_result": "2024–25：+61.2%（2024 +40.6%，2025 +14.6%），1174 笔，胜率 21.0%，盈亏比 4.8，赢家持有 13.8 天、亏损持有 1.2 天；从 2023-02-01 起 +51.9%（2023 −10.1%）：他的 18 笔带日期多头：入池 18、武装 4、送到引擎 4、买到 2（随机期望 0.01）；旧版 R1 同口径买到 6；收盘总敞口中位 0.72x、P90 0.99x、最高 1.15x",
+   "diagnosis": "最大缺口在买点层：18 笔里 11 笔在池里但没有形态。EP“跳出几个月的区间”取成“开盘高于前 63 日最高价”，连盘中影线也要越过，SMCI 两次（0.973、0.971）、ESTC 9 月（0.972）都差一点；2026-10-20 的旧版 R1 预登记已记过同一条挡掉他 7 笔 EP，当时的处理是整条去掉"
+  },
+  {
+   "id": "R1",
+   "change": "按原话换形态而不去掉这条：RULES ③“高开 > 5%、跳出几个月的区间”（@00:59:40–01:00:10）的区间改按收盘量，开盘高于前 63 个收盘的最高即算跳出（ep_c.escape_on=close）；原话没说区间按影线还是收盘。仍只读开盘价和前一日以前的数据",
+   "acceptance": "跑之前写定：从 2023-02 起他的票送到引擎数增加且买到数不减少、胜率 ≤ 35%、两年不亏才采用；不按收益高低取舍",
+   "selection_result": "2024–25：+61.3%（2024 +53.9%，2025 +4.8%），1207 笔，胜率 20.3%，盈亏比 5.3，赢家持有 14.3 天、亏损持有 1.1 天；从 2023-02-01 起 +50.6%（2023 −8.8%）：他的 18 笔带日期多头：入池 18、武装 6、送到引擎 6、买到 3（随机期望 0.02）；收盘总敞口中位 0.68x、P90 0.99x、最高 1.15x；前 10% 的交易贡献 95% 的利润，去掉最大两笔只剩 +5.7 个百分点的账面盈利",
+   "decision": "采用：送到引擎 4→6、买到 2→3、胜率 20.3%、两年为正，符合预先写定的条件。冻结 R1，不再用第二轮：剩下的缺口是突破形态（任务书写定枢轴在 10 日高点，他画在内包日高点）、ADR ≥ 5% 与强度前 2% 的入池线、1.0x 的新开仓上限。买到他的票仍少于旧版 R1 的 6 笔"
+  }
+ ],
+ "chosen_config": {
+  "pref_model": "v5_preference.json",
+  "pref_min": 0.0,
+  "priority": "pref",
+  "tiebreak": "rs",
+  "entry": "causal_stop",
+  "stop_ref": "l1",
+  "stop_min": 0.01,
+  "strength": "",
+  "filter": "",
+  "setups": [
+   "flag_c",
+   "ep_c"
+  ],
+  "flag_c": {
+   "tight": 3.0
+  },
+  "strength_by_kind": {
+   "flag_c": [
+    "st98"
+   ]
+  },
+  "ep_c": {
+   "gap": 0.05,
+   "escape": 63,
+   "escape_on": "close"
+  },
+  "pool": {
+   "turnover": 2000000.0,
+   "price": 1.0,
+   "adr": 5.0,
+   "above50": false
+  },
+  "ep_pool": {
+   "turnover": 2000000.0,
+   "price": 1.0
+  },
+  "entry_by_kind": {
+   "ep_c": "open_causal"
+  },
+  "ep_orh_adr": 0.15,
+  "ep_stop_cap": 0.1,
+  "ep_adr_mult": 1.05,
+  "orders": 20,
+  "max_stop": 0.1,
+  "max_stop_adr": {
+   "flag_c": 1.0
+  },
+  "max_new": 3,
+  "rule_opts": {
+   "risk": 0.0035,
+   "feedback": 5,
+   "risk_low": 0.002,
+   "risk_high": 0.005,
+   "max_position": 0.25,
+   "max_gross": 1.15,
+   "winner_only_leverage": false,
+   "max_open": 15,
+   "max_new_by_kind": {
+    "ep_c": 2
+   },
+   "unit_adr": "adr",
+   "trims": [
+    2.75,
+    8.0
+   ],
+   "trim_frac": 0.25,
+   "breakeven_r": 2.75,
+   "nft_days": -1,
+   "trail": "sma10",
+   "trail_after_trim": "ema20",
+   "arm_trail_on_entry": true,
+   "add_r": 2.0,
+   "add_frac": 1.0,
+   "add_stop": "cost",
+   "gross_cost": true,
+   "max_new_all": 4,
+   "strict_batch_gross": true
+  },
+  "short": {
+   "setups": [
+    "ptop",
+    "pvwap"
+   ],
+   "streak": 3,
+   "large": 0.5,
+   "small": 3.0,
+   "max_width_adr": 1.5,
+   "gate": "below50",
+   "max_new": 1,
+   "max_days": 5,
+   "open_first": true
+  },
+  "lod_atr": 1.0
+ },
+ "version": "v5 FEP-C P3A",
+ "selection_result": {
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md",
+  "scorecard": {
+   "frozen": {
+    "2024": 0.473031802555147,
+    "2025": 0.3246251768870354
+   },
+   "tickets": [
+    1,
+    1
+   ],
+   "win": 0.21410788381742737,
+   "median_gross": 0.7531037005943022
+  },
+  "period": [
+   "2024-01-02",
+   "2025-12-31"
+  ],
+  "status": "winner",
+  "winner": "reserve_room",
+  "statistics": {
+   "lower": 0.06173177707648189,
+   "mean": 0.2003998999794823,
+   "se": 0.0693340614515002,
+   "wins": 9
+  }
+ },
+ "p3a": {
+  "predecessor_commit": "795c7c63",
+  "predecessor_config_digest": "b3674452b339b657b786f8df259fbfddae783d0dacb385c109925fbfcc124761",
+  "changes": {
+   "orders": 20,
+   "rule_opts.winner_only_leverage": false
+  },
+  "ledger_hash": "32726d21d1ebeeeabf9a72ff3727cc4746fe1a01e303f42067d270753d1e7764",
+  "curve_hash": "37ff3257bd83a96e7fe53a7818330acb4b42fdf2a4224e02038660504f34b1ce"
+ },
+ "market_overrides": {
+  "hk": {
+   "pref_min": null,
+   "pref_model": null,
+   "priority": "rs",
+   "score_floor": null
+  }
+ },
+ "market_selection_results": {
+  "hk": {
+   "period": [
+    "2024-01-02",
+    "2025-12-31"
+   ],
+   "candidate": "local",
+   "status": "selection_pass",
+   "scorecard": {
+    "frozen": {
+     "2024": 0.005101387417302927,
+     "2025": 1.560775429400941
+    },
+    "win": 0.21994884910485935,
+    "median_gross": 0.24952755732812448,
+    "tickets": null,
+    "two_year": 1.5738389369550254,
+    "maxdd": 0.20291203053366913,
+    "trades": 393,
+    "payoff": 3.1041064496688153,
+    "ledger_hash": "75e22e97bf8072c6f3b3ac2a4c23b7c19af3f13ab411af5ff5f03fa0dd7ae638"
+   },
+   "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+   "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md",
+   "statistics": {
+    "lb": 1.3611020934182516,
+    "mean": 1.4987678320306719,
+    "n": 11,
+    "se": 0.06883286930621009,
+    "up": 11
+   },
+   "cold_curve_hash": "40530ce50500dae529c9da6888210bb0d72b17de63ec95108d069a85fec0fe94"
+  }
+ },
+ "provenance": {
+  "profile": "studies/marios_stamatoudis/notes/TRADER_PROFILE.json",
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md"
+ }
+}

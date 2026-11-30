@@ -1,73 +1,55 @@
 ---
 name: trader-replication
-description: 版本 v2.1（2026-11-01，大赢家优先）。把一位公开过做法和交易记录的交易员按他自己的流程拆成环节（动量波段例如股票池、强度扫描、观察名单、形态、入场、止损离场、仓位市况、空头），逐环节对照他的原话和真实交易去逼近，主目标是稳定抓到大赢家并在其上赚到钱：先从注册表选人、收集交易台账，再用“命中他真实交易”“相对同一批股票随机入场的超额”和三层对照逐轮预登记、选择、验证，最后组合成 A 股 / 港股 / 美股完整系统，写清逼近程度和每个差距落在哪一层。用于“复刻 / 逼近某个交易员”“看我们的流程能不能选中他买的股票、在他买的那天出信号”“从注册表里挑下一个人复刻”；冻结后的系统和各交易员的日常筛选见 trader-screens。不产生交易许可、不下单、不接 custody。
+description: 版本 v5.5（2026-11-23，统一纯正股日 K 与公共基准底座 + 多维偏好对齐建模 + 批量接入流水线版）。按公开交易员的真实身份参数、官方统一日 K 股票面板与公共基准 ETF、前复权前硬截断的轻量偏好模型（UnimodalPreference / QuotePreference / RankLogisticPreference，`<50 KB` JSON，单变量消融验收）、严格日内分阶段因果撮合（open 优先、EP 正缓冲、强制买入当天止损）、开仓/加码呼吸式动态敞口与分代档案（@era）构建纯正股数字孪生；统一通过 onboard.py 流水线与 invariants.py / replicability.py 可执行门禁验收，经 Codex 独立盲审后上板 trader-screens。不产生交易许可，不下单，不接 custody。
 ---
 
-# 逼近一个交易员（trader-replication）
+# 复刻公开交易员（trader-replication v5.5）
 
-> 版本 v2.1（2026-11-01）：研究主线改为“低胜率下稳定抓大赢家”，并加入防先验机制。v1 的流程、台账和成功标准保留，变化见下面“大赢家优先”和 [METHOD_CN 第 10 节](references/METHOD_CN.md)。
+> **核心定位（必读）**：在 **100% 统一纯正股日 K 底座** 上，用标准化、零旁路、防跑偏的批量流水线构建 `N` 个**忠于交易员本人身份的数字孪生（Digital Twin）**，作为 [trader-screens](../trader-screens/SKILL.md) 多流派看板的风格探针。
+> 开工、写任务书、验收与汇报前，必先读 [用户说过的话](../../docs/USER_VIEWS_CN.md)、根 [AGENTS.md](../../AGENTS.md) 与 [TRADER_PROTOCOL_CN 第 7–10 节](../../docs/TRADER_PROTOCOL_CN.md)。实操命令与盲审单见 [PLAYBOOK_CN.md](references/PLAYBOOK_CN.md)。
+> **代码强制拦截 vs 流程审查边界**：
+> - **代码已自动校验**：架构导入/衍生品字段/私有文件运行时拦截、跨日与日内因果扰动、买入当天止损、开仓当下 `max_gross` 零越界、前复权前截断拟合边界、中央行为硬线与配置双向核对（`studies/trader_replication/invariants.py`、`contract/hard_lines.py`）；全库准入、Tier C 隔离、配置零硬编码票名/日期与看板文档同步（`replicability.py`）；建档/定级/拟合/消融/准入批处理（`onboard.py`）；档案出处与 ISO 代际校验（`contract/profile.py`）、时点契约（`contract/timing.py`）、留出账本（`contract/holdout.py`）。
+> - **需人工与 Codex 盲审把关**：一手原话语义是否被忠实翻译、消融取舍是否诚实、五维 Master 差距归因是否客观，以及是否批准冻结/替代旧版。
 
-工程为 `/opt/opend-us-options`，沿用根及 `studies/AGENTS.md` 的研究规范（预登记、每轮 ≤ 5 个候选、选择段与验证段分开、失败照记、不为单个 case 拟合）。方法、口径与常见坑见 [METHOD_CN](references/METHOD_CN.md)；做过的例子各有一份参考：[Martin Luk](references/MARTIN_LUK_CN.md)（第一个例子，含运行命令）、[Sean Ryan](references/SEAN_RYAN_CN.md)（第二波，逐轮按时间切分、验证段未通过）、[David Trullás](references/DAVID_TRULLAS_CN.md)（第一个日内单品种例子：纳指期货季度赛，QQQ 1 分钟代理）。
+---
 
-数据层、门禁与横向比对统一按 [TRADER_PROTOCOL_CN](../../docs/TRADER_PROTOCOL_CN.md)：所有交易员用同一份数据集 `trader-data-v1`、同一评测区间和同一引擎，结果先过工程门禁（数据版本、不看未来、成交价在当日区间内、胜率 ≤ 35%），好坏由人对照比对表判断。
+## 一、六条第一性铁律（统一纯正股底座 + 保真优先）
 
-立场按根 [AGENTS.md](../../AGENTS.md)“挖掘与复刻策略的立场”：他公开做到的结果先当作能做到，一次失败只否定我们的那个版本；前期为什么会一再误判“他不行”，见 METHOD_CN 第 0 节。
+1. **100% 统一纯正股日 K 底座（含官方公共日 K 基准），彻底放弃期权线上板**
+   - 所有上板交易员必须只读 `studies/trader_data` 统一日 K 股票面板与经批准收编的官方日 K 公共基准 ETF（`studies/trader_data/benchmarks.py`、`A['benchmarks']`、`regime.benchmark_tier`，覆盖 QQQ/IWM/SPY/行业 ETF 等 10 只，frozen 绝不读 live、无定时采集），只走公共 `system.py` + `runner.py` + `preference.py` + `exposure.py`；继续严禁 `board_run` 旁路、跨交易员目录 `import`、期权引擎/期权代理上板、以及 `option_volume` / IV / 私有 `martin-luk-*` 或 `-etf-` / `.npz` 大文件外挂。
+   - 纯期权或日内盘口交易员（如 Holguin、Emanuela Elias、Sam Miesse、Karl Domm、David Trullas）仅保留历史研究归档，不进 `systems.board()`。
+2. **像他本人，且受中央行为硬线约束（`contract/hard_lines.py`）**
+   - 峰值杠杆天花板与仓位风格以本人公开资料为准，逆风期按止损/均线/反馈自然收缩敞口。
+   - **架构红（`arch_red`）与因果红（`causal_red`）严禁上板（零例外）**。
+   - **行为硬线集中定义在 `contract/hard_lines.py`**：默认动量胜率 `≤ 35%`（含 Qullamaggie），纯正股流派特例仅 `mark_minervini ≤ 55%`、`evan_medeiros ≤ 78%`；单票 `≤ 30%`、同时持仓 `≤ 15`、每年开仓 `≥ 52`、每日开仓有上限、选择期两年不亏。行为红（`behavior_red`）研究版可留研究板并显式标红，**禁止冻结或晋升**。
+   - **同池随机入场排位（placebo rank）仅作诊断输出，不设硬淘汰线**。
+3. **严格因果撮合与强制买入当天止损**
+   - 日内结算顺序严格为 **`open` → `intraday` → `close` → `next_open`**，开盘已触价订单绝对优先于盘中后触价订单，禁止后发生事件挤占先发生名额。
+   - 公共引擎强制执行**买入当天止损（`entry_day_stop` 不可在看板关闭）**；盘中入场与止损同日先后未知时按保守止损计并记录 `path_unknown`。
+   - 日 K 因果 EP 须加严格正开盘区间缓冲（`trigger > F.o`）；依赖收盘放量确认的流派采用已声明的 `PRECLOSE`（`rank_inputs='prior_close'`），满足 `Timing.problems() == []`。
+4. **将“用模型对齐交易员偏好”沉淀为核心底座能力，严守“前复权前截断 + 单变量消融”两道铁门**
+   - 偏好模型（`preference.py`）全部保存为仓库跟踪的 `< 50 KB` 纯 JSON，共用同一 `preference.score()` 接口：
+     - **Tier A 轻量单峰（`UnimodalPreference`）**：5 档单峰 NB，适合低自由度特征（如 6 维核心偏好区间）；
+     - **Tier A 多维纯日 K 偏好建模（`RankLogisticPreference`，`mode='rank_logistic'`）**：用紧凑分位节点（`n_knots`）替代 11 MB 原始参考表，支持纯日 K 多维二次秩正则化逻辑回归、可选阶段交互与 5 档单峰 NB 混合覆盖，并可配合严格截断在 `fit.end` 内的 `mainleg` 主升浪扩展正样本（`idx + horizon < len(days_upto_end)`）；
+     - **Tier B-rule（`QuotePreference`，`mode='quote_intervals'`）**：0 台账时声明带一手原话出处的区间权重。
+   - 所有经验拟合必须在**前复权之前硬截断于 `fit.end`（`≤ 2025-12-31`）**的原始行情与公司行动（`FolderDataset(..., end=fit.end)`）上进行并记录 `fit.bounded=true` 与截断摘要，确保任何 2026 拆股/分红不改变历史分箱或权重；并在同一干净引擎上跑 **`onboard fit <id> --ablate`（模型 ON vs OFF）**，客观披露样本内增益与样本外/留出表现。
+5. **呼吸式动态敞口 + 三同源透明**
+   - `max_gross` 是**开仓/加码成交当下的硬上限（`trade_time_breaches == 0`）**；建仓后因持仓浮亏导致的轻微收盘漂移属真实物理现象，不私加每日收盘强平补丁。
+   - `TRADER_PROFILE.json` 生效机制、`v5_chosen.json`、实跑 `Rules` 与看板策略说明保持同源一致；留出期（2026）只在配置冻结后看一次并记入 `HOLDOUT_LEDGER.jsonl`。
 
-继续既有系统或更换主目标前，必读 [R75–R108 方向错误复盘](../../studies/martin_luk/reports/POSTMORTEM_R75_R108_CN.md)及 METHOD_CN 第 9 节的方向审查要求。不能用缩短持有期抵消未获授权的年度收益退步，也不能在上游可达上限低于目标时持续优化下游；“按预登记通过”不自动等于可以替换用户的基线。
+6. **底座给能力，复刻只配参数（`scripts/lint_trader_base.py` L1–L15 强制）**
+   - 新交易员只写声明式配置。底座能力不足时先向用户确认，再给 `studies/trader_replication` 添加公共参数。完整 L1–L15 由 pre-commit、`custody/tests/test_trader_base_lint.py` 和 `invariants` 执行，`onboard admit` 也会核验候选的 L1/L2 声明式边界。历史欠账登记在 `scripts/trader_base_debt.json`，只减不增。
+   - `SetupStudy` 可用 `score_floor` 过滤前一日偏好分，`rule_opts.top_k` 限制前夜挂单数，`rule_opts.overbook` 扩大预留预算。实际成交仍逐笔计入费用、开仓上限和总敞口。`rule_opts.release` 允许按 `haircut` 计入由前一日收盘确认的安全仓，`trial_gross` 限制加权敞口。`rule_opts.rotate` 支持 `close`、`next_open` 和 `open_gap`。`fast_lab` 将换仓后的 5、10、20 日收益用于事后归因。
 
-本 skill 管研究过程；按各交易员思路的每日 / 每周筛选、冻结系统的规则账户和前向记录在 [trader-screens](../trader-screens/SKILL.md)。结论都是区间内的研究结论，不是投资建议；本 skill 不碰交易接口。
+---
 
-## 大赢家优先（v2）
+## 二、标准六步批量接入流水线（`onboard.py`）
 
-2026-11-01 用户定：只能在低胜率下追求大赢家，尽早止损，而且要稳定地抓。下面是研究主线，开工前先过一遍；细节和依据见 METHOD_CN 第 10 节。
+单进程、离线、适配 4 GB VPS（`PY="nice -n 19 env OPENBLAS_NUM_THREADS=1 PYTHONUTF8=1 /opt/opend-us-options/.venv/bin/python -B"`）：
 
-- **目标不变，做法待证**：用户目标是低胜率下稳定抓大赢家。“选股缩范围、止损筛错、加仓集中、离场拿住”是当前首选假设，不是定论。“入场时能认出赢家”同样没有被证否，只否定过已测的版本。
-- **先算账本**：开工第一步把本人的 笔数 × 单笔期望 × 平均仓位 算出来，和公开收益对上，看目标靠什么来，再决定攻哪一层。
-- **主尺子三个数，每季度报**：抓到几只（当季牛股持仓过的只数）、赚到多少（这些票的账户贡献与前 5 笔占比）、学费多少（亏损单一年花掉的账户比例）。牛股标签用事后涨幅，只当考卷，绝不进信号或训练。这把尺子尚无公共代码，首轮在 `studies/trader_replication/` 实现并写单测。
-- **账户约束**：比较用总仓位 ≤ 100%、持仓少的账户；带杠杆的结果只作参照。等仓位不加仓的账户不能代表他的系统，有加仓原话的必须测“小仓试错 + 只加赢家”。
-- **胆大**：结构轮整套联动地改（选股、试错、再入、加仓、集中），先整体跑通，再逐环拿掉看贡献。
-- **心细**：确认和成交不用同一根 K 线，除非证明能在收盘前出信号；年度和单次差异看邻近参数分布；必须和同池随机比；一次跑一个方向，检查点审查方向。
-- **不让先验挡路**：候选可以来自原话、诊断，也可以来自研究者的新想法，只要讲清机制、不看未来；留不留看结果是否更贴近。每阶段列假设清单，标明来源（原话、数据、我们的猜测、大众常识），后两类不能用来否掉候选，只能用测试否。研究方法和历史案例都只是线索，包括本文。
-- **不算进展**：只抬了回撤、胜率或平滑度；精度和口径审计本身；“赢随机”。审计有时间上限，不改结论的不继续做。
-
-## 复刻成功标准
-
-2026-10-29 用户定，2026-11-01 放宽第 2、3、7 条。第 1–6 条全过才算复刻成功，逐条由 `studies/trader_replication/success.py` 的 `judge` 判断（缺数据的条目一律判不过），第 7 条和与本人笔数的差距只报告。我们只要高盈亏比的系统，胜率高没有意义。
-
-| # | 规则 | 说明 |
-|---|---|---|
-| 1 | 门禁全过：数据版本与区间、不看未来、成交价在当日最低—最高之间、**已平仓胜率 ≤ 35%**（≥ 30 笔） | 所有风格都适用，没有例外；前三项由 `gate.py` 在 `compare run` 时检查 |
-| 2 | **每年 ≥ 52 笔**（至少一周 1 笔） | 与他宣称笔数的差距只报告；数字要有原文出处、核过年份与口径（METHOD 第 9 节） |
-| 3 | 他公开过的其他行为不比他差 30% 以上：胜率、平均赚、平均亏只卡差的一边，持有天数等没有好坏方向的仍在 ±30% 内 | 比他好不算偏离；他没公开的不要求 |
-| 4 | 他在数据期内有成绩的年份，收益与我们的差 \|log((1 + 我们) / (1 + 他))\| ≤ 0.3 | 成绩在数据期外的不要求 |
-| 5 | 全段跑赢同池随机入场中位数 | |
-| 6 | 验证段（没参与调参的时段，只评一次）跑赢同池随机入场中位数 | 不要求为正 |
-| 7 | 只报告：去掉收益最大的两笔交易后重跑（`success.drop_top`），和同池随机入场中位数对比 | 大赢家策略本来就集中，不作否决 |
-
-回撤、盈亏比、港股和 A 股的结果、参数邻近值只报告，不作成功标准。
-
-研究过程中的要求（不是成功标准，但要照做）：
-
-- 准入：本人一手规则；≥ 30 笔带日期的公开交易台账（第 0 步）。没有台账或笔数没有出处的，只能叫“按他原话的规则评测”，不进入第二阶段逼近收益。
-- 每轮：预登记、≤ 5 个候选、跑完不改。局部调参轮不带入比参照更差的配置，有台账的，命中与实际买到他的票不低于参照；结构轮按 METHOD_CN 第 10 节用主尺子判，单项或单年退步不自动否决，但要照实报。门槛在第一轮预登记里写定，研究中途不临时加或去，要改须另写预登记（用户决定的照记）。
-- 收益像、行为（笔数、持有期、实际买到）不像的，标成“另一种策略”，不算复刻。
-- 冻结前：三个市场都报（只在他的市场调参）、按年、等权持有、稳健性（`robust`，只报告），用户同意。
-
-## 步骤
-
-0. **选人与准入**：从 [35 人档案与风格注册表](../../studies/trader_registry/README.md) 读个人档案、来源账本与缺失规则，按三条分级：有没有本人一手规则、能不能建 30 笔以上带日期的公开交易台账、他交易的市场和周期我们有没有数据。A 可做；B 先补资料（台账不够）；C 暂缓（只有身份或成绩、框架未核实，或依赖拿不到的数据，如历史流通股本、借券、竞价逐笔、私有模型），写清缺什么，不造实现。暂缓的理由只能是资料或数据，不能是“这种风格不可能有效”。注册表只是导航：历史分支里的实现不代表 main 已有，那些实验没有台账、没量保真度，否定结论要按本流程重测；未知字段不用相似交易员代填。
-1. **找资料、按环节摘原话**：长访谈的逐笔复盘、本人直播 / 复盘视频（只下字幕：`yt-dlp -6 --skip-download --write-auto-subs --sub-langs en-orig`，视频间隔 60 秒以上，遇到 HTTP 429 退避 20 分钟）、帖子。原话按环节整理成 `studies/<交易员>/notes/RULES_CN.md`，每条带出处（视频 id + 时间戳或链接）。二手摘要只当线索；书和付费课程只做摘要和短引文，不入库全文。
-2. **建交易台账** `studies/<交易员>/notes/trades.csv`（格式与校验见 `studies/trader_replication/ledger.py`）：至少 30 笔，标日期精度（exact / chart / window），能用成交价、事件日核对的都核对；直播里“今天 / 昨天 / 周四买的”换算成交易日。台账冻结、提交后再跑检验；按时间切选择段 / 验证段，切分点写进第一轮预登记。
-3. **准备按当时条件的数据**：全市场日 K（含后来冷掉的股票），名单只用 t−1 及以前的数据；分钟线只在按当时条件随机抽样的子集上比较入场。历史 K 线额度至少给 custody 留 80，扣新额度先问用户；一晚最多新拉 150 只；磁盘保持 5GB 以上。
-4. **端到端粗版本、三层对照与基线漏斗**：trader-screens 里已有这个人的按原话初版的，从它开始；环节按他自己的流程拆（不同风格的拆法见 METHOD_CN 第 5 节，不要硬套上一个人的环节）；先按他的原话把每个环节都搭上（粗糙也行），组成完整版本；再做三层对照（他的票 + 他的执行、他的票 + 我们的执行、我们的票 + 我们的执行，见 METHOD_CN 第 0 节），定位差距在执行还是选股；然后看他的选择段交易每笔丢在哪一环。开工前先算账本（METHOD_CN 第 10 节），骨架要能表达他的试错、加仓和集中，不用等仓位不加仓的账户当起点。
-5. **逐环节优化**（在整体骨架跑通之后，单环测试不能用粗糙占位环节判死）：每环一轮或多轮（默认每环最多 20 轮，提示词可另给预算），候选来自他的原话、逐笔诊断或讲清机制的新想法；选择段按“宽度上限内命中率最高、超额不为负”选，验证段只评一次；“更像他”和“有超额”分开记。某环怎么都过不了就记进否定登记表（当时其余环节的配置、依据），进入下一环；下游大改后把依赖旧配置的否定重测一次。上一个交易员学到的东西只提示“去哪儿查”，不搬参数。
-6. **完整系统**：组合各环节选择，美股、港股、A 股都跑（只在他交易的市场上调参，其余市场只量超额），和同一名单随机入场的安慰剂、等权持有比较，按年拆开；另报验证段命中他交易的比例；与他公开的统计对照。
-7. **逼近他的收益**（第二阶段，见 METHOD_CN 第 9、10 节）：在完整系统上局部调整逐轮只改一处，试错、再入、加仓、集中这类互相牵连的环节整套改，局部轮按预登记的目标带入，要求跑赢同池安慰剂、命中不降，不带入更差的配置，结构轮和探索轮按 METHOD_CN 第 10 节判；每几轮做一次逐笔诊断（他的每笔交易卡在哪一步），“命中”和“实际买到”一起报，行为约束（实际买到、笔数、持有期）当门槛，防止优化出另一种赚钱方式；具体数字按上面“复刻成功标准”第 2、3 条；进入本阶段前先有台账。不做网格搜索。
-8. **写结论**：逼近到什么程度、还差在哪。每个差距都落到具体一层（缺数据、执行方式、规则本身没有超额、像他和赚钱背离），并写明是在什么配置下得出的；“无法机械化”只有在三层对照显示他的票交给我们的执行也做不到时才能写。
-9. **冻结与交接**：用户认可某个配置后冻结：报告文件和冻结日（数据最后一天）在 `studies/trader_screens/frozen.py` 加适配类，之后由 trader-screens 每日扫描并记录冻结后的表现。冻结后的表现是这个系统唯一的样本外；之后再改配置属于研究，要重新冻结，前向记录从新的冻结日重算。
-
-## 新交易员的目录
-
-新建 `studies/<名字>/`：`notes/RULES_CN.md`、`notes/trades.csv`、`notes/PREREG_R*.md`、`notes/rounds/`，再写一个像 `studies/martin_luk/replicate.py` 的环节模块（各环节的掩码函数和各轮入口）；台账、命中率与漏斗、同日同波动组超额、多空组合与安慰剂直接用 `studies/trader_replication/` 的 `ledger`、`fidelity`、`edge`、`system`。新环节规则先写执行时点单测；分钟线入场只用触发前可知的条件。做完写 `references/<名字>_CN.md`（做了什么、学到什么、怎么运行），并更新注册表里这个人的实现状态和路径。
-
-一次只跑一个重计算进程（两核机器满载会被外部停机），用 `nice` 和 `OPENBLAS_NUM_THREADS=1`。
+1. **`init` · 一键建档脚手架**：`$PY -m studies.trader_replication.onboard init <id> --name "..." --tier A|B-rule|C` 生成符合 `contract.profile` 与 `hard_lines` 的目录骨架、`TRADER_PROFILE.json`、`RULES_CN.md`、`PREREG_V5_CN.md`、`v5_chosen.json`、`replicate.py` 与单测模板。
+2. **`grade` · 第 0 步可复刻性定级**：`$PY -m studies.trader_replication.onboard grade [<id> ... | --all]` 校验档案、工具纯正股资格、台账覆盖与样本量预警；`Tier C`（秒/分钟盘口、日内 locate、期权/未公开模型）直接证伪归档，严禁上板。
+3. **`fit --ablate` · 前复权前截断拟合与单变量消融**：`$PY -m studies.trader_replication.onboard fit <id> --ablate` 在 `FolderDataset(end=fit.end)` 上生成 `< 50 KB` JSON 偏好模型，并在同一干净引擎上对比偏好 ON vs OFF。
+4. **`run` · 选择期回放与一次性留出验证**：`$PY -m studies.trader_replication.onboard run <id> --stage select|final-frozen|final-live|prefix|audit|exposure` 统一调度 `twin_kit` / `twin_review`，自动落盘留出账本与逐笔敞口审计。
+5. **`gate` · 一键可执行硬门禁 + 五维差距卡**：`$PY -m studies.trader_replication.onboard gate [<id> ... | --all]` 联动运行 `replicability.py` 与 `invariants.py`（静态架构 + 运行时审计 + 真实因果扰动 + 行为硬线），输出五维 Master 差距卡。
+6. **`admit` / `batch` · 上板准入清单与批量处理**：`$PY -m studies.trader_replication.onboard admit <id> --with-invariants` 或 `batch <manifest.json>` 逐项核验准入条件（档案、纯正股、`replicate.py` AST 非占位且无硬编码票名/禁导、`v5_chosen.json` 无硬编码、偏好 JSON 严格格式与截断标记；未在 `systems.py` 登记前 `--with-invariants` 明确拦截不放行），输出 `systems.py` 登记片段；登记并交 **Codex 独立盲审（PASS/REJECT）** 后上看板。

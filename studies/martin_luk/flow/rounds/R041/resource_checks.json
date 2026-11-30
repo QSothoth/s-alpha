@@ -1,0 +1,117 @@
+{
+  "requested_limits": {
+    "r041-diagnosis": {
+      "cpu_quota_percent": 20,
+      "memory_max_bytes": 734003200,
+      "memory_swap_max_bytes": 0
+    },
+    "r041-diagnosis2": {
+      "cpu_quota_percent": 20,
+      "memory_max_bytes": 734003200,
+      "memory_swap_max_bytes": 0
+    },
+    "r041-verify-diagnosis": {
+      "cpu_quota_percent": 20,
+      "memory_max_bytes": 734003200,
+      "memory_swap_max_bytes": 0
+    },
+    "r041-benchmark": {
+      "cpu_quota_percent": 35,
+      "memory_max_bytes": 734003200,
+      "memory_swap_max_bytes": 0
+    },
+    "r041-benchmark2": {
+      "cpu_quota_percent": 35,
+      "memory_max_bytes": 734003200,
+      "memory_swap_max_bytes": 0
+    },
+    "r041-search": {
+      "cpu_quota_percent": 35,
+      "memory_max_bytes": 734003200,
+      "memory_swap_max_bytes": 0
+    },
+    "r041-validation-final": {
+      "cpu_quota_percent": 35,
+      "memory_max_bytes": 734003200,
+      "memory_swap_max_bytes": 0
+    },
+    "r041-verify-final": {
+      "cpu_quota_percent": 35,
+      "memory_max_bytes": 734003200,
+      "memory_swap_max_bytes": 0
+    }
+  },
+  "units_after_completion": {
+    "r041-diagnosis": {
+      "Result": "exit-code",
+      "ExecMainStatus": "1",
+      "CPUQuotaPerSecUSec": "200ms",
+      "MemoryMax": "734003200",
+      "MemorySwapMax": "0",
+      "ActiveState": "failed"
+    },
+    "r041-diagnosis2": {
+      "Result": "success",
+      "ExecMainStatus": "0",
+      "CPUQuotaPerSecUSec": "infinity",
+      "MemoryMax": "infinity",
+      "MemorySwapMax": "infinity",
+      "ActiveState": "inactive"
+    },
+    "r041-verify-diagnosis": {
+      "Result": "success",
+      "ExecMainStatus": "0",
+      "CPUQuotaPerSecUSec": "infinity",
+      "MemoryMax": "infinity",
+      "MemorySwapMax": "infinity",
+      "ActiveState": "inactive"
+    },
+    "r041-benchmark": {
+      "Result": "success",
+      "ExecMainStatus": "0",
+      "CPUQuotaPerSecUSec": "infinity",
+      "MemoryMax": "infinity",
+      "MemorySwapMax": "infinity",
+      "ActiveState": "inactive"
+    },
+    "r041-benchmark2": {
+      "Result": "success",
+      "ExecMainStatus": "0",
+      "CPUQuotaPerSecUSec": "infinity",
+      "MemoryMax": "infinity",
+      "MemorySwapMax": "infinity",
+      "ActiveState": "inactive"
+    },
+    "r041-search": {
+      "Result": "success",
+      "ExecMainStatus": "0",
+      "CPUQuotaPerSecUSec": "infinity",
+      "MemoryMax": "infinity",
+      "MemorySwapMax": "infinity",
+      "ActiveState": "inactive"
+    },
+    "r041-validation-final": {
+      "Result": "success",
+      "ExecMainStatus": "0",
+      "CPUQuotaPerSecUSec": "infinity",
+      "MemoryMax": "infinity",
+      "MemorySwapMax": "infinity",
+      "ActiveState": "inactive"
+    },
+    "r041-verify-final": {
+      "Result": "success",
+      "ExecMainStatus": "0",
+      "CPUQuotaPerSecUSec": "infinity",
+      "MemoryMax": "infinity",
+      "MemorySwapMax": "infinity",
+      "ActiveState": "inactive"
+    }
+  },
+  "note": "Completed transient units may reset limit properties to defaults. Requested limits come from the recorded launch commands; post-exit infinity is not a runtime measurement.",
+  "observed_process_rss_mib": {
+    "diagnosis": 607.078125,
+    "benchmark": 383.51953125,
+    "training": 377.4609375
+  },
+  "observed_finalization_cgroup_memory_bytes": 609837056
+}

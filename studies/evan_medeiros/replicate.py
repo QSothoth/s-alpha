@@ -21,12 +21,15 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.trader_replication import panels, study, system as Y
+from studies.trader_replication import features as FT, panels, study, system as Y
+from studies.trader_replication.study import GoalMixin
 from studies.trader_screens import screens as S
-from studies.trader_options.goal import GoalMixin
 
+rsi, streak = FT.rsi, FT.streak     # moved to the shared base (P5)
 ROOT = Path(__file__).resolve().parents[2]
 lag = S.lag
+OPEN_FIRST = 1e8       # v5 (cfg open_first): priority prefix of a limit already reached at the open; priorities are
+                       # at most a few thousand (HV100, RSI2, a 3-session move)
 
 SELECT = ('2024-01-02', '2025-12-31')
 VALIDATE = ('2026-01-02', '2026-10-16')
@@ -44,44 +47,6 @@ DRAFT = dict(
                    short_max_days=10, buy_cost=.0005, sell_cost=.0005, borrow_rate=.03),
     stop=.20,                                                        # a wide disaster stop ("20% maximum loss")
 )
-
-
-def rsi(c, n):
-    """Wilder RSI of each column (NaN until n changes are known)."""
-    d = np.diff(c, axis=0, prepend=np.nan)
-    up, dn = np.where(d > 0, d, 0.0), np.where(d < 0, -d, 0.0)
-    up[np.isnan(d)] = np.nan
-    dn[np.isnan(d)] = np.nan
-    out = np.full_like(c, np.nan)
-    au = np.full(c.shape[1], np.nan)
-    ad = np.full(c.shape[1], np.nan)
-    cnt = np.zeros(c.shape[1])
-    for t in range(len(c)):
-        u, w = up[t], dn[t]
-        ok = np.isfinite(u)
-        cnt = np.where(ok, cnt + 1, 0)
-        first = ok & (cnt <= n)
-        au = np.where(first, np.where(cnt == 1, u, (np.nan_to_num(au) * (cnt - 1) + u) / cnt), au)
-        ad = np.where(first, np.where(cnt == 1, w, (np.nan_to_num(ad) * (cnt - 1) + w) / cnt), ad)
-        later = ok & (cnt > n)
-        au = np.where(later, (au * (n - 1) + u) / n, au)
-        ad = np.where(later, (ad * (n - 1) + w) / n, ad)
-        au = np.where(ok, au, np.nan)
-        ad = np.where(ok, ad, np.nan)
-        with np.errstate(invalid='ignore', divide='ignore'):
-            out[t] = np.where(cnt >= n, np.where(ad == 0, 100.0, 100 - 100 / (1 + au / ad)), np.nan)
-    return out
-
-
-def streak(c, sign):
-    """Consecutive closes below (sign -1) or above (+1) the previous close, ending today."""
-    d = np.sign(np.diff(c, axis=0, prepend=np.nan))
-    out = np.zeros(c.shape)
-    run = np.zeros(c.shape[1])
-    for t in range(len(c)):
-        run = np.where(d[t] == sign, run + 1, 0)
-        out[t] = run
-    return out
 
 
 class Evan(GoalMixin, study.Study):
@@ -149,17 +114,36 @@ class Evan(GoalMixin, study.Study):
         with np.errstate(invalid='ignore'):
             return (F.raw >= p.get('price', 5.0)) & (F.to20 >= p.get('turnover', 5e6)) & np.isfinite(F.c)
 
+    def admitted(self, A, cfg, side):
+        """The names that side may trade, as of each close, whatever their pattern: pool, HV band, trend and the
+        market gate.  The side's setups are a subset and (cfg kind_pool) its placebo pool is this, a day later."""
+        F, rsi2, hv, *_ = self.feat(A)
+        o = cfg['long' if side > 0 else 'short']
+        with np.errstate(invalid='ignore'):
+            m = self.pool(A, cfg) & (hv >= o['hv'])
+            if o.get('hv_max'):                                       # a volatility band (Lamorak's published
+                m &= hv < o['hv_max']                                 # 2.3% average winner, not the article's)
+            if o.get('trend', True):
+                s200 = F.sma(200)
+                if side > 0:
+                    m &= (F.c > s200) & (s200 > lag(s200, 20))
+                else:                                                 # the mirror: under a falling 200-day
+                    m &= (F.c < s200) & (s200 < lag(s200, 20))
+            reg = cfg.get('regime', '')
+            if reg:
+                idx = self.index(A)
+                sm = S.rolling(idx[:, None], int(reg[3:]), 'mean')[:, 0]
+                m &= (idx > sm if side > 0 else idx < sm)[:, None]
+        return m
+
     def armed(self, A, cfg, side):
         """Day t-1 setups (bool, days x codes, as of the close they are read on)."""
         F, rsi2, hv, down, up = self.feat(A)
-        base = self.pool(A, cfg)
-        s200 = F.sma(200)
+        m = self.admitted(A, cfg, side)
         with np.errstate(invalid='ignore'):
             if side > 0:
                 o = cfg['long']
-                m = base & (down >= o['down']) & (hv >= o['hv'])
-                if o.get('hv_max'):                                   # a volatility band (Lamorak's published
-                    m &= hv < o['hv_max']                             # 2.3% average winner, not the article's)
+                m &= down >= o['down']
                 ext_r = (rsi2 < o['rsi']) & (lag(rsi2) >= o['rsi']) if o.get('rsi') is not None else None
                 ext_d = None
                 if o.get('drop'):                                     # down 10%+ over the last 3 days (his other
@@ -171,25 +155,38 @@ class Evan(GoalMixin, study.Study):
                     for e in (ext_r, ext_d):
                         if e is not None:
                             m &= e
-                if o.get('trend', True):
-                    m &= (F.c > s200) & (s200 > lag(s200, 20))
             else:
                 o = cfg['short']
-                m = base & (rsi2 > o['rsi']) & (lag(rsi2) <= o['rsi']) & (up >= o['up']) & (hv >= o['hv'])
-                if o.get('hv_max'):
-                    m &= hv < o['hv_max']
-                if o.get('trend', True):                              # the mirror: under a falling 200-day
-                    m &= (F.c < s200) & (s200 < lag(s200, 20))
+                m &= (rsi2 > o['rsi']) & (lag(rsi2) <= o['rsi']) & (up >= o['up'])
                 if o.get('run'):                                      # his third indicator for shorts
                     m &= F.ret(3) >= o['run']
-            reg = cfg.get('regime', '')
-            if reg:
-                idx = self.index(A)
-                n = int(reg[3:])
-                sm = S.rolling(idx[:, None], n, 'mean')[:, 0]
-                ok = idx > sm if side > 0 else idx < sm
-                m &= ok[:, None]
         return m
+
+    lists_orders = True
+
+    def next_orders(self, A, cfg):
+        """The limits resting for the last row (study.with_next_session), priced as build prices them."""
+        F, rsi2, hv, *_ = self.feat(A)
+        d = len(A['days']) - 1
+        rank = cfg.get('priority', 'hv')
+        out = []
+        for side, name in ((1, 'long'), (-1, 'short')):
+            if name not in cfg.get('sides', ['long']):
+                continue
+            o = cfg[name]
+            score = -hv[d-1] if rank == 'hv' else (F.ret(3)[d-1] if rank == 'drop3' else rsi2[d-1]) * side
+            for j in np.flatnonzero(self.armed(A, cfg, side)[d-1]):
+                close = float(F.c[d-1, j])
+                if o.get('limit_atr'):              # the limit in ATRs instead of percent, as build
+                    level = close - side * float(F.atr14[d-1, j]) * o['limit_atr']
+                else:
+                    level = close * (1 - side * o.get('limit', .03))
+                if level > 0:
+                    out.append(dict(code=str(A['codes'][j]), side=side, setup='mrl' if side > 0 else 'mrs',
+                                    type='limit', status='armed', price=level,
+                                    stop=level * (1 - side * cfg.get('stop', .20)),
+                                    rank=float(score[j]) if np.isfinite(score[j]) else 1e6))
+        return sorted(out, key=lambda x: (x['rank'], x['code'])), []
 
     def build(self, A, cfg, trace=None):
         F = A['F']
@@ -199,9 +196,13 @@ class Evan(GoalMixin, study.Study):
         entries = [[] for _ in range(nd)]
         mask = np.zeros(c.shape, bool)
         stop = cfg.get('stop', .20)
+        open_first = bool(cfg.get('open_first'))
+        kinds = {} if cfg.get('kind_pool') else None
         for side, name in ((1, 'long'), (-1, 'short')):
             if name not in cfg.get('sides', ['long']):
                 continue
+            if kinds is not None:
+                kinds['mrl' if side > 0 else 'mrs'] = lag(self.admitted(A, cfg, side))
             arm = lag(self.armed(A, cfg, side))
             lim_k = cfg[name].get('limit', .03)
             with np.errstate(invalid='ignore'):
@@ -226,14 +227,21 @@ class Evan(GoalMixin, study.Study):
                 ex = None
                 if (side > 0 and l[d, j] <= st) or (side < 0 and h[d, j] >= st):
                     ex = st
-                entries[d].append((float(pr[d, j]), int(j), side, f, st, kind, ex))
+                p = float(pr[d, j])
+                if open_first:
+                    if not np.isfinite(p):
+                        p = 1e6                                       # no rank: last of its batch
+                    if (o[d, j] <= level[d, j]) if side > 0 else (o[d, j] >= level[d, j]):
+                        p -= OPEN_FIRST                               # filled at the 9:30 open: settled before any
+                                                                      # limit that is only reached later in the day
+                entries[d].append((p, int(j), side, f, st, kind, ex))
                 mask[d, j] = True
         ro = dict(cfg.get('rule_opts', {}))
         ro['trims'] = tuple(ro.get('trims', ()))
         rules = Y.Rules(**ro, exit_signal=cfg.get('exit_long', ''), short_exit_signal=cfg.get('exit_short', ''),
                         intraday_kinds=('mrl', 'mrs'))
         pool = lag(self.pool(A, cfg))
-        A['kind_pools'] = None
+        A['kind_pools'] = kinds
         if trace is not None:
             trace['raw'] = entries
         return entries, rules, mask, pool

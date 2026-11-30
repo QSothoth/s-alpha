@@ -1,0 +1,66 @@
+F.FFF..F
+======================================================================
+FAIL: test_breadth_counts_unique_pool_triggers_before_admission (studies.martin_luk.tests.test_r24_timing.CapitalTimingTests.test_breadth_counts_unique_pool_triggers_before_admission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_r24_timing.py", line 123, in test_breadth_counts_unique_pool_triggers_before_admission
+    self.assertEqual(len(pools), 0 if count == 5 else 6)
+AssertionError: 5 != 0
+
+======================================================================
+FAIL: test_fresh_order_crosses_source_tiers_and_keeps_native_reserve (studies.martin_luk.tests.test_r24_timing.CapitalTimingTests.test_fresh_order_crosses_source_tiers_and_keeps_native_reserve)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_r24_timing.py", line 93, in test_fresh_order_crosses_source_tiers_and_keeps_native_reserve
+    self.assertEqual([r['code'] for r in trace['entry_attempts']], ['SYN_01', 'SYN_00'])
+AssertionError: Lists differ: ['SYN_00', 'SYN_01'] != ['SYN_01', 'SYN_00']
+
+First differing element 0:
+'SYN_00'
+'SYN_01'
+
+- ['SYN_00', 'SYN_01']
++ ['SYN_01', 'SYN_00']
+
+======================================================================
+FAIL: test_fresh_score_penalizes_prior_extension_and_preserves_ties (studies.martin_luk.tests.test_r24_timing.CapitalTimingTests.test_fresh_score_penalizes_prior_extension_and_preserves_ties)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_r24_timing.py", line 111, in test_fresh_score_penalizes_prior_extension_and_preserves_ties
+    self.assertEqual([t['code'] for t in trace['entry_attempts']], ['SYN_01', 'SYN_02', 'SYN_00'])
+AssertionError: Lists differ: ['SYN_00', 'SYN_01', 'SYN_02'] != ['SYN_01', 'SYN_02', 'SYN_00']
+
+First differing element 0:
+'SYN_00'
+'SYN_01'
+
+- ['SYN_00', 'SYN_01', 'SYN_02']
++ ['SYN_01', 'SYN_02', 'SYN_00']
+
+======================================================================
+FAIL: test_only_top_pending_long_can_yield_once_per_day (studies.martin_luk.tests.test_r24_timing.CapitalTimingTests.test_only_top_pending_long_can_yield_once_per_day)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_r24_timing.py", line 73, in test_only_top_pending_long_can_yield_once_per_day
+    self.assertEqual(sum(t['why'] == 'yield_mature' for t in trades), 1)
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_yield_sells_most_extended_at_close_and_buys_same_close (studies.martin_luk.tests.test_r24_timing.CapitalTimingTests.test_yield_sells_most_extended_at_close_and_buys_same_close)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_r24_timing.py", line 44, in test_yield_sells_most_extended_at_close_and_buys_same_close
+    self.assertEqual([t['code'] for t in sold], ['SYN_01'])
+AssertionError: Lists differ: [] != ['SYN_01']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'SYN_01'
+
+- []
++ ['SYN_01']
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.021s
+
+FAILED (failures=5)

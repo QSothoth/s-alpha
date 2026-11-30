@@ -117,9 +117,9 @@ class Management(unittest.TestCase):
         """R04: trim_signal_max=1 (Clement / Kell RV1): one third off, the rest trails."""
         p = px([(100, 101, 99, 100), (140, 141, 139, 140), (141, 142, 140, 141),
                 (142, 143, 141, 142), (143, 144, 142, 143)])
-        self.assertEqual(systems.get('clement_ang').config['rule_opts']['unit_adr'], 'adr')
-        self.assertEqual(systems.get('qullamaggie').config['rule_opts']['breakeven_r'], 0.0)
-        for sid in ('clement_ang', 'oliver_kell'):
+        self.assertEqual(systems.get('clement_ang_r15').config['rule_opts']['unit_adr'], 'adr')
+        self.assertEqual(systems.get('qullamaggie_r11').config['rule_opts']['breakeven_r'], 0.0)
+        for sid in ('clement_ang_r15', 'oliver_kell_r6'):
             opts = {k: tuple(v) if isinstance(v, list) else v for k, v in systems.get(sid).config['rule_opts'].items()}
             self.assertEqual(opts['trim_signal_max'], 1)
             r = replace(Y.Rules(), **opts, **NOCOST)

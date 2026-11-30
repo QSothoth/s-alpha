@@ -64,13 +64,15 @@ class Dataset(ABC):
 class FolderDataset(Dataset):
     """A dataset folder in the fetch layout; read-only."""
 
-    def __init__(self, root, market):
+    def __init__(self, root, market, *, end=None):
         self.root, self.market = Path(root), market
         self.sub = self.root / market
+        self.end = end
 
     @property
     def id(self):
-        return f'{self.root.resolve()}/{self.market}'
+        base = f'{self.root.resolve()}/{self.market}'
+        return base if self.end is None else f'{base}@{self.end}'
 
     def exists(self):
         return (self.sub / 'universe.json').exists()
@@ -86,15 +88,28 @@ class FolderDataset(Dataset):
 
     def rows(self):
         from studies.trend_breakout import panel as P
-        return P.read_bars(self.sub / 'bars_raw.csv.gz')
+        return P.read_bars(self.sub / 'bars_raw.csv.gz', end=self.end)
 
     def actions(self):
         from studies.trend_breakout import panel as P
-        return P.read_actions(self.sub / 'actions.csv.gz')
+        return P.read_actions(self.sub / 'actions.csv.gz', end=self.end)
 
     def digest(self):
         from .panel import VERSION
         h = hashlib.sha256(f'panel v{VERSION}'.encode())
+        if self.end is not None:
+            from studies.trend_breakout.panel import csv_rows_through
+            h.update(self.end.encode('ascii'))
+            h.update(json.dumps(sorted({stock['code'] for stock in self.stocks()})).encode())
+            for name, columns in (('bars_raw.csv.gz', COLUMNS), ('actions.csv.gz', ACTION_COLUMNS)):
+                h.update(name.encode())
+                for row in csv_rows_through(self.sub / name, columns, self.end):
+                    h.update((','.join(row) + '\n').encode())
+            return h.hexdigest()
         for name in ('bars_raw.csv.gz', 'actions.csv.gz', 'universe.json'):
             h.update((self.sub / name).read_bytes())
         return h.hexdigest()
+
+    def panel(self, upto=None):
+        from . import panel
+        return panel.build(self, upto, cache=self.end is None)

@@ -316,7 +316,8 @@ ZIP SHA256 `94b137be27757635c4271a299c59d14b0750580610435d7b6ccb8ae29c2488e7`；
 - 原 `data/martin-luk-universe-us/us`（2026-10-25 起并入 `data/trader-data-v1/us`，逐字节相同，旧目录已删）：现价 ≥ 1 美元、20 日均成交额 ≥ 200 万美元的美股 3433 只（取到 3424）日 K 1000 根，`get_cur_kline` 订阅接口，不扣历史额度，141MB。用于按历史各日条件抽样和日线回测；初始名单由2026-10现价/流动性筛选，有幸存者及初始名单偏差，不能称完整点时股票全集。
 - `data/martin-luk-k5-r8`：按当时领涨条件随机抽出的 200 只（`sample.json` 记录候选池、种子与名单）常规时段前复权 5 分钟 K，2023-10-02 → 2026-10-16，`request_history_kline` 扣历史额度 200（18/282 → 218/82），212MB。R8 已评测一次（样本外，未通过）。2026-10-25 随 `trader-pack-20261025` 发布。
 - `data/martin-luk-cache`：本研究的 npz 缓存，可由上述及既有 5 分钟数据重建。
-- `data/martin-luk-benchmarks-v1`：2026-10-18前台重取已占用额度的QQQ/IWM前复权日线，各1202根，2022-01-03→2026-10-16；用于核查用股票池等权指数代替本人指数观察的输入差距。前后历史额度218/82不变；metadata.json登记文件SHA256。未发布，不进Git。
+- `data/martin-luk-benchmarks-v1`：2026-10-18前台重取已占用额度的QQQ/IWM前复权日线，各1202根，2022-01-03→2026-10-16；用于核查用股票池等权指数代替本人指数观察的输入差距。前后历史额度218/82不变；metadata.json登记文件SHA256；2026-11-09经用户同意补CHECKSUMS.sha256（只列两个日K文件）。未发布，不进Git。
+- `data/martin-luk-etf-v1`：用户 2026-11-11 说“ETF可以去拉日k行情 这个我觉得ok的”，据此前台取得 GLD、SLV、USO、GDX、TQQQ 的前复权日 K，各 951 根，2023-01-03→2026-10-16。来源、额度前后值、授权原话和文件 SHA256 见 `metadata.json` 与 `CHECKSUMS.sha256`；只供情境评测。此补充数据可缺席，缺席时 ETF 记为数据不可达；若目录存在但校验错误则停止。未发布，不进 Git，Release 留给 owner。
 - `data/martin-luk-cache/r77/verify`：五只已占用股票的异常日期日线/5分钟/1分钟原始响应，用于R77数据核验，前后额度218/82不变；不作为新增独立验证段。
 
 ### 交易员小时线 trader-hourly-v1
@@ -347,7 +348,15 @@ ZIP SHA256 `94b137be27757635c4271a299c59d14b0750580610435d7b6ccb8ae29c2488e7`；
 - 公共评测区间 2024-01-02 → 2026-10-16，2023 年只作指标暖机。名单是 2026-10 快照，期间退市的不在内。
 
 - `data/trader-data-v2`（2026-10-19 取数，2026-10-25 随 `trader-pack-20261025` 发布）：名单放宽的对照版本。美股 4462 只（不限价格、20 日均成交额 ≥ 50 万美元，2026-10-19 快照；含 v1 全部 3433 只，取到 4451），港股 758 只（≥ 500 万港元，含 v1 全部 505 只）；v1 已有股票的日 K 直接复制，其余同窗口补取，不扣额度。比对结果见 `studies/trader_replication/reports/VERSIONS_CN.md`。
-- `data/trader-options-v1`（2026-10-25 取数，用户同意，随 `trader-pack-20261025` 发布）：v1 美股名单 3,433 只的每日 30 天 IV / HV（`us/iv/`）、期权成交量与持仓（`us/stat/`），2023-06 → 2026-10-23；财报日历 45,867 条（`us/earnings.csv`）。OpenD 只读接口，不扣历史 K 线额度。没有期权报价，期权收益用正股加 IV 近似（`studies/trader_options/pricing.py`）。
+- `data/trader-options-v1`（2026-10-25 取数，用户同意，随 `trader-pack-20261025` 发布）：v1 美股名单 3,433 只的每日 30 天 IV / HV（`us/iv/`）、期权成交量与持仓（`us/stat/`），2023-06 → 2026-10-23；财报日历 45,867 条（`us/earnings.csv`）。OpenD 只读接口，不扣历史 K 线额度。没有期权报价，期权收益用正股加 IV 近似（`studies/trader_options/pricing.py`）。纯正股看板已放弃期权线，本目录仅留历史研究归档。
+
+### 统一日 K 公共基准 ETF：`trader-benchmarks-v1` 与 `trader-benchmarks-live`（2026-11-23 用户批准收编，本机未发布）
+
+经用户 2026-11-22 / 11-23 明确批准，将已有的 10 只纯日 K 公共基准 ETF（`US.QQQ`、`US.IWM`、`US.SPY`、`US.SMH`、`US.XLF`、`US.XLE`、`US.XLU`、`US.GDX`、`US.JETS`、`US.IBIT`）去私有化收编进 `studies/trader_data` 统一日 K 数据底座，供所有纯正股交易员系统共用（接口 `studies/trader_data/benchmarks.py`、`TD.benchmark` / `TD.benchmark_ohlc` / `TD.load_benchmarks`，并由 `panels.arrays('us', ...)` 自动挂载到 `A['benchmarks']`）：
+
+- **`data/trader-benchmarks-v1`**（冻结底座，严格 `<= 2026-10-16`，**不复权原始日 K + `actions.csv` 前复权前截断结构**）：从本地既有原始日 K 与精确除权除息事件离线汇总（0 历史额度、0 网络请求），10 个不复权 OHLCV CSV + `actions.csv`（109 条精确除权除息因子，重建前复权与原始 QFQ 相对误差 `<= 5.4e-11`）+ `metadata.json` + `CHECKSUMS.sha256`（`CHECKSUMS.sha256` 的 SHA256：`c3c243e5bc40b9f68a198e39279dd6feda4ec0c3d726ca42a1098b265702cbca`）。其中 `US.QQQ` / `US.IWM` / `US.SPY` / `US.SMH` / `US.XLF` / `US.XLE` / `US.XLU` / `US.GDX` / `US.JETS` 各 975 行（2022-11-28 → 2026-10-16），`US.IBIT` 694 行（2024-01-11 → 2026-10-16）。`frozen` 模式只读本目录，绝不打开 live 目录；传入 `end=` 时在**前复权之前**同时截断原始行情与 `ex_date <= end` 的公司行动（任何截点后分红/拆股不改变历史值与摘要）。
+- **`data/trader-benchmarks-live`**（追加增量，严格 `> 2026-10-16`）：10 只 ETF 各 25 行不复权日 K（2026-10-19 → 2026-11-20，锚点 `2026-10-16`，`frozen_rows_included: false`）+ `actions.csv`（当前 0 条）。仅在 `live` 模式叠加且冻结行优先，缺失/盘中临时日返回 `NaN`（不前向填充，档位计算 `regime.benchmark_tier` 沿用上一已知防守档，绝不静默放宽风险上限）。手动更新命令为 `python -m studies.trader_data.benchmarks_live refresh`（OpenD `get_cur_kline` raw，0 历史额度），**严禁接入任何定时采集任务**。
+- 原 `data/martin-luk-benchmarks-v1` / `data/martin-luk-benchmarks-live` 保留于本机仅供历史研究脚本复现，不再允许任何上板交易员读取。
 
 ### 交易员数据总包 trader-pack-20261025
 
@@ -366,6 +375,14 @@ cd data/trader-pack-20261025 && sha256sum -c PACK_CHECKSUMS.sha256 && for z in *
 ```
 
 不在包里、只留本机的：`data/trader-live`（看板增量）、`data/trader-data/cache`、`data/martin-luk-cache`（可重建的缓存），以及 `data/new-styles-sources-20261025`（新流派交易员的一手材料：Karl 结单 PDF、Holguin 台账网页、Sam 访谈字幕，含他人公开的个人资料，不转发到公开仓库）。
+
+## 附录：Martin Luk v5 复刻模型与基准 live 叠加层（本机，未发布）
+
+2026-11-22（M2）起看板 `martin_luk` 迁到统一底座（`studies/martin_luk/replicate.py`），运行时只读 `trader_data` 日 K 面板和仓库里的 `reports/v5_preference.json`，**不再读下面三处**。它们只服务已退役的 lab 版（`twin_v5.py`，见 git 历史）和 M2 阶梯诊断，留在本机供复现，尚未发 Release；发布要用户同意。
+
+- `data/martin-luk-v5-model/refs.npz`：冻结 U-nb-11 的精确参考分布，34 列（`r00`–`r33`，按 asset `model.technical` 顺序），2024–25 选择期快照的负样本、前 20 日均额 ≥ 6500 万，每列升序，共 5,888,262 个 float32。文件 11,143,864 字节，**SHA256 `532da30b510454e8be9acc5704b7e2bbc952bfe799738930f2844b8f17655927`**；内容摘要（每列 8 字节小端长度 + float32 字节）等于 `studies/martin_luk/reports/v5_mw_b_skwc_asset.json` 的 `model.reference_sha256`，两重校验都在 `twin_v5.load_asset`。它已经是 `np.savez_compressed` 存的 float32，再压缩不变小，也没有无损的更小类型；改成分位点近似会改变排序，账户就复现不了，所以保留原样。生成：`python -m studies.martin_luk.v5_export asset`（一次性，读 `/root/replication-jobs` 的 FZ4 拟合与 gap-review 里未跟踪的 R028 选择期快照，用法见脚本说明）。文件缺失时 `twin_v5` 抛 `FileNotFoundError` 指向本节，校验不符抛 `ValueError`，都不会静默降级。
+- `data/martin-luk-benchmarks-live/US.<代码>.csv` 与 `metadata.json`：twin 用的 10 只 ETF 日 K（QQQ、IWM、SPY、SMH、XLF、XLE、XLU、GDX、JETS、IBIT）。QQQ / IWM 只存 2026-10-16 锚点之后的行（之前用 `data/martin-luk-benchmarks-v1`），其余 8 只是完整序列（SPY 不复权，其余前复权）；2026-11-21 由 `v5_export benchmarks` 从 2026 live 评估的取数导出，截至 2026-11-20。来源、锚点、拼接比例、源文件和每个文件的 SHA256 在 `metadata.json`。之后只用 `python -m studies.trader_data.benchmarks_live refresh` 手动追加已收盘交易日（OpenD `get_cur_kline`，不占历史 K 线额度；锚点收盘对不上就停；`metadata.json` 每次按磁盘上的 CSV 重算），**没有接进定时任务**。
+- `data/cache/martin_v5/<面板摘要>_<基准摘要>_<模型摘要>.npz`：regime 与打分矩阵的缓存，可随时删掉重建（每个面板冷构建约 19 分钟），最多保留 4 份。模型摘要覆盖 asset 与 refs 的 SHA256、打分依赖的模块文件、`twin_v5.py` 里打分函数的源码和 `SCORE_VERSION`。2026-11-21 改键时，两份既有缓存（11-21 06:19 / 06:48 构建）只是改名：构建之后 asset、refs、打分函数和所依赖的模块都没有改过。
 
 ## 附录：日 K 突破趋势跟随研究数据（已发布 Release）
 
@@ -408,6 +425,21 @@ cd data && sha256sum -c watch-hk1m-train-v1.zip.sha256 && unzip watch-hk1m-train
 ```
 
 全部为只读行情；1m K 线只拉了 30 天内已扣费的标的，没有消耗新的历史 K 线额度。
+
+### 多周期盯盘统一数据集包 `watch-mtf-pack-20261122`（W36）
+
+2026-11-22 发布至 [watch-mtf-pack-20261122](https://github.com/QSothoth/s-alpha/releases/tag/watch-mtf-pack-20261122)，已回下载并通过 `PACK_CHECKSUMS.sha256` 与逐包 `.zip.sha256` 校验。训练分册与盲测分册分包封装、标的与日期双重严格互斥、不含源码；三地所有文件采用统一 7 列 CSV（`code,time_key,open,high,low,close,volume`），包含预聚合高周期（`15m/30m/60m/65m/120m` + `daily`）与紧凑 1m 切片，供 `studies/watch_signal/code/w36_mtf_eval.py --pack-dir` 直接复用，不消耗新历史 K 线额度。
+
+| 附件 | 解压目录 | 角色 | 内容 | ZIP SHA256 | `CHECKSUMS.sha256` 的 SHA256 |
+|---|---|---|---|---|---|
+| `train-watch-mtf-v1.zip`（19.3 MB） | `data/watch-mtf-train-v1` | `train/watch_mtf` | 港股 12 只非关注标的（`2025-12-01..2026-04-30`）、美股 5 只非 AAPL 标的（`2024-01-02..2025-06-30`）、A 股 3 只大盘股及对应大盘指数 | `b2ab102c5cd7f75d3ba4857e1d55e3e4a590ad741a42a736c3da5e826307f52f` | `a2415a3138618813726c06f1758e609607c56aae9b9406d0a90a9ebbfad808e1` |
+| `test-watch-mtf-v1.zip`（38.7 MB） | `data/watch-mtf-test-v1` | `validation/watch_mtf` | 盲测留出（W36 已评测一次，后续不可再当未见留出）：港股 21 只（含 6 只用户常盯标的 + 15 只随机，`2026-06-01..2026-09-23`）、美股 1m 10 只（含 `US.AAPL` + 9 只随机，`2025-07-01..2026-08-14`）、美股 5m 广截面 20 只（`2025-07-01..2026-10-16`）、A 股 11 只（含 `SZ.300795` + 10 只随机） | `dd6b9d49a80c6281498e49889892ba5d43c3ec013f1602af79fbe220c692bf03` | `8974114a1af74c8f3552d87874b7ec37ea90d77bae10a200e6d5f04a43a24822` |
+
+```bash
+gh release download watch-mtf-pack-20261122 --repo QSothoth/s-alpha --dir data/watch-mtf-pack-20261122
+cd data/watch-mtf-pack-20261122 && sha256sum -c PACK_CHECKSUMS.sha256
+python3 -m zipfile -e train-watch-mtf-v1.zip .. && python3 -m zipfile -e test-watch-mtf-v1.zip ..
+```
 
 
 ## 附录：开盘方向预判研究数据（非 custody Release）

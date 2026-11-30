@@ -2,6 +2,26 @@
 
 使用说明见 [skills/trader-screens](../../skills/trader-screens/SKILL.md)。只读，不接 custody。看板上每位交易员就是 [`studies/trader_replication/systems.py`](../trader_replication/systems.py) 登记的系统，由 [`runner.py`](../trader_replication/runner.py) 运行，和横向比对表是同一份实现；数据经 [`studies/trader_data`](../trader_data/README.md)（默认 live）。
 
+P3B-2a 的港股默认名单为 Mark Minervini、Marios Stamatoudis 和 Dan Zanger。A 股暂无默认名单：Martin Luk 的 A 股准入在 R1 审查后撤回（扣费按美股、16 笔当日买入当日止损违反 T+1），待共享引擎补齐 A 股费率、T+1 可卖股数与涨停拦截。Dan Zanger 原 A 股账户有 19 次涨停价加码，已退出 A 股默认名单。见 [P3B-2a 选择期及逐笔审计](../trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md)。
+
+默认的 `martin_luk` 使用 `v5 MW-b+SKWC P2 K4 (L2.8)` 美股多头研究版。策略使用统一正股日 K 面板及官方 QQQ、IWM 日 K 市况档，盘中临时面板也可运行。原 R74 + S7 仍可通过 `--traders martin_luk_r74` 查看。见 [P2 回放与择优报告](../martin_luk/reports/V5_PERF_BOOST_P2_CN.md)。
+
+2026-11-21 起默认看板上没有冻结版（登记以 `systems.py` 为准）：
+
+| 美股看板 ID（v5 研究版） | 旧版 ID（`--traders` 单独查看） | 旧版原状态 |
+|---|---|---|
+| `martin_luk` | `martin_luk_r74` | 已冻结 |
+| `christian_flanders` | `christian_flanders_r15` | 已冻结 |
+| `qullamaggie` | `qullamaggie_r11` | 已冻结 |
+| `mark_minervini` | `mark_minervini_r0b` | B 级基线 |
+| `oliver_kell` | `oliver_kell_r6` | 已冻结 |
+| `clement_ang` | `clement_ang_r15` | 已冻结 |
+| `marios_stamatoudis` | `marios_stamatoudis_r1` | 研究版 |
+
+2026-11-22 起切换统一纯正股底座：另有纯正股 v5 研究版 `dan_zanger`（当时登记三个市场）与 `evan_medeiros`（只美股多空），旧版改用 `dan_zanger_r13`、`evan_medeiros_err6` 单独查看；期权引擎 `alfredo_holguin` / `alfredo_holguin_err7`、期权代理 `emanuela_elias` / `emanuela_elias_2025`、依赖期权量的 `martin_luk_ie47` 及 `martin_candidates.py` 观察名单已退出看板登记与默认链路，历史研究留档。v5 均未获批替代冻结版。
+
+（注：2026-11-05 的 `martin_luk_ie47` 与期权量候选池 `martin_candidates.py` 已于 2026-11-22 退出看板登记与代码，历史记录见 [E1 报告](../martin_luk/reports/E1_CN.md)、[E5 报告](../martin_luk/reports/E5_CN.md) 与 [交付记录](notes/BOARD_IE_CANDIDATES_CN.md)。）
+
 当前七套策略的方法论、执行及证据审查见 [2026-10-25 审查报告](reports/STRATEGY_REVIEW_20261025_CN.md)，附可复跑的微型用例与冻结美股候选核查；报告记录问题，不代表已修复。
 
 | 文件 | 内容 |

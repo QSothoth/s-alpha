@@ -25,40 +25,41 @@ session, stores no data, and writes <market>_<day>_provisional_<HHMM>.json / boa
 from __future__ import annotations
 
 import argparse
+import ctypes
+import gc
 import json
 import time
+import types
 import warnings
 from collections import Counter, defaultdict
 from contextlib import nullcontext
 
 import numpy as np
 
+from studies.trader_replication.features import index_above, pool_index
+
 from . import aggregation, board, context, data, focus, screens as S
 
 WANTED_N = 8
 
 
-def pool_index(F):
-    """The existing pool equal-weight index, computed one row at a time."""
-    def f():
-        pool = F.rank_pool
-        returns = np.zeros(len(F.c))
-        with np.errstate(invalid='ignore', divide='ignore'):
-            for t in range(1, len(F.c)):
-                prev = F.c[t - 1]
-                row = np.where(pool[t] & np.isfinite(prev), F.c[t] / prev - 1, np.nan)
-                if np.any(~np.isnan(row)):
-                    returns[t] = np.nanmean(row)
-        return np.cumprod(1 + np.nan_to_num(returns))
-    return F.get('pool_index', f)
+def isolated(panel):
+    """Whether run() replays each trader in its own process (replay.py): the stored-panel boards (panel None),
+    unless a test stands in for runner.run or systems.board (a child process would not see the stand-in).  Code
+    whose fixtures are patched into this process (invariants.py) replaces this function to keep the loop here."""
+    from studies.trader_replication import runner, systems as SY
+    genuine = all(isinstance(f, types.FunctionType) and f.__module__ == m.__name__
+                  for f, m in ((runner.run, runner), (SY.board, SY)))
+    return panel is None and genuine
 
 
-def index_above(F, n):
-    """Pool equal-weight index closing above its EMA(n), as of each day's close."""
-    def f():
-        idx = pool_index(F)[:, None]
-        return (idx > S.ema(idx, n))[:, 0]
-    return F.get(('index_above', n), f)
+def release_memory():
+    """Collect garbage and hand freed heap back to the OS (glibc malloc_trim; a no-op elsewhere)."""
+    gc.collect()
+    try:
+        ctypes.CDLL('libc.so.6').malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
 
 
 def overlaps(traders, inds):
@@ -93,12 +94,16 @@ def overlaps(traders, inds):
                 in_cash=[t['name'] for t in traders if not t['holdings']])
 
 
-def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
+def run(market, mode='live', days=1, only=None, panel=None, seconds=None, peaks=None):
     """The board of one market: every registered system through the runner on the given data mode; `panel` (the
     provisional panel of intraday.py) is used instead of the dataset's and shared by every system; `seconds`
-    (a dict) receives each system's run time."""
+    (a dict) receives each system's run time.  Without `panel` each system runs in its own short-lived process
+    (replay.py; `peaks`, a dict, receives its peak RSS in MiB), so one market's board never holds two traders'
+    replays at once."""
     from studies import trader_data as TD
     from studies.trader_replication import runner, systems as SY
+    from . import replay
+    separate = isolated(panel)
     warnings.simplefilter('ignore', RuntimeWarning)
     np.seterr(invalid='ignore', divide='ignore')
     from . import intraday
@@ -117,18 +122,33 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
     tail_days, tail_close = p['days'][-61:].copy(), p['close'][-61:].copy()
     market_curve = runner.bounded_history(p['days'], pool_index(F), last)
     features = context.market_features(p, market) if panel is None else None
-    del p, F
-    traders = []
+    del F, p
+    release_memory()
+    traders, unavailable = [], []
     with intraday.shared(panel, market) if panel is not None else nullcontext():
-        for x in SY.board(market):
-            if (only and x.id not in only) or (panel is not None and getattr(x, 'board_run', None)):   # Holguin sells at the open
+        for x in SY.board(market, versions=bool(only)):
+            if (only and x.id not in only) or (panel is not None and getattr(x, 'skip_provisional', False)):
                 continue
             t0 = time.perf_counter()
-            t = runner.run(x, market, mode, days)
-            if seconds is not None:
-                seconds[x.id] = round(time.perf_counter() - t0, 2)
-            if t['last_day'] != last:
-                raise RuntimeError(f"{x.id}: replay ends {t['last_day']}, data {last}")
+            try:
+                t = (replay.replay(x.id, market, mode, days, bool(only), peaks) if separate
+                     else runner.run(x, market, mode, days))
+                if t['last_day'] != last:
+                    raise RuntimeError(f"{x.id}: replay ends {t['last_day']}, data {last}")
+            except (RuntimeError, FileNotFoundError) as exc:
+                # one trader's missing inputs (stale benchmark ETFs, no prebuilt cache) must not take the board
+                # down: the others still run and the board names him as unavailable; an explicit --traders
+                # request still stops on the error
+                if only:
+                    raise
+                unavailable.append(dict(id=x.id, name=x.id.replace('_', ' ').title(), label=x.label,
+                                        error=f'{type(exc).__name__}: {exc}'))
+                continue
+            finally:
+                if seconds is not None:
+                    seconds[x.id] = round(time.perf_counter() - t0, 2)
+                if not separate:
+                    release_memory()
             t['wanted_n'] = len(t['wanted'])
             t['wanted'] = t['wanted'][:WANTED_N]
             traders.append(t)
@@ -150,9 +170,9 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None):
         description = f'{name}，所属行业为{industry}。' if name and industry else ''
         stocks[code] = dict(history, description=description)
     result = dict(market=market, mode=mode, data=ds.id, digest=digest, last_day=last, days=days, names=len(codes),
-                  state=state, traders=traders, common=overlaps(traders, inds),
+                  state=state, traders=traders, unavailable=unavailable, common=overlaps(traders, inds),
                   presentation=dict(window=60, market_curve=market_curve, stocks=stocks))
-    aggregation.attach(result, features)
+    aggregation.attach(result, features, industries=inds)
     return result
 
 
@@ -170,6 +190,8 @@ def show(r):
     print(f"\n== {data.NAMES[r['market']]} {r['last_day']} 交易员看板（{r['mode']}）；股票池等权指数"
           f"{'站上' if st['above_ema20'] else '跌破'} 20 EMA、{'站上' if st['above_ema50'] else '跌破'} 50 EMA")
     print(focus.LEGEND)
+    for line in board.unavailable_lines(r):
+        print(line)
     print('\n== 跨股票共性与分歧')
     for group in aggregation.groups(r)[:4]:
         print(f"  {aggregation.title(group)}｜{' · '.join(group['labels'])}｜"
@@ -223,6 +245,8 @@ def show(r):
     print('持仓行业：' + '、'.join(f'{k}({v})' for k, v in c['industries_held']))
     if c['in_cash']:
         print('空仓的：' + '、'.join(c['in_cash']))
+    for line in board.research_candidates(r):
+        print(line)
 
 
 def main(argv=None):
@@ -244,7 +268,7 @@ def main(argv=None):
     from studies import trader_data as TD
     if args.action == 'list':
         from studies.trader_replication import systems as SY
-        for x in SY.board():
+        for x in SY.board(versions=True):
             print(f"{x.id}: {x.name}｜{x.style}｜{x.label}｜{'/'.join(x.markets)}｜冻结日 {x.freeze}")
         return
     if args.action == 'board':                      # one page with the newest daily run of every market
@@ -276,14 +300,6 @@ def main(argv=None):
         r = freshness = TD.dataset(args.market, 'live').update()
         print(f"== {data.NAMES[args.market]} 数据：原有最后一天 {r['last_before']}，补 {len(r['missing'])} 个交易日"
               f"{'（' + r['method'] + '）' if r['method'] else '（已是最新）'}，{r['rows']} 根日 K，{r['actions']} 个复权")
-        from studies.trader_replication import systems as SY
-        if (not only or 'alfredo_holguin' in only) and any(x.id == 'alfredo_holguin' for x in SY.board(args.market)):
-            from studies.alfredo_holguin.replicate import STUDY as HO     # his names' IV and the earnings calendar
-            from studies.trader_options import live as OL                 # (OpenD, on demand, no kline quota)
-            names = {t['symbol'].upper() for t in HO.his_trades() if t['symbol']}
-            o = OL.refresh({f'US.{s}' for s in names})
-            print(f"== 期权数据（Holguin 名单 {o['codes']} 只）：补 {o['rows']} 行波动率 / 统计，财报日历 {o['earnings']} 条"
-                  + (f"；{len(o['errors'])} 只失败" if o['errors'] else ''))
         if args.action == 'refresh':
             return
     if args.action == 'industry':
@@ -325,7 +341,8 @@ def with_confidence(market, mode, days, only, panel=None, seconds=None):
         return r
     t0 = time.perf_counter()
     hhmm = intraday.market_now(market).strftime('%H:%M')
-    systems = [x for x in SY.board(market) if not getattr(x, 'board_run', None) and (not only or x.id in only)]
+    systems = [x for x in SY.board(market, versions=bool(only))
+               if not only or x.id in only]
     try:
         c = CF.live(panel, market, hhmm, model, systems=systems)
     except Exception as e:                          # the direct board stands on its own

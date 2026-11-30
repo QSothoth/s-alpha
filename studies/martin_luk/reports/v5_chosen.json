@@ -1,0 +1,141 @@
+{
+ "trader": "martin_luk",
+ "version": "v5 MW-b+SKWC P2 K4 (L2.8)",
+ "chosen_config": {
+  "pref_model": "v5_preference.json",
+  "tiebreak": "rs",
+  "unimodal": true,
+  "universe": {
+   "turnover": 30000000.0,
+   "liquidity": 65000000.0,
+   "adr_low": 0.04,
+   "adr_high": 0.12,
+   "strength": 0.45,
+   "near": [
+    -0.8,
+    1.0
+   ],
+   "volume_pickup": 1.2,
+   "weak": -0.5
+  },
+  "entry": {
+   "stop_adr": 0.25
+  },
+  "rule_opts": {
+   "risk": 0.005,
+   "max_position": 0.3,
+   "max_gross": 2.8,
+   "trims": [],
+   "trail": "",
+   "max_open": 15,
+   "max_new_long": 5,
+   "max_new_all": 5,
+   "borrow_rate": 0.03,
+   "gross_cost": true,
+   "strict_batch_gross": true,
+   "maintenance": 0.3,
+   "trial_weight": 0.15,
+   "resting": "funded_prefix",
+   "phase_by_kind": {
+    "pdh_break": "resting"
+   },
+   "exposure": {
+    "trial_gross": 1.0,
+    "warm_gross": 1.8,
+    "max_gross": 2.8,
+    "open_slots": [
+     5,
+     7,
+     8
+    ],
+    "daily_slots": [
+     3,
+     3,
+     4
+    ],
+    "index_gross": [
+     2.8,
+     1.8,
+     1.0
+    ],
+    "index_daily": [
+     5,
+     5,
+     2
+    ],
+    "index": "tier",
+    "fast": "e9"
+   },
+   "confirm_r": 1.0,
+   "confirmed_stop": "entry_low",
+   "proof_targets": [
+    0.3
+   ],
+   "stale_days": 5,
+   "close_trail": "e9",
+   "close_trail_wide": "e21",
+   "close_trail_wide_r": 2.0,
+   "winner_trim_r": 3.0,
+   "winner_trim_frac": 0.15,
+   "winner_trims": [
+    "climax",
+    "extended"
+   ],
+   "defence_line": "e9",
+   "next_open_actions": [
+    "trim",
+    "exit"
+   ]
+  },
+  "index_source": "benchmark"
+ },
+ "fit": {
+  "mode": "unimodal",
+  "features": [
+   "adr20_pct",
+   "dollar_vol20_M",
+   "ext_ema9_adr",
+   "ext_ema50_adr",
+   "perf21_pct",
+   "perf63_pct"
+  ],
+  "start": "2024-01-02",
+  "end": "2025-12-31",
+  "liquidity": [
+   "dollar_vol20_M",
+   65.0
+  ],
+  "mainleg_expand": false
+ },
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "legacy": "martin_luk_r74",
+ "ladder": "studies/martin_luk/notes/PREREG_M2_SHARED_BASE_CN.md",
+ "m35": "studies/martin_luk/notes/PREREG_M35_BENCHMARK_AND_PREF_CN.md (C1 chosen on 2024-25 after M3.5-fix1; C3/C4 fail the 2-ticket gate)",
+ "p2": {
+  "winner": "K4",
+  "preregistration": "studies/martin_luk/notes/PREREG_V5_PERF_BOOST_CN.md"
+ },
+ "selection_result": {
+  "report": "studies/martin_luk/reports/V5_PERF_BOOST_P2_CN.md",
+  "scorecard": {
+   "frozen": {
+    "2024": 0.9401980786811854,
+    "2025": 1.1293628689676103
+   },
+   "tickets": [
+    3,
+    32
+   ],
+   "win": 0.20766773162939298,
+   "median_gross": 0.7253957577073366
+  }
+ },
+ "provenance": {
+  "profile": "studies/martin_luk/notes/TRADER_PROFILE.json",
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md"
+ }
+}

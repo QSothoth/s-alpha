@@ -1,0 +1,55 @@
+{
+  "rows": {
+    "2024-0638": {
+      "L1": {
+        "0": {
+          "trades": 115,
+          "ending_equity": 4.498929991463513,
+          "net_return": 3.4989299914635126,
+          "trade_profit": {
+            "positive_profit": 4.393112234715981,
+            "top_share": {
+              "1": 0.3500277128537679,
+              "3": 0.5428431620062405,
+              "5": 0.697184021350375,
+              "10": 0.8887868354229517
+            },
+            "hhi": 0.16301050310362666
+          },
+          "symbol_net_profit": {
+            "positive_profit": 4.0764162239700585,
+            "top_share": {
+              "1": 0.37722130011786414,
+              "3": 0.583889934531659,
+              "5": 0.7431451740637339,
+              "10": 0.9315401624271173
+            },
+            "hhi": 0.18594443302499178
+          },
+          "largest_winner": {
+            "index": 85,
+            "code": "US.RGTI",
+            "entry": "2025-09-09",
+            "exit": "2025-10-13",
+            "side": 1,
+            "pnl": 1.5377110278275399
+          },
+          "without_top1": {
+            "removed_profit": 1.5377110278275399,
+            "ending_equity": 2.9612189636359725,
+            "net_return": 1.9612189636359725,
+            "independent_equity": 2.961218963635969,
+            "error": 3.552713678800501e-15
+          },
+          "pnl_equity_error": 3.552713678800501e-15,
+          "method": "Subtract the largest positive trade net PnL from ending equity; no reallocation or counterfactual strategy replay.",
+          "account_sha256": "5691a4dc13e00c9610c7ccf25432282ed739d23b0e344166a59f70d940a45390"
+        }
+      }
+    }
+  },
+  "complete": false,
+  "results_sha256": "1ae22480fed74312bd9bbdc31b56a9eea4d7f764b23a63779142f5bd2b353737",
+  "source_sha256": "2ba5bbe3fb1fcdce79b18a87aa49be87bc922e190f2292583550aecc6d72146b",
+  "selection_changed": false
+}

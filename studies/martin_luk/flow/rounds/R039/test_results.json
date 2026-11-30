@@ -1,0 +1,54 @@
+{
+  "custody": {
+    "command": [
+      "python3",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "custody/tests"
+    ],
+    "exit_code": 0,
+    "seconds": 50.334579062182456,
+    "log": "work/custody-final-tests.log",
+    "child_peak_rss_cumulative_mib": 62.80859375
+  },
+  "watch": {
+    "command": [
+      "python3",
+      "watch/test_watch.py"
+    ],
+    "exit_code": 0,
+    "seconds": 0.30515528097748756,
+    "log": "work/watch-final-tests.log",
+    "child_peak_rss_cumulative_mib": 62.80859375
+  },
+  "martin": {
+    "command": [
+      "/opt/opend-us-options/.venv/bin/python",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "studies/martin_luk/tests"
+    ],
+    "exit_code": 1,
+    "seconds": 6.523480287054554,
+    "log": "work/martin-final-tests.log",
+    "child_peak_rss_cumulative_mib": 79.3125
+  },
+  "trader_replication": {
+    "command": [
+      "/opt/opend-us-options/.venv/bin/python",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "studies/trader_replication/tests"
+    ],
+    "exit_code": 0,
+    "seconds": 95.40127145289443,
+    "log": "work/trader_replication-final-tests.log",
+    "child_peak_rss_cumulative_mib": 108.96484375
+  }
+}

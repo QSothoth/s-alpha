@@ -1,0 +1,119 @@
+{
+ "trader": "oliver_kell",
+ "batch": "batch A2",
+ "prereg": "2026-11-21 Batch A2（skills/trader-replication v5.2）：配置、偏好特征与阈值规则在这套配置的任何回放之前写定；选择期 2024-01-02..2025-12-31 只用截至 2025-12-31 的面板（他的带日期交易从 2023-10 开始，另从 2023-04-03 起跑诊断回放）；最多 2 轮有原话出处的成套修正，只看选择期、按保真缺口取舍，不按收益取最优；pref_min 按 twin_kit.fit 预定的规则取值；2026 只在冻结后跑一次，旧看板版已看过 2026，所以登记为历史复核",
+ "legacy_id": "oliver_kell_r6",
+ "era": "2023-26",
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "diagnostic_start": "2023-04-03",
+ "fit": {
+  "features": [
+   "to20",
+   "adr20",
+   "rs",
+   "dist_ema10_pct",
+   "dist_ema20_pct",
+   "range10_adr",
+   "ret2_vs_mkt"
+  ],
+  "liquidity": [
+   "to20",
+   20000000.0
+  ],
+  "start": "2023-04-03",
+  "end": "2025-12-31"
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "change": "预登记配置（任务书骨架）",
+   "selection_result": "2024–25：+56.9%（2024 +35.7%，2025 +15.6%），552 笔，胜率 16.7%，盈亏比 6.9，赢家持有 27.9 天、亏损持有 3.8 天；他 2024–25 的 30 笔带日期多头：入池 24、武装 12、送到引擎 4、买到 1（随机期望 0.25）；旧版 R6 同口径买到 5；收盘总敞口中位 0.77x、P90 1.07x、最高 1.50x",
+   "diagnosis": "最大缺口在买点层：从 2023-04 起 35 笔里 16 笔在池里但前一晚没有任何形态（多是回踩 10 / 20 EMA 守住后再买），另 7 笔不在池里、6 笔已武装但没进前 10 预留"
+  },
+  {
+   "id": "R1",
+   "change": "加均线回踩买点 pb_c（前一日低点碰到 10 EMA、收在 20 EMA 与 50 日线上方，买入止损挂在前一日高点）：RULES ③ EMA Crossback、④ OK1 65 分钟图买 higher low；台账 K23、K28、K36、K40、K43、K54 等的触发原文是回踩 10 / 20 EMA。cross_c 只认 Wedge Pop 之后的第一次回踩，覆盖不到这些",
+   "acceptance": "跑之前写定：他的票送到引擎数增加且买到数不减少、胜率 ≤ 35%、两年不亏才采用；不按收益高低取舍",
+   "selection_result": "2024–25：+147.1%（2024 +102.7%，2025 +21.9%），649 笔，胜率 17.1%，盈亏比 7.8，赢家持有 26.1 天、亏损持有 3.2 天；他的 30 笔带日期多头：入池 24、武装 18、送到引擎 6、买到 2（随机期望 0.33）；收盘总敞口中位 0.79x、P90 1.06x、最高 1.32x；前 10% 的交易贡献 97% 的利润，去掉最大两笔仍有 +87.8 个百分点的账面盈利",
+   "decision": "采用：送到引擎 4→6、买到 1→2、胜率 17.1%、两年为正，符合预先写定的条件。冻结 R1，不做第二轮：剩下最大的是已武装未进前 10 预留与持仓 / 每日名额，扩大名额没有他的原话。买到他的票仍少于旧版 R6 的 5 笔"
+  }
+ ],
+ "chosen_config": {
+  "pref_model": "v5_preference.json",
+  "pref_min": 0.0,
+  "priority": "pref",
+  "tiebreak": "rs",
+  "entry": "causal_stop",
+  "stop_ref": "l1",
+  "stop_min": 0.01,
+  "strength": "",
+  "filter": "",
+  "setups": [
+   "pop_c",
+   "cross_c",
+   "pb_c",
+   "vcp_c",
+   "ib2_c",
+   "brk_c"
+  ],
+  "pop_c": {
+   "tight": 2.5,
+   "reach": 1.0
+  },
+  "vcp_c": {
+   "tight": 10.0
+  },
+  "brk_c": {
+   "near": 0.25,
+   "tight": 15.0
+  },
+  "pool": {
+   "turnover": 20000000.0,
+   "adr": 3.0,
+   "above50": false,
+   "ext10_max": 0.15
+  },
+  "orders": 10,
+  "max_stop": 0.05,
+  "max_new": 4,
+  "rule_opts": {
+   "risk": 0.004,
+   "feedback": 5,
+   "risk_low": 0.002,
+   "risk_scale": "idxhalf20",
+   "max_position": 0.15,
+   "max_gross": 1.5,
+   "winner_only_leverage": true,
+   "max_open": 12,
+   "trims": [],
+   "trim_signal": "ext10_30",
+   "trim_signal_frac": 0.3333333333333333,
+   "trim_signal_max": 1,
+   "trim_signal2": "below_ema10",
+   "trim_signal2_frac": 0.5,
+   "trail": "ema20",
+   "arm_trail_on_entry": true,
+   "add_r": 1.5,
+   "add_frac": 1.0,
+   "add_cap_mult": 2.0,
+   "add_cap_limit": 0.3,
+   "add_stop": "fill"
+  },
+  "short": {
+   "setups": [
+    "lim20",
+    "lim10"
+   ],
+   "gate": "below50",
+   "max_new": 2,
+   "stop_w": "cap",
+   "trail": "ema10",
+   "trims": [],
+   "max_days": 10,
+   "open_first": true
+  }
+ }
+}

@@ -1,0 +1,12 @@
+{
+  "trials": 2160,
+  "unique": 2160,
+  "validation": 18,
+  "training_selections_match": true,
+  "objectives_match": true,
+  "validation_rules_match": true,
+  "hard_lines_match": true,
+  "annual_qualified": 2,
+  "trials_sha256": "fa0055b9f079a5134d070ef1d2c395f2588470fe4f414ad5313037f9d2c2b51c",
+  "selections_sha256": "024986c0242827a9c9069e2da53fba813321ccb3f9fb5b9770504734cb31132a"
+}

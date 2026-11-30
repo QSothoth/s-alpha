@@ -1,0 +1,55 @@
+{
+  "timing": {
+    "returncode": 0,
+    "tests": [
+      15
+    ],
+    "log": "/tmp/r031-final-timing.log",
+    "summary": [
+      "OK"
+    ]
+  },
+  "custody": {
+    "returncode": 0,
+    "tests": [
+      238
+    ],
+    "log": "/tmp/r031-final-custody.log",
+    "summary": [
+      "OK"
+    ]
+  },
+  "watch": {
+    "returncode": 0,
+    "tests": [
+      11
+    ],
+    "log": "/tmp/r031-final-watch.log",
+    "summary": [
+      "OK"
+    ],
+    "main_cases_passed": 41
+  },
+  "martin": {
+    "returncode": 1,
+    "tests": [
+      502
+    ],
+    "log": "/tmp/r031-final-martin.log",
+    "summary": [
+      "ERROR: test_report_contains_each_factor_and_candidate (test_round_context.RoundContextTests.test_report_contains_each_factor_and_candidate)",
+      "FAILED (errors=1, skipped=2)"
+    ],
+    "known_existing_error": "test_round_context: fixture lacks behaviour_card_files (same as R030_SCALE)"
+  },
+  "trader": {
+    "returncode": 0,
+    "tests": [
+      1261
+    ],
+    "log": "/tmp/r031-final-trader.log",
+    "summary": [
+      "OK (skipped=33, expected failures=1)"
+    ]
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "frozen_inputs_exact": true,
+  "frozen_input_files": 21,
+  "selection_ledger_sha256": "b219351d0938cfcbf8648de468ba00dbb262dafd993c80866c294687e286c1bd",
+  "selection_rows": 54,
+  "dated_rows": 37,
+  "candidate_source_exact_to_preregistration": true,
+  "preregistration_commit": "65e03c7",
+  "diagnosis_commit": "53684e8",
+  "numeric_cases": 36,
+  "capture_cases": 1008,
+  "accounting_details": 63,
+  "real_prefix_cases": 20,
+  "constraint_replays": 2,
+  "fingerprint_restarts": 0,
+  "stage1_started": false,
+  "g1": {},
+  "holdout_replay": false,
+  "selected": null,
+  "current_version": "v5",
+  "native_last_round": "R035",
+  "tests": {
+    "custody": {
+      "run": 238,
+      "ok": true
+    },
+    "watch": {
+      "unittest": 11,
+      "function_checks": 41,
+      "ok": true
+    },
+    "martin": {
+      "run": 521,
+      "errors": 1,
+      "skipped": 2,
+      "existing_error": "behaviour_card_files"
+    },
+    "trader_replication": {
+      "run": 1261,
+      "ok": true,
+      "skipped": 33,
+      "expected_failures": 1
+    }
+  },
+  "free_disk_gib": 3.3693199157714844,
+  "peak_rss_mib": {
+    "diagnosis.json": 515.40625,
+    "execution_checks.json": 766.0546875,
+    "independent_values.json": 555.1171875,
+    "prefix_checks.json": 794.3046875,
+    "constraint_checks.json": 716.3515625,
+    "report_details.json": 560.1484375
+  },
+  "artifacts": {
+    "studies/martin_luk/flow/rounds/R037/CONSTRAINTS_CN.md": "5cc615b55dded7fc486491a4e88905247b379e454228c22faba640edaed432c5",
+    "studies/martin_luk/flow/rounds/R037/DIAGNOSIS_CN.md": "4d9f08aee6c320f205125fdb18b1d00daf04b0c68082b655d0cec2f2126c0675",
+    "studies/martin_luk/flow/rounds/R037/DIAGNOSIS_NOTES_CN.md": "6939203e0d8757cccb137fb1d3c881627b0f10bd1e76fe21e1a6a85719380f0f",
+    "studies/martin_luk/flow/rounds/R037/DIAGNOSTIC_PLAN_CN.md": "c42bc885edf5a72fc93a889b10a64169e9229c49f174fa169e8b1df77bacb5b4",
+    "studies/martin_luk/flow/rounds/R037/PLAN_CN.md": "e7985fe5d4fe883458b08e200a07a9a7194658edf7eba6780a1c58e43235e1e7",
+    "studies/martin_luk/flow/rounds/R037/REPORT_CN.md": "ad9d6009bc4d9ad4392f74ed3829b72430751b5aa28f768a6104a82c14d17844",
+    "studies/martin_luk/flow/rounds/R037/SELF_REVIEW_CN.md": "bf48d9a622e6cbdee4b50b169b7a9ec6fc933526ca85518b2a561add624c4789"
+  },
+  "external_audit": {
+    "path": "/root/replication-jobs/r037-audit/AUDIT_CN.md",
+    "sha256": "5d0cad3ee08cdc9a581eee6d913bb95626f82bae1fefad20aa913bd690b55451",
+    "diagnostic_checks": 232,
+    "account_cases": 36,
+    "independent_prefix_events": 3814,
+    "constraint_formula_cases": 206
+  }
+}

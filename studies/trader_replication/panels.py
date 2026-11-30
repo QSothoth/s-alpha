@@ -16,6 +16,7 @@ the look-ahead gate compares what a system decides on days <= upto with and with
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -51,20 +52,34 @@ def pin(markets=('us', 'hk', 'cn')):
     PIN.write_text(json.dumps(allp, indent=1, sort_keys=True) + '\n', encoding='utf-8')
 
 
-def load(market, upto=None, mode=None):
+def load(market, upto=None, mode=None, *, bounded=False):
+    if bounded:
+        if TD.resolve_mode(mode) != 'frozen' or upto is None:
+            raise ValueError('bounded panel requires frozen mode and an upto date')
+        return TD.frozen(market, end=upto).panel()
     return TD.load(market, mode=mode, upto=upto)
 
 
-def arrays(market, upto=None, mode=None):
+def arrays(market, upto=None, mode=None, *, bounded=False):
     from studies.trader_screens import screens as S
-    p = load(market, upto, mode)
+    p = load(market, upto, mode, bounded=True) if bounded else load(market, upto, mode)
     F = S.Feat(p, market)
-    A = dict(days=p['days'], codes=p['codes'], market=market, F=F,
+    F.listing = os.environ.get('TRADER_LISTING') == '1'
+    b_mode = 'frozen' if bounded else TD.resolve_mode(mode)
+    A = dict(days=p['days'], codes=p['codes'], market=market, mode=b_mode, F=F,
              open=F.o, high=F.h, low=F.l, close=F.c, turnover=F.turnover, raw=F.raw, volume=F.v)
     A['to20'] = F.to20
     A['adr'] = F.adr
     A['has'] = np.isfinite(F.c)
     A['digest'] = p['digest']
+    if bounded:
+        A['bounded_upto'] = upto
+    if market == 'us':
+        if TD.benchmarks.BENCHMARKS.is_dir():
+            end_day = str(A['days'][-1]) if len(A['days']) else None
+            A['benchmarks'], A['benchmarks_digest'] = TD.load_benchmarks(A['days'], mode=b_mode, end=end_day)
+        else:
+            A['benchmarks_missing'] = str(TD.benchmarks.BENCHMARKS)
     return A
 
 

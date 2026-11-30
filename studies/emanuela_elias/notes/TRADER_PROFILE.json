@@ -1,0 +1,385 @@
+{
+ "trader": "emanuela_elias",
+ "version": "P2-v5",
+ "updated": "2026-11-22",
+ "replicability_tier": "B-proxy",
+ "note": "两代并列展示：2025 留尾仓，2026 明说两个目标、不留尾仓。都是正股代理，不上默认看板；她实际买期权，期权重放只作诊断。",
+ "instrument": {
+  "own": "option",
+  "replicated_as": "stock_proxy",
+  "mapping": "看多买 Call → 买正股；只做多头两类日线波段；期权不定价进账户"
+ },
+ "eras": [
+  {
+   "id": "2025_swing_key_level",
+   "period": [
+    "2025-01-01",
+    "2025-12-31"
+   ],
+   "summary": "日线波段：关键价位 / 均线回调与筑底突破，2R 减仓、留尾仓",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 第二部分（a-strong-single-day-rise 2025-08-24；spx-pushes-higher 2025-09-14）"
+    }
+   ]
+  },
+  {
+   "id": "2026_active_trim_risk_reset",
+   "period": [
+    "2026-01-01",
+    "2026-11-20"
+   ],
+   "summary": "利润回吐后改离场：两个目标、不留尾仓，错了按定义的止损砍",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 离场（i-made-22k…，2026-07-05：two exits max … No more extra residual portion）"
+    },
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 第一部分（Containing Losses，2026-09-20）"
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "quotes": "studies/emanuela_elias/notes/RULES_CN.md",
+  "ledger": {
+   "path": "studies/emanuela_elias/notes/trades.csv",
+   "sha256": "4af3c105e64c9c4ce7d011178b476368c50461803c4353fd4b1460fb65218ace",
+   "rows": 20
+  },
+  "data": {
+   "tag": "trader-data-v1"
+  }
+ },
+ "versions": {
+  "board": null,
+  "research_baseline": "emanuela_elias（@2026）/ emanuela_elias_2025（versions=True）；旧正股版 R2 H10",
+  "fast_control": null
+ },
+ "scoring": {
+  "standard": "v5.2 五维差距卡（skills/trader-replication/references/PLAYBOOK_CN.md）",
+  "hard_lines": {
+   "entries_per_year_min": 52,
+   "max_open": 15,
+   "max_position": 0.3,
+   "max_gross": 1.5
+  },
+  "note": "她没有公开胜率，不为通过门禁事后抬上限：仍按默认 35%，正股代理约 39%，没过，也是留在看板外的原因之一",
+  "ceiling": "开仓/加码逐笔当下 0 越界，收盘浮亏被动漂移不私加强平（SKILL v5.3 第 4 条）"
+ },
+ "targets": {
+  "usic_2025": {
+   "value": 2.599,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 来源（USIC 官方）",
+     "n": 1
+    }
+   ],
+   "note": "期权账户，正股代理不对标量级"
+  },
+  "usic_2026_to_sep": {
+   "value": 1.903,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 来源（USIC 官方）",
+     "n": 1
+    }
+   ]
+  },
+  "list_size": {
+   "value": 15,
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 名单（a very small list of names）"
+    }
+   ],
+   "note": "15 是研究者取值"
+  },
+  "win_rate": {
+   "value": null,
+   "unknown": true,
+   "note": "没有公开"
+  },
+  "trades_per_year": {
+   "value": null,
+   "unknown": true,
+   "note": "没有公开"
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "long_only",
+   "layer": "short",
+   "rule": "只做多两类波段",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 做空（I don't trade much to the downside）"
+    }
+   ],
+   "params": {
+    "sides": [
+     "long"
+    ]
+   }
+  },
+  {
+   "id": "active_names",
+   "layer": "pool",
+   "rule": "前一日成交额 ≥ 2 亿、价格 ≥ 10",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 名单（熟悉的少量活跃股票）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/emanuela_elias/notes/PREREG_E1.md",
+     "proxy": "流动性门槛代替她的手选名单",
+     "impact": "名单宽得多：是主要差距"
+    }
+   ],
+   "params": {
+    "pool.price": 10.0,
+    "pool.turnover": 200000000.0
+   }
+  },
+  {
+   "id": "uptrend",
+   "layer": "selection",
+   "rule": "收在 200 / 250 日线上方",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 趋势前提（above its weekly 40/50SMA；daily 150/200 SMA）"
+    }
+   ],
+   "params": {
+    "trend.sma_long": 250,
+    "trend.sma_daily": 200
+   }
+  },
+  {
+   "id": "two_setups",
+   "layer": "entry",
+   "rule": "回调 + 筑底突破",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 回调形态 / 底部突破"
+    }
+   ],
+   "params": {
+    "setups": [
+     "pullback",
+     "base"
+    ]
+   }
+  },
+  {
+   "id": "pullback",
+   "layer": "entry",
+   "rule": "踩到 20 EMA 附近、收紧、收回或踩住 10 EMA",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 回调形态（tighten against the moving averages；reclaim the daily 10 EMA）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/emanuela_elias/notes/PREREG_E2.md",
+     "proxy": "50 日 / 1% / 0.85 等",
+     "impact": "数字是研究者取值"
+    }
+   ],
+   "params": {
+    "pullback.breakout": 50,
+    "pullback.within": 20,
+    "pullback.touch": 0.01,
+    "pullback.tight": 0.85,
+    "pullback.trigger": "bounce"
+   }
+  },
+  {
+   "id": "base",
+   "layer": "entry",
+   "rule": "深跌后 10 日平台突破",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 底部突破（A base after a decline）"
+    }
+   ],
+   "params": {
+    "base.drop": 0.2,
+    "base.high": 60,
+    "base.days": 10,
+    "base.width": 0.15
+   }
+  },
+  {
+   "id": "defined_stop",
+   "layer": "stop",
+   "rule": "回调 5 日低点 / 平台低点下方，至少 2%",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 止损（cutting losses at our defined stops；Placed at the bottom of the base）"
+    }
+   ],
+   "params": {
+    "stop_floor": 5,
+    "min_stop": 0.02
+   }
+  },
+  {
+   "id": "extended_exit",
+   "layer": "exit",
+   "rule": "高出 10 EMA 2.5 ATR 或跌破 20 EMA",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 离场（extended … from the 10EMA；a break of the 20EMA）"
+    }
+   ],
+   "params": {
+    "ext": 2.5,
+    "rule_opts.trail": "e20"
+   }
+  },
+  {
+   "id": "two_targets_2026",
+   "layer": "exit",
+   "rule": "2R 卖一半、4R 卖其余，不留尾仓",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 离场（two exits max, first target and second target）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/emanuela_elias/reports/v5_chosen.json",
+     "proxy": "2R / 4R",
+     "impact": "目标距离是研究者取值"
+    }
+   ],
+   "params": {
+    "rule_opts.trims": [
+     2,
+     4
+    ],
+    "rule_opts.trim_frac": 0.5
+   }
+  },
+  {
+   "id": "risk",
+   "layer": "sizing",
+   "rule": "每笔 2%、单只 25%、最多 6 只、每天 3 笔、开仓 / 加码逐笔当下 ≤ 1.5x",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 风险（risk … exceeded my cap）"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 一点五（每天开仓必须有上限；同时持仓 ≤ 15）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 仓位未披露",
+     "proxy": "2% / 25% / 6 只 / 1.5x",
+     "impact": "研究者取值"
+    }
+   ],
+   "params": {
+    "rule_opts.risk": 0.02,
+    "rule_opts.max_position": 0.25,
+    "rule_opts.max_open": 6,
+    "max_new": 3,
+    "rule_opts.max_gross": 1.5
+   }
+  },
+  {
+   "id": "ceiling_at_fill",
+   "layer": "execution",
+   "rule": "每笔按当下净值算额度：扣掉本笔和同批此前各笔的费用；收盘浮亏造成的被动漂移不强平",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "waveBC_b_fix_brief.md §2（2026-11-22）"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "skills/trader-replication/SKILL.md v5.3 第 4 条（成交当下零越线）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py open_pos",
+     "proxy": "其余持仓按当日收盘价",
+     "impact": "日 K 不知道盘中触价那一刻其他持仓的价格"
+    }
+   ],
+   "params": {
+    "rule_opts.gross_cost": true
+   }
+  },
+  {
+   "id": "borrow",
+   "layer": "execution",
+   "rule": "借券费率（没有空头，不起作用）",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/emanuela_elias/swing.py",
+     "proxy": "年化 3%",
+     "impact": "无"
+    }
+   ],
+   "params": {
+    "rule_opts.borrow_rate": 0.03
+   }
+  },
+  {
+   "id": "runner_2025",
+   "layer": "exit",
+   "rule": "2R 卖一半、留尾仓（2025 代际，emanuela_elias_2025 运行）",
+   "status": "retired",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/emanuela_elias/notes/RULES_CN.md 离场（2025-07-06）"
+    }
+   ],
+   "params": {
+    "rule_opts.trims": [
+     2
+    ]
+   },
+   "era": "2025_swing_key_level"
+  }
+ ],
+ "unknowns": [
+  "逐笔盈亏与仓位",
+  "她的手选名单",
+  "小时 / 5 分钟入场"
+ ]
+}

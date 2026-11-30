@@ -1,0 +1,19 @@
+{
+  "2618": {"reason": "overseas_listing", "basis": "与 2618 HK 的证券标识 KYG5074S1012 一致。"},
+  "4689": {"reason": "overseas_listing", "basis": "与 4689 JT 的证券标识 JP3933800009 一致。"},
+  "ADYEN": {"reason": "overseas_listing", "basis": "与 ADYEN NA 的荷兰普通股标识 NL0012969182 一致。ADYEY 是另一个证券标识。"},
+  "ADYEN NA": {"reason": "overseas_listing", "basis": "台账的荷兰市场后缀和普通股证券标识 NL0012969182。"},
+  "ARKA": {"reason": "etf", "basis": "2024 年台账名称写 ARK 21Shares Active Bitcoin Futures Strategy ETF。"},
+  "BLI": {"reason": "delisted_or_renamed", "basis": "台账中的 BLI 与 CELL 共用 US0843101017，名称从 Berkeley Lights 变为 PhenomeX。"},
+  "CELL": {"reason": "delisted_or_renamed", "basis": "台账中的 BLI 与 CELL 共用 US0843101017，名称从 Berkeley Lights 变为 PhenomeX。"},
+  "DSY": {"reason": "overseas_listing", "basis": "与 DSY SJ 的南非证券标识 ZAE000022331 一致，和法国的 DSY FP 不同。"},
+  "DSY SJ": {"reason": "overseas_listing", "basis": "台账的南非市场后缀和证券标识 ZAE000022331。"},
+  "GBTC": {"reason": "etf", "basis": "同一比特币信托在选择期跨越转换前后。此处 ETF 类计入交易所交易产品。"},
+  "KIND": {"reason": "delisted_or_renamed", "basis": "台账为 Nextdoor Holdings，冻结名单的同名公司为 US.NXDR。"},
+  "KSPI US EQUITY": {"reason": "other", "basis": "含数据供应商市场后缀。与台账 KSPI 证券标识相同，原完整输入无法精确匹配。"},
+  "NVTA": {"reason": "delisted_or_renamed", "basis": "台账中旧代码 NVTA 和场外代码 NVTAQ 共用 US46185L1035。"},
+  "NVTAQ": {"reason": "delisted_or_renamed", "basis": "台账中旧代码 NVTA 和场外代码 NVTAQ 共用 US46185L1035。"},
+  "SQ": {"reason": "delisted_or_renamed", "basis": "台账为 Block，冻结名单的同名公司为 US.XYZ。"},
+  "TCS LI": {"reason": "overseas_listing", "basis": "台账的伦敦国际订单簿后缀。"},
+  "VLD": {"reason": "delisted_or_renamed", "basis": "台账为 Velo3D，冻结名单的同名公司为 US.VELO。"}
+}

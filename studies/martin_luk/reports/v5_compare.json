@@ -1,0 +1,28 @@
+{
+ "system": "martin_luk",
+ "version": "v5 MW-b+SKWC (L2.8)",
+ "code_digest": "bc55f22ebc45ea44",
+ "seed": 0,
+ "start": "2024-01-02",
+ "modes": {
+  "frozen": {
+   "until": "2026-10-16",
+   "by_year": {
+    "2024": 2.7764820656640294,
+    "2025": 0.33726846994416415,
+    "2026": 0.4402797504609519
+   },
+   "data": "ad8e4d17b4663a25c94d4e3d8aaf17cc627490bdac629951c2d7c61906c77595"
+  },
+  "live": {
+   "until": "2026-11-20",
+   "by_year": {
+    "2024": 2.7764821144682905,
+    "2025": 0.3372684716203209,
+    "2026": 0.17675697773708965
+   },
+   "data": "555ae9f8a7f8d8ec553a4c83b8a83f259ee7645b8dd10af8a9155d56942fb55c"
+  }
+ },
+ "note": "by_year: calendar-year returns of the board account (seed 0, from 2024-01-02) cut at until, per data mode; runner check compares the replay with these to 1e-9"
+}

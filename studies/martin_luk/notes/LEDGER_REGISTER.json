@@ -1,0 +1,1149 @@
+{
+ "ledger": "studies/martin_luk/notes/trades.csv",
+ "rows": 141,
+ "main_rows": 137,
+ "gap_only": [
+  "J01",
+  "J02",
+  "J03",
+  "J04"
+ ],
+ "counts": {
+  "holdout_2026_seen/chart/-": 10,
+  "holdout_2026_seen/exact/-": 77,
+  "selection/chart/reconcilable": 16,
+  "selection/exact/reconcilable": 20,
+  "selection/window/-": 18
+ },
+ "note": "2026 行只记编号和年份，内容不读；window 精度不能逐笔对账；公开精选样本，不是完整交割单（2025 年他共 940 笔）",
+ "register": [
+  {
+   "id": "I01",
+   "year": "2024",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I02",
+   "year": "2024",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I03",
+   "year": "2024",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I04",
+   "year": "2024",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I05",
+   "year": "2024",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I06",
+   "year": "2024",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I07",
+   "year": "2024",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I08",
+   "year": "2024",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I09",
+   "year": "2024",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I10",
+   "year": "2024",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I11",
+   "year": "2024",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I12",
+   "year": "2024",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I13",
+   "year": "2024",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I14",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I15",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I16",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I17",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I18",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I19",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I20",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I21",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I22",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I23",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I24",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I25",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I26",
+   "year": "2025",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I27",
+   "year": "2025",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I28",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I29",
+   "year": "2025",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I30",
+   "year": "2025",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I31",
+   "year": "2025",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I32",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I33",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I34",
+   "year": "2025",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I35",
+   "year": "2025",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I36",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I37",
+   "year": "2025",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I38",
+   "year": "2025",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I39",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I40",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I41",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I42",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "I43",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I44",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I45",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "I46",
+   "year": "2025",
+   "precision": "window",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": false
+  },
+  {
+   "id": "O01",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "S01",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "S02",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "S03",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "S04",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "S05",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "S06",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "S07",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S08",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S09",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S10",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S11",
+   "year": "2026",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S12",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S13",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S14",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S15",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S16",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S17",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S18",
+   "year": "2026",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S19",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S20",
+   "year": "2026",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S21",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S22",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S23",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S24",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S25",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S26",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S27",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S28",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S29",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S30",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S31",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S32",
+   "year": "2026",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S33",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S34",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "S35",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V01",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V02",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V03",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V04",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V05",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V06",
+   "year": "2026",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V07",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V08",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V09",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V10",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V11",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V12",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V13",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V14",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V15",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V16",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V17",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V18",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V19",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V20",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V21",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V22",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V23",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V24",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V25",
+   "year": "2026",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V26",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V27",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V28",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V29",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V30",
+   "year": "2026",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V31",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V32",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V33",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V34",
+   "year": "2026",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V35",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V36",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V37",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V38",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V39",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V40",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V41",
+   "year": "2026",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V42",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V43",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V44",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V45",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V46",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V47",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V48",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V49",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V50",
+   "year": "2026",
+   "precision": "chart",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V51",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V52",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V53",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V54",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "V55",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": true,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "J01",
+   "year": "2025",
+   "precision": "exact",
+   "in_main_137": false,
+   "use": "selection",
+   "reconcilable": true
+  },
+  {
+   "id": "J02",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": false,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "J03",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": false,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  },
+  {
+   "id": "J04",
+   "year": "2026",
+   "precision": "exact",
+   "in_main_137": false,
+   "use": "holdout_2026_seen",
+   "reconcilable": false
+  }
+ ]
+}

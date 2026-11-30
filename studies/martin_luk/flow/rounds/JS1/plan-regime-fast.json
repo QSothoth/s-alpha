@@ -1,0 +1,1592 @@
+{
+  "protocol": "JS1-regime-1",
+  "space": {
+    "scorer": [
+      "likelihood",
+      "C063",
+      "CAP2_L010"
+    ],
+    "supply": [
+      "close",
+      "union",
+      "pending"
+    ],
+    "breadth": [
+      5,
+      10,
+      20,
+      40,
+      80
+    ],
+    "V": [
+      false,
+      true
+    ],
+    "H": [
+      false,
+      true
+    ],
+    "P": [
+      false,
+      true
+    ],
+    "E": [
+      false,
+      true
+    ],
+    "EP": [
+      false,
+      true
+    ],
+    "I": [
+      false,
+      true
+    ],
+    "N": [
+      false,
+      true
+    ],
+    "n_days": [
+      5,
+      10,
+      20
+    ],
+    "ep_adr": [
+      0.5,
+      1.0,
+      1.5,
+      2.0
+    ],
+    "ep_volume": [
+      1.0,
+      1.5,
+      2.0
+    ],
+    "pending_kind": [
+      "breakout",
+      "ema9",
+      "ema21",
+      "ep"
+    ],
+    "pending_n": [
+      1,
+      2,
+      5,
+      10,
+      20
+    ],
+    "pending_epsilon": [
+      0.0,
+      0.001,
+      0.005
+    ],
+    "pending_gap_adr": [
+      0.25,
+      0.5,
+      1.0,
+      2.0
+    ],
+    "pending_delta": [
+      -0.01,
+      0.0,
+      0.01
+    ],
+    "pending_gap": [
+      0.02,
+      0.05,
+      0.1
+    ],
+    "pending_volume": [
+      0.5,
+      1.0,
+      1.5
+    ],
+    "pending_fraction": [
+      0.25,
+      0.5,
+      1.0
+    ],
+    "initial_risk": [
+      0.0005,
+      0.001,
+      0.0025,
+      0.005
+    ],
+    "initial_cap": [
+      0.02,
+      0.035,
+      0.05,
+      0.075,
+      0.1
+    ],
+    "target": [
+      0.2,
+      0.25,
+      0.3,
+      0.35
+    ],
+    "confirm_r": [
+      0.0,
+      0.5,
+      1.0,
+      2.0
+    ],
+    "confirm_days": [
+      1,
+      2,
+      3
+    ],
+    "confirm_position": [
+      0.0,
+      0.5,
+      0.75
+    ],
+    "add_steps": [
+      1,
+      2,
+      3
+    ],
+    "add_spacing_r": [
+      0.5,
+      1.0,
+      2.0
+    ],
+    "budget_mult": [
+      1.0,
+      2.0,
+      3.0
+    ],
+    "trial_pool": [
+      0.005,
+      0.01,
+      0.02,
+      0.04
+    ],
+    "daily": [
+      2,
+      4,
+      6,
+      8,
+      12
+    ],
+    "open": [
+      7,
+      9,
+      11,
+      13,
+      15
+    ],
+    "gross": [
+      1.5,
+      2.0,
+      2.8
+    ],
+    "stop_mode": [
+      "e6c",
+      "prior_low",
+      "adr"
+    ],
+    "stop_pct": [
+      0.015,
+      0.02,
+      0.025,
+      0.03,
+      0.05
+    ],
+    "stop_adr": [
+      0.2,
+      0.35,
+      0.5,
+      0.75
+    ],
+    "retry_days": [
+      3,
+      5,
+      10,
+      20,
+      40
+    ],
+    "retry_max": [
+      1,
+      2,
+      3,
+      5,
+      0
+    ],
+    "cooldown": [
+      1,
+      2,
+      3
+    ],
+    "retry_trend": [
+      false,
+      true
+    ],
+    "retry_boost": [
+      0.0,
+      1.0,
+      3.0
+    ],
+    "trail": [
+      "e9",
+      "e21"
+    ],
+    "trail_days": [
+      1,
+      2,
+      3
+    ],
+    "trims": [
+      [],
+      [
+        2,
+        4
+      ],
+      [
+        3,
+        5
+      ],
+      [
+        4,
+        7
+      ]
+    ],
+    "trim_frac": [
+      0.0,
+      0.1,
+      0.15,
+      0.25
+    ],
+    "climax": [
+      false,
+      true
+    ],
+    "position_trim": [
+      false
+    ],
+    "short_k": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "short_shape": [
+      0,
+      1,
+      2
+    ],
+    "short_risk": [
+      0.001,
+      0.0025,
+      0.005,
+      0.0075
+    ],
+    "short_cap": [
+      0.1,
+      0.2,
+      0.35
+    ],
+    "short_days": [
+      2,
+      3,
+      5,
+      10
+    ],
+    "short_trim_day": [
+      1,
+      2
+    ],
+    "short_trim_frac": [
+      0.0,
+      0.25,
+      0.5
+    ],
+    "regime_states": [
+      2,
+      3,
+      5
+    ],
+    "regime_threshold": [
+      0.25,
+      0.5,
+      1.0
+    ],
+    "regime_extension": [
+      1.0,
+      2.0,
+      3.0
+    ],
+    "regime_market_weight": [
+      0.5,
+      1.0,
+      2.0
+    ],
+    "regime_theme_weight": [
+      0.0,
+      0.5,
+      1.0,
+      2.0
+    ],
+    "regime_stock_weight": [
+      0.5,
+      1.0,
+      2.0
+    ],
+    "regime_relative_weight": [
+      0.0,
+      0.5,
+      1.0
+    ],
+    "regime_strength": [
+      20.0,
+      50.0,
+      100.0
+    ],
+    "regime_shrinkage": [
+      0.25,
+      0.5,
+      1.0
+    ],
+    "regime_0_long": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_short": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_daily": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_open": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_gross": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_initial_risk": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_initial_cap": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_target": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_stop_pct": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_stop_adr": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_confirm_r": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_confirm_days": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_confirm_position": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_trail_days": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_trail_step": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_trims_r": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_trim_frac": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_pending_level": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_family_V": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_family_H": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_family_P": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_family_E": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_family_EP": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_family_I": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_0_family_N": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_long": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_short": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_daily": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_open": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_gross": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_initial_risk": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_initial_cap": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_target": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_stop_pct": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_stop_adr": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_confirm_r": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_confirm_days": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_confirm_position": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_trail_days": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_trail_step": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_trims_r": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_trim_frac": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_pending_level": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_family_V": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_family_H": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_family_P": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_family_E": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_family_EP": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_family_I": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_1_family_N": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_long": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_short": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_daily": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_open": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_gross": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_initial_risk": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_initial_cap": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_target": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_stop_pct": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_stop_adr": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_confirm_r": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_confirm_days": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_confirm_position": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_trail_days": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_trail_step": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_trims_r": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_trim_frac": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_pending_level": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_family_V": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_family_H": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_family_P": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_family_E": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_family_EP": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_family_I": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_2_family_N": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_long": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_short": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_daily": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_open": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_gross": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_initial_risk": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_initial_cap": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_target": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_stop_pct": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_stop_adr": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_confirm_r": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_confirm_days": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_confirm_position": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_trail_days": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_trail_step": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_trims_r": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_trim_frac": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_pending_level": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_family_V": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_family_H": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_family_P": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_family_E": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_family_EP": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_family_I": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_3_family_N": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_long": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_short": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_daily": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_open": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_gross": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_initial_risk": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_initial_cap": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_target": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_stop_pct": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_stop_adr": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_confirm_r": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_confirm_days": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_confirm_position": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_trail_days": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_trail_step": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_trims_r": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_trim_frac": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_pending_level": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_family_V": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_family_H": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_family_P": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_family_E": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_family_EP": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_family_I": [
+      -1.0,
+      0.0,
+      1.0
+    ],
+    "regime_4_family_N": [
+      -1.0,
+      0.0,
+      1.0
+    ]
+  },
+  "defaults": {
+    "enabled": true,
+    "scorer": "likelihood",
+    "supply": "union",
+    "breadth": 20,
+    "V": true,
+    "H": true,
+    "P": true,
+    "E": true,
+    "EP": true,
+    "I": true,
+    "N": true,
+    "n_days": 10,
+    "ep_adr": 1.0,
+    "ep_volume": 1.5,
+    "pending": true,
+    "pending_kind": "breakout",
+    "pending_n": 1,
+    "pending_epsilon": 0.0,
+    "pending_gap_adr": 1.0,
+    "pending_delta": 0.0,
+    "pending_gap": 0.1,
+    "pending_volume": 1.0,
+    "pending_fraction": 0.5,
+    "initial_risk": 0.0025,
+    "initial_cap": 0.05,
+    "target": 0.3,
+    "confirm_r": 1.0,
+    "confirm_days": 1,
+    "confirm_position": 0.5,
+    "add_steps": 2,
+    "add_spacing_r": 1.0,
+    "budget_mult": 2.0,
+    "trial_pool": 0.02,
+    "daily": 6,
+    "open": 15,
+    "gross": 2.8,
+    "stop_mode": "e6c",
+    "stop_pct": 0.025,
+    "stop_adr": 0.35,
+    "retry_days": 20,
+    "retry_max": 3,
+    "cooldown": 1,
+    "retry_trend": true,
+    "retry_boost": 0.0,
+    "trail": "e9",
+    "trail_days": 1,
+    "trims": [
+      3,
+      5
+    ],
+    "trim_frac": 0.15,
+    "climax": false,
+    "position_trim": false,
+    "short_k": 2,
+    "short_shape": 0,
+    "short_risk": 0.003,
+    "short_cap": 0.2,
+    "short_days": 5,
+    "short_trim_day": 1,
+    "short_trim_frac": 0.5,
+    "regime_states": 3,
+    "regime_threshold": 0.5,
+    "regime_extension": 2.0,
+    "regime_market_weight": 1.0,
+    "regime_theme_weight": 1.0,
+    "regime_stock_weight": 1.0,
+    "regime_relative_weight": 0.0,
+    "regime_shrinkage": 1.0,
+    "regime_strength": 50.0,
+    "regime_0_long": 0.0,
+    "regime_0_short": 0.0,
+    "regime_0_daily": 0.0,
+    "regime_0_open": 0.0,
+    "regime_0_gross": 0.0,
+    "regime_0_initial_risk": 0.0,
+    "regime_0_initial_cap": 0.0,
+    "regime_0_target": 0.0,
+    "regime_0_stop_pct": 0.0,
+    "regime_0_stop_adr": 0.0,
+    "regime_0_confirm_r": 0.0,
+    "regime_0_confirm_days": 0.0,
+    "regime_0_confirm_position": 0.0,
+    "regime_0_trail_days": 0.0,
+    "regime_0_trail_step": 0.0,
+    "regime_0_trims_r": 0.0,
+    "regime_0_trim_frac": 0.0,
+    "regime_0_pending_level": 0.0,
+    "regime_0_family_V": 0.0,
+    "regime_0_family_H": 0.0,
+    "regime_0_family_P": 0.0,
+    "regime_0_family_E": 0.0,
+    "regime_0_family_EP": 0.0,
+    "regime_0_family_I": 0.0,
+    "regime_0_family_N": 0.0,
+    "regime_1_long": 0.0,
+    "regime_1_short": 0.0,
+    "regime_1_daily": 0.0,
+    "regime_1_open": 0.0,
+    "regime_1_gross": 0.0,
+    "regime_1_initial_risk": 0.0,
+    "regime_1_initial_cap": 0.0,
+    "regime_1_target": 0.0,
+    "regime_1_stop_pct": 0.0,
+    "regime_1_stop_adr": 0.0,
+    "regime_1_confirm_r": 0.0,
+    "regime_1_confirm_days": 0.0,
+    "regime_1_confirm_position": 0.0,
+    "regime_1_trail_days": 0.0,
+    "regime_1_trail_step": 0.0,
+    "regime_1_trims_r": 0.0,
+    "regime_1_trim_frac": 0.0,
+    "regime_1_pending_level": 0.0,
+    "regime_1_family_V": 0.0,
+    "regime_1_family_H": 0.0,
+    "regime_1_family_P": 0.0,
+    "regime_1_family_E": 0.0,
+    "regime_1_family_EP": 0.0,
+    "regime_1_family_I": 0.0,
+    "regime_1_family_N": 0.0,
+    "regime_2_long": 0.0,
+    "regime_2_short": 0.0,
+    "regime_2_daily": 0.0,
+    "regime_2_open": 0.0,
+    "regime_2_gross": 0.0,
+    "regime_2_initial_risk": 0.0,
+    "regime_2_initial_cap": 0.0,
+    "regime_2_target": 0.0,
+    "regime_2_stop_pct": 0.0,
+    "regime_2_stop_adr": 0.0,
+    "regime_2_confirm_r": 0.0,
+    "regime_2_confirm_days": 0.0,
+    "regime_2_confirm_position": 0.0,
+    "regime_2_trail_days": 0.0,
+    "regime_2_trail_step": 0.0,
+    "regime_2_trims_r": 0.0,
+    "regime_2_trim_frac": 0.0,
+    "regime_2_pending_level": 0.0,
+    "regime_2_family_V": 0.0,
+    "regime_2_family_H": 0.0,
+    "regime_2_family_P": 0.0,
+    "regime_2_family_E": 0.0,
+    "regime_2_family_EP": 0.0,
+    "regime_2_family_I": 0.0,
+    "regime_2_family_N": 0.0,
+    "regime_3_long": 0.0,
+    "regime_3_short": 0.0,
+    "regime_3_daily": 0.0,
+    "regime_3_open": 0.0,
+    "regime_3_gross": 0.0,
+    "regime_3_initial_risk": 0.0,
+    "regime_3_initial_cap": 0.0,
+    "regime_3_target": 0.0,
+    "regime_3_stop_pct": 0.0,
+    "regime_3_stop_adr": 0.0,
+    "regime_3_confirm_r": 0.0,
+    "regime_3_confirm_days": 0.0,
+    "regime_3_confirm_position": 0.0,
+    "regime_3_trail_days": 0.0,
+    "regime_3_trail_step": 0.0,
+    "regime_3_trims_r": 0.0,
+    "regime_3_trim_frac": 0.0,
+    "regime_3_pending_level": 0.0,
+    "regime_3_family_V": 0.0,
+    "regime_3_family_H": 0.0,
+    "regime_3_family_P": 0.0,
+    "regime_3_family_E": 0.0,
+    "regime_3_family_EP": 0.0,
+    "regime_3_family_I": 0.0,
+    "regime_3_family_N": 0.0,
+    "regime_4_long": 0.0,
+    "regime_4_short": 0.0,
+    "regime_4_daily": 0.0,
+    "regime_4_open": 0.0,
+    "regime_4_gross": 0.0,
+    "regime_4_initial_risk": 0.0,
+    "regime_4_initial_cap": 0.0,
+    "regime_4_target": 0.0,
+    "regime_4_stop_pct": 0.0,
+    "regime_4_stop_adr": 0.0,
+    "regime_4_confirm_r": 0.0,
+    "regime_4_confirm_days": 0.0,
+    "regime_4_confirm_position": 0.0,
+    "regime_4_trail_days": 0.0,
+    "regime_4_trail_step": 0.0,
+    "regime_4_trims_r": 0.0,
+    "regime_4_trim_frac": 0.0,
+    "regime_4_pending_level": 0.0,
+    "regime_4_family_V": 0.0,
+    "regime_4_family_H": 0.0,
+    "regime_4_family_P": 0.0,
+    "regime_4_family_E": 0.0,
+    "regime_4_family_EP": 0.0,
+    "regime_4_family_I": 0.0,
+    "regime_4_family_N": 0.0,
+    "regime_enabled": true
+  },
+  "weights": {
+    "capture": [
+      2.0,
+      1.0,
+      0.25
+    ],
+    "balanced": [
+      1.0,
+      1.0,
+      0.5
+    ],
+    "return_": [
+      1.0,
+      0.5,
+      1.0
+    ]
+  },
+  "seed": 11524,
+  "trials_per_fold": 720,
+  "total_trials": 2160,
+  "warmup": 96,
+  "random_fraction": 0.25,
+  "elite": 24,
+  "mutation_probability": 0.18,
+  "baseline": {
+    "2024": {
+      "valid": true,
+      "distance": 0.33145839084128925,
+      "terms": {
+        "entries": 0.6409825349004837,
+        "win_rate": 0.1549906630769834,
+        "mean_loss": 0.08377802008276339,
+        "single_peak": 0.7775407361462155,
+        "holding_proxy": 0.0
+      },
+      "behavior": {
+        "entries": 803,
+        "closed": 794,
+        "long_entries": 776,
+        "win_rate": 0.2141057934508816,
+        "mean_win": 0.1082081964963962,
+        "mean_loss": -0.03262162466494542,
+        "holding_win": 7.8,
+        "holding_loss": 1.6666666666666667,
+        "concurrent_mean": 9.523809523809524,
+        "concurrent_peak": 11,
+        "single_peak": 0.652834212285641,
+        "gross_peak": 2.8019223221634246,
+        "gross_mean": 2.5426813164665805,
+        "stop_width_mean": 0.02758815923893785,
+        "stop_width_median": 0.02553890800001652,
+        "loss_groups": {
+          "gap_stop": {
+            "n": 118,
+            "mean_loss": -0.052668392166291385,
+            "loss_sum": -6.214870275622382
+          },
+          "other": {
+            "n": 506,
+            "mean_loss": -0.027946686789137472,
+            "loss_sum": -14.141023515303544
+          },
+          "added": {
+            "n": 154,
+            "mean_loss": -0.027725231648080658,
+            "loss_sum": -4.269685673804422
+          },
+          "unadded": {
+            "n": 470,
+            "mean_loss": -0.03422597471727983,
+            "loss_sum": -16.08620811712151
+          }
+        },
+        "attempts": {
+          "filled": 803,
+          "daily_long": 941,
+          "same_code": 564,
+          "risk_or_gross": 508,
+          "max_open": 568
+        },
+        "short_share": 0.033623910336239106
+      },
+      "captures": {
+        "US.SMCI:2024-01-05:2024-03-08": 0.6603244082706654,
+        "US.COIN:2024-02-07:2024-03-25": 0.9999999999999996,
+        "US.AMC:2024-05-13:2024-05-14": 0.0,
+        "US.GME:2024-05-13:2024-05-14": 0.0,
+        "US.COIN:2024-11-06:2024-12-06": 0.4813651563425866,
+        "US.LMND:2024-11-19:2024-11-25": 0.23546987883957962,
+        "US.SOUN:2024-11-21:2024-12-26": 0.40193600032371196,
+        "US.QUBT:2024-12-16:2024-12-18": 0.6259561319855973
+      },
+      "capture_sum": 3.4050515757621405,
+      "capture_mean": 0.42563144697026756,
+      "capture_count": 3,
+      "log_growth": 0.8940027383775531,
+      "fraction": 1.0,
+      "replay_seconds": 0.9623816199600697,
+      "objectives": {
+        "capture": 0.7433051876936341,
+        "balanced": 0.5411744253177548,
+        "return_": 1.153904989927176
+      },
+      "wall_seconds": 1.0112900210078806
+    },
+    "2025": {
+      "valid": true,
+      "distance": 0.5136435498322217,
+      "terms": {
+        "entries": 0.18019615748164114,
+        "win_rate": 0.019030511661085905,
+        "mean_loss": 0.7410409213465312,
+        "single_peak": 0.6428258909030022,
+        "short_share": 1.4987678176010695,
+        "holding_proxy": 0.0
+      },
+      "behavior": {
+        "entries": 785,
+        "closed": 776,
+        "long_entries": 738,
+        "win_rate": 0.22422680412371135,
+        "mean_win": 0.1241596576202305,
+        "mean_loss": -0.044060485442349286,
+        "holding_win": 8.270114942528735,
+        "holding_loss": 1.564784053156146,
+        "concurrent_mean": 9.728,
+        "concurrent_peak": 11,
+        "single_peak": 0.570554312049771,
+        "gross_peak": 2.801978803153462,
+        "gross_mean": 2.5521424251831806,
+        "stop_width_mean": 0.03651109200568347,
+        "stop_width_median": 0.03812403037390831,
+        "loss_groups": {
+          "gap_stop": {
+            "n": 132,
+            "mean_loss": -0.07061456918912375,
+            "loss_sum": -9.321123132964335
+          },
+          "other": {
+            "n": 470,
+            "mean_loss": -0.036602742773042415,
+            "loss_sum": -17.203289103329922
+          },
+          "added": {
+            "n": 138,
+            "mean_loss": -0.041089990172926145,
+            "loss_sum": -5.670418643863805
+          },
+          "unadded": {
+            "n": 464,
+            "mean_loss": -0.04494395170782427,
+            "loss_sum": -20.853993592430463
+          }
+        },
+        "attempts": {
+          "filled": 785,
+          "daily_long": 1077,
+          "same_code": 281,
+          "max_open": 701,
+          "risk_or_gross": 748
+        },
+        "short_share": 0.05987261146496815
+      },
+      "captures": {
+        "US.SMR:2025-01-02:2025-01-23": 0.011484536342936861,
+        "US.TEM:2025-01-02:2025-02-14": -0.06596630115183412,
+        "US.BBAI:2025-02-04:2025-02-13": 0.0,
+        "US.OKLO:2025-05-01:2025-07-29": 0.21346293807237776,
+        "US.UPST:2025-05-01:2025-07-29": 0.4147722743066527,
+        "US.HOOD:2025-05-07:2025-07-18": 1.0000000000000009,
+        "US.IONQ:2025-05-08:2025-05-28": 0.08802386744731362,
+        "US.CRCL:2025-07-01:2025-07-18": 0.0,
+        "US.FUTU:2025-07-07:2025-09-05": -0.09482774644087565,
+        "US.PL:2025-09-08:2025-10-08": -0.039269265691456424,
+        "US.QBTS:2025-09-08:2025-10-15": 0.6826017309498741,
+        "US.IONQ:2025-09-09:2025-10-13": 0.0,
+        "US.RGTI:2025-09-09:2025-10-14": 0.7154718284889316,
+        "US.TSLA:2025-09-10:2025-11-03": 0.0,
+        "US.AMPX:2025-09-11:2025-10-15": 0.0,
+        "US.ACHR:2025-10-01:2025-10-15": 0.0,
+        "US.AMD:2025-10-01:2025-10-29": 0.08988617911113496,
+        "US.ASTS:2025-10-01:2025-10-16": 0.9999999999999998,
+        "US.RIVN:2025-11-25:2025-12-22": 0.19422625102990168
+      },
+      "capture_sum": 4.209866292464958,
+      "capture_mean": 0.22157191012973462,
+      "capture_count": 4,
+      "log_growth": 0.421247137621173,
+      "fraction": 1.0,
+      "replay_seconds": 1.1091781759168953,
+      "objectives": {
+        "capture": 0.03481205483254078,
+        "balanced": -0.08144807089190056,
+        "return_": 0.3859972728347968
+      },
+      "wall_seconds": 1.2048893219325691
+    },
+    "cluster": {
+      "valid": true,
+      "distance": 0.46619350857314007,
+      "terms": {
+        "entries": 0.1416448764119828,
+        "win_rate": 0.014084739881739085,
+        "mean_loss": 0.7559318405228633,
+        "single_peak": 0.5466314346753657,
+        "short_share": 1.3388681599468895,
+        "holding_proxy": 0.0
+      },
+      "behavior": {
+        "entries": 669,
+        "closed": 650,
+        "long_entries": 622,
+        "win_rate": 0.2169230769230769,
+        "mean_win": 0.09507544681160451,
+        "mean_loss": -0.04472149588216112,
+        "holding_win": 7.531914893617022,
+        "holding_loss": 1.5225933202357564,
+        "concurrent_mean": 9.639024390243902,
+        "concurrent_peak": 11,
+        "single_peak": 0.5182272793896869,
+        "gross_peak": 2.801978803153462,
+        "gross_mean": 2.530142561527501,
+        "stop_width_mean": 0.03651407755612273,
+        "stop_width_median": null,
+        "loss_groups": {
+          "gap_stop": {
+            "n": 115,
+            "loss_sum": -8.228093659072877,
+            "mean_loss": -0.0715486405136772
+          },
+          "other": {
+            "n": 394,
+            "loss_sum": -14.535147744947135,
+            "mean_loss": -0.03689123793133791
+          },
+          "added": {
+            "n": 111,
+            "loss_sum": -4.815985100219584,
+            "mean_loss": -0.04338725315513139
+          },
+          "unadded": {
+            "n": 398,
+            "loss_sum": -17.947256303800398,
+            "mean_loss": -0.045093608803518585
+          }
+        },
+        "attempts": {
+          "filled": 669,
+          "daily_long": 798,
+          "same_code": 231,
+          "max_open": 442,
+          "risk_or_gross": 693
+        },
+        "short_share": 0.07025411061285501
+      },
+      "captures": {
+        "US.SMR:2025-01-02:2025-01-23": 0.011484536342936861,
+        "US.TEM:2025-01-02:2025-02-14": -0.06596630115183412,
+        "US.BBAI:2025-02-04:2025-02-13": 0.0,
+        "US.OKLO:2025-05-01:2025-07-29": 0.21346293807237776,
+        "US.UPST:2025-05-01:2025-07-29": 0.4147722743066527,
+        "US.HOOD:2025-05-07:2025-07-18": 1.0000000000000009,
+        "US.IONQ:2025-05-08:2025-05-28": 0.08802386744731362,
+        "US.CRCL:2025-07-01:2025-07-18": 0.0,
+        "US.RIVN:2025-11-25:2025-12-22": 0.19422625102990168
+      },
+      "capture_sum": 1.8560035660473495,
+      "capture_mean": 0.20622261844970546,
+      "capture_count": 1,
+      "log_growth": -0.3963591236960246,
+      "fraction": 0.82,
+      "replay_seconds": 1.2143954338971525,
+      "objectives": {
+        "capture": -0.1528380525977353,
+        "balanced": -0.4581504519714469,
+        "return_": -0.42323325953288915
+      },
+      "wall_seconds": 1.307135643903166
+    },
+    "held_cluster": {
+      "valid": true,
+      "distance": 4.6090791935826525,
+      "terms": {
+        "entries": 0.2790511832525056,
+        "win_rate": 0.09393181983420347,
+        "mean_loss": 0.6007922053404681,
+        "single_peak": 0.36644713561146647,
+        "short_share": 26.31425281745727,
+        "holding_proxy": 0.0
+      },
+      "behavior": {
+        "entries": 128,
+        "closed": 120,
+        "long_entries": 128,
+        "win_rate": 0.24166666666666667,
+        "mean_win": 0.1556684254599955,
+        "mean_loss": -0.038294820155703194,
+        "holding_win": 8.275862068965518,
+        "holding_loss": 1.8131868131868132,
+        "concurrent_mean": 9.622222222222222,
+        "concurrent_peak": 11,
+        "single_peak": 0.4327800409081122,
+        "gross_peak": 2.8038763261671478,
+        "gross_mean": 2.5397940912494996,
+        "stop_width_mean": 0.03579262411656575,
+        "stop_width_median": 0.03541259798343017,
+        "loss_groups": {
+          "gap_stop": {
+            "n": 14,
+            "mean_loss": -0.06175527850625305,
+            "loss_sum": -0.8645738990875427
+          },
+          "other": {
+            "n": 77,
+            "mean_loss": -0.03402928227378504,
+            "loss_sum": -2.6202547350814482
+          },
+          "added": {
+            "n": 27,
+            "mean_loss": -0.029571660225730878,
+            "loss_sum": -0.7984348260947336
+          },
+          "unadded": {
+            "n": 64,
+            "mean_loss": -0.04197490325116026,
+            "loss_sum": -2.686393808074257
+          }
+        },
+        "attempts": {
+          "filled": 128,
+          "daily_long": 227,
+          "same_code": 42,
+          "max_open": 213,
+          "risk_or_gross": 25
+        },
+        "short_share": 0.0
+      },
+      "captures": {
+        "US.PL:2025-09-08:2025-10-08": -0.16740754512439565,
+        "US.QBTS:2025-09-08:2025-10-15": 0.6826017309498741,
+        "US.IONQ:2025-09-09:2025-10-13": 0.0,
+        "US.RGTI:2025-09-09:2025-10-14": 0.7154718284889316,
+        "US.TSLA:2025-09-10:2025-11-03": 0.0,
+        "US.AMPX:2025-09-11:2025-10-15": 0.02776429071206376,
+        "US.ACHR:2025-10-01:2025-10-15": 0.0,
+        "US.AMD:2025-10-01:2025-10-29": 0.08988617911113451,
+        "US.ASTS:2025-10-01:2025-10-16": 0.9999999999999998
+      },
+      "capture_sum": 2.348316484137608,
+      "capture_mean": 0.2609240537930676,
+      "capture_count": 3,
+      "log_growth": 0.6817128689677089,
+      "fraction": 0.18,
+      "replay_seconds": 0.20029368484392762,
+      "objectives": {
+        "capture": -3.91680286875459,
+        "balanced": -4.00729870530573,
+        "return_": -1.3619026740305498
+      },
+      "wall_seconds": 0.21937569207511842
+    }
+  },
+  "source_sha256": {
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/js1_search.py": "9b1ea99c41705714b0d12718d155304152d7e4732d3ce2df33a7c7e40b6f6331",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/js1_system.py": "7e361fc4df7ef85ebe237c25b10a4cf6ef0d2024491406c01c4bd84c68737c4e",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/js1_scores.py": "26e663586fb01f41d1d52bab0a33788a5f630cf4610497a82f482c9f5cfb50bc",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/rflow_evaluator.py": "f88ce8f260d96dd20c5e7ceb55da69e7f51641a0062aa6f04938fc812703f0cd",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/wf05_engine.py": "33cfbc3edc96f2e54d44850e0b0a49d8c66dd26359200314499673b47e5d7697",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/js_regime.py": "8c9dad2fa638600034aa4da62a94a6bb29e4a233e5c9b6957e617452bcf14bba",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/js_harness.py": "8835508a18ac69650785435154751493d545040b38e4199bd442836f5e48ebd8",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/js1_regime_cv.py": "8e082e5ae703a85a59666c409558068554f172ae9d7391da5c7feebb8c87d08c",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/js1_delivery.py": "8e09686743a0622caefc307b8097814c0bf1eb4eb151992aa54f484338246d64",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/js1_verify.py": "cc8801bd089aeab87e9a3c15ff2282c51e5dac75f85828199d6acc147350c318",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/js_harness_check.py": "e3ab92410e5bece82a7c47b2e72fb5ab3b19d4265e04ebcf329df418bfe5f4d9",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_js1.py": "84115df8e165a3e2778ea7ca814069a7cda6aa6852e9445c76f89c634d6f7e85",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_js_fast_record.py": "e6d7badbc27a30cda4e834290dd254ca2fdb81b88176488b8c78a039eae3a0ad",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_js_harness.py": "8267e17a32c85b2b0e203d30fa57c6f50eee95ab8d53710cbee75f274a6dc2c8",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_js_integration.py": "649e729289d0c1ad7875080cad9621d2c9b0e84a5cf5c8bd90a87f9897878c27",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_js_pending_cache.py": "8e1b6a085a79082218c713b5cf67670232e3d974ade145d3b73d4e9d5300540a",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_js_regime.py": "ab655a0366ee5151a7f04258c717e7b5a07187afb162554acd6ef66dd6810c08",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_js_regime_engine.py": "448ee464743be2127a776e483ad3bebef2c70e2fe327ee470de865c9259f2fe9",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/r040_search.py": "7413b5b762ead3ce6bc8e863fb8bd80263aa865a95914c20abdfeb61643853f5",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/r040_fit.py": "bd99910805f61dd8f431e518f90d57c0fdfcf6819c5e12f49426d070ed84c0c7",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/r036_benchmark.py": "a266d03f099519faaed34f0d7160c2dc163d9d3a55992a8740d83a41bf95d681",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/r039_ladder.py": "c2441c45ee00ec35c4d3db16e81ddeb17f7f1fb4a9d75aed14237d7ce5076154",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/r041_orders.py": "c4ac93bc03be4fcfc14212ecfbca780712fdf2b2eb8d8c1540982f7b03be06d9"
+  },
+  "input_sha256": {
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/cap2_models.py": "02427316df9c14fecf18c08ea77d5414d300385ce5921b523ac47cc292c17a74",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP1/inputs.json": "b221f469f32c256d39c42640d46734edfe32601cf4469565bef5a9f770b62c61",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP1/selected.json": "b04630f73265b0cf794066b56677a52bc297aaa76417f81107cf830fdbf4a2be",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP1/selected-models.json": "ddfdec49cbdbf28e2cb8e6f0373da29ca253430b9756a56121234af9d14c2c0a",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP1/cluster-models.json": "c2b6ebe2f7cfbe552997a6f8cdf72e1a6478cdab8484be8084a3666af77cd5b5",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP1/work/features.npy": "9139235ee316381a8a021afe5cf71b26471ca6e143247dd183a0c429d9593a05",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP1/work/membership.npy": "83d612915cf13f03ca7b1d0674ba30645585be56fbcead24a138aadce876d0ff",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP2/inputs.json": "64a0862e18d47e9c957ed9d62fed9a47582a31b203b3086d9334f4286af194fd",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP2/selected.json": "78a2d1f973930004943f74578f6995d02c61c81d19a951c37fd7207cd3c77221",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP2/work/features.npy": "2bc9942bc0c64662bde6b5198ecf36e35dd1c6bf0b9dfd259e23471c01b7a472",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP2/work/L010-full-models.json": "b5db2a07d3d099789d6d5e6f3d2f2d1bc34d6157f3279cea9de519537d903803",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP2/work/L010-cluster-model.json": "495de843cd049e5e3ba0671dbc02bbc74181bb15c128f0baeb41c4b122bbb46a",
+    "/opt/opend-us-options/.claude/worktrees/capacity/studies/martin_luk/flow/rounds/CAP2/work/B000-cluster-model.json": "5e5de6063f3e1000819b05514c2211a0acd13106257945bd7bc0a0f552288756",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/rounds/R028/parameters.json": "ec7aae60c1953841a3b911816f75f99ade903dfff3aca7d572aaf95e363ed99f",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/rounds/R028/work/likelihood-features.npy": "18cda6f006281951d42d326722675be19710d2d7d8bf38bea3f286912e030ddd",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/rounds/JS1/work/recognition.npz": "85bda85ab79ff61a7d85cc906eca0592086c2d337dd9a78af1ece6fb1c53e9b7",
+    "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/rounds/JS1/work/selection-index-info.json": "6cf2b4decab2fc1aba99ba1c016e02cf9382a01011e598a5d42d3ffb921342e7"
+  },
+  "timing": {
+    "measured_max_seconds": 2.1034885020926595,
+    "estimated_seconds": 4543.5351645201445,
+    "wall_limit_seconds": 43200
+  },
+  "selection": "Top 3 per objective per fold; descending objective, fewer active changed fields, trial id. Seal all before validation.",
+  "validation": "One opposite-year replay per distinct sealed vector; same training model; train and test objective > RU + 1e-9; no replacement. Annual qualification also requires valid train/test metrics, each entries >= 52 and nonmissing win_rate <= .35, enforcing existing USER_DIRECTIVES requirements, not new parameter selection. Cluster entries threshold is 52 * window fraction, diagnostic only, never annual qualification.",
+  "cluster": "Independent Jan-Aug / Nov4-Dec training; Sep2-Nov3 held; crossing segments purged.",
+  "delivery": "All annual shortlisted vectors, qualified first in frozen relative-training-gain order; no validation reranking.",
+  "artifacts": "One merged trial summary per vector; sealed temporary fold logs removed after exact merge. Save accounts only for first three annual qualifiers in frozen training order.",
+  "holding_proxy": "max(0, log(mean losing holding sessions / 3)); invented research constraint, not a published trader mean",
+  "prohibited": "No 2026, no new data, no score optimization, no G1 without qualification",
+  "supersedes_sha256": "0fffd75f3e47f79b48562e60bcc52c6b5bba6c8f3a253d295fa3846c2e2bc404"
+}

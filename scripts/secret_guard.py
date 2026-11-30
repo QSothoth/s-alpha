@@ -18,7 +18,7 @@ FORBIDDEN_NAMES = ('.env', '.env.*', '*.pem', '*.key', '*.p12', '*.pfx', '*.jks'
                    '*.7z', '*.rar', '*.tar', '*.parquet', '*.pdf', '*.png', '*.jpg', '*.jpeg',
                    '*.gif', '*.webp', '*.ico', '*.exe', '*.dll', '*.so', '*.bin', 'id_rsa*', 'id_ed25519*', 'id_ecdsa*', 'id_dsa*',
                    '.netrc', '_netrc', '.npmrc', '.pypirc', 'credentials', 'credentials.json',
-                   '*service-account*.json', '*service_account*.json')
+                   '*service-account*.json', '*service_account*.json', 'rclone.conf', 'keyring_pass.cfg')
 FORBIDDEN_DIRS = {'.ssh', '.aws', '.azure', '.gnupg'}
 # Committed skill-discovery symlinks: exact path -> exact target, nothing else.
 ALLOWED_LINKS = {'.claude/skills': b'../skills', '.agents/skills': b'../skills'}

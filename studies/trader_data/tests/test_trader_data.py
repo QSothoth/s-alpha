@@ -1,6 +1,7 @@
 """The data interface on synthetic folders and a fake provider: panels, the frozen / live switch, and every path of
 the live update (snapshot, corporate action from the previous close, history re-read, the checks that stop it)."""
 import gzip
+from itertools import groupby
 import json
 import os
 import tempfile
@@ -124,6 +125,37 @@ class PanelTests(Base):
         p = write_folder(self.root / 'a').panel(upto=DAYS[1])
         self.assertEqual(list(p['days']), list(DAYS[:2]))
         self.assertEqual(p['close'].shape, (2, 3))
+
+    def test_bounded_source_reads_later_symbols_without_parsing_future_rows(self):
+        ds = write_folder(self.root / 'a', days=DAYS[:2])
+        bounded = TD.FolderDataset(ds.root, ds.market, end=DAYS[1])
+        original = bounded.panel()
+        raw = ds.sub / 'bars_raw.csv.gz'
+        header, *rows = gzip.decompress(raw.read_bytes()).splitlines(keepends=True)
+        with gzip.open(raw, 'wb') as stream:
+            stream.write(header)
+            for code, records in groupby(rows, key=lambda row: row.split(b',', 1)[0]):
+                stream.writelines(records)
+                stream.write(code + f',{DAYS[2]},'.encode() + b'\xff\n')
+        with gzip.open(ds.sub / 'actions.csv.gz', 'ab') as stream:
+            stream.write(f'US.A,{DAYS[2]},'.encode() + b'\xff\n')
+        actual = bounded.panel()
+        self.assertEqual(actual['days'].tolist(), list(DAYS[:2]))
+        np.testing.assert_array_equal(actual['close'], original['close'])
+        self.assertEqual(actual['digest'], original['digest'])
+        self.assertEqual(bounded.actions(), {})
+        self.assertFalse(TP.CACHE.exists())
+
+    def test_bounded_panel_ignores_future_corporate_actions(self):
+        ds = write_folder(self.root / 'a', days=DAYS[:3])
+        before = TD.FolderDataset(ds.root, ds.market, end=DAYS[1]).panel()
+        with gzip.open(ds.sub / 'actions.csv.gz', 'at', encoding='utf-8') as stream:
+            stream.write(f'US.A,{DAYS[2]},0.5,0\n')
+        after = TD.FolderDataset(ds.root, ds.market, end=DAYS[1]).panel()
+        self.assertEqual(after['digest'], before['digest'])
+        np.testing.assert_array_equal(after['close'], before['close'])
+        np.testing.assert_array_equal(after['open'], before['open'])
+        np.testing.assert_array_equal(after['volume'], before['volume'])
 
 
 class ProviderTests(unittest.TestCase):
@@ -405,6 +437,402 @@ class ApiTests(Base):
                 self.assertFalse((self.root / 'live' / 'trader-data-v1' / 'us' / 'bars_raw.csv.gz').exists())
             with self.assertRaises(ValueError):
                 TD.resolve_mode('paper')
+
+
+
+class BenchmarkOverlayTests(unittest.TestCase):
+    """supplemental.benchmark / benchmark_ohlc: frozen mode reads only the release; live mode fills the days the
+    release lacks from LIVE_BENCHMARKS and never lets a live row replace a frozen one."""
+
+    def setUp(self):
+        from studies.trader_data import supplemental as S
+        self.S = S
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        (root / 'frozen').mkdir()
+        (root / 'live').mkdir()
+        (root / 'frozen' / 'US.SYN.csv').write_text(
+            'time_key,open,high,low,close,volume,turnover\n'
+            '2026-10-15 00:00:00,1,11,9,10,0,0\n2026-10-16 00:00:00,1,12,10,11,0,0\n', encoding='utf-8')
+        (root / 'live' / 'US.SYN.csv').write_text(
+            'time_key,open,high,low,close\n2026-10-16,1,99,98,98.5\n2026-10-19,1,13,11,12\n', encoding='utf-8')
+        (root / 'live' / 'US.ONLY.csv').write_text('time_key,open,high,low,close\n2026-10-19,1,3,1,2\n',
+                                                   encoding='utf-8')
+        self.patch = mock.patch.multiple(S, ROOT=root, BENCHMARKS=root / 'frozen', LIVE_BENCHMARKS=root / 'live')
+        self.patch.start()
+        self.days = ['2026-10-15', '2026-10-16', '2026-10-19', '2026-10-20']
+
+    def tearDown(self):
+        self.patch.stop()
+        self.tmp.cleanup()
+
+    def test_frozen_mode_is_the_release_only(self):
+        values, sources = self.S.benchmark('US.SYN', self.days)
+        np.testing.assert_array_equal(values, [10, 11, np.nan, np.nan])
+        self.assertEqual(list(sources), ['frozen/US.SYN.csv'])
+        bars, _ = self.S.benchmark_ohlc('US.SYN', self.days, 'frozen')
+        np.testing.assert_array_equal(bars['high'], [11, 12, np.nan, np.nan])
+        with self.assertRaises(FileNotFoundError):
+            self.S.benchmark('US.ONLY', self.days)
+
+    def test_live_mode_overlays_missing_days_with_frozen_precedence(self):
+        values, sources = self.S.benchmark('US.SYN', self.days, 'live')
+        np.testing.assert_array_equal(values, [10, 11, 12, np.nan])     # 2026-10-16 stays frozen (11, not 98.5)
+        self.assertEqual(sorted(sources), ['frozen/US.SYN.csv', 'live/US.SYN.csv'])
+        bars, _ = self.S.benchmark_ohlc('US.SYN', self.days, 'live')
+        np.testing.assert_array_equal(bars['close'], [10, 11, 12, np.nan])
+        np.testing.assert_array_equal(bars['high'], [11, 12, 13, np.nan])
+        np.testing.assert_array_equal(bars['low'], [9, 10, 11, np.nan])
+        only, _ = self.S.benchmark('US.ONLY', self.days, 'live')
+        np.testing.assert_array_equal(only, [np.nan, np.nan, 2, np.nan])
+
+    def test_mode_is_validated(self):
+        with self.assertRaises(ValueError):
+            self.S.benchmark_ohlc('US.SYN', self.days, 'paper')
+
+
+
+class BenchmarkRefreshTests(unittest.TestCase):
+    def test_splice_appends_only_after_a_matching_anchor(self):
+        from studies.trader_data import benchmarks_live as BL
+        rows = {'2026-11-19': dict(close='10.0'), '2026-11-20': dict(close='11.0')}
+        fetched = [('US.X', '2026-11-19', 1, 2, 0.5, 10.0), ('US.X', '2026-11-20', 1, 12, 10, 11.0),
+                   ('US.X', '2026-11-23', 11, 13, 10.5, 12.5)]
+        add = BL.splice(rows, fetched)
+        self.assertEqual(list(add), ['2026-11-23'])
+        self.assertEqual(float(add['2026-11-23']['close']), 12.5)
+        self.assertEqual(float(add['2026-11-23']['high']), 13.0)
+        moved = [(c, d, o, h, l, x * 0.99) for c, d, o, h, l, x in fetched]       # vendor re-adjusted history
+        with self.assertRaises(ValueError):
+            BL.splice(rows, moved)
+        with self.assertRaises(ValueError):
+            BL.splice(rows, fetched[2:])                                          # no anchor session
+
+    def test_partial_failure_then_retry_keeps_metadata_in_step_with_the_files(self):
+        import tempfile
+        from datetime import datetime
+        from pathlib import Path
+        from studies.trader_data import benchmarks_live as BL
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = {}
+            for name in ('US.A.csv', 'US.B.csv'):
+                (root / name).write_text('time_key,open,high,low,close\n2026-11-20,1.0,2.0,0.5,10.0\n',
+                                         encoding='utf-8')
+                files[name] = dict(rows=1, first='2026-11-20', last='2026-11-20', kind='qfq',
+                                   sha256=BL.sha(root / name))
+            (root / 'metadata.json').write_text(json.dumps(dict(files=files)), encoding='utf-8')
+            bars = {code: [(code, '2026-11-20', 1, 2, .5, 10.), (code, '2026-11-23', 10, 11, 9, 10.5),
+                           (code, '2026-11-24', 10, 12, 9, 11.)] for code in ('US.A', 'US.B')}
+
+            class Source:
+                def __init__(self, broken):
+                    self.broken = broken
+
+                def bars(self, codes, start, end):
+                    for code in codes:
+                        if code in self.broken:
+                            yield code, None, [r for r in bars[code] if r[1] != '2026-11-20']   # no anchor
+                        else:
+                            yield code, None, [r for r in bars[code] if r[1] <= end]
+            before_close = datetime(2026, 11, 24, 15, 0, tzinfo=BL.NEW_YORK)     # 11-24 not finished yet
+            with mock.patch.object(BL, 'LIVE_BENCHMARKS', root):
+                with self.assertRaises(ValueError):
+                    BL.refresh(Source({'US.B'}), now=before_close)
+                meta = json.loads((root / 'metadata.json').read_text(encoding='utf-8'))
+                self.assertEqual((meta['files']['US.A.csv']['last'], meta['files']['US.A.csv']['rows']),
+                                 ('2026-11-23', 2))                    # A appended before B failed: recorded
+                self.assertEqual(meta['files']['US.A.csv']['sha256'], BL.sha(root / 'US.A.csv'))
+                self.assertEqual(BL.refresh(Source(set()), now=before_close), {'US.A.csv': 0, 'US.B.csv': 1})
+                meta = json.loads((root / 'metadata.json').read_text(encoding='utf-8'))
+                for name in files:
+                    info = meta['files'][name]
+                    self.assertEqual((info['last'], info['rows'], info['sha256']),
+                                     ('2026-11-23', 2, BL.sha(root / name)))
+                self.assertEqual(BL.status(), {'US.A.csv': '2026-11-23', 'US.B.csv': '2026-11-23'})
+
+
+class UnifiedBenchmarksTests(unittest.TestCase):
+    """Official unified daily-K benchmark ETF API (`studies.trader_data.benchmarks`): frozen/live separation,
+    strict causal `end=` truncation on both values and digest, NaN on missing/provisional sessions, and input checks."""
+
+    def setUp(self):
+        from studies.trader_data import benchmarks as B
+        self.B = B
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / 'frozen').mkdir()
+        (self.root / 'live').mkdir()
+        (self.root / 'frozen' / 'US.QQQ.csv').write_text(
+            'time_key,open,high,low,close,volume,turnover\n'
+            '2026-10-15 00:00:00,499,502,498,500,1000,5e5\n'
+            '2026-10-16 00:00:00,500,505,499,504,1000,5e5\n', encoding='utf-8')
+        (self.root / 'frozen' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        (self.root / 'live' / 'US.QQQ.csv').write_text(
+            'time_key,open,high,low,close\n'
+            '2026-10-16,1,999,998,998.5\n'
+            '2026-10-19,505,510,504,508\n'
+            '2026-10-20,509,515,507,512\n', encoding='utf-8')
+        (self.root / 'live' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        self.patch = mock.patch.multiple(
+            B, ROOT=self.root, BENCHMARKS=self.root / 'frozen', LIVE_BENCHMARKS=self.root / 'live'
+        )
+        self.patch.start()
+        self.days = ['2026-10-15', '2026-10-16', '2026-10-19', '2026-10-20', '2026-10-21']
+
+    def tearDown(self):
+        self.patch.stop()
+        self.tmp.cleanup()
+
+    def test_frozen_never_reads_live_and_normalizes_symbol(self):
+        vals, src = self.B.benchmark('QQQ', self.days, mode='frozen')
+        np.testing.assert_array_equal(vals, [500.0, 504.0, np.nan, np.nan, np.nan])
+        self.assertEqual(list(src), ['frozen/US.QQQ.csv'])
+        self.assertEqual(self.B.available('frozen'), ('US.QQQ',))
+
+    def test_live_overlay_frozen_precedence_and_provisional_nan(self):
+        ohlc, src = self.B.benchmark_ohlc('US.QQQ', self.days, mode='live')
+        np.testing.assert_array_equal(ohlc['close'], [500.0, 504.0, 508.0, 512.0, np.nan])
+        np.testing.assert_array_equal(ohlc['high'], [502.0, 505.0, 510.0, 515.0, np.nan])
+        self.assertEqual(sorted(src), ['frozen/US.QQQ.csv', 'live/US.QQQ.csv'])
+
+    def test_causal_end_truncation_isolates_future_rows_and_digest(self):
+        days_cut = ['2026-10-15', '2026-10-16', '2026-10-19']
+        bars_before, dig_before = self.B.benchmarks(days_cut, symbols=('US.QQQ',), mode='live', end='2026-10-19')
+        # Appending future live bars strictly after 2026-10-19 MUST NOT alter values or causal digest!
+        with (self.root / 'live' / 'US.QQQ.csv').open('a', encoding='utf-8') as fh:
+            fh.write('2026-10-22,520,530,519,528\n2026-10-23,530,540,528,535\n')
+        bars_after, dig_after = self.B.benchmarks(days_cut, symbols=('US.QQQ',), mode='live', end='2026-10-19')
+        self.assertEqual(dig_before, dig_after)
+        for k in ('open', 'high', 'low', 'close'):
+            np.testing.assert_array_equal(bars_before['US.QQQ'][k], bars_after['US.QQQ'][k])
+        # Cutoff <= 2026-10-16 excludes live file even in live mode (zero rows <= end from live).
+        _, src_cut = self.B.benchmark('US.QQQ', ['2026-10-15', '2026-10-16'], mode='live', end='2026-10-16')
+        self.assertEqual(list(src_cut), ['frozen/US.QQQ.csv'])
+
+    def test_rejects_bad_code_end_and_mode(self):
+        for bad_code in ('', '../US.QQQ', 'US/QQQ', 'US.QQQ;rm'):
+            with self.assertRaises(ValueError):
+                self.B.normalize_code(bad_code)
+        with self.assertRaises(ValueError):
+            self.B.benchmark('US.QQQ', self.days, end='20261016')
+        with self.assertRaises(ValueError):
+            self.B.benchmark('US.QQQ', self.days, mode='paper')
+
+    def test_pre_adjustment_truncation_ignores_post_cutoff_dividends_and_splits(self):
+        # Raw bars through 2026-10-16 + an in-window dividend on 2025-12-22; then add post-cutoff 2026 cash dividend
+        # & split into actions.csv — with end='2025-12-31', bars AND causal digest MUST remain bit-for-bit identical.
+        (self.root / 'frozen' / 'US.QQQ.csv').write_text(
+            'time_key,open,high,low,close,volume,turnover\n'
+            '2025-12-19,500,505,498,502,1000,5e5\n'
+            '2025-12-22,501,506,499,504,1000,5e5\n'
+            '2025-12-31,510,515,508,512,1000,5e5\n'
+            '2026-03-23,250,255,248,252,2000,5e5\n', encoding='utf-8')
+        (self.root / 'frozen' / 'actions.csv').write_text(
+            'code,ex_date,factor_a,factor_b\n'
+            'US.QQQ,2025-12-22,0.998,0.0\n', encoding='utf-8')
+        days_cut = ['2025-12-19', '2025-12-22', '2025-12-31']
+        bars_before, dig_before = self.B.benchmarks(days_cut, symbols=('US.QQQ',), mode='frozen', end='2025-12-31')
+        # 2025-12-19 is adjusted by 0.998, while 2025-12-22 and 2025-12-31 are unscaled (=1.0)
+        self.assertAlmostEqual(bars_before['US.QQQ']['close'][0], 502.0 * 0.998, places=9)
+        self.assertAlmostEqual(bars_before['US.QQQ']['close'][1], 504.0, places=9)
+        # Append a 2026 cash dividend and a 2:1 split strictly after 2025-12-31
+        with (self.root / 'frozen' / 'actions.csv').open('a', encoding='utf-8') as fh:
+            fh.write('US.QQQ,2026-03-23,0.5,0.0\nUS.QQQ,2026-06-22,0.995,-1.25\n')
+        bars_after, dig_after = self.B.benchmarks(days_cut, symbols=('US.QQQ',), mode='frozen', end='2025-12-31')
+        self.assertEqual(dig_before, dig_after)
+        for k in ('open', 'high', 'low', 'close'):
+            np.testing.assert_array_equal(bars_before['US.QQQ'][k], bars_after['US.QQQ'][k])
+        # Full window including 2026-03-23 DOES apply the 0.5 split to pre-2026-03-23 bars
+        full, _ = self.B.benchmarks(days_cut + ['2026-03-23'], symbols=('US.QQQ',), mode='frozen', end='2026-03-23')
+        self.assertAlmostEqual(full['US.QQQ']['close'][2], 512.0 * 0.5, places=9)
+
+    def test_live_refresh_syncs_finished_split_actions_and_adjusts_benchmark_tier(self):
+        from datetime import datetime
+        from studies.trader_data import benchmarks_live as BL
+        from studies.trader_replication import regime as RG
+        # Frozen ends 2026-11-19..20 (raw closes 98, 100); live appends a 2:1 split on 2026-11-23 (raw 50)
+        # AND source advertises an unfinished future action on 2026-11-24 that MUST NOT be written yet!
+        (self.root / 'frozen' / 'US.QQQ.csv').write_text(
+            'time_key,open,high,low,close,volume,turnover\n'
+            '2026-11-19,97,99,96,98,1000,1e5\n'
+            '2026-11-20,99,101,98,100,1000,1e5\n', encoding='utf-8')
+        (self.root / 'frozen' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        live_csv = self.root / 'live' / 'US.QQQ.csv'
+        live_csv.write_text('time_key,open,high,low,close\n2026-11-20,99,101,98,100\n', encoding='utf-8')
+        (self.root / 'live' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        (self.root / 'live' / 'metadata.json').write_text(json.dumps({
+            'anchor': '2026-11-20',
+            'basis': 'raw_plus_actions',
+            'files': {'US.QQQ.csv': {'rows': 1, 'first': '2026-11-20', 'last': '2026-11-20',
+                                     'anchor': '2026-11-20', 'kind': 'raw', 'sha256': BL.sha(live_csv)}},
+        }), encoding='utf-8')
+
+        class SplitSource:
+            def bars(self, codes, start, end):
+                raw = [('US.QQQ', '2026-11-20', 99, 101, 98, 100), ('US.QQQ', '2026-11-23', 50, 51, 49, 50)]
+                qfq = [('US.QQQ', '2026-11-20', 49.5, 50.5, 49, 50), ('US.QQQ', '2026-11-23', 50, 51, 49, 50)]
+                yield 'US.QQQ', raw, qfq
+
+            def actions(self, code, raw=None, qfq=None):
+                return [('US.QQQ', '2026-11-23', 0.5, 0.0), ('US.QQQ', '2026-11-24', 0.99, 0.0)]
+
+        after_close_23 = datetime(2026, 11, 23, 17, 0, tzinfo=BL.NEW_YORK)
+        with mock.patch.object(BL, 'LIVE_BENCHMARKS', self.root / 'live'):
+            added = BL.refresh(SplitSource(), now=after_close_23)
+        self.assertEqual(added, {'US.QQQ.csv': 1})
+        meta = json.loads((self.root / 'live' / 'metadata.json').read_text(encoding='utf-8'))
+        self.assertEqual(meta['actions_rows'], 1)  # 11-24 unfinished action excluded!
+        days = ['2026-11-19', '2026-11-20', '2026-11-23']
+        closes, _ = self.B.benchmark('US.QQQ', days, mode='live')
+        np.testing.assert_allclose(closes, [49.0, 50.0, 50.0], rtol=1e-12)
+        # Properly split-adjusted [49, 50, 50] is ABOVE its 50 EMA -> single-index tier is 0 (not false weak 1!)
+        tier = RG.benchmark_tier(dict(days=days, benchmarks={'US.QQQ': {'close': closes}}), symbols=('qqq',))
+        self.assertEqual(int(tier[-1]), 0)
+        # Also verify fallback ratio inference when a source has no .actions() method
+        inferred = BL.infer_actions_from_bars(
+            'US.QQQ',
+            [('US.QQQ', '2026-11-20', 99, 101, 98, 100), ('US.QQQ', '2026-11-23', 50, 51, 49, 50)],
+            [('US.QQQ', '2026-11-20', 49.5, 50.5, 49, 50), ('US.QQQ', '2026-11-23', 50, 51, 49, 50)],
+        )
+        self.assertEqual(len(inferred), 1)
+        self.assertEqual(inferred[0][:2], ('US.QQQ', '2026-11-23'))
+        self.assertAlmostEqual(inferred[0][2], 0.5, places=9)
+
+    def test_live_refresh_aborts_before_publishing_bar_on_action_error_and_replaces_inferred_dividend(self):
+        from datetime import datetime
+        from studies.trader_data import benchmarks_live as BL
+        (self.root / 'frozen' / 'US.QQQ.csv').write_text(
+            'time_key,open,high,low,close,volume,turnover\n'
+            '2026-11-19,97,99,96,98,1000,1e5\n'
+            '2026-11-20,99,101,98,100,1000,1e5\n', encoding='utf-8')
+        (self.root / 'frozen' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        live_csv = self.root / 'live' / 'US.QQQ.csv'
+        live_csv.write_text('time_key,open,high,low,close\n2026-11-20,99,101,98,100\n', encoding='utf-8')
+        (self.root / 'live' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        (self.root / 'live' / 'metadata.json').write_text(json.dumps({
+            'anchor': '2026-11-20',
+            'basis': 'raw_plus_actions',
+            'files': {'US.QQQ.csv': {'rows': 1, 'first': '2026-11-20', 'last': '2026-11-20',
+                                     'anchor': '2026-11-20', 'kind': 'raw', 'sha256': BL.sha(live_csv)}},
+        }), encoding='utf-8')
+        after_close_23 = datetime(2026, 11, 23, 17, 0, tzinfo=BL.NEW_YORK)
+
+        # 1) Transient get_rehab failure MUST NOT append the split bar or advance metadata.last!
+        class FailingActionsSource:
+            def bars(self, codes, start, end):
+                yield 'US.QQQ', [('US.QQQ', '2026-11-20', 99, 101, 98, 100),
+                                 ('US.QQQ', '2026-11-23', 50, 51, 49, 50)], None
+
+            def actions(self, code, raw=None, qfq=None):
+                raise RuntimeError('transient get_rehab error')
+
+        with mock.patch.object(BL, 'LIVE_BENCHMARKS', self.root / 'live'):
+            with self.assertRaises(RuntimeError):
+                BL.refresh(FailingActionsSource(), now=after_close_23)
+            self.assertEqual(BL.status()['US.QQQ.csv'], '2026-11-20')
+            closes, _ = self.B.benchmark('US.QQQ', ['2026-11-19', '2026-11-20', '2026-11-23'], mode='live')
+            np.testing.assert_allclose(closes[:2], [98.0, 100.0])
+            self.assertTrue(np.isnan(closes[2]))
+
+        # 2) Fallback ratio inference for $0.75 dividend followed by official additive factor_b=-0.75
+        # MUST replace (not stack) the same (code, ex_date) so prior close is 99.25, never double-adjusted 98.505625!
+        class FallbackDivSource:
+            def bars(self, codes, start, end):
+                raw = [('US.QQQ', '2026-11-20', 99, 101, 98, 100.0), ('US.QQQ', '2026-11-23', 99, 100, 98.5, 99.25)]
+                qfq = [('US.QQQ', '2026-11-20', 98.2575, 100.2425, 97.265, 99.25),
+                       ('US.QQQ', '2026-11-23', 99, 100, 98.5, 99.25)]
+                yield 'US.QQQ', raw, qfq
+
+        class OfficialDivSource(FallbackDivSource):
+            def actions(self, code, raw=None, qfq=None):
+                return [('US.QQQ', '2026-11-23', 1.0, -0.75)]
+
+        with mock.patch.object(BL, 'LIVE_BENCHMARKS', self.root / 'live'):
+            BL.refresh(FallbackDivSource(), now=after_close_23)
+            BL.refresh(OfficialDivSource(), now=after_close_23)
+            meta = json.loads((self.root / 'live' / 'metadata.json').read_text(encoding='utf-8'))
+            self.assertEqual(meta['actions_rows'], 1)
+            closes2, _ = self.B.benchmark('US.QQQ', ['2026-11-20', '2026-11-23'], mode='live')
+            np.testing.assert_allclose(closes2, [99.25, 99.25], rtol=1e-12)
+
+    def test_raw_only_fallback_refresh_without_qfq_and_missing_actions_file_both_fail_closed(self):
+        from datetime import datetime
+        from studies.trader_data import benchmarks_live as BL
+        # 1) Missing actions.csv in frozen (or live) directory MUST raise FileNotFoundError (never silent unadjusted)!
+        (self.root / 'frozen' / 'actions.csv').unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.B.benchmark('US.QQQ', ['2026-10-15', '2026-10-16'], mode='frozen')
+        (self.root / 'frozen' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+        (self.root / 'live' / 'actions.csv').unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.B.benchmark('US.QQQ', ['2026-10-15', '2026-10-19'], mode='live')
+        (self.root / 'live' / 'actions.csv').write_text('code,ex_date,factor_a,factor_b\n', encoding='utf-8')
+
+        # 2) Raw-only fallback source lacking both .actions() and paired qfq MUST refuse to publish split bars!
+        live_csv = self.root / 'live' / 'US.QQQ.csv'
+        live_csv.write_text('time_key,open,high,low,close\n2026-11-20,99,101,98,100\n', encoding='utf-8')
+        (self.root / 'live' / 'metadata.json').write_text(json.dumps({
+            'anchor': '2026-11-20',
+            'basis': 'raw_plus_actions',
+            'files': {'US.QQQ.csv': {'rows': 1, 'first': '2026-11-20', 'last': '2026-11-20',
+                                     'anchor': '2026-11-20', 'kind': 'raw', 'sha256': BL.sha(live_csv)}},
+        }), encoding='utf-8')
+
+        class RawOnlySource:
+            def bars(self, codes, start, end):
+                yield 'US.QQQ', [('US.QQQ', '2026-11-20', 99, 101, 98, 100),
+                                 ('US.QQQ', '2026-11-23', 50, 51, 49, 50)], None
+
+        after_close_23 = datetime(2026, 11, 23, 17, 0, tzinfo=BL.NEW_YORK)
+        with mock.patch.object(BL, 'LIVE_BENCHMARKS', self.root / 'live'):
+            with self.assertRaises(ValueError):
+                BL.refresh(RawOnlySource(), now=after_close_23)
+            self.assertEqual(BL.status()['US.QQQ.csv'], '2026-11-20')
+
+        # 3) If live/actions.csv is missing when raw live files exist (e.g. IWM already has a historical split),
+        # refresh() MUST fail closed BEFORE creating a partial/empty actions.csv that would unblock unadjusted reads!
+        iwm_csv = self.root / 'live' / 'US.IWM.csv'
+        iwm_csv.write_text(
+            'time_key,open,high,low,close\n'
+            '2026-11-19,99,101,98,100\n'
+            '2026-11-20,50,51,49,50\n', encoding='utf-8')
+        (self.root / 'live' / 'metadata.json').write_text(json.dumps({
+            'anchor': '2026-11-19',
+            'basis': 'raw_plus_actions',
+            'files': {
+                'US.QQQ.csv': {'rows': 1, 'first': '2026-11-20', 'last': '2026-11-20',
+                               'anchor': '2026-11-19', 'kind': 'raw', 'sha256': BL.sha(live_csv)},
+                'US.IWM.csv': {'rows': 2, 'first': '2026-11-19', 'last': '2026-11-20',
+                               'anchor': '2026-11-19', 'kind': 'raw', 'sha256': BL.sha(iwm_csv)},
+            },
+        }), encoding='utf-8')
+        (self.root / 'live' / 'actions.csv').unlink()
+
+        class PartialMultiSource:
+            def bars(self, codes, start, end):
+                yield 'US.QQQ', [('US.QQQ', '2026-11-20', 99, 101, 98, 100),
+                                 ('US.QQQ', '2026-11-23', 100, 102, 99, 101)], [
+                                 ('US.QQQ', '2026-11-20', 99, 101, 98, 100),
+                                 ('US.QQQ', '2026-11-23', 100, 102, 99, 101)]
+                yield 'US.IWM', [('US.IWM', '2026-11-20', 50, 51, 49, 50),
+                                 ('US.IWM', '2026-11-23', 50, 52, 49, 51)], [
+                                 ('US.IWM', '2026-11-20', 50, 51, 49, 50),
+                                 ('US.IWM', '2026-11-23', 50, 52, 49, 51)]
+
+            def actions(self, code, raw=None, qfq=None):
+                if code == 'US.IWM':
+                    raise RuntimeError('transient IWM get_rehab failure')
+                return []
+
+        with mock.patch.object(BL, 'LIVE_BENCHMARKS', self.root / 'live'):
+            with self.assertRaises(FileNotFoundError):
+                BL.refresh(PartialMultiSource(), now=after_close_23)
+            self.assertFalse((self.root / 'live' / 'actions.csv').exists())
+            self.assertEqual(BL.status()['US.QQQ.csv'], '2026-11-20')
+            self.assertEqual(BL.status()['US.IWM.csv'], '2026-11-20')
+            with self.assertRaises(FileNotFoundError):
+                self.B.benchmark('US.IWM', ['2026-11-19', '2026-11-20'], mode='live')
 
 
 if __name__ == '__main__':

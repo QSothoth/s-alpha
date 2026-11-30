@@ -1,0 +1,47 @@
+{
+  "cold_batch_pending": false,
+  "warm_regime_seconds": {
+    "0": {
+      "runs": [
+        0.5745081619825214,
+        0.30249131307937205,
+        0.32275540102273226,
+        0.3001663279719651,
+        0.3079623528756201
+      ],
+      "median": 0.3079623528756201,
+      "min": 0.3001663279719651,
+      "max": 0.5745081619825214
+    },
+    "2": {
+      "runs": [
+        8.010915535036474,
+        8.506530029000714,
+        7.885150488931686,
+        7.411715645110235,
+        8.419094869168475
+      ],
+      "median": 8.010915535036474,
+      "min": 7.411715645110235,
+      "max": 8.506530029000714
+    }
+  },
+  "rss_mib": 550.28125,
+  "errors": 0,
+  "cpu_quota_percent": 55,
+  "cap3_quota_percent": 45,
+  "five_runs": true,
+  "profile_excluded": true,
+  "cli": {
+    "single_lines": 1,
+    "batch_lines": 2,
+    "workers": 2,
+    "all_summary_fields_equal": true,
+    "single_internal_seconds": 11.913636487908661,
+    "single_cache_load_seconds": 3.7051372479181737,
+    "per_worker_peak_mib": [
+      507.5625,
+      507.6015625
+    ]
+  }
+}

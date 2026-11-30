@@ -44,8 +44,30 @@ def lag(x, n=1):
     return out
 
 
+BLOCK_FROM = 16                  # rolling max / min: from this window on the blocks beat the loop (same values)
+COLUMN_BLOCK = 512               # a wide 2-D panel is computed this many columns at a time (memory only: every step
+                                 # below works column by column, so the values are the same)
+
+
 def rolling(x, n, how):
-    """Max / min / mean of the last n rows including today, NaN unless all n are valid."""
+    """Max / min / mean of the last n rows including today, NaN unless all n are valid.  Max / min of a 2-D panel
+    use van Herk / Gil-Werman blocks (prefix and suffix extremes per block of n rows: O(rows) whatever n), equal
+    bit for bit to the lag-by-lag loop (_rolling_extreme_loop, kept for the cases it alone defines)."""
+    if getattr(x, 'ndim', 0) == 2 and x.shape[1] > COLUMN_BLOCK:
+        out = np.empty(x.shape)
+        signed_zero = False
+        for j in range(0, x.shape[1], COLUMN_BLOCK):
+            part = x[:, j:j + COLUMN_BLOCK]
+            out[:, j:j + COLUMN_BLOCK] = rolling(part, n, how)
+            if not signed_zero and how != 'mean' and len(x) >= n and x.dtype.kind == 'f':
+                signed_zero = np.any((part == 0) & np.signbit(part))
+        if signed_zero:
+            # NumPy's fmax/fmin tie sign can change with the operand strides (e.g. a one-column tail).
+            # Reuse the unblocked loop's original column layout for these ties.
+            if n < BLOCK_FROM:
+                return _rolling_extreme_loop(x, n, how, out)
+            _restore_zero_extremes(x, np.any(x == 0, axis=0), n, how, out)
+        return out
     out = np.full(x.shape, np.nan)
     if len(x) < n:
         return out
@@ -56,6 +78,34 @@ def rolling(x, n, how):
         s, m = c[n:] - c[:-n], k[n:] - k[:-n]
         out[n - 1:] = np.where(m == n, s / np.maximum(m, 1), np.nan)
         return out
+    if x.ndim != 2 or n < BLOCK_FROM:
+        return _rolling_extreme_loop(x, n, how, out)
+    v = np.asarray(x, dtype=float)
+    nan = np.isnan(v)
+    big = -np.inf if how == 'max' else np.inf
+    op = np.maximum if how == 'max' else np.minimum
+    T, m = len(v), -(-len(v) // n) * n
+    w = np.full((m, v.shape[1]), big)
+    w[:T] = np.where(nan, big, v)
+    blocks = w.reshape(m // n, n, v.shape[1])
+    head = op.accumulate(blocks, axis=1).reshape(m, v.shape[1])                   # block start .. row
+    tail = op.accumulate(blocks[:, ::-1], axis=1)[:, ::-1].reshape(m, v.shape[1])  # row .. block end
+    del w, blocks
+    count = np.vstack([np.zeros((1, v.shape[1]), np.int64), np.cumsum(nan, axis=0)])
+    bad = count[n:] - count[:-n] > 0
+    out[n - 1:] = np.where(bad, np.nan, op(tail[:T - n + 1], head[n - 1:T]))
+    _restore_zero_extremes(x, np.any(v == 0, axis=0), n, how, out)
+    return out
+
+
+def _restore_zero_extremes(x, zero, n, how, out):
+    if zero.any():
+        out[:, zero] = _rolling_extreme_loop(x[:, zero], n, how, np.full((len(x), int(zero.sum())), np.nan))
+
+
+def _rolling_extreme_loop(x, n, how, out):
+    """Rolling max / min one lag at a time (including NumPy's sign on ties): the reference the van Herk /
+    Gil-Werman blocks above reproduce bit for bit, and the path for 1-D input, short windows and columns holding a zero."""
     f = np.fmax if how == 'max' else np.fmin
     acc = x[n - 1:].astype(float).copy()
     bad = np.isnan(acc)
@@ -82,12 +132,33 @@ def ema(x, n):
 class Feat:
     """Lazily computed daily features of one market panel (days x codes)."""
 
-    def __init__(self, p, market):
+    def __init__(self, p, market, copy=True):
+        """copy=False: p's float64 arrays were made for this Feat and are taken as they are."""
         self.p, self.market, self._c = p, market, {}
         self.days, self.codes = p['days'], p['codes']
         for k in ('open', 'high', 'low', 'close', 'volume', 'turnover', 'raw_close'):
-            setattr(self, k[0] if k in ('open', 'high', 'low', 'close') else k, p[k].astype(float))
+            setattr(self, k[0] if k in ('open', 'high', 'low', 'close') else k, p[k].astype(float, copy=copy))
         self.v, self.raw = self.volume, self.raw_close
+
+    listing = False                  # new listings measured since their first bar (panels.arrays, TRADER_LISTING=1):
+                                     # a name that starts inside the panel has no 52-week or 6-12 month measure for
+                                     # its first year.  Names at the panel's first row stay NaN (data warm-up)
+
+    @property
+    def age(self):
+        """(bars since each name's first bar, days x codes; whether that first bar is inside the panel; its close)."""
+        def f():
+            first = self.has.argmax(0)
+            return (np.arange(len(self.c))[:, None] - first, self.has.any(0) & (first > 0),
+                    self.c[first, np.arange(self.c.shape[1])])
+        return self.get('age', f)
+
+    def _since_listing(self, x, src, n, f):
+        """x, with the since-listing extreme where a new listing is younger than the n-day window."""
+        if not self.listing or n < 126:
+            return x
+        age, new, _ = self.age
+        return np.where(new & (age >= 0) & (age + 1 < n), f.accumulate(src, axis=0), x)
 
     def get(self, key, fn):
         if key not in self._c:
@@ -102,10 +173,10 @@ class Feat:
         return self.get(('ema', n), lambda: ema(self.c, n))
 
     def hi(self, n):
-        return self.get(('hi', n), lambda: rolling(self.h, n, 'max'))
+        return self.get(('hi', n), lambda: self._since_listing(rolling(self.h, n, 'max'), self.h, n, np.fmax))
 
     def lo(self, n):
-        return self.get(('lo', n), lambda: rolling(self.l, n, 'min'))
+        return self.get(('lo', n), lambda: self._since_listing(rolling(self.l, n, 'min'), self.l, n, np.fmin))
 
     def range(self, n, end_lag=0):
         """High-low range in percent of the n days ending end_lag days before today."""
@@ -113,7 +184,13 @@ class Feat:
                         if end_lag else (self.hi(n) / self.lo(n) - 1) * 100)
 
     def ret(self, n):
-        return self.get(('ret', n), lambda: self.c / lag(self.c, n) - 1)
+        def f():
+            r = self.c / lag(self.c, n) - 1
+            if self.listing and n >= 63:                       # 20 bars at least, as the 20-day turnover needs
+                age, new, c0 = self.age
+                r = np.where(new & (age >= 20) & (age < n), self.c / c0 - 1, r)
+            return r
+        return self.get(('ret', n), f)
 
     def vol(self, n):
         return self.get(('vol', n), lambda: rolling(self.v, n, 'mean'))
@@ -286,10 +363,12 @@ class ChristianFlanders(Screen):
     book_note = ('每笔风险 0.25%（CF2：计划 0.25% 的例子）；收盘跌破 10 日线离场（CF1）；初始止损档案没给，用突破当日低点：'
                  '研究者取值；每天最多 2 笔、同时 8 只、单只 ≤ 30%、总仓位 100%：研究者取值')
 
-    def run(self, F):
+    def run(self, F, adr_min=3, above50=True):
         adr = F.adr
         with np.errstate(invalid='ignore'):
-            pool = F.liquid(20e6) & (adr >= 3) & (F.c > F.sma(50))           # researcher
+            pool = F.liquid(20e6) & (adr >= adr_min)                         # researcher
+            if above50:
+                pool = pool & (F.c > F.sma(50))                              # researcher
             prior = lag(F.hi(242), 10)                         # the 52-week high as of 10 days ago
             based = F.hi(10) <= prior                          # no new high for 10 days: researcher's "base"
             watch = pool & (F.c >= .85 * F.hi(252))            # researcher
@@ -319,11 +398,11 @@ class OliverKell(Screen):
     book_note = ('止损日低（OK1–3）；收盘跌破 20 EMA 离场（OK1–3：10/20 EMA 依价格行为，取 20：研究者取值）；'
                  '指数在 20 EMA 下方时风险减半（OK1–3“更谨慎”，减半：研究者取值）；每笔 0.5%、每天 2 笔、同时 8 只：研究者取值')
 
-    def run(self, F):
+    def run(self, F, adr_min=3):
         adr = F.adr
         e10, e20 = F.ema(10), F.ema(20)
         with np.errstate(invalid='ignore'):
-            pool = F.liquid(20e6) & (adr >= 3)                                     # researcher
+            pool = F.liquid(20e6) & (adr >= adr_min)                               # researcher
             top = np.fmax(e10, e20)
             pop = (pool & (lag(F.c) <= lag(top)) & (F.c > top)                     # OK4 reclaims the 10/20 EMA
                    & (F.range(10, 1) <= 2.5 * lag(adr)))                           # OK4 after contraction; researcher

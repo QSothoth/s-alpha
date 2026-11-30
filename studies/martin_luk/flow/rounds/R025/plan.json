@@ -1,0 +1,297 @@
+{
+  "line": "joint",
+  "scope": "common",
+  "kind": "strategy",
+  "mechanism": [
+    "mature_winner_capital_release",
+    "fresh_ignition_close_order",
+    "pool_trigger_breadth"
+  ],
+  "quotes": [
+    "RULES_CN第16行强势中分批卖、第9行领涨名单；赢家全仓让位无精确原话，采用常见交易员做法：卖强买新，资金转向新领涨。",
+    "O1来自OBSERVE观察二、三与R023_OCCUPANCY第Q5节41对描述；B1原话见RULES_CN第8行同题材多只出现，6只来自事后分组，并非行业题材识别。"
+  ],
+  "profile_items": [
+    "same_name_style",
+    "substitutes",
+    "user.matching",
+    "capital.acceptance_profile",
+    "stage.distribution"
+  ],
+  "compare": "v5",
+  "upper_bound": {
+    "value": 21,
+    "how": "R023 L4及时信号21/28为本轮现有触发的描述上限，原账户仅6/28及时成交。Y1和排序改变库存及后续生命周期，21不是严格数学上限；不放宽数据或原生IE47。"
+  },
+  "candidates": {
+    "K1": {
+      "trade": {
+        "persistent_watch": true,
+        "reserve_native_slot": true,
+        "probe_stop_1r": true,
+        "stop_sizing_1r": true,
+        "rotate_losers_only": true,
+        "historical_roster": true,
+        "yield_mature_winner": true
+      }
+    },
+    "K2": {
+      "trade": {
+        "persistent_watch": true,
+        "reserve_native_slot": true,
+        "probe_stop_1r": true,
+        "stop_sizing_1r": true,
+        "rotate_losers_only": true,
+        "historical_roster": true,
+        "fresh_ignition_order": true
+      }
+    },
+    "K3": {
+      "trade": {
+        "persistent_watch": true,
+        "reserve_native_slot": true,
+        "probe_stop_1r": true,
+        "stop_sizing_1r": true,
+        "rotate_losers_only": true,
+        "historical_roster": true,
+        "yield_mature_winner": true,
+        "fresh_ignition_order": true
+      }
+    },
+    "K4": {
+      "trade": {
+        "persistent_watch": true,
+        "reserve_native_slot": true,
+        "probe_stop_1r": true,
+        "stop_sizing_1r": true,
+        "rotate_losers_only": true,
+        "historical_roster": true,
+        "yield_mature_winner": true,
+        "fresh_ignition_order": true,
+        "pool_breadth_min": 6
+      }
+    },
+    "K5": {
+      "trade": {
+        "yield_mature_winner": true,
+        "fresh_ignition_order": true
+      }
+    }
+  },
+  "diagnostic_candidates": [],
+  "needs_code": true,
+  "selection_only": true,
+  "selection_rule": "max_score_then_first",
+  "credibility_checks": [
+    "positive_all_profiles",
+    "positive_without_top1"
+  ],
+  "context_factors": {
+    "F0": {
+      "decision": "本轮使用",
+      "basis": "选择期公开台账37条且偏赢单、不完整；28段来自图表锚定，可能有1至2日误差。"
+    },
+    "F1": {
+      "decision": "本轮使用",
+      "basis": "O1当日涨幅/当日ADR减前夜EMA21延伸/前夜ADR；Y1当收延伸排序。延伸沿用标准指标close/EMA21-1，所有输入不晚于当收。"
+    },
+    "F2": {
+      "decision": "本轮使用",
+      "basis": "2024、2025分开评测；回调是2025主力，不预设跨年同形。"
+    },
+    "F3": {
+      "decision": "本轮使用",
+      "basis": "M7用前夜ADR20>=4%、成交额20日均值>=5000万美元；阈值来自事后整数观察，样本内经济学首次测量。单票与杠杆档不变。"
+    },
+    "F4": {
+      "decision": "本轮使用",
+      "basis": "沿用v5或R023 L4的窄止损与定仓；Y1卖旧与买新均在当收，不用当日低点追溯止损。"
+    },
+    "F5": {
+      "decision": "本轮使用",
+      "basis": "本轮主攻满仓后的赢家让位和来源层间排序，B1只阻持续观察/花名册；保留M2，池单在native_reserve先被拦不能借Y1占最后空位。"
+    },
+    "F6": {
+      "decision": "本轮使用",
+      "basis": "只读冻结选择期面板，禁止新数据与留出；固定60日收益、250日终点记忆、10日隔离和20日流动性暖机缺口如实报告。"
+    },
+    "F7": {
+      "decision": "证据不足",
+      "basis": "B1>=6是池触发宽度而非题材识别，审计分组事后且D1不复现；无新催化输入。"
+    },
+    "F8": {
+      "decision": "本轮使用",
+      "basis": "按选择年报告收益、段内外来源、集中度、三档杠杆及月度情境；不据留出调整。"
+    }
+  },
+  "current_max_loss_layer": "点名",
+  "layer_targets": {
+    "K1": {
+      "layer": "名额",
+      "off_target_reason": "R023 候选已把最大损失层移到名额；R023_OCCUPANCY 显示 21→6 的损失由名额占用造成"
+    },
+    "K2": {
+      "layer": "名额",
+      "off_target_reason": "R023 候选已把最大损失层移到名额；R023_OCCUPANCY 显示 21→6 的损失由名额占用造成"
+    },
+    "K3": {
+      "layer": "名额",
+      "off_target_reason": "R023 候选已把最大损失层移到名额；R023_OCCUPANCY 显示 21→6 的损失由名额占用造成"
+    },
+    "K4": {
+      "layer": "名额",
+      "off_target_reason": "R023 候选已把最大损失层移到名额；R023_OCCUPANCY 显示 21→6 的损失由名额占用造成"
+    },
+    "K5": {
+      "layer": "名额",
+      "off_target_reason": "R023 候选已把最大损失层移到名额；R023_OCCUPANCY 显示 21→6 的损失由名额占用造成"
+    }
+  },
+  "overview_targets": {
+    "K1": {
+      "issue": "A-signal-2025",
+      "metric": "A:损失段首及时日成熟赢家占位次数",
+      "expected": "相对R023 L4减少至少1次；同时报告让位成本"
+    },
+    "K2": {
+      "issue": "A-signal-2025",
+      "metric": "A:同日先成交非段票可解除的损失段",
+      "expected": "按R023_OCCUPANCY同口径从11/15下降至少1段"
+    },
+    "K3": {
+      "issue": "A-signal-2025",
+      "metric": "A:及时成交与实际吃到",
+      "expected": "及时成交至少12/28、实际吃到至少6/28"
+    },
+    "K4": {
+      "issue": "A-signal-2025",
+      "metric": "A:及时成交与实际吃到",
+      "expected": "及时成交至少12/28、实际吃到至少6/28"
+    },
+    "K5": {
+      "issue": "A-signal-2025",
+      "metric": "A:v5基础上的及时成交与实际吃到",
+      "expected": "相对9/28及时成交和4/28实际吃到，至少各增加1段"
+    }
+  },
+  "code_paths": [
+    "studies/martin_luk/wf05_engine.py",
+    "studies/martin_luk/rflow_evaluator.py",
+    "studies/trader_replication/rflow/g1_martin.py"
+  ],
+  "timing_tests": [
+    "studies/martin_luk/tests/test_r24_timing.py",
+    "studies/martin_luk/tests/test_r24_g1.py"
+  ],
+  "rule_sources": {
+    "K1": {
+      "trade.persistent_watch": {
+        "quote_line": 9
+      },
+      "trade.reserve_native_slot": {
+        "common_practice": "试仓是小仓位探路，不挤占新机会的名额；这是我们的工程修正，PREWORK 1.4拦截证据，非本人原话。"
+      },
+      "trade.probe_stop_1r": {
+        "quote_line": 15
+      },
+      "trade.stop_sizing_1r": {
+        "quote_line": 17
+      },
+      "trade.rotate_losers_only": {
+        "common_practice": "盈利中的赢家不轻易换掉，换仓先处理浮亏弱仓；RULES_CN无绝不换出的精确原话。"
+      },
+      "trade.historical_roster": {
+        "quote_line": 9
+      },
+      "trade.yield_mature_winner": {
+        "common_practice": "常见交易员做法：卖强买新，资金转向新领涨。RULES_CN第16行分批卖和第9行领涨名单为方向支持，10日10R全仓让位为本轮固定工程定义。"
+      }
+    },
+    "K2": {
+      "trade.persistent_watch": {
+        "quote_line": 9
+      },
+      "trade.reserve_native_slot": {
+        "common_practice": "试仓是小仓位探路，不挤占新机会的名额；这是我们的工程修正，PREWORK 1.4拦截证据，非本人原话。"
+      },
+      "trade.probe_stop_1r": {
+        "quote_line": 15
+      },
+      "trade.stop_sizing_1r": {
+        "quote_line": 17
+      },
+      "trade.rotate_losers_only": {
+        "common_practice": "盈利中的赢家不轻易换掉，换仓先处理浮亏弱仓；RULES_CN无绝不换出的精确原话。"
+      },
+      "trade.historical_roster": {
+        "quote_line": 9
+      },
+      "trade.fresh_ignition_order": {
+        "common_practice": "深回调后再点火优先于已经拉伸的信号。OBSERVE观察二、三及R023_OCCUPANCY同日竞争描述推得的事后假设，不是本人精确公式。"
+      }
+    },
+    "K3": {
+      "trade.persistent_watch": {
+        "quote_line": 9
+      },
+      "trade.reserve_native_slot": {
+        "common_practice": "试仓是小仓位探路，不挤占新机会的名额；这是我们的工程修正，PREWORK 1.4拦截证据，非本人原话。"
+      },
+      "trade.probe_stop_1r": {
+        "quote_line": 15
+      },
+      "trade.stop_sizing_1r": {
+        "quote_line": 17
+      },
+      "trade.rotate_losers_only": {
+        "common_practice": "盈利中的赢家不轻易换掉，换仓先处理浮亏弱仓；RULES_CN无绝不换出的精确原话。"
+      },
+      "trade.historical_roster": {
+        "quote_line": 9
+      },
+      "trade.yield_mature_winner": {
+        "common_practice": "常见交易员做法：卖强买新，资金转向新领涨。RULES_CN第16行分批卖和第9行领涨名单为方向支持，10日10R全仓让位为本轮固定工程定义。"
+      },
+      "trade.fresh_ignition_order": {
+        "common_practice": "深回调后再点火优先于已经拉伸的信号。OBSERVE观察二、三及R023_OCCUPANCY同日竞争描述推得的事后假设，不是本人精确公式。"
+      }
+    },
+    "K4": {
+      "trade.persistent_watch": {
+        "quote_line": 9
+      },
+      "trade.reserve_native_slot": {
+        "common_practice": "试仓是小仓位探路，不挤占新机会的名额；这是我们的工程修正，PREWORK 1.4拦截证据，非本人原话。"
+      },
+      "trade.probe_stop_1r": {
+        "quote_line": 15
+      },
+      "trade.stop_sizing_1r": {
+        "quote_line": 17
+      },
+      "trade.rotate_losers_only": {
+        "common_practice": "盈利中的赢家不轻易换掉，换仓先处理浮亏弱仓；RULES_CN无绝不换出的精确原话。"
+      },
+      "trade.historical_roster": {
+        "quote_line": 9
+      },
+      "trade.yield_mature_winner": {
+        "common_practice": "常见交易员做法：卖强买新，资金转向新领涨。RULES_CN第16行分批卖和第9行领涨名单为方向支持，10日10R全仓让位为本轮固定工程定义。"
+      },
+      "trade.fresh_ignition_order": {
+        "common_practice": "深回调后再点火优先于已经拉伸的信号。OBSERVE观察二、三及R023_OCCUPANCY同日竞争描述推得的事后假设，不是本人精确公式。"
+      },
+      "trade.pool_breadth_min": {
+        "quote_line": 8
+      }
+    },
+    "K5": {
+      "trade.yield_mature_winner": {
+        "common_practice": "常见交易员做法：卖强买新，资金转向新领涨。RULES_CN第16行分批卖和第9行领涨名单为方向支持，10日10R全仓让位为本轮固定工程定义。"
+      },
+      "trade.fresh_ignition_order": {
+        "common_practice": "深回调后再点火优先于已经拉伸的信号。OBSERVE观察二、三及R023_OCCUPANCY同日竞争描述推得的事后假设，不是本人精确公式。"
+      }
+    }
+  }
+}

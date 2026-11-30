@@ -1,0 +1,28 @@
+{
+  "year": 2024,
+  "days": 252,
+  "v4_median": 56.0,
+  "candidate_medians": {
+    "50": 64.5,
+    "60": 51.0,
+    "70": 40.0
+  },
+  "chosen_percentile": 60,
+  "tie_rule": "lower percentile first",
+  "d1_80_daily_counts_match": true,
+  "source_round": "R005",
+  "source_input_sha256": {
+    "selection-inputs.json": "fc8c302db86eeac90e5aea8a045e39d3c1d516e03462960a93cded883fec07d0",
+    "daily/us/bars_raw.csv.gz": "1cf065412b686492b62d1555111a8c50f241ad0c7f253dfe1f6deb1d12fe915a",
+    "daily/us/actions.csv.gz": "f7e98e700dd213e968a9a72560c09d508602b6ea803f68ee48a8b52a257d9bb5",
+    "selection-panel/days.npy": "00bae788eb86d08af17871402cc7dc04cebd59f2471a4e574bdc35e5228f8b0a",
+    "selection-panel/codes.npy": "58bbe987038c4702ef4ff7cdf5ae687b1b15adb22653c8332f3e30ab33340ee3",
+    "selection-panel/open.npy": "40ce98adcf49978e9fd93cce0d09900cd6a8e1465bfb61e7263b0ac22e77082d",
+    "selection-panel/high.npy": "c65e9d3d0cf0981c971639aedb41429cfb497f7c112aac5c9ed992a05c5ac486",
+    "selection-panel/low.npy": "47553f3de46368c29ffaff373ad05f06976eab16f087e368beef672a3877651f",
+    "selection-panel/close.npy": "3afbe9fad65cd6cab69317b2af2b5531b72e1574e386380eaabbbebda5cb4d70",
+    "selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198",
+    "selection-panel/raw_close.npy": "8130c65846044b35a0a5f65f93bc41a048c819989a18af5aa827e0598be7bc24",
+    "selection-panel/turnover.npy": "8edbbb06d171d095d437b1f41e91575b064f9f5c1d4fda2feb1bdc3cb04b8f10"
+  }
+}

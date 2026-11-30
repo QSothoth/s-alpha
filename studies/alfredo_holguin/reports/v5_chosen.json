@@ -1,0 +1,111 @@
+{
+ "version": "v5 PUT-PREF (option)",
+ "legacy_id": "alfredo_holguin_err7",
+ "selection": [
+  "2025-01-02",
+  "2025-12-31"
+ ],
+ "chosen_config": {
+  "cushion": 2.0,
+  "earnings": false,
+  "min_dte": 2,
+  "frac": 0.05,
+  "cap": 1.0,
+  "max_new": 4,
+  "priority": "pref",
+  "skew": 0.1,
+  "spread": 0.05,
+  "take": 0.0,
+  "margin": "regt",
+  "vol": "max5",
+  "v2": true,
+  "k": 0.05,
+  "strip": false,
+  "per_name": 2,
+  "pref_model": "v5_preference.json",
+  "pref_min": 0.0,
+  "calendar": true,
+  "quoted": true
+ },
+ "fit": {
+  "features": [
+   "to20",
+   "optvol20",
+   "iv",
+   "trend",
+   "adr20",
+   "raw_close"
+  ],
+  "liquidity": [
+   "to20",
+   200000000.0
+  ],
+  "start": "2024-12-23",
+  "end": "2025-12-31"
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "adopt": "no search: pref_min is set by the pre-registered threshold rule of the fit, before any replay",
+   "changes": [
+    "his 180-day ledger echo -> his fitted preference intervals (2025 trades only)",
+    "rank by the prior close’s score + 0.05 x IV percentile instead of the premium computed at the open",
+    "expiries and earnings on the known exchange calendar (the last Thursday / Friday of a panel sold nothing)"
+   ],
+   "superseded": {
+    "config_digest": "a798d2fd048ddc0166bab08f2810894602ddc708dc4f0d37a89e01dc71644617",
+    "why": "strikes, the two-cent tick and the commission were on forward-adjusted prices: a later split (SNDK 1:8 on 2026-11-20) rewrote earlier puts",
+    "by_year": {
+     "frozen": {
+      "2024": -0.24359975878275908,
+      "2025": 0.11207427408636828,
+      "2026": 0.24523217522238028
+     },
+     "live": {
+      "2024": -0.24504668931031104,
+      "2025": 0.08559178989915384,
+      "2026": -0.17650585207257607
+     }
+    }
+   }
+  },
+  {
+   "id": "R1",
+   "at": "2026-11-22T07:12:31+00:00",
+   "kind": "defect fix",
+   "adopt": "adopted whatever the returns: found from frozen-vs-live history not agreeing (2025 +11.2% vs +8.6%), after R0’s 2026 review",
+   "changes": [
+    "quoted: strike grid, premium tick and commission on the price quoted that day"
+   ]
+  },
+  {
+   "id": "R2",
+   "at": "2026-11-22T09:37:41+00:00",
+   "kind": "defect fix (code only: the configuration is R1's)",
+   "code": "4f61bb4f4b5ab27f",
+   "adopt": "adopted whatever the returns: the opening strike read the same day's close (Wave BC audit, gate 1)",
+   "changes": [
+    "quoted scale = step[d] x raw_close[d-1] / close[d-1], step from the actions going ex by d",
+    "a price within 1e-6 (relative) under a strike step is on it: float32 noise of the adjusted panel"
+   ],
+   "superseded": {
+    "why": "raw_close[d] / close[d]: float32 rounding let a cent on the close move the 9:30 strike",
+    "by_year": {
+     "frozen": {
+      "2024": -0.14972388184884644,
+      "2025": 0.10732452706682416,
+      "2026": 0.25304989147732404
+     },
+     "live": {
+      "2024": -0.14972390416009085,
+      "2025": 0.10732454901751765,
+      "2026": -0.17035628801136182
+     }
+    }
+   }
+  }
+ ],
+ "trader": "alfredo_holguin",
+ "batch": "wave B",
+ "preregistered_at": "2026-11-22T06:33:42+00:00"
+}

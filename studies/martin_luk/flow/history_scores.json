@@ -1,0 +1,1385 @@
+{
+  "attempts_sha256": "c4898d9667f9e0f82e040a3af18de742745bb7340f3de80402beca2119703774",
+  "versions_sha256": "66ac6696905faa167e5bc6d42663e72b305b6a7128453bfd966c0ec3098736ce",
+  "sources": {
+    "studies/martin_luk/reports/p4_work/accounts/X1_OPEN/trades.json": "abe1a1922d72d222d37ccf989aacb9d55273b2637cdff1fb34f71147d07ef5a5",
+    "studies/martin_luk/reports/p4_work/accounts/X1_OPEN/curve.json": "033d57348b415817abfd77b975f8170e715914d449b2e936d6972f7c5d3c40b8",
+    "studies/martin_luk/notes/legs_frozen.json": "af4618772ad79596afbae54809f8180e34f73a8e81fbfe4f48eebfe1ec32bdf2",
+    "studies/martin_luk/reports/p4_work/accounts/X1_OPEN/summary.json": "dd191a5848799ba5169ec2b6240a6fa81e5e62fe3864ae8bf837e619ed98f233",
+    "studies/martin_luk/reports/p5_work/accounts/S1_NOBLOCK/trades.json.gz": "ba9c202b1565c3fe0b40692a45802cb91bb9f8d4c013b7629402826ba20f6ac7",
+    "studies/martin_luk/reports/p5_work/accounts/S1_NOBLOCK/curve.json.gz": "2f4e8436a509e2c2a0ac695f53a25777f1af58edf3476a110f1bdcff3e5bd84c",
+    "studies/martin_luk/reports/p5_work/accounts/S1_NOBLOCK/summary.json": "1ac2d857465200a330e630c31b99f2d7af531571a1690fa2c806e579357cc0e6",
+    "studies/martin_luk/reports/p5_work/accounts/S2_CLOSESTOP/trades.json.gz": "acc8274ee4c38fdd1389477bee15ae4d576c15777ba25d3089c854322fa40e0a",
+    "studies/martin_luk/reports/p5_work/accounts/S2_CLOSESTOP/curve.json.gz": "204c6e3737c3aed0fedffd9474e62de0acd3904c61fe20b30a46a4efaa924d0a",
+    "studies/martin_luk/reports/p5_work/accounts/S2_CLOSESTOP/summary.json": "85a62aa784cf4971ee5ff1d7b83af902c164b2654656835353a868a1f9bee875",
+    "studies/martin_luk/reports/p5_work/accounts/S3_BOTH/trades.json.gz": "9daf5fce8b454ed590c348acb0bc4b2be944099832d19fd42160c2c79fb542b0",
+    "studies/martin_luk/reports/p5_work/accounts/S3_BOTH/curve.json.gz": "679b00273cf0865fa89c4d27befdc54b511eb6e95e585202701728186a716486",
+    "studies/martin_luk/reports/p5_work/accounts/S3_BOTH/summary.json": "34066c1c5988264900ece225c60ea894936387835ebadab3960783e9ef46ce2c",
+    "studies/martin_luk/reports/m3_work/validation/continuous/rules.json": "540fd80a44d24934bf2aa9f408061bebe67277e49a7c71e9847ea33116a249af",
+    "studies/martin_luk/reports/m3_work/validation/continuous/trades.json": "88cb0e3cc717dd9a69f9202f3f9dcca8b516b620677d2dfd325690529a9ec661",
+    "studies/martin_luk/reports/m3_work/validation/continuous/curve.json": "e4ea2962ee139292eb6086e786b0959c074fd4595963ebc805f246a1145e6107",
+    "studies/martin_luk/reports/e15_work/full/K2_2024_trades.json": "46aa43c19b7fbe7bf2c16fcb0393b1cbe5e2c02b68ffb0b952af92222833aeb7",
+    "studies/martin_luk/reports/e15_work/full/K2_2024_curve.json": "cb1bd5ce3be150b5c1af57bf69350f74f7853df2b096cdac2b7b425d579d9e26"
+  },
+  "rounds": {
+    "R1": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R2": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R3": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R4": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R5": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R6": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R7": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R8": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R9-R10": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R11-R12": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R13-R18": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R19": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R20": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R21-R21b": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R22-R22b": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R23-R23c": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R24-R24b": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R25": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R26": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R27-R27b": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R28": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R29": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R30": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R31": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R32": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R33": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R34": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R35": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R36": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R37": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R38": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R39": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R40-R51": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R52-R69": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R70-R74": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R75-R107": {
+      "match_score": null,
+      "candidate": null
+    },
+    "R108": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE1": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE2": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE3": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE4": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE5": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE6": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE7": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE8": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE9": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE10": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE11": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE12": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE13": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE14": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE15": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE16": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE17": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE18": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE19": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE20": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE21": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE22": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE23": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE24": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE25": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE26": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE27": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE28": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE29": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE30": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE31": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE32": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE33": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE34": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE35": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE36": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE37": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE38": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE39": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE40": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE41": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE42": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE43": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE44": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE45": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE46": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE47": {
+      "match_score": null,
+      "candidate": null
+    },
+    "IE48": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E1": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E2": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E3": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E4": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E5": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E6": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E7": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E8": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E9": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E10": {
+      "match_score": 39.83215832569884,
+      "candidate": "E10/K2"
+    },
+    "E11": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E12": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E13": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E14": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E15": {
+      "match_score": 40.46793870946381,
+      "candidate": "E15/C062"
+    },
+    "E16": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E17": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E18": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E19": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E20": {
+      "match_score": null,
+      "candidate": null
+    },
+    "E21": {
+      "match_score": null,
+      "candidate": null
+    },
+    "Y1": {
+      "match_score": null,
+      "candidate": null
+    },
+    "D1": {
+      "match_score": null,
+      "candidate": null
+    },
+    "M1": {
+      "match_score": null,
+      "candidate": null
+    },
+    "M2": {
+      "match_score": null,
+      "candidate": null
+    },
+    "M3": {
+      "match_score": 40.058917595894194,
+      "candidate": "M3/M3B"
+    },
+    "F1": {
+      "match_score": null,
+      "candidate": null
+    },
+    "F2": {
+      "match_score": null,
+      "candidate": null
+    },
+    "F3": {
+      "match_score": null,
+      "candidate": null
+    },
+    "F4": {
+      "match_score": null,
+      "candidate": null
+    },
+    "U1": {
+      "match_score": null,
+      "candidate": null
+    },
+    "T1": {
+      "match_score": null,
+      "candidate": null
+    },
+    "H1": {
+      "match_score": null,
+      "candidate": null
+    },
+    "H2": {
+      "match_score": null,
+      "candidate": null
+    },
+    "S0": {
+      "match_score": null,
+      "candidate": null
+    },
+    "P1": {
+      "match_score": null,
+      "candidate": null
+    },
+    "P2A": {
+      "match_score": null,
+      "candidate": null
+    },
+    "P2B": {
+      "match_score": null,
+      "candidate": null
+    },
+    "P3": {
+      "match_score": null,
+      "candidate": null
+    },
+    "P4": {
+      "match_score": 55.327525115129994,
+      "candidate": "P4/X3_UNION"
+    },
+    "P5": {
+      "match_score": 45.915685482607046,
+      "candidate": "P5/S3_BOTH"
+    },
+    "WF01": {
+      "match_score": null,
+      "candidate": null
+    },
+    "WF02": {
+      "match_score": null,
+      "candidate": null
+    },
+    "WF03": {
+      "match_score": null,
+      "candidate": null
+    },
+    "WF05": {
+      "match_score": 60.40459574908028,
+      "candidate": "WF05/J3"
+    }
+  },
+  "candidates": {
+    "P4/X3_UNION": {
+      "match": {
+        "score": 55.327525115129994,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 63.198185125285384,
+            "parts": {
+              "return": {
+                "actual": 2.972895223631813,
+                "target": 2.83,
+                "score": 96.40324711354494,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 3,
+                "target": 9,
+                "score": 33.33333333333333,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 11.027224931973409,
+                "target": 5.0,
+                "score": 45.34232348432935,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.18285714285714286,
+                "target": 0.2458628841607565,
+                "score": 74.37362637362638,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.12,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 47.456865104974604,
+            "parts": {
+              "return": {
+                "actual": 2.4361404017970276,
+                "target": 9.698,
+                "score": 32.11946533741847,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 4,
+                "target": 22,
+                "score": 18.181818181818183,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 5.329837115508939,
+                "target": 6.7142857142857135,
+                "score": 79.38055278417569,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.2673992673992674,
+                "target": 0.22234042553191488,
+                "score": 83.14922763042844,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.21428571428571427,
+                "target": 0.2682926829268293,
+                "score": 79.87012987012986,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "source": "versions.json v0"
+    },
+    "E15/C062": {
+      "match": {
+        "score": 40.46793870946381,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 46.7624057858555,
+            "parts": {
+              "return": {
+                "actual": 0.6130952466512225,
+                "target": 2.83,
+                "score": 42.117369364261684,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 4,
+                "target": 9,
+                "score": 44.44444444444444,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 8.55099077225736,
+                "target": 5.0,
+                "score": 58.47275635265431,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.12041884816753927,
+                "target": 0.2458628841607565,
+                "score": 48.978050745066454,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.0,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 34.173471633072126,
+            "parts": {
+              "return": {
+                "actual": 0.5736687761383674,
+                "target": 9.698,
+                "score": 14.709934344161221,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 9,
+                "target": 22,
+                "score": 40.909090909090914,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 12.579346628728032,
+                "target": 6.7142857142857135,
+                "score": 53.37547260961861,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.14054054054054055,
+                "target": 0.22234042553191488,
+                "score": 63.20962110435795,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.0,
+                "target": 0.2682926829268293,
+                "score": 0.0,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "source": "versions.json v1"
+    },
+    "WF05/J3": {
+      "match": {
+        "score": 60.40459574908028,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 71.71400066305732,
+            "parts": {
+              "return": {
+                "actual": 2.3849707212388327,
+                "target": 2.83,
+                "score": 88.3804365858703,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 4,
+                "target": 9,
+                "score": 44.44444444444444,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 6.611423598033652,
+                "target": 5.0,
+                "score": 75.62667746001154,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.2188365650969529,
+                "target": 0.2458628841607565,
+                "score": 89.00756445770295,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.0,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 49.09519083510324,
+            "parts": {
+              "return": {
+                "actual": 0.3309682870620625,
+                "target": 9.698,
+                "score": 12.441281427014978,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 12,
+                "target": 22,
+                "score": 54.54545454545454,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 6.623060280804942,
+                "target": 6.7142857142857135,
+                "score": 98.64132333113744,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.21052631578947367,
+                "target": 0.22234042553191488,
+                "score": 94.6864769579451,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.0,
+                "target": 0.2682926829268293,
+                "score": 0.0,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "source": "versions.json v2"
+    },
+    "P4/X1_OPEN": {
+      "match": {
+        "score": 36.518757151183465,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 42.08011960543443,
+            "parts": {
+              "return": {
+                "actual": -0.030277831315359327,
+                "target": 2.83,
+                "score": 25.319116675839183,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 3,
+                "target": 9,
+                "score": 33.33333333333333,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 6.534860627821464,
+                "target": 5.0,
+                "score": 76.51272589828525,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.14423076923076922,
+                "target": 0.2458628841607565,
+                "score": 58.66309171597632,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.09375,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 30.95739469693249,
+            "parts": {
+              "return": {
+                "actual": -0.3598884113452713,
+                "target": 9.698,
+                "score": 5.983469701390248,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 1,
+                "target": 22,
+                "score": 4.545454545454546,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 5.495846172067459,
+                "target": 6.7142857142857135,
+                "score": 81.85302809462173,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.15113350125944586,
+                "target": 0.22234042553191488,
+                "score": 67.97391922673643,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.14285714285714285,
+                "target": 0.2682926829268293,
+                "score": 53.246753246753244,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "source": "p4_work/accounts/X1_OPEN"
+    },
+    "P5/S1_NOBLOCK": {
+      "match": {
+        "score": 38.38647796061767,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 51.22347636308549,
+            "parts": {
+              "return": {
+                "actual": 1.3665518010933866,
+                "target": 2.83,
+                "score": 61.78986425831297,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 3,
+                "target": 9,
+                "score": 33.33333333333333,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 8.607794250770326,
+                "target": 5.0,
+                "score": 58.08689025707767,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.14507772020725387,
+                "target": 0.2458628841607565,
+                "score": 59.00757273814269,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.09067357512953368,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 25.54947955814984,
+            "parts": {
+              "return": {
+                "actual": -0.6939472931407006,
+                "target": 9.698,
+                "score": 2.860840408107117,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 1,
+                "target": 22,
+                "score": 4.545454545454546,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 3.112480308112263,
+                "target": 6.7142857142857135,
+                "score": 46.35608969528903,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.1658653846153846,
+                "target": 0.22234042553191488,
+                "score": 74.59974236290026,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.13908872901678657,
+                "target": 0.2682926829268293,
+                "score": 51.84216263352953,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "source": "p5_work/accounts/S1_NOBLOCK"
+    },
+    "P5/S2_CLOSESTOP": {
+      "match": {
+        "score": 38.804268260499455,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 40.38743812098337,
+            "parts": {
+              "return": {
+                "actual": -0.17951887642427966,
+                "target": 2.83,
+                "score": 21.42248364427468,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 2,
+                "target": 9,
+                "score": 22.22222222222222,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 4.452482003491472,
+                "target": 5.0,
+                "score": 89.04964006982944,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.1622340425531915,
+                "target": 0.2458628841607565,
+                "score": 65.98557692307693,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.10106382978723404,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 37.221098400015535,
+            "parts": {
+              "return": {
+                "actual": -0.25713260441312213,
+                "target": 9.698,
+                "score": 6.94398388097661,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 4,
+                "target": 22,
+                "score": 18.181818181818183,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 4.708927719489351,
+                "target": 6.7142857142857135,
+                "score": 70.13296603494778,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.19484240687679083,
+                "target": 0.22234042553191488,
+                "score": 87.63247007855665,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.16147308781869688,
+                "target": 0.2682926829268293,
+                "score": 60.18542364151429,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "source": "p5_work/accounts/S2_CLOSESTOP"
+    },
+    "P5/S3_BOTH": {
+      "match": {
+        "score": 45.915685482607046,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 53.30180158735253,
+            "parts": {
+              "return": {
+                "actual": 0.7145054566546558,
+                "target": 2.83,
+                "score": 44.76515552623122,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 3,
+                "target": 9,
+                "score": 33.33333333333333,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 5.412514855379909,
+                "target": 5.0,
+                "score": 92.37849934084007,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.1751412429378531,
+                "target": 0.2458628841607565,
+                "score": 71.23533246414603,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.096045197740113,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 38.52956937786157,
+            "parts": {
+              "return": {
+                "actual": -0.5588205478500466,
+                "target": 9.698,
+                "score": 4.123943280519287,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 5,
+                "target": 22,
+                "score": 22.727272727272727,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 4.295956360948352,
+                "target": 6.7142857142857135,
+                "score": 63.98232878008186,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.22028985507246376,
+                "target": 0.22234042553191488,
+                "score": 99.07773386034256,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.16138328530259366,
+                "target": 0.2682926829268293,
+                "score": 60.151951794603086,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "source": "p5_work/accounts/S3_BOTH"
+    },
+    "M3/M3B": {
+      "match": {
+        "score": 40.058917595894194,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 46.77133421092333,
+            "parts": {
+              "return": {
+                "actual": 4.811964552472201,
+                "target": 2.83,
+                "score": 65.89854369243969,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 3,
+                "target": 9,
+                "score": 33.33333333333333,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 19.27547075058955,
+                "target": 5.0,
+                "score": 25.939703702681673,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.13823529411764707,
+                "target": 0.2458628841607565,
+                "score": 56.22454751131222,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.0,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 33.34650098086506,
+            "parts": {
+              "return": {
+                "actual": 1.3921170299886003,
+                "target": 9.698,
+                "score": 22.360413441658256,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 4,
+                "target": 22,
+                "score": 18.181818181818183,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 9.618727144520788,
+                "target": 6.7142857142857135,
+                "score": 69.80430584425548,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.15879828326180256,
+                "target": 0.22234042553191488,
+                "score": 71.42123744789205,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.0,
+                "target": 0.2682926829268293,
+                "score": 0.0,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "source": "studies/martin_luk/reports/m3_work/validation/continuous/trades.json"
+    },
+    "E10/K2": {
+      "match": {
+        "score": 39.83215832569884,
+        "worst_year": "2025",
+        "annual": {
+          "2024": {
+            "score": 46.24190305541689,
+            "parts": {
+              "return": {
+                "actual": 0.3904087346401628,
+                "target": 2.83,
+                "score": 36.30310012115308,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 3,
+                "target": 9,
+                "score": 33.33333333333333,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 6.449472725556176,
+                "target": 5.0,
+                "score": 77.52571741543136,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.14912280701754385,
+                "target": 0.2458628841607565,
+                "score": 60.652834008097166,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.0,
+                "target": null,
+                "score": null,
+                "weight": 10,
+                "excluded": "no_sourced_target"
+              }
+            },
+            "missing": [],
+            "included_weight": 90
+          },
+          "2025": {
+            "score": 33.42241359598079,
+            "parts": {
+              "return": {
+                "actual": 0.14816721779465447,
+                "target": 9.698,
+                "score": 10.732540828142218,
+                "weight": 30,
+                "excluded": null
+              },
+              "coverage": {
+                "actual": 5,
+                "target": 22,
+                "score": 22.727272727272727,
+                "weight": 30,
+                "excluded": null
+              },
+              "payoff": {
+                "actual": 7.630782611438489,
+                "target": 6.7142857142857135,
+                "score": 87.98947704552673,
+                "weight": 15,
+                "excluded": null
+              },
+              "win": {
+                "actual": 0.15098468271334792,
+                "target": 0.22234042553191488,
+                "score": 67.90698648351533,
+                "weight": 15,
+                "excluded": null
+              },
+              "short": {
+                "actual": 0.0,
+                "target": 0.2682926829268293,
+                "score": 0.0,
+                "weight": 10,
+                "excluded": null
+              }
+            },
+            "missing": [],
+            "included_weight": 100
+          }
+        }
+      },
+      "source": "studies/martin_luk/reports/e15_work/full/K2_2024_trades.json"
+    }
+  }
+}

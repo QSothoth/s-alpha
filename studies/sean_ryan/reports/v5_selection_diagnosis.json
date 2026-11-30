@@ -1,0 +1,102 @@
+{
+ "kind": "diagnostic",
+ "end": "2025-12-31",
+ "configuration": "C2_pivot_leader",
+ "note": "optimistic bound: every intraday touch that closed over its stop is taken as low-before-touch (not executable)",
+ "base": {
+  "total": -0.9316214971145782,
+  "n": 697,
+  "win": 0.1449067431850789
+ },
+ "buckets": {
+  "shake_c/open/gap_stop": {
+   "n": 4,
+   "pnl": -0.009749798344647884
+  },
+  "shake_c/open/no_follow": {
+   "n": 26,
+   "pnl": -0.06711607436344959
+  },
+  "shake_c/open/stop": {
+   "n": 26,
+   "pnl": 0.05474560603162085
+  },
+  "shake_c/open/stop_day0": {
+   "n": 29,
+   "pnl": -0.11766515082701436
+  },
+  "shake_c/open/trail": {
+   "n": 2,
+   "pnl": 0.05754389960479238
+  },
+  "shake_c/touch/gap_stop": {
+   "n": 11,
+   "pnl": 0.06932129380656439
+  },
+  "shake_c/touch/no_follow": {
+   "n": 27,
+   "pnl": -0.05968332888418154
+  },
+  "shake_c/touch/signal": {
+   "n": 1,
+   "pnl": 0.004480752513523895
+  },
+  "shake_c/touch/stop": {
+   "n": 24,
+   "pnl": 0.09052852967108113
+  },
+  "shake_c/touch/stop_day0": {
+   "n": 83,
+   "pnl": -0.4025432197810744
+  },
+  "shake_c/touch/trail": {
+   "n": 4,
+   "pnl": 0.13118668973262745
+  },
+  "wave2_c/open/gap_stop": {
+   "n": 7,
+   "pnl": 0.022865284601428847
+  },
+  "wave2_c/open/no_follow": {
+   "n": 19,
+   "pnl": -0.03599253928437642
+  },
+  "wave2_c/open/stop": {
+   "n": 28,
+   "pnl": 0.054572464482321684
+  },
+  "wave2_c/open/stop_day0": {
+   "n": 34,
+   "pnl": -0.12571610394538354
+  },
+  "wave2_c/open/trail": {
+   "n": 4,
+   "pnl": 0.11807791718202652
+  },
+  "wave2_c/touch/gap_stop": {
+   "n": 13,
+   "pnl": 0.007576313537279578
+  },
+  "wave2_c/touch/no_follow": {
+   "n": 67,
+   "pnl": -0.11300733859643748
+  },
+  "wave2_c/touch/stop": {
+   "n": 70,
+   "pnl": 0.09120312137979361
+  },
+  "wave2_c/touch/stop_day0": {
+   "n": 205,
+   "pnl": -0.9439402113790868
+  },
+  "wave2_c/touch/trail": {
+   "n": 13,
+   "pnl": 0.24169039574801482
+  }
+ },
+ "optimistic_same_bar_bound": {
+  "total": -0.14850365564494739,
+  "n": 653,
+  "win": 0.22052067381316998
+ }
+}

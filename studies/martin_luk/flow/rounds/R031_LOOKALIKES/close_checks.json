@@ -1,0 +1,19 @@
+{
+  "formal_round": "R030",
+  "state": "CHECKPOINT",
+  "current_version": "v5",
+  "active_round": null,
+  "candidates": 4,
+  "ablations": 12,
+  "independent_g1": 0,
+  "holdout": null,
+  "code_and_input_pins_match": true,
+  "old_events_are_unchanged_prefix": true,
+  "frozen_ie47_engine_and_base_likelihood_unchanged": true,
+  "source_reports": {
+    "studies/martin_luk/flow/rounds/R030/REPORT_CN.md": "ceb428ec9a0446bfe553eaa9a7d7e8fda50f9b5af830d7377ddbe64a9edf16bc",
+    "studies/martin_luk/flow/rounds/R030/evidence.json": "c1a6878a4c1d98c42c73257653916becec84f3bddd330c027016e562125f5e41",
+    "studies/martin_luk/flow/rounds/R030/outside.json": "80c5c546e77d45fe915f9aab4b1819d56daa02394244c9f64f50ff73a835c0b3",
+    "studies/martin_luk/flow/CHECKPOINT_CN.md": "e600ea4337bdaad07e6750e36993b3699d80ba770bb8209caebde7c66137740d"
+  }
+}

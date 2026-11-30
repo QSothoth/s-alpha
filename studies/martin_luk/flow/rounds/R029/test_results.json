@@ -1,0 +1,26 @@
+{
+  "custody": {
+    "ran": 238,
+    "exit": 0
+  },
+  "watch": {
+    "ran": 41,
+    "exit": 0
+  },
+  "martin": {
+    "ran": 495,
+    "exit": 1,
+    "skipped": 2,
+    "existing_errors": [
+      "test_round_context.RoundContextTests.test_report_contains_each_factor_and_candidate: behaviour_card_files"
+    ]
+  },
+  "trader_replication": {
+    "ran": 1261,
+    "exit": 0,
+    "skipped": 33,
+    "expected_failures": 1
+  },
+  "selection_only_guard": true,
+  "formal_aborts": 0
+}

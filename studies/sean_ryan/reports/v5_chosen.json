@@ -1,0 +1,210 @@
+{
+ "version": "v5 causal pivot audit",
+ "legacy": [
+  "r8.json",
+  "chosen"
+ ],
+ "wrap": true,
+ "registered": false,
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "chosen_config": {
+  "setups": [
+   "wave2_c",
+   "shake_c"
+  ],
+  "entry": "causal_stop",
+  "stop_min": 0.03,
+  "priority": "wave",
+  "max_new": 3,
+  "strength": "",
+  "filter": "",
+  "pool": {
+   "turnover": 20000000.0,
+   "price": 5.0
+  },
+  "wave": {
+   "look": 40,
+   "gain": 0.5,
+   "surge": 3.0,
+   "hold": 0.5,
+   "base": 10,
+   "tight": 0.5,
+   "rest": 5
+  },
+  "rule_opts": {
+   "risk": 0.01,
+   "max_position": 0.5,
+   "max_gross": 1.0,
+   "max_open": 0,
+   "trail": "plo5",
+   "arm_trail_on_entry": true,
+   "trims": [
+    2
+   ],
+   "breakeven_r": 1.0,
+   "exit_signal": "rev",
+   "margin_rate": 0.0,
+   "trim_frac": 0.67,
+   "add_signal": "sig_all",
+   "add_signal_frac": 0.33,
+   "add_signal_max": 1,
+   "add_signal_stop": "low",
+   "nft_days": -1
+  },
+  "orders": 10,
+  "max_stop": 0.06,
+  "strength_by_kind": {
+   "wave2_c": [
+    "rs80"
+   ],
+   "shake_c": [
+    "rs80"
+   ]
+  }
+ },
+ "variants": {
+  "C1_pivot": {
+   "setups": [
+    "wave2_c",
+    "shake_c"
+   ],
+   "entry": "causal_stop",
+   "stop_min": 0.03,
+   "priority": "wave",
+   "max_new": 3,
+   "strength": "",
+   "filter": "",
+   "pool": {
+    "turnover": 2000000.0,
+    "price": 1.0
+   },
+   "wave": {
+    "look": 40,
+    "gain": 0.5,
+    "surge": 3.0,
+    "hold": 0.5,
+    "base": 10,
+    "tight": 0.5,
+    "rest": 5
+   },
+   "rule_opts": {
+    "risk": 0.01,
+    "max_position": 0.5,
+    "max_gross": 1.0,
+    "max_open": 0,
+    "trail": "plo5",
+    "arm_trail_on_entry": true,
+    "trims": [
+     2
+    ],
+    "breakeven_r": 1.0,
+    "exit_signal": "rev",
+    "margin_rate": 0.0,
+    "trim_frac": 0.67,
+    "add_signal": "sig_all",
+    "add_signal_frac": 0.33,
+    "add_signal_max": 1,
+    "add_signal_stop": "low",
+    "nft_days": -1
+   },
+   "orders": 10,
+   "max_stop": 0.06
+  },
+  "C2_pivot_leader": {
+   "setups": [
+    "wave2_c",
+    "shake_c"
+   ],
+   "entry": "causal_stop",
+   "stop_min": 0.03,
+   "priority": "wave",
+   "max_new": 3,
+   "strength": "",
+   "filter": "",
+   "pool": {
+    "turnover": 20000000.0,
+    "price": 5.0
+   },
+   "wave": {
+    "look": 40,
+    "gain": 0.5,
+    "surge": 3.0,
+    "hold": 0.5,
+    "base": 10,
+    "tight": 0.5,
+    "rest": 5
+   },
+   "rule_opts": {
+    "risk": 0.01,
+    "max_position": 0.5,
+    "max_gross": 1.0,
+    "max_open": 0,
+    "trail": "plo5",
+    "arm_trail_on_entry": true,
+    "trims": [
+     2
+    ],
+    "breakeven_r": 1.0,
+    "exit_signal": "rev",
+    "margin_rate": 0.0,
+    "trim_frac": 0.67,
+    "add_signal": "sig_all",
+    "add_signal_frac": 0.33,
+    "add_signal_max": 1,
+    "add_signal_stop": "low",
+    "nft_days": -1
+   },
+   "orders": 10,
+   "max_stop": 0.06,
+   "strength_by_kind": {
+    "wave2_c": [
+     "rs80"
+    ],
+    "shake_c": [
+     "rs80"
+    ]
+   }
+  }
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "adopt": "chosen = the variant with the higher 2024-25 total; it alone gets one 2026 historical review, whatever the result, to answer the -43.6% question. Board eligibility (all, on 2024-25): both years positive, same-pool random rank >= 0.90, win <= 0.35, >= 52 trades a year; else research off the board",
+   "changes": [
+    "C1: R8 close buys -> resting buy-stops at the pivot / neck, stop at the prior low, no losing position overnight (nft_days -1)",
+    "C2: C1 + liquidity / leader filter (20M, 5 USD, RS >= 80). No preference fit: two dated trades of his are on the panel, both 2023"
+   ],
+   "decision": {
+    "chosen": "C2_pivot_leader",
+    "board_bar": {
+     "both_years_positive": false,
+     "random_rank_ge_090": false,
+     "win_le_035": true,
+     "per_year_ge_52": true
+    },
+    "board": false,
+    "read": "selection only (v5_selection.json), before the 2026 review"
+   }
+  }
+ ],
+ "trader": "sean_ryan",
+ "batch": "wave B",
+ "preregistered_at": "2026-11-22T06:33:42+00:00",
+ "timing": {
+  "paths": [
+   {
+    "signal_inputs": "prior_close",
+    "rank_inputs": "prior_close",
+    "fill": "intraday"
+   },
+   {
+    "signal_inputs": "prior_close",
+    "rank_inputs": "prior_close",
+    "fill": "open"
+   }
+  ]
+ }
+}

@@ -18,7 +18,6 @@ from pathlib import Path
 
 import numpy as np
 
-from studies.qullamaggie import replicate as Q
 from studies.trader_replication import study
 from studies.trader_screens import screens as S
 
@@ -40,8 +39,9 @@ DRAFT = dict(
 )
 
 
-class Marios(Q.Qullamaggie):
+class Marios(study.BurstStudy):
     id, name = 'marios_stamatoudis', 'Marios Stamatoudis'
+    causal_kinds = study.CAUSAL_KINDS + ('flag_c',)              # study.SetupStudy.causal_pattern
     root = ROOT / 'studies' / 'marios_stamatoudis'
     ledger = root / 'notes' / 'trades.csv'
     cutoff = '2024-01-01'           # PREREG_R0: the 2023 trades are the selection side; SMCI 2024-01-19 validation

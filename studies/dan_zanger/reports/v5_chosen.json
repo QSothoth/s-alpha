@@ -1,0 +1,155 @@
+{
+ "version": "v5 CVB-P + RS P3A",
+ "legacy_id": "dan_zanger_r13",
+ "wrap": true,
+ "selection": [
+  "2024-01-02",
+  "2025-12-31"
+ ],
+ "chosen_config": {
+  "setups": [
+   "zbase",
+   "zflag",
+   "ztri",
+   "zdtl",
+   "zlong"
+  ],
+  "entry": "close",
+  "base": {
+   "days": 25,
+   "depth": 25.0,
+   "vol": 3.0,
+   "chase": 0.08
+  },
+  "stop": "fill",
+  "stop_pct": 0.05,
+  "stop_min": 0.01,
+  "stop_cap": 0.0,
+  "priority": "rs",
+  "max_new": 4,
+  "strength": "rs80",
+  "filter": "",
+  "pool": {
+   "turnover": 20000000.0,
+   "adr": 0.0,
+   "above50": true
+  },
+  "rule_opts": {
+   "risk": 0.0125,
+   "max_position": 0.2998560690868383,
+   "max_gross": 2.0,
+   "max_open": 6,
+   "trail": "ema10",
+   "arm_trail_on_entry": true,
+   "exit_signal": "zsleep10",
+   "nft_days": 1,
+   "trims": [
+    3
+   ],
+   "trim_frac": 0.25,
+   "unit_adr": "pct5",
+   "add_r": 2.0,
+   "add_frac": 1.0,
+   "max_days": 50,
+   "trail_after_trim": "ema21",
+   "winner_only_leverage": false,
+   "gross_cost": true,
+   "max_new_all": 4,
+   "strict_batch_gross": true
+  },
+  "kind_pool": "strength"
+ },
+ "rounds": [
+  {
+   "id": "R0",
+   "adopt": "no search: the only configuration",
+   "changes": [
+    "priority rvol (the day’s final volume) -> RS of the prior close: no preference is fitted, he has no trade inside the data",
+    "winner_only_leverage: new positions inside 1.0x, only adds to profitable positions may reach 2.0x",
+    "max_new 4: the daily cap made explicit, equal to max_open",
+    "kind_pool strength: RS >= 80 (prior close) is part of the random-entry pool (R03)"
+   ]
+  }
+ ],
+ "trader": "dan_zanger",
+ "batch": "wave B",
+ "preregistered_at": "2026-11-22T06:33:42+00:00",
+ "prereg": "studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md",
+ "selection_result": {
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md",
+  "scorecard": {
+   "frozen": {
+    "2024": 0.2182806406143265,
+    "2025": 0.5439750698948014
+   },
+   "tickets": null,
+   "win": 0.2843601895734597,
+   "median_gross": 0.7959624573925091
+  },
+  "period": [
+   "2024-01-02",
+   "2025-12-31"
+  ],
+  "status": "winner",
+  "winner": "unfiltered_chase_room_fee_cap",
+  "statistics": {
+   "lower": 0.339485780088333,
+   "mean": 0.3892307089719539,
+   "se": 0.02487246444181043,
+   "wins": 11
+  }
+ },
+ "p3a": {
+  "predecessor_commit": "795c7c63",
+  "predecessor_config_digest": "aeb61c49bd1e5a3cb8b4f184b0fbc593a7f20cc8a0dbc18b726068e17f9df379",
+  "changes": {
+   "base.chase": 0.08,
+   "filter": "",
+   "rule_opts.winner_only_leverage": false
+  },
+  "ledger_hash": "935df9d4b4fb6824df7045460063cd7a4751c88a26faffee2f0fb85b069c3335",
+  "curve_hash": "27fad77bbe5f4f034e4f3e71ab482b4a6d6509b5ac06cbc4e3a02531843374a9"
+ },
+ "market_overrides": {
+  "hk": {}
+ },
+ "market_selection_results": {
+  "hk": {
+   "period": [
+    "2024-01-02",
+    "2025-12-31"
+   ],
+   "candidate": "original",
+   "status": "selection_pass",
+   "scorecard": {
+    "frozen": {
+     "2024": 0.15214276067507715,
+     "2025": 0.32532142179741586
+    },
+    "win": 0.24475524475524477,
+    "median_gross": 0.4838576114770697,
+    "tickets": null,
+    "two_year": 0.5269594816914931,
+    "maxdd": 0.27494221082896997,
+    "trades": 143,
+    "payoff": 4.059917961888528,
+    "ledger_hash": "da11bcd869541c3295ad279866f46dda24233b88537648765a12215d16aa502d"
+   },
+   "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+   "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md",
+   "statistics": {
+    "lb": 0.49908384616469403,
+    "mean": 0.5445003834977421,
+    "n": 11,
+    "se": 0.022708268666524044,
+    "up": 11
+   },
+   "cold_curve_hash": "2b20191c45f9b20f0d8bbbb60d8cec2461e94fa3af14e5e1894338579720d1e9"
+  }
+ },
+ "provenance": {
+  "profile": "studies/dan_zanger/notes/TRADER_PROFILE.json",
+  "prereg": "studies/trader_replication/notes/PREREG_P3B2A_PERF_BOOST_CN.md",
+  "report": "studies/trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md"
+ }
+}

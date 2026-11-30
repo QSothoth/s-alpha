@@ -1,0 +1,27 @@
+{
+  "id": "2024-0179",
+  "model_fold": "2024",
+  "years": [
+    "2024",
+    "2025"
+  ],
+  "stdout_json_rows": 1,
+  "levels": {
+    "0": {
+      "score": 57.39707499791622,
+      "capture_count": 12
+    },
+    "1": {
+      "score": 70.17143131014197,
+      "capture_count": 10
+    },
+    "2": {
+      "score": 60.7469195863962,
+      "capture_count": 9
+    }
+  },
+  "annual_behavior_matches": true,
+  "internal_seconds": 11.79697711695917,
+  "cache_load_seconds": 4.719399573048577,
+  "region": "Single cold-process functional check; Python startup excluded, not a repeated speed benchmark."
+}

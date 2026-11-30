@@ -1,0 +1,3954 @@
+{
+  "crossfit/L1": {
+    "buys": {
+      "hits": 3,
+      "total": 33,
+      "details": [
+        {
+          "id": "I01",
+          "code": "US.SMCI",
+          "day": "2024-01-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:47:31",
+          "hit": false
+        },
+        {
+          "id": "I02",
+          "code": "US.COIN",
+          "day": "2024-02-07",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:55:15",
+          "hit": true
+        },
+        {
+          "id": "I03",
+          "code": "US.GME",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:01:25",
+          "hit": false
+        },
+        {
+          "id": "I04",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:06:45",
+          "hit": false
+        },
+        {
+          "id": "I05",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:07:15",
+          "hit": false
+        },
+        {
+          "id": "I06",
+          "code": "US.SOFI",
+          "day": "2024-11-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:09:53",
+          "hit": false
+        },
+        {
+          "id": "I07",
+          "code": "US.COIN",
+          "day": "2024-11-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:13:02",
+          "hit": false
+        },
+        {
+          "id": "I08",
+          "code": "US.LMND",
+          "day": "2024-11-19",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:16:08",
+          "hit": false
+        },
+        {
+          "id": "I09",
+          "code": "US.SOUN",
+          "day": "2024-11-21",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:18:44",
+          "hit": false
+        },
+        {
+          "id": "I10",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:20:58",
+          "hit": false
+        },
+        {
+          "id": "I11",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:24:19",
+          "hit": false
+        },
+        {
+          "id": "I12",
+          "code": "US.SMTC",
+          "day": "2024-06-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:24:59",
+          "hit": false
+        },
+        {
+          "id": "I26",
+          "code": "US.CSIQ",
+          "day": "2025-11-28",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:21:44 uN-4AR4OKYU@00:16:29",
+          "hit": false
+        },
+        {
+          "id": "I27",
+          "code": "US.BBAI",
+          "day": "2025-02-04",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:26:23",
+          "hit": true
+        },
+        {
+          "id": "I28",
+          "code": "US.TQQQ",
+          "day": "2025-04-07",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@02:36:42",
+          "hit": false
+        },
+        {
+          "id": "I29",
+          "code": "US.HOOD",
+          "day": "2025-05-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:44:29",
+          "hit": false
+        },
+        {
+          "id": "I30",
+          "code": "US.OKLO",
+          "day": "2025-05-01",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:49:08",
+          "hit": true
+        },
+        {
+          "id": "I31",
+          "code": "US.FUTU",
+          "day": "2025-07-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:52:37",
+          "hit": false
+        },
+        {
+          "id": "I33",
+          "code": "US.PL",
+          "day": "2025-09-08",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:00:38",
+          "hit": false
+        },
+        {
+          "id": "I34",
+          "code": "US.IONQ",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:06:23",
+          "hit": false
+        },
+        {
+          "id": "I35",
+          "code": "US.RGTI",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:10:59",
+          "hit": false
+        },
+        {
+          "id": "I36",
+          "code": "US.RGTI",
+          "day": "2025-10-02",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:11:30 56ECvN_79n0@00:46:10",
+          "hit": false
+        },
+        {
+          "id": "I37",
+          "code": "US.QBTS",
+          "day": "2025-09-08",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:13:05",
+          "hit": false
+        },
+        {
+          "id": "I38",
+          "code": "US.TSLA",
+          "day": "2025-09-10",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:19:00",
+          "hit": false
+        },
+        {
+          "id": "I39",
+          "code": "US.AMPX",
+          "day": "2025-09-11",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:22:03",
+          "hit": false
+        },
+        {
+          "id": "I41",
+          "code": "US.AMD",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:25:03 56ECvN_79n0@00:39:34",
+          "hit": false
+        },
+        {
+          "id": "I42",
+          "code": "US.ASTS",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:26:35 56ECvN_79n0@00:42:02",
+          "hit": false
+        },
+        {
+          "id": "O01",
+          "code": "US.RCAT",
+          "day": "2025-10-03",
+          "precision": "exact",
+          "source": "56ECvN_79n0@00:47:25",
+          "hit": false
+        },
+        {
+          "id": "S01",
+          "code": "US.RIVN",
+          "day": "2025-11-25",
+          "precision": "exact",
+          "source": "56ECvN_79n0@01:06:40 uN-4AR4OKYU@00:04:02",
+          "hit": false
+        },
+        {
+          "id": "S02",
+          "code": "US.TSLA",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:07:17",
+          "hit": false
+        },
+        {
+          "id": "S03",
+          "code": "US.LMND",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:13:38",
+          "hit": false
+        },
+        {
+          "id": "S04",
+          "code": "US.ONDS",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:17:04",
+          "hit": false
+        },
+        {
+          "id": "J01",
+          "code": "US.IONQ",
+          "day": "2025-05-08",
+          "precision": "exact",
+          "source": "xVXB5AIg9dk@00:36:40",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 1,
+          "total": 12
+        },
+        "2025": {
+          "hits": 2,
+          "total": 21
+        }
+      }
+    },
+    "legs": {
+      "hits": 3,
+      "total": 28,
+      "details": [
+        {
+          "id": "US.SMCI:2024-01-05:2024-03-08",
+          "day": "2024-01-05",
+          "code": "US.SMCI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-02-07:2024-03-25",
+          "day": "2024-02-07",
+          "code": "US.COIN",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.AMC:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.AMC",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.GME:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.GME",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.SOFI:2024-11-05:2025-01-24",
+          "day": "2024-11-05",
+          "code": "US.SOFI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-11-06:2024-12-06",
+          "day": "2024-11-06",
+          "code": "US.COIN",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.LMND:2024-11-19:2024-11-25",
+          "day": "2024-11-19",
+          "code": "US.LMND",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SOUN:2024-11-21:2024-12-26",
+          "day": "2024-11-21",
+          "code": "US.SOUN",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.QUBT:2024-12-16:2024-12-18",
+          "day": "2024-12-16",
+          "code": "US.QUBT",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SMR:2025-01-02:2025-01-23",
+          "day": "2025-01-02",
+          "code": "US.SMR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.TEM:2025-01-02:2025-02-14",
+          "day": "2025-01-02",
+          "code": "US.TEM",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.BBAI:2025-02-04:2025-02-13",
+          "day": "2025-02-04",
+          "code": "US.BBAI",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.OKLO:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.OKLO",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.UPST:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.UPST",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.HOOD:2025-05-07:2025-07-18",
+          "day": "2025-05-07",
+          "code": "US.HOOD",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-05-08:2025-05-28",
+          "day": "2025-05-08",
+          "code": "US.IONQ",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.CRCL:2025-07-01:2025-07-18",
+          "day": "2025-07-01",
+          "code": "US.CRCL",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.FUTU:2025-07-07:2025-09-05",
+          "day": "2025-07-07",
+          "code": "US.FUTU",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.PL:2025-09-08:2025-10-08",
+          "day": "2025-09-08",
+          "code": "US.PL",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.QBTS:2025-09-08:2025-10-15",
+          "day": "2025-09-08",
+          "code": "US.QBTS",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-09-09:2025-10-13",
+          "day": "2025-09-09",
+          "code": "US.IONQ",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.RGTI:2025-09-09:2025-10-14",
+          "day": "2025-09-09",
+          "code": "US.RGTI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.TSLA:2025-09-10:2025-11-03",
+          "day": "2025-09-10",
+          "code": "US.TSLA",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.AMPX:2025-09-11:2025-10-15",
+          "day": "2025-09-11",
+          "code": "US.AMPX",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ACHR:2025-10-01:2025-10-15",
+          "day": "2025-10-01",
+          "code": "US.ACHR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.AMD:2025-10-01:2025-10-29",
+          "day": "2025-10-01",
+          "code": "US.AMD",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ASTS:2025-10-01:2025-10-16",
+          "day": "2025-10-01",
+          "code": "US.ASTS",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.RIVN:2025-11-25:2025-12-22",
+          "day": "2025-11-25",
+          "code": "US.RIVN",
+          "precision": "exact",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 1,
+          "total": 9
+        },
+        "2025": {
+          "hits": 2,
+          "total": 19
+        }
+      }
+    }
+  },
+  "crossfit/L2": {
+    "buys": {
+      "hits": 5,
+      "total": 33,
+      "details": [
+        {
+          "id": "I01",
+          "code": "US.SMCI",
+          "day": "2024-01-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:47:31",
+          "hit": false
+        },
+        {
+          "id": "I02",
+          "code": "US.COIN",
+          "day": "2024-02-07",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:55:15",
+          "hit": false
+        },
+        {
+          "id": "I03",
+          "code": "US.GME",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:01:25",
+          "hit": false
+        },
+        {
+          "id": "I04",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:06:45",
+          "hit": false
+        },
+        {
+          "id": "I05",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:07:15",
+          "hit": false
+        },
+        {
+          "id": "I06",
+          "code": "US.SOFI",
+          "day": "2024-11-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:09:53",
+          "hit": false
+        },
+        {
+          "id": "I07",
+          "code": "US.COIN",
+          "day": "2024-11-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:13:02",
+          "hit": true
+        },
+        {
+          "id": "I08",
+          "code": "US.LMND",
+          "day": "2024-11-19",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:16:08",
+          "hit": false
+        },
+        {
+          "id": "I09",
+          "code": "US.SOUN",
+          "day": "2024-11-21",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:18:44",
+          "hit": false
+        },
+        {
+          "id": "I10",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:20:58",
+          "hit": false
+        },
+        {
+          "id": "I11",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:24:19",
+          "hit": false
+        },
+        {
+          "id": "I12",
+          "code": "US.SMTC",
+          "day": "2024-06-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:24:59",
+          "hit": false
+        },
+        {
+          "id": "I26",
+          "code": "US.CSIQ",
+          "day": "2025-11-28",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:21:44 uN-4AR4OKYU@00:16:29",
+          "hit": false
+        },
+        {
+          "id": "I27",
+          "code": "US.BBAI",
+          "day": "2025-02-04",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:26:23",
+          "hit": true
+        },
+        {
+          "id": "I28",
+          "code": "US.TQQQ",
+          "day": "2025-04-07",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@02:36:42",
+          "hit": false
+        },
+        {
+          "id": "I29",
+          "code": "US.HOOD",
+          "day": "2025-05-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:44:29",
+          "hit": false
+        },
+        {
+          "id": "I30",
+          "code": "US.OKLO",
+          "day": "2025-05-01",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:49:08",
+          "hit": true
+        },
+        {
+          "id": "I31",
+          "code": "US.FUTU",
+          "day": "2025-07-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:52:37",
+          "hit": false
+        },
+        {
+          "id": "I33",
+          "code": "US.PL",
+          "day": "2025-09-08",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:00:38",
+          "hit": false
+        },
+        {
+          "id": "I34",
+          "code": "US.IONQ",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:06:23",
+          "hit": true
+        },
+        {
+          "id": "I35",
+          "code": "US.RGTI",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:10:59",
+          "hit": false
+        },
+        {
+          "id": "I36",
+          "code": "US.RGTI",
+          "day": "2025-10-02",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:11:30 56ECvN_79n0@00:46:10",
+          "hit": false
+        },
+        {
+          "id": "I37",
+          "code": "US.QBTS",
+          "day": "2025-09-08",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:13:05",
+          "hit": false
+        },
+        {
+          "id": "I38",
+          "code": "US.TSLA",
+          "day": "2025-09-10",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:19:00",
+          "hit": false
+        },
+        {
+          "id": "I39",
+          "code": "US.AMPX",
+          "day": "2025-09-11",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:22:03",
+          "hit": false
+        },
+        {
+          "id": "I41",
+          "code": "US.AMD",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:25:03 56ECvN_79n0@00:39:34",
+          "hit": false
+        },
+        {
+          "id": "I42",
+          "code": "US.ASTS",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:26:35 56ECvN_79n0@00:42:02",
+          "hit": true
+        },
+        {
+          "id": "O01",
+          "code": "US.RCAT",
+          "day": "2025-10-03",
+          "precision": "exact",
+          "source": "56ECvN_79n0@00:47:25",
+          "hit": false
+        },
+        {
+          "id": "S01",
+          "code": "US.RIVN",
+          "day": "2025-11-25",
+          "precision": "exact",
+          "source": "56ECvN_79n0@01:06:40 uN-4AR4OKYU@00:04:02",
+          "hit": false
+        },
+        {
+          "id": "S02",
+          "code": "US.TSLA",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:07:17",
+          "hit": false
+        },
+        {
+          "id": "S03",
+          "code": "US.LMND",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:13:38",
+          "hit": false
+        },
+        {
+          "id": "S04",
+          "code": "US.ONDS",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:17:04",
+          "hit": false
+        },
+        {
+          "id": "J01",
+          "code": "US.IONQ",
+          "day": "2025-05-08",
+          "precision": "exact",
+          "source": "xVXB5AIg9dk@00:36:40",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 1,
+          "total": 12
+        },
+        "2025": {
+          "hits": 4,
+          "total": 21
+        }
+      }
+    },
+    "legs": {
+      "hits": 5,
+      "total": 28,
+      "details": [
+        {
+          "id": "US.SMCI:2024-01-05:2024-03-08",
+          "day": "2024-01-05",
+          "code": "US.SMCI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-02-07:2024-03-25",
+          "day": "2024-02-07",
+          "code": "US.COIN",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.AMC:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.AMC",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.GME:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.GME",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.SOFI:2024-11-05:2025-01-24",
+          "day": "2024-11-05",
+          "code": "US.SOFI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-11-06:2024-12-06",
+          "day": "2024-11-06",
+          "code": "US.COIN",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.LMND:2024-11-19:2024-11-25",
+          "day": "2024-11-19",
+          "code": "US.LMND",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SOUN:2024-11-21:2024-12-26",
+          "day": "2024-11-21",
+          "code": "US.SOUN",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.QUBT:2024-12-16:2024-12-18",
+          "day": "2024-12-16",
+          "code": "US.QUBT",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SMR:2025-01-02:2025-01-23",
+          "day": "2025-01-02",
+          "code": "US.SMR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.TEM:2025-01-02:2025-02-14",
+          "day": "2025-01-02",
+          "code": "US.TEM",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.BBAI:2025-02-04:2025-02-13",
+          "day": "2025-02-04",
+          "code": "US.BBAI",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.OKLO:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.OKLO",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.UPST:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.UPST",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.HOOD:2025-05-07:2025-07-18",
+          "day": "2025-05-07",
+          "code": "US.HOOD",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-05-08:2025-05-28",
+          "day": "2025-05-08",
+          "code": "US.IONQ",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.CRCL:2025-07-01:2025-07-18",
+          "day": "2025-07-01",
+          "code": "US.CRCL",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.FUTU:2025-07-07:2025-09-05",
+          "day": "2025-07-07",
+          "code": "US.FUTU",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.PL:2025-09-08:2025-10-08",
+          "day": "2025-09-08",
+          "code": "US.PL",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.QBTS:2025-09-08:2025-10-15",
+          "day": "2025-09-08",
+          "code": "US.QBTS",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-09-09:2025-10-13",
+          "day": "2025-09-09",
+          "code": "US.IONQ",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.RGTI:2025-09-09:2025-10-14",
+          "day": "2025-09-09",
+          "code": "US.RGTI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.TSLA:2025-09-10:2025-11-03",
+          "day": "2025-09-10",
+          "code": "US.TSLA",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.AMPX:2025-09-11:2025-10-15",
+          "day": "2025-09-11",
+          "code": "US.AMPX",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ACHR:2025-10-01:2025-10-15",
+          "day": "2025-10-01",
+          "code": "US.ACHR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.AMD:2025-10-01:2025-10-29",
+          "day": "2025-10-01",
+          "code": "US.AMD",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ASTS:2025-10-01:2025-10-16",
+          "day": "2025-10-01",
+          "code": "US.ASTS",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.RIVN:2025-11-25:2025-12-22",
+          "day": "2025-11-25",
+          "code": "US.RIVN",
+          "precision": "exact",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 1,
+          "total": 9
+        },
+        "2025": {
+          "hits": 4,
+          "total": 19
+        }
+      }
+    }
+  },
+  "crossfit/L3": {
+    "buys": {
+      "hits": 3,
+      "total": 33,
+      "details": [
+        {
+          "id": "I01",
+          "code": "US.SMCI",
+          "day": "2024-01-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:47:31",
+          "hit": false
+        },
+        {
+          "id": "I02",
+          "code": "US.COIN",
+          "day": "2024-02-07",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:55:15",
+          "hit": true
+        },
+        {
+          "id": "I03",
+          "code": "US.GME",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:01:25",
+          "hit": false
+        },
+        {
+          "id": "I04",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:06:45",
+          "hit": false
+        },
+        {
+          "id": "I05",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:07:15",
+          "hit": false
+        },
+        {
+          "id": "I06",
+          "code": "US.SOFI",
+          "day": "2024-11-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:09:53",
+          "hit": false
+        },
+        {
+          "id": "I07",
+          "code": "US.COIN",
+          "day": "2024-11-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:13:02",
+          "hit": false
+        },
+        {
+          "id": "I08",
+          "code": "US.LMND",
+          "day": "2024-11-19",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:16:08",
+          "hit": false
+        },
+        {
+          "id": "I09",
+          "code": "US.SOUN",
+          "day": "2024-11-21",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:18:44",
+          "hit": false
+        },
+        {
+          "id": "I10",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:20:58",
+          "hit": false
+        },
+        {
+          "id": "I11",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:24:19",
+          "hit": false
+        },
+        {
+          "id": "I12",
+          "code": "US.SMTC",
+          "day": "2024-06-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:24:59",
+          "hit": false
+        },
+        {
+          "id": "I26",
+          "code": "US.CSIQ",
+          "day": "2025-11-28",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:21:44 uN-4AR4OKYU@00:16:29",
+          "hit": false
+        },
+        {
+          "id": "I27",
+          "code": "US.BBAI",
+          "day": "2025-02-04",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:26:23",
+          "hit": true
+        },
+        {
+          "id": "I28",
+          "code": "US.TQQQ",
+          "day": "2025-04-07",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@02:36:42",
+          "hit": false
+        },
+        {
+          "id": "I29",
+          "code": "US.HOOD",
+          "day": "2025-05-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:44:29",
+          "hit": false
+        },
+        {
+          "id": "I30",
+          "code": "US.OKLO",
+          "day": "2025-05-01",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:49:08",
+          "hit": true
+        },
+        {
+          "id": "I31",
+          "code": "US.FUTU",
+          "day": "2025-07-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:52:37",
+          "hit": false
+        },
+        {
+          "id": "I33",
+          "code": "US.PL",
+          "day": "2025-09-08",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:00:38",
+          "hit": false
+        },
+        {
+          "id": "I34",
+          "code": "US.IONQ",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:06:23",
+          "hit": false
+        },
+        {
+          "id": "I35",
+          "code": "US.RGTI",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:10:59",
+          "hit": false
+        },
+        {
+          "id": "I36",
+          "code": "US.RGTI",
+          "day": "2025-10-02",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:11:30 56ECvN_79n0@00:46:10",
+          "hit": false
+        },
+        {
+          "id": "I37",
+          "code": "US.QBTS",
+          "day": "2025-09-08",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:13:05",
+          "hit": false
+        },
+        {
+          "id": "I38",
+          "code": "US.TSLA",
+          "day": "2025-09-10",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:19:00",
+          "hit": false
+        },
+        {
+          "id": "I39",
+          "code": "US.AMPX",
+          "day": "2025-09-11",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:22:03",
+          "hit": false
+        },
+        {
+          "id": "I41",
+          "code": "US.AMD",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:25:03 56ECvN_79n0@00:39:34",
+          "hit": false
+        },
+        {
+          "id": "I42",
+          "code": "US.ASTS",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:26:35 56ECvN_79n0@00:42:02",
+          "hit": false
+        },
+        {
+          "id": "O01",
+          "code": "US.RCAT",
+          "day": "2025-10-03",
+          "precision": "exact",
+          "source": "56ECvN_79n0@00:47:25",
+          "hit": false
+        },
+        {
+          "id": "S01",
+          "code": "US.RIVN",
+          "day": "2025-11-25",
+          "precision": "exact",
+          "source": "56ECvN_79n0@01:06:40 uN-4AR4OKYU@00:04:02",
+          "hit": false
+        },
+        {
+          "id": "S02",
+          "code": "US.TSLA",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:07:17",
+          "hit": false
+        },
+        {
+          "id": "S03",
+          "code": "US.LMND",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:13:38",
+          "hit": false
+        },
+        {
+          "id": "S04",
+          "code": "US.ONDS",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:17:04",
+          "hit": false
+        },
+        {
+          "id": "J01",
+          "code": "US.IONQ",
+          "day": "2025-05-08",
+          "precision": "exact",
+          "source": "xVXB5AIg9dk@00:36:40",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 1,
+          "total": 12
+        },
+        "2025": {
+          "hits": 2,
+          "total": 21
+        }
+      }
+    },
+    "legs": {
+      "hits": 3,
+      "total": 28,
+      "details": [
+        {
+          "id": "US.SMCI:2024-01-05:2024-03-08",
+          "day": "2024-01-05",
+          "code": "US.SMCI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-02-07:2024-03-25",
+          "day": "2024-02-07",
+          "code": "US.COIN",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.AMC:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.AMC",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.GME:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.GME",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.SOFI:2024-11-05:2025-01-24",
+          "day": "2024-11-05",
+          "code": "US.SOFI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-11-06:2024-12-06",
+          "day": "2024-11-06",
+          "code": "US.COIN",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.LMND:2024-11-19:2024-11-25",
+          "day": "2024-11-19",
+          "code": "US.LMND",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SOUN:2024-11-21:2024-12-26",
+          "day": "2024-11-21",
+          "code": "US.SOUN",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.QUBT:2024-12-16:2024-12-18",
+          "day": "2024-12-16",
+          "code": "US.QUBT",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SMR:2025-01-02:2025-01-23",
+          "day": "2025-01-02",
+          "code": "US.SMR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.TEM:2025-01-02:2025-02-14",
+          "day": "2025-01-02",
+          "code": "US.TEM",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.BBAI:2025-02-04:2025-02-13",
+          "day": "2025-02-04",
+          "code": "US.BBAI",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.OKLO:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.OKLO",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.UPST:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.UPST",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.HOOD:2025-05-07:2025-07-18",
+          "day": "2025-05-07",
+          "code": "US.HOOD",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-05-08:2025-05-28",
+          "day": "2025-05-08",
+          "code": "US.IONQ",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.CRCL:2025-07-01:2025-07-18",
+          "day": "2025-07-01",
+          "code": "US.CRCL",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.FUTU:2025-07-07:2025-09-05",
+          "day": "2025-07-07",
+          "code": "US.FUTU",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.PL:2025-09-08:2025-10-08",
+          "day": "2025-09-08",
+          "code": "US.PL",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.QBTS:2025-09-08:2025-10-15",
+          "day": "2025-09-08",
+          "code": "US.QBTS",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-09-09:2025-10-13",
+          "day": "2025-09-09",
+          "code": "US.IONQ",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.RGTI:2025-09-09:2025-10-14",
+          "day": "2025-09-09",
+          "code": "US.RGTI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.TSLA:2025-09-10:2025-11-03",
+          "day": "2025-09-10",
+          "code": "US.TSLA",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.AMPX:2025-09-11:2025-10-15",
+          "day": "2025-09-11",
+          "code": "US.AMPX",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ACHR:2025-10-01:2025-10-15",
+          "day": "2025-10-01",
+          "code": "US.ACHR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.AMD:2025-10-01:2025-10-29",
+          "day": "2025-10-01",
+          "code": "US.AMD",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ASTS:2025-10-01:2025-10-16",
+          "day": "2025-10-01",
+          "code": "US.ASTS",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.RIVN:2025-11-25:2025-12-22",
+          "day": "2025-11-25",
+          "code": "US.RIVN",
+          "precision": "exact",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 1,
+          "total": 9
+        },
+        "2025": {
+          "hits": 2,
+          "total": 19
+        }
+      }
+    }
+  },
+  "crossfit/L4": {
+    "buys": {
+      "hits": 5,
+      "total": 33,
+      "details": [
+        {
+          "id": "I01",
+          "code": "US.SMCI",
+          "day": "2024-01-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:47:31",
+          "hit": false
+        },
+        {
+          "id": "I02",
+          "code": "US.COIN",
+          "day": "2024-02-07",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:55:15",
+          "hit": true
+        },
+        {
+          "id": "I03",
+          "code": "US.GME",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:01:25",
+          "hit": false
+        },
+        {
+          "id": "I04",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:06:45",
+          "hit": false
+        },
+        {
+          "id": "I05",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:07:15",
+          "hit": false
+        },
+        {
+          "id": "I06",
+          "code": "US.SOFI",
+          "day": "2024-11-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:09:53",
+          "hit": false
+        },
+        {
+          "id": "I07",
+          "code": "US.COIN",
+          "day": "2024-11-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:13:02",
+          "hit": true
+        },
+        {
+          "id": "I08",
+          "code": "US.LMND",
+          "day": "2024-11-19",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:16:08",
+          "hit": false
+        },
+        {
+          "id": "I09",
+          "code": "US.SOUN",
+          "day": "2024-11-21",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:18:44",
+          "hit": false
+        },
+        {
+          "id": "I10",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:20:58",
+          "hit": false
+        },
+        {
+          "id": "I11",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:24:19",
+          "hit": false
+        },
+        {
+          "id": "I12",
+          "code": "US.SMTC",
+          "day": "2024-06-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:24:59",
+          "hit": false
+        },
+        {
+          "id": "I26",
+          "code": "US.CSIQ",
+          "day": "2025-11-28",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:21:44 uN-4AR4OKYU@00:16:29",
+          "hit": false
+        },
+        {
+          "id": "I27",
+          "code": "US.BBAI",
+          "day": "2025-02-04",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:26:23",
+          "hit": true
+        },
+        {
+          "id": "I28",
+          "code": "US.TQQQ",
+          "day": "2025-04-07",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@02:36:42",
+          "hit": false
+        },
+        {
+          "id": "I29",
+          "code": "US.HOOD",
+          "day": "2025-05-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:44:29",
+          "hit": false
+        },
+        {
+          "id": "I30",
+          "code": "US.OKLO",
+          "day": "2025-05-01",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:49:08",
+          "hit": true
+        },
+        {
+          "id": "I31",
+          "code": "US.FUTU",
+          "day": "2025-07-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:52:37",
+          "hit": false
+        },
+        {
+          "id": "I33",
+          "code": "US.PL",
+          "day": "2025-09-08",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:00:38",
+          "hit": true
+        },
+        {
+          "id": "I34",
+          "code": "US.IONQ",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:06:23",
+          "hit": false
+        },
+        {
+          "id": "I35",
+          "code": "US.RGTI",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:10:59",
+          "hit": false
+        },
+        {
+          "id": "I36",
+          "code": "US.RGTI",
+          "day": "2025-10-02",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:11:30 56ECvN_79n0@00:46:10",
+          "hit": false
+        },
+        {
+          "id": "I37",
+          "code": "US.QBTS",
+          "day": "2025-09-08",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:13:05",
+          "hit": false
+        },
+        {
+          "id": "I38",
+          "code": "US.TSLA",
+          "day": "2025-09-10",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:19:00",
+          "hit": false
+        },
+        {
+          "id": "I39",
+          "code": "US.AMPX",
+          "day": "2025-09-11",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:22:03",
+          "hit": false
+        },
+        {
+          "id": "I41",
+          "code": "US.AMD",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:25:03 56ECvN_79n0@00:39:34",
+          "hit": false
+        },
+        {
+          "id": "I42",
+          "code": "US.ASTS",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:26:35 56ECvN_79n0@00:42:02",
+          "hit": false
+        },
+        {
+          "id": "O01",
+          "code": "US.RCAT",
+          "day": "2025-10-03",
+          "precision": "exact",
+          "source": "56ECvN_79n0@00:47:25",
+          "hit": false
+        },
+        {
+          "id": "S01",
+          "code": "US.RIVN",
+          "day": "2025-11-25",
+          "precision": "exact",
+          "source": "56ECvN_79n0@01:06:40 uN-4AR4OKYU@00:04:02",
+          "hit": false
+        },
+        {
+          "id": "S02",
+          "code": "US.TSLA",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:07:17",
+          "hit": false
+        },
+        {
+          "id": "S03",
+          "code": "US.LMND",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:13:38",
+          "hit": false
+        },
+        {
+          "id": "S04",
+          "code": "US.ONDS",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:17:04",
+          "hit": false
+        },
+        {
+          "id": "J01",
+          "code": "US.IONQ",
+          "day": "2025-05-08",
+          "precision": "exact",
+          "source": "xVXB5AIg9dk@00:36:40",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 2,
+          "total": 12
+        },
+        "2025": {
+          "hits": 3,
+          "total": 21
+        }
+      }
+    },
+    "legs": {
+      "hits": 5,
+      "total": 28,
+      "details": [
+        {
+          "id": "US.SMCI:2024-01-05:2024-03-08",
+          "day": "2024-01-05",
+          "code": "US.SMCI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-02-07:2024-03-25",
+          "day": "2024-02-07",
+          "code": "US.COIN",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.AMC:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.AMC",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.GME:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.GME",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.SOFI:2024-11-05:2025-01-24",
+          "day": "2024-11-05",
+          "code": "US.SOFI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-11-06:2024-12-06",
+          "day": "2024-11-06",
+          "code": "US.COIN",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.LMND:2024-11-19:2024-11-25",
+          "day": "2024-11-19",
+          "code": "US.LMND",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SOUN:2024-11-21:2024-12-26",
+          "day": "2024-11-21",
+          "code": "US.SOUN",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.QUBT:2024-12-16:2024-12-18",
+          "day": "2024-12-16",
+          "code": "US.QUBT",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SMR:2025-01-02:2025-01-23",
+          "day": "2025-01-02",
+          "code": "US.SMR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.TEM:2025-01-02:2025-02-14",
+          "day": "2025-01-02",
+          "code": "US.TEM",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.BBAI:2025-02-04:2025-02-13",
+          "day": "2025-02-04",
+          "code": "US.BBAI",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.OKLO:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.OKLO",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.UPST:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.UPST",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.HOOD:2025-05-07:2025-07-18",
+          "day": "2025-05-07",
+          "code": "US.HOOD",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-05-08:2025-05-28",
+          "day": "2025-05-08",
+          "code": "US.IONQ",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.CRCL:2025-07-01:2025-07-18",
+          "day": "2025-07-01",
+          "code": "US.CRCL",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.FUTU:2025-07-07:2025-09-05",
+          "day": "2025-07-07",
+          "code": "US.FUTU",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.PL:2025-09-08:2025-10-08",
+          "day": "2025-09-08",
+          "code": "US.PL",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.QBTS:2025-09-08:2025-10-15",
+          "day": "2025-09-08",
+          "code": "US.QBTS",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-09-09:2025-10-13",
+          "day": "2025-09-09",
+          "code": "US.IONQ",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.RGTI:2025-09-09:2025-10-14",
+          "day": "2025-09-09",
+          "code": "US.RGTI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.TSLA:2025-09-10:2025-11-03",
+          "day": "2025-09-10",
+          "code": "US.TSLA",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.AMPX:2025-09-11:2025-10-15",
+          "day": "2025-09-11",
+          "code": "US.AMPX",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ACHR:2025-10-01:2025-10-15",
+          "day": "2025-10-01",
+          "code": "US.ACHR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.AMD:2025-10-01:2025-10-29",
+          "day": "2025-10-01",
+          "code": "US.AMD",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ASTS:2025-10-01:2025-10-16",
+          "day": "2025-10-01",
+          "code": "US.ASTS",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.RIVN:2025-11-25:2025-12-22",
+          "day": "2025-11-25",
+          "code": "US.RIVN",
+          "precision": "exact",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 2,
+          "total": 9
+        },
+        "2025": {
+          "hits": 3,
+          "total": 19
+        }
+      }
+    }
+  },
+  "full/L1": {
+    "buys": {
+      "hits": 3,
+      "total": 33,
+      "details": [
+        {
+          "id": "I01",
+          "code": "US.SMCI",
+          "day": "2024-01-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:47:31",
+          "hit": false
+        },
+        {
+          "id": "I02",
+          "code": "US.COIN",
+          "day": "2024-02-07",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:55:15",
+          "hit": true
+        },
+        {
+          "id": "I03",
+          "code": "US.GME",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:01:25",
+          "hit": false
+        },
+        {
+          "id": "I04",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:06:45",
+          "hit": false
+        },
+        {
+          "id": "I05",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:07:15",
+          "hit": false
+        },
+        {
+          "id": "I06",
+          "code": "US.SOFI",
+          "day": "2024-11-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:09:53",
+          "hit": false
+        },
+        {
+          "id": "I07",
+          "code": "US.COIN",
+          "day": "2024-11-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:13:02",
+          "hit": true
+        },
+        {
+          "id": "I08",
+          "code": "US.LMND",
+          "day": "2024-11-19",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:16:08",
+          "hit": false
+        },
+        {
+          "id": "I09",
+          "code": "US.SOUN",
+          "day": "2024-11-21",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:18:44",
+          "hit": false
+        },
+        {
+          "id": "I10",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:20:58",
+          "hit": false
+        },
+        {
+          "id": "I11",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:24:19",
+          "hit": false
+        },
+        {
+          "id": "I12",
+          "code": "US.SMTC",
+          "day": "2024-06-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:24:59",
+          "hit": false
+        },
+        {
+          "id": "I26",
+          "code": "US.CSIQ",
+          "day": "2025-11-28",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:21:44 uN-4AR4OKYU@00:16:29",
+          "hit": false
+        },
+        {
+          "id": "I27",
+          "code": "US.BBAI",
+          "day": "2025-02-04",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:26:23",
+          "hit": false
+        },
+        {
+          "id": "I28",
+          "code": "US.TQQQ",
+          "day": "2025-04-07",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@02:36:42",
+          "hit": false
+        },
+        {
+          "id": "I29",
+          "code": "US.HOOD",
+          "day": "2025-05-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:44:29",
+          "hit": false
+        },
+        {
+          "id": "I30",
+          "code": "US.OKLO",
+          "day": "2025-05-01",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:49:08",
+          "hit": false
+        },
+        {
+          "id": "I31",
+          "code": "US.FUTU",
+          "day": "2025-07-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:52:37",
+          "hit": false
+        },
+        {
+          "id": "I33",
+          "code": "US.PL",
+          "day": "2025-09-08",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:00:38",
+          "hit": false
+        },
+        {
+          "id": "I34",
+          "code": "US.IONQ",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:06:23",
+          "hit": false
+        },
+        {
+          "id": "I35",
+          "code": "US.RGTI",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:10:59",
+          "hit": false
+        },
+        {
+          "id": "I36",
+          "code": "US.RGTI",
+          "day": "2025-10-02",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:11:30 56ECvN_79n0@00:46:10",
+          "hit": false
+        },
+        {
+          "id": "I37",
+          "code": "US.QBTS",
+          "day": "2025-09-08",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:13:05",
+          "hit": false
+        },
+        {
+          "id": "I38",
+          "code": "US.TSLA",
+          "day": "2025-09-10",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:19:00",
+          "hit": false
+        },
+        {
+          "id": "I39",
+          "code": "US.AMPX",
+          "day": "2025-09-11",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:22:03",
+          "hit": false
+        },
+        {
+          "id": "I41",
+          "code": "US.AMD",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:25:03 56ECvN_79n0@00:39:34",
+          "hit": false
+        },
+        {
+          "id": "I42",
+          "code": "US.ASTS",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:26:35 56ECvN_79n0@00:42:02",
+          "hit": true
+        },
+        {
+          "id": "O01",
+          "code": "US.RCAT",
+          "day": "2025-10-03",
+          "precision": "exact",
+          "source": "56ECvN_79n0@00:47:25",
+          "hit": false
+        },
+        {
+          "id": "S01",
+          "code": "US.RIVN",
+          "day": "2025-11-25",
+          "precision": "exact",
+          "source": "56ECvN_79n0@01:06:40 uN-4AR4OKYU@00:04:02",
+          "hit": false
+        },
+        {
+          "id": "S02",
+          "code": "US.TSLA",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:07:17",
+          "hit": false
+        },
+        {
+          "id": "S03",
+          "code": "US.LMND",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:13:38",
+          "hit": false
+        },
+        {
+          "id": "S04",
+          "code": "US.ONDS",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:17:04",
+          "hit": false
+        },
+        {
+          "id": "J01",
+          "code": "US.IONQ",
+          "day": "2025-05-08",
+          "precision": "exact",
+          "source": "xVXB5AIg9dk@00:36:40",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 2,
+          "total": 12
+        },
+        "2025": {
+          "hits": 1,
+          "total": 21
+        }
+      }
+    },
+    "legs": {
+      "hits": 3,
+      "total": 28,
+      "details": [
+        {
+          "id": "US.SMCI:2024-01-05:2024-03-08",
+          "day": "2024-01-05",
+          "code": "US.SMCI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-02-07:2024-03-25",
+          "day": "2024-02-07",
+          "code": "US.COIN",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.AMC:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.AMC",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.GME:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.GME",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.SOFI:2024-11-05:2025-01-24",
+          "day": "2024-11-05",
+          "code": "US.SOFI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-11-06:2024-12-06",
+          "day": "2024-11-06",
+          "code": "US.COIN",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.LMND:2024-11-19:2024-11-25",
+          "day": "2024-11-19",
+          "code": "US.LMND",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SOUN:2024-11-21:2024-12-26",
+          "day": "2024-11-21",
+          "code": "US.SOUN",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.QUBT:2024-12-16:2024-12-18",
+          "day": "2024-12-16",
+          "code": "US.QUBT",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SMR:2025-01-02:2025-01-23",
+          "day": "2025-01-02",
+          "code": "US.SMR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.TEM:2025-01-02:2025-02-14",
+          "day": "2025-01-02",
+          "code": "US.TEM",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.BBAI:2025-02-04:2025-02-13",
+          "day": "2025-02-04",
+          "code": "US.BBAI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.OKLO:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.OKLO",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.UPST:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.UPST",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.HOOD:2025-05-07:2025-07-18",
+          "day": "2025-05-07",
+          "code": "US.HOOD",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-05-08:2025-05-28",
+          "day": "2025-05-08",
+          "code": "US.IONQ",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.CRCL:2025-07-01:2025-07-18",
+          "day": "2025-07-01",
+          "code": "US.CRCL",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.FUTU:2025-07-07:2025-09-05",
+          "day": "2025-07-07",
+          "code": "US.FUTU",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.PL:2025-09-08:2025-10-08",
+          "day": "2025-09-08",
+          "code": "US.PL",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.QBTS:2025-09-08:2025-10-15",
+          "day": "2025-09-08",
+          "code": "US.QBTS",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-09-09:2025-10-13",
+          "day": "2025-09-09",
+          "code": "US.IONQ",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.RGTI:2025-09-09:2025-10-14",
+          "day": "2025-09-09",
+          "code": "US.RGTI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.TSLA:2025-09-10:2025-11-03",
+          "day": "2025-09-10",
+          "code": "US.TSLA",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.AMPX:2025-09-11:2025-10-15",
+          "day": "2025-09-11",
+          "code": "US.AMPX",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ACHR:2025-10-01:2025-10-15",
+          "day": "2025-10-01",
+          "code": "US.ACHR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.AMD:2025-10-01:2025-10-29",
+          "day": "2025-10-01",
+          "code": "US.AMD",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ASTS:2025-10-01:2025-10-16",
+          "day": "2025-10-01",
+          "code": "US.ASTS",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.RIVN:2025-11-25:2025-12-22",
+          "day": "2025-11-25",
+          "code": "US.RIVN",
+          "precision": "exact",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 2,
+          "total": 9
+        },
+        "2025": {
+          "hits": 1,
+          "total": 19
+        }
+      }
+    }
+  },
+  "full/L2": {
+    "buys": {
+      "hits": 2,
+      "total": 33,
+      "details": [
+        {
+          "id": "I01",
+          "code": "US.SMCI",
+          "day": "2024-01-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:47:31",
+          "hit": false
+        },
+        {
+          "id": "I02",
+          "code": "US.COIN",
+          "day": "2024-02-07",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:55:15",
+          "hit": false
+        },
+        {
+          "id": "I03",
+          "code": "US.GME",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:01:25",
+          "hit": false
+        },
+        {
+          "id": "I04",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:06:45",
+          "hit": false
+        },
+        {
+          "id": "I05",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:07:15",
+          "hit": false
+        },
+        {
+          "id": "I06",
+          "code": "US.SOFI",
+          "day": "2024-11-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:09:53",
+          "hit": false
+        },
+        {
+          "id": "I07",
+          "code": "US.COIN",
+          "day": "2024-11-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:13:02",
+          "hit": true
+        },
+        {
+          "id": "I08",
+          "code": "US.LMND",
+          "day": "2024-11-19",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:16:08",
+          "hit": false
+        },
+        {
+          "id": "I09",
+          "code": "US.SOUN",
+          "day": "2024-11-21",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:18:44",
+          "hit": false
+        },
+        {
+          "id": "I10",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:20:58",
+          "hit": false
+        },
+        {
+          "id": "I11",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:24:19",
+          "hit": false
+        },
+        {
+          "id": "I12",
+          "code": "US.SMTC",
+          "day": "2024-06-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:24:59",
+          "hit": false
+        },
+        {
+          "id": "I26",
+          "code": "US.CSIQ",
+          "day": "2025-11-28",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:21:44 uN-4AR4OKYU@00:16:29",
+          "hit": false
+        },
+        {
+          "id": "I27",
+          "code": "US.BBAI",
+          "day": "2025-02-04",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:26:23",
+          "hit": false
+        },
+        {
+          "id": "I28",
+          "code": "US.TQQQ",
+          "day": "2025-04-07",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@02:36:42",
+          "hit": false
+        },
+        {
+          "id": "I29",
+          "code": "US.HOOD",
+          "day": "2025-05-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:44:29",
+          "hit": false
+        },
+        {
+          "id": "I30",
+          "code": "US.OKLO",
+          "day": "2025-05-01",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:49:08",
+          "hit": false
+        },
+        {
+          "id": "I31",
+          "code": "US.FUTU",
+          "day": "2025-07-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:52:37",
+          "hit": false
+        },
+        {
+          "id": "I33",
+          "code": "US.PL",
+          "day": "2025-09-08",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:00:38",
+          "hit": false
+        },
+        {
+          "id": "I34",
+          "code": "US.IONQ",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:06:23",
+          "hit": false
+        },
+        {
+          "id": "I35",
+          "code": "US.RGTI",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:10:59",
+          "hit": false
+        },
+        {
+          "id": "I36",
+          "code": "US.RGTI",
+          "day": "2025-10-02",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:11:30 56ECvN_79n0@00:46:10",
+          "hit": false
+        },
+        {
+          "id": "I37",
+          "code": "US.QBTS",
+          "day": "2025-09-08",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:13:05",
+          "hit": false
+        },
+        {
+          "id": "I38",
+          "code": "US.TSLA",
+          "day": "2025-09-10",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:19:00",
+          "hit": false
+        },
+        {
+          "id": "I39",
+          "code": "US.AMPX",
+          "day": "2025-09-11",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:22:03",
+          "hit": false
+        },
+        {
+          "id": "I41",
+          "code": "US.AMD",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:25:03 56ECvN_79n0@00:39:34",
+          "hit": false
+        },
+        {
+          "id": "I42",
+          "code": "US.ASTS",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:26:35 56ECvN_79n0@00:42:02",
+          "hit": true
+        },
+        {
+          "id": "O01",
+          "code": "US.RCAT",
+          "day": "2025-10-03",
+          "precision": "exact",
+          "source": "56ECvN_79n0@00:47:25",
+          "hit": false
+        },
+        {
+          "id": "S01",
+          "code": "US.RIVN",
+          "day": "2025-11-25",
+          "precision": "exact",
+          "source": "56ECvN_79n0@01:06:40 uN-4AR4OKYU@00:04:02",
+          "hit": false
+        },
+        {
+          "id": "S02",
+          "code": "US.TSLA",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:07:17",
+          "hit": false
+        },
+        {
+          "id": "S03",
+          "code": "US.LMND",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:13:38",
+          "hit": false
+        },
+        {
+          "id": "S04",
+          "code": "US.ONDS",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:17:04",
+          "hit": false
+        },
+        {
+          "id": "J01",
+          "code": "US.IONQ",
+          "day": "2025-05-08",
+          "precision": "exact",
+          "source": "xVXB5AIg9dk@00:36:40",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 1,
+          "total": 12
+        },
+        "2025": {
+          "hits": 1,
+          "total": 21
+        }
+      }
+    },
+    "legs": {
+      "hits": 3,
+      "total": 28,
+      "details": [
+        {
+          "id": "US.SMCI:2024-01-05:2024-03-08",
+          "day": "2024-01-05",
+          "code": "US.SMCI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-02-07:2024-03-25",
+          "day": "2024-02-07",
+          "code": "US.COIN",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.AMC:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.AMC",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.GME:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.GME",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.SOFI:2024-11-05:2025-01-24",
+          "day": "2024-11-05",
+          "code": "US.SOFI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-11-06:2024-12-06",
+          "day": "2024-11-06",
+          "code": "US.COIN",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.LMND:2024-11-19:2024-11-25",
+          "day": "2024-11-19",
+          "code": "US.LMND",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SOUN:2024-11-21:2024-12-26",
+          "day": "2024-11-21",
+          "code": "US.SOUN",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.QUBT:2024-12-16:2024-12-18",
+          "day": "2024-12-16",
+          "code": "US.QUBT",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SMR:2025-01-02:2025-01-23",
+          "day": "2025-01-02",
+          "code": "US.SMR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.TEM:2025-01-02:2025-02-14",
+          "day": "2025-01-02",
+          "code": "US.TEM",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.BBAI:2025-02-04:2025-02-13",
+          "day": "2025-02-04",
+          "code": "US.BBAI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.OKLO:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.OKLO",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.UPST:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.UPST",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.HOOD:2025-05-07:2025-07-18",
+          "day": "2025-05-07",
+          "code": "US.HOOD",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-05-08:2025-05-28",
+          "day": "2025-05-08",
+          "code": "US.IONQ",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.CRCL:2025-07-01:2025-07-18",
+          "day": "2025-07-01",
+          "code": "US.CRCL",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.FUTU:2025-07-07:2025-09-05",
+          "day": "2025-07-07",
+          "code": "US.FUTU",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.PL:2025-09-08:2025-10-08",
+          "day": "2025-09-08",
+          "code": "US.PL",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.QBTS:2025-09-08:2025-10-15",
+          "day": "2025-09-08",
+          "code": "US.QBTS",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-09-09:2025-10-13",
+          "day": "2025-09-09",
+          "code": "US.IONQ",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.RGTI:2025-09-09:2025-10-14",
+          "day": "2025-09-09",
+          "code": "US.RGTI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.TSLA:2025-09-10:2025-11-03",
+          "day": "2025-09-10",
+          "code": "US.TSLA",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.AMPX:2025-09-11:2025-10-15",
+          "day": "2025-09-11",
+          "code": "US.AMPX",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ACHR:2025-10-01:2025-10-15",
+          "day": "2025-10-01",
+          "code": "US.ACHR",
+          "precision": "window",
+          "hit": true
+        },
+        {
+          "id": "US.AMD:2025-10-01:2025-10-29",
+          "day": "2025-10-01",
+          "code": "US.AMD",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ASTS:2025-10-01:2025-10-16",
+          "day": "2025-10-01",
+          "code": "US.ASTS",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.RIVN:2025-11-25:2025-12-22",
+          "day": "2025-11-25",
+          "code": "US.RIVN",
+          "precision": "exact",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 1,
+          "total": 9
+        },
+        "2025": {
+          "hits": 2,
+          "total": 19
+        }
+      }
+    }
+  },
+  "full/L3": {
+    "buys": {
+      "hits": 4,
+      "total": 33,
+      "details": [
+        {
+          "id": "I01",
+          "code": "US.SMCI",
+          "day": "2024-01-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:47:31",
+          "hit": false
+        },
+        {
+          "id": "I02",
+          "code": "US.COIN",
+          "day": "2024-02-07",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:55:15",
+          "hit": true
+        },
+        {
+          "id": "I03",
+          "code": "US.GME",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:01:25",
+          "hit": false
+        },
+        {
+          "id": "I04",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:06:45",
+          "hit": false
+        },
+        {
+          "id": "I05",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:07:15",
+          "hit": false
+        },
+        {
+          "id": "I06",
+          "code": "US.SOFI",
+          "day": "2024-11-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:09:53",
+          "hit": false
+        },
+        {
+          "id": "I07",
+          "code": "US.COIN",
+          "day": "2024-11-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:13:02",
+          "hit": true
+        },
+        {
+          "id": "I08",
+          "code": "US.LMND",
+          "day": "2024-11-19",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:16:08",
+          "hit": false
+        },
+        {
+          "id": "I09",
+          "code": "US.SOUN",
+          "day": "2024-11-21",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:18:44",
+          "hit": false
+        },
+        {
+          "id": "I10",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:20:58",
+          "hit": false
+        },
+        {
+          "id": "I11",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:24:19",
+          "hit": false
+        },
+        {
+          "id": "I12",
+          "code": "US.SMTC",
+          "day": "2024-06-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:24:59",
+          "hit": false
+        },
+        {
+          "id": "I26",
+          "code": "US.CSIQ",
+          "day": "2025-11-28",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:21:44 uN-4AR4OKYU@00:16:29",
+          "hit": false
+        },
+        {
+          "id": "I27",
+          "code": "US.BBAI",
+          "day": "2025-02-04",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:26:23",
+          "hit": false
+        },
+        {
+          "id": "I28",
+          "code": "US.TQQQ",
+          "day": "2025-04-07",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@02:36:42",
+          "hit": false
+        },
+        {
+          "id": "I29",
+          "code": "US.HOOD",
+          "day": "2025-05-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:44:29",
+          "hit": false
+        },
+        {
+          "id": "I30",
+          "code": "US.OKLO",
+          "day": "2025-05-01",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:49:08",
+          "hit": false
+        },
+        {
+          "id": "I31",
+          "code": "US.FUTU",
+          "day": "2025-07-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:52:37",
+          "hit": false
+        },
+        {
+          "id": "I33",
+          "code": "US.PL",
+          "day": "2025-09-08",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:00:38",
+          "hit": false
+        },
+        {
+          "id": "I34",
+          "code": "US.IONQ",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:06:23",
+          "hit": false
+        },
+        {
+          "id": "I35",
+          "code": "US.RGTI",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:10:59",
+          "hit": false
+        },
+        {
+          "id": "I36",
+          "code": "US.RGTI",
+          "day": "2025-10-02",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:11:30 56ECvN_79n0@00:46:10",
+          "hit": false
+        },
+        {
+          "id": "I37",
+          "code": "US.QBTS",
+          "day": "2025-09-08",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:13:05",
+          "hit": false
+        },
+        {
+          "id": "I38",
+          "code": "US.TSLA",
+          "day": "2025-09-10",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:19:00",
+          "hit": false
+        },
+        {
+          "id": "I39",
+          "code": "US.AMPX",
+          "day": "2025-09-11",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:22:03",
+          "hit": false
+        },
+        {
+          "id": "I41",
+          "code": "US.AMD",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:25:03 56ECvN_79n0@00:39:34",
+          "hit": false
+        },
+        {
+          "id": "I42",
+          "code": "US.ASTS",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:26:35 56ECvN_79n0@00:42:02",
+          "hit": true
+        },
+        {
+          "id": "O01",
+          "code": "US.RCAT",
+          "day": "2025-10-03",
+          "precision": "exact",
+          "source": "56ECvN_79n0@00:47:25",
+          "hit": false
+        },
+        {
+          "id": "S01",
+          "code": "US.RIVN",
+          "day": "2025-11-25",
+          "precision": "exact",
+          "source": "56ECvN_79n0@01:06:40 uN-4AR4OKYU@00:04:02",
+          "hit": false
+        },
+        {
+          "id": "S02",
+          "code": "US.TSLA",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:07:17",
+          "hit": false
+        },
+        {
+          "id": "S03",
+          "code": "US.LMND",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:13:38",
+          "hit": false
+        },
+        {
+          "id": "S04",
+          "code": "US.ONDS",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:17:04",
+          "hit": false
+        },
+        {
+          "id": "J01",
+          "code": "US.IONQ",
+          "day": "2025-05-08",
+          "precision": "exact",
+          "source": "xVXB5AIg9dk@00:36:40",
+          "hit": true
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 2,
+          "total": 12
+        },
+        "2025": {
+          "hits": 2,
+          "total": 21
+        }
+      }
+    },
+    "legs": {
+      "hits": 4,
+      "total": 28,
+      "details": [
+        {
+          "id": "US.SMCI:2024-01-05:2024-03-08",
+          "day": "2024-01-05",
+          "code": "US.SMCI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-02-07:2024-03-25",
+          "day": "2024-02-07",
+          "code": "US.COIN",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.AMC:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.AMC",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.GME:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.GME",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.SOFI:2024-11-05:2025-01-24",
+          "day": "2024-11-05",
+          "code": "US.SOFI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-11-06:2024-12-06",
+          "day": "2024-11-06",
+          "code": "US.COIN",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.LMND:2024-11-19:2024-11-25",
+          "day": "2024-11-19",
+          "code": "US.LMND",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SOUN:2024-11-21:2024-12-26",
+          "day": "2024-11-21",
+          "code": "US.SOUN",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.QUBT:2024-12-16:2024-12-18",
+          "day": "2024-12-16",
+          "code": "US.QUBT",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SMR:2025-01-02:2025-01-23",
+          "day": "2025-01-02",
+          "code": "US.SMR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.TEM:2025-01-02:2025-02-14",
+          "day": "2025-01-02",
+          "code": "US.TEM",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.BBAI:2025-02-04:2025-02-13",
+          "day": "2025-02-04",
+          "code": "US.BBAI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.OKLO:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.OKLO",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.UPST:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.UPST",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.HOOD:2025-05-07:2025-07-18",
+          "day": "2025-05-07",
+          "code": "US.HOOD",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-05-08:2025-05-28",
+          "day": "2025-05-08",
+          "code": "US.IONQ",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.CRCL:2025-07-01:2025-07-18",
+          "day": "2025-07-01",
+          "code": "US.CRCL",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.FUTU:2025-07-07:2025-09-05",
+          "day": "2025-07-07",
+          "code": "US.FUTU",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.PL:2025-09-08:2025-10-08",
+          "day": "2025-09-08",
+          "code": "US.PL",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.QBTS:2025-09-08:2025-10-15",
+          "day": "2025-09-08",
+          "code": "US.QBTS",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-09-09:2025-10-13",
+          "day": "2025-09-09",
+          "code": "US.IONQ",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.RGTI:2025-09-09:2025-10-14",
+          "day": "2025-09-09",
+          "code": "US.RGTI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.TSLA:2025-09-10:2025-11-03",
+          "day": "2025-09-10",
+          "code": "US.TSLA",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.AMPX:2025-09-11:2025-10-15",
+          "day": "2025-09-11",
+          "code": "US.AMPX",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ACHR:2025-10-01:2025-10-15",
+          "day": "2025-10-01",
+          "code": "US.ACHR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.AMD:2025-10-01:2025-10-29",
+          "day": "2025-10-01",
+          "code": "US.AMD",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ASTS:2025-10-01:2025-10-16",
+          "day": "2025-10-01",
+          "code": "US.ASTS",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.RIVN:2025-11-25:2025-12-22",
+          "day": "2025-11-25",
+          "code": "US.RIVN",
+          "precision": "exact",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 2,
+          "total": 9
+        },
+        "2025": {
+          "hits": 2,
+          "total": 19
+        }
+      }
+    }
+  },
+  "full/L4": {
+    "buys": {
+      "hits": 5,
+      "total": 33,
+      "details": [
+        {
+          "id": "I01",
+          "code": "US.SMCI",
+          "day": "2024-01-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:47:31",
+          "hit": false
+        },
+        {
+          "id": "I02",
+          "code": "US.COIN",
+          "day": "2024-02-07",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@00:55:15",
+          "hit": true
+        },
+        {
+          "id": "I03",
+          "code": "US.GME",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:01:25",
+          "hit": false
+        },
+        {
+          "id": "I04",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:06:45",
+          "hit": false
+        },
+        {
+          "id": "I05",
+          "code": "US.AMC",
+          "day": "2024-05-13",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:07:15",
+          "hit": false
+        },
+        {
+          "id": "I06",
+          "code": "US.SOFI",
+          "day": "2024-11-05",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:09:53",
+          "hit": false
+        },
+        {
+          "id": "I07",
+          "code": "US.COIN",
+          "day": "2024-11-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:13:02",
+          "hit": true
+        },
+        {
+          "id": "I08",
+          "code": "US.LMND",
+          "day": "2024-11-19",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:16:08",
+          "hit": false
+        },
+        {
+          "id": "I09",
+          "code": "US.SOUN",
+          "day": "2024-11-21",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:18:44",
+          "hit": false
+        },
+        {
+          "id": "I10",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:20:58",
+          "hit": false
+        },
+        {
+          "id": "I11",
+          "code": "US.QUBT",
+          "day": "2024-12-16",
+          "precision": "chart",
+          "source": "lS9zbnLi1Gg@01:24:19",
+          "hit": false
+        },
+        {
+          "id": "I12",
+          "code": "US.SMTC",
+          "day": "2024-06-06",
+          "precision": "exact",
+          "source": "lS9zbnLi1Gg@01:24:59",
+          "hit": false
+        },
+        {
+          "id": "I26",
+          "code": "US.CSIQ",
+          "day": "2025-11-28",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:21:44 uN-4AR4OKYU@00:16:29",
+          "hit": false
+        },
+        {
+          "id": "I27",
+          "code": "US.BBAI",
+          "day": "2025-02-04",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:26:23",
+          "hit": false
+        },
+        {
+          "id": "I28",
+          "code": "US.TQQQ",
+          "day": "2025-04-07",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@02:36:42",
+          "hit": false
+        },
+        {
+          "id": "I29",
+          "code": "US.HOOD",
+          "day": "2025-05-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:44:29",
+          "hit": true
+        },
+        {
+          "id": "I30",
+          "code": "US.OKLO",
+          "day": "2025-05-01",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:49:08",
+          "hit": false
+        },
+        {
+          "id": "I31",
+          "code": "US.FUTU",
+          "day": "2025-07-07",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@02:52:37",
+          "hit": false
+        },
+        {
+          "id": "I33",
+          "code": "US.PL",
+          "day": "2025-09-08",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:00:38",
+          "hit": false
+        },
+        {
+          "id": "I34",
+          "code": "US.IONQ",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:06:23",
+          "hit": false
+        },
+        {
+          "id": "I35",
+          "code": "US.RGTI",
+          "day": "2025-09-09",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:10:59",
+          "hit": false
+        },
+        {
+          "id": "I36",
+          "code": "US.RGTI",
+          "day": "2025-10-02",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:11:30 56ECvN_79n0@00:46:10",
+          "hit": false
+        },
+        {
+          "id": "I37",
+          "code": "US.QBTS",
+          "day": "2025-09-08",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:13:05",
+          "hit": false
+        },
+        {
+          "id": "I38",
+          "code": "US.TSLA",
+          "day": "2025-09-10",
+          "precision": "chart",
+          "source": "VKNEJA5r8zw@03:19:00",
+          "hit": false
+        },
+        {
+          "id": "I39",
+          "code": "US.AMPX",
+          "day": "2025-09-11",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:22:03",
+          "hit": false
+        },
+        {
+          "id": "I41",
+          "code": "US.AMD",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:25:03 56ECvN_79n0@00:39:34",
+          "hit": false
+        },
+        {
+          "id": "I42",
+          "code": "US.ASTS",
+          "day": "2025-10-01",
+          "precision": "exact",
+          "source": "VKNEJA5r8zw@03:26:35 56ECvN_79n0@00:42:02",
+          "hit": true
+        },
+        {
+          "id": "O01",
+          "code": "US.RCAT",
+          "day": "2025-10-03",
+          "precision": "exact",
+          "source": "56ECvN_79n0@00:47:25",
+          "hit": false
+        },
+        {
+          "id": "S01",
+          "code": "US.RIVN",
+          "day": "2025-11-25",
+          "precision": "exact",
+          "source": "56ECvN_79n0@01:06:40 uN-4AR4OKYU@00:04:02",
+          "hit": false
+        },
+        {
+          "id": "S02",
+          "code": "US.TSLA",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:07:17",
+          "hit": false
+        },
+        {
+          "id": "S03",
+          "code": "US.LMND",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:13:38",
+          "hit": false
+        },
+        {
+          "id": "S04",
+          "code": "US.ONDS",
+          "day": "2025-12-01",
+          "precision": "exact",
+          "source": "uN-4AR4OKYU@00:17:04",
+          "hit": false
+        },
+        {
+          "id": "J01",
+          "code": "US.IONQ",
+          "day": "2025-05-08",
+          "precision": "exact",
+          "source": "xVXB5AIg9dk@00:36:40",
+          "hit": true
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 2,
+          "total": 12
+        },
+        "2025": {
+          "hits": 3,
+          "total": 21
+        }
+      }
+    },
+    "legs": {
+      "hits": 5,
+      "total": 28,
+      "details": [
+        {
+          "id": "US.SMCI:2024-01-05:2024-03-08",
+          "day": "2024-01-05",
+          "code": "US.SMCI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-02-07:2024-03-25",
+          "day": "2024-02-07",
+          "code": "US.COIN",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.AMC:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.AMC",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.GME:2024-05-13:2024-05-14",
+          "day": "2024-05-13",
+          "code": "US.GME",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.SOFI:2024-11-05:2025-01-24",
+          "day": "2024-11-05",
+          "code": "US.SOFI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.COIN:2024-11-06:2024-12-06",
+          "day": "2024-11-06",
+          "code": "US.COIN",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.LMND:2024-11-19:2024-11-25",
+          "day": "2024-11-19",
+          "code": "US.LMND",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SOUN:2024-11-21:2024-12-26",
+          "day": "2024-11-21",
+          "code": "US.SOUN",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.QUBT:2024-12-16:2024-12-18",
+          "day": "2024-12-16",
+          "code": "US.QUBT",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.SMR:2025-01-02:2025-01-23",
+          "day": "2025-01-02",
+          "code": "US.SMR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.TEM:2025-01-02:2025-02-14",
+          "day": "2025-01-02",
+          "code": "US.TEM",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.BBAI:2025-02-04:2025-02-13",
+          "day": "2025-02-04",
+          "code": "US.BBAI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.OKLO:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.OKLO",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.UPST:2025-05-01:2025-07-29",
+          "day": "2025-05-01",
+          "code": "US.UPST",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.HOOD:2025-05-07:2025-07-18",
+          "day": "2025-05-07",
+          "code": "US.HOOD",
+          "precision": "chart",
+          "hit": true
+        },
+        {
+          "id": "US.IONQ:2025-05-08:2025-05-28",
+          "day": "2025-05-08",
+          "code": "US.IONQ",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.CRCL:2025-07-01:2025-07-18",
+          "day": "2025-07-01",
+          "code": "US.CRCL",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.FUTU:2025-07-07:2025-09-05",
+          "day": "2025-07-07",
+          "code": "US.FUTU",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.PL:2025-09-08:2025-10-08",
+          "day": "2025-09-08",
+          "code": "US.PL",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.QBTS:2025-09-08:2025-10-15",
+          "day": "2025-09-08",
+          "code": "US.QBTS",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.IONQ:2025-09-09:2025-10-13",
+          "day": "2025-09-09",
+          "code": "US.IONQ",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.RGTI:2025-09-09:2025-10-14",
+          "day": "2025-09-09",
+          "code": "US.RGTI",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.TSLA:2025-09-10:2025-11-03",
+          "day": "2025-09-10",
+          "code": "US.TSLA",
+          "precision": "chart",
+          "hit": false
+        },
+        {
+          "id": "US.AMPX:2025-09-11:2025-10-15",
+          "day": "2025-09-11",
+          "code": "US.AMPX",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ACHR:2025-10-01:2025-10-15",
+          "day": "2025-10-01",
+          "code": "US.ACHR",
+          "precision": "window",
+          "hit": false
+        },
+        {
+          "id": "US.AMD:2025-10-01:2025-10-29",
+          "day": "2025-10-01",
+          "code": "US.AMD",
+          "precision": "exact",
+          "hit": false
+        },
+        {
+          "id": "US.ASTS:2025-10-01:2025-10-16",
+          "day": "2025-10-01",
+          "code": "US.ASTS",
+          "precision": "exact",
+          "hit": true
+        },
+        {
+          "id": "US.RIVN:2025-11-25:2025-12-22",
+          "day": "2025-11-25",
+          "code": "US.RIVN",
+          "precision": "exact",
+          "hit": false
+        }
+      ],
+      "annual": {
+        "2024": {
+          "hits": 2,
+          "total": 9
+        },
+        "2025": {
+          "hits": 3,
+          "total": 19
+        }
+      }
+    }
+  }
+}

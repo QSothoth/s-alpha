@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "different_days": [],
+  "years": {
+    "2024": {
+      "long_before": 569,
+      "long_after": 213,
+      "short_before": 49,
+      "short_after": 49
+    },
+    "2025": {
+      "long_before": 555,
+      "long_after": 229,
+      "short_before": 69,
+      "short_after": 69
+    }
+  },
+  "source_sha256": {
+    "baseline_book": "b8ef43656d731c3d37caed722dff1a8feff3d3bac74227ab31338360af83f544",
+    "candidate_book": "6f929d5b2affe0a5c31bb50019a7712dbcc51c63ae21a340a5f616da7ae84f24",
+    "stage_trace": "8bb06e65a29d5c02145d3970972782af25297424f9ae8e7e6410c29e0636cde5"
+  },
+  "note": "仅比较候选选期独立 G1 订单簿，账户路径变化不归因于单笔。"
+}

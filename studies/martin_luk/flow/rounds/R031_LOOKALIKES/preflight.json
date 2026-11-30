@@ -1,0 +1,13 @@
+{
+  "all_four_original_lists_match": true,
+  "v5_and_H4_full_replays_match": true,
+  "added_features_match_all_2581616_stock_days": true,
+  "frozen_inputs": 21,
+  "source_code": {
+    "studies/martin_luk/rflow_lookalikes.py": "ad049b755cd7c6447f18761002a66081146270317b8fe04766ac17efc8b15f46",
+    "studies/martin_luk/rflow_likelihood.py": "832b3c98c4df29890747977540aac1d88fb2c6462e7510dcadfb4e3edeb1eccf",
+    "studies/martin_luk/rflow_evaluator.py": "ea8f81ec95532fa650af23154cfeab245019eb47f2d420528636ed815595b326"
+  },
+  "peak_rss_mib": 462.828125,
+  "holdout_used": false
+}

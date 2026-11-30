@@ -1,0 +1,84 @@
+{
+  "custody-tests.log": {
+    "sha256": "9e0373288b28b72ec5083418dc016d74d956f19d9df1e179daa679ee0995b117",
+    "tail": [
+      "..............................................................................................................................................................................................................................................",
+      "----------------------------------------------------------------------",
+      "Ran 238 tests in 101.880s",
+      "",
+      "OK"
+    ]
+  },
+  "martin-tests.log": {
+    "sha256": "81122c0371a7fd59d466900d90c9d44c3e23aa02fdb8e27f1abe2021d47efd7a",
+    "tail": [
+      "            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "KeyError: 'behaviour_card_files'",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 535 tests in 22.363s",
+      "",
+      "FAILED (errors=2, skipped=1)",
+      "wrote /tmp/tmpm54qv5f4/STAGE_PROFILE_v5_31cdc7ab8dd7d7c8_CN.md"
+    ]
+  },
+  "martin-selection-tests.log": {
+    "sha256": "f2e5591497373f6defeacd3ee96addb9fb119ff62f5b0083403021fac5751b4e",
+    "tail": [
+      "            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "KeyError: 'behaviour_card_files'",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 537 tests in 24.579s",
+      "",
+      "FAILED (errors=1, skipped=2)",
+      "wrote /tmp/tmppsypwrls/STAGE_PROFILE_v5_31cdc7ab8dd7d7c8_CN.md"
+    ]
+  },
+  "order-tests.log": {
+    "sha256": "c6352adff70a6982c739a1cd77bbb43d2425eefd2dc2112b92b0ceebf2a6ca31",
+    "tail": [
+      "........",
+      "----------------------------------------------------------------------",
+      "Ran 8 tests in 0.003s",
+      "",
+      "OK"
+    ]
+  },
+  "replication-tests.log": {
+    "sha256": "fd6ea70fa0848b8e343dd3b82a6ed5c2b71aeb870ff45891ee487455ccb22357",
+    "tail": [
+      "[192s] legacy pool scope 100 {'stage': 'legacy_peers', 'work_bytes': 0, 'free_bytes': 4624171008, 'peak_rss_bytes': 287727616}",
+      "[194s] legacy pool scope 200 {'stage': 'legacy_peers', 'work_bytes': 0, 'free_bytes': 4624158720, 'peak_rss_bytes': 287727616}",
+      "[196s] legacy pool scope 300 {'stage': 'legacy_peers', 'work_bytes': 0, 'free_bytes': 4624134144, 'peak_rss_bytes': 287727616}",
+      "[197s] legacy pool scope 400 {'stage': 'legacy_peers', 'work_bytes': 0, 'free_bytes': 4624134144, 'peak_rss_bytes': 287727616}",
+      "[199s] legacy pool scope 500 {'stage': 'legacy_peers', 'work_bytes': 0, 'free_bytes': 4624134144, 'peak_rss_bytes': 287727616}",
+      "[202s] legacy pool scope 600 {'stage': 'legacy_peers', 'work_bytes': 0, 'free_bytes': 4624130048, 'peak_rss_bytes': 287727616}",
+      "[204s] legacy pool scope 700 {'stage': 'legacy_peers', 'work_bytes': 0, 'free_bytes': 4624117760, 'peak_rss_bytes': 287727616}",
+      "."
+    ]
+  },
+  "replication-selection-tests.log": {
+    "sha256": "9ed113076b8bfb93f13bad87486f4a9fddca8b12b8d6cb0eea271eeac91bbbeb",
+    "tail": [
+      "..               total        used        free      shared  buff/cache   available",
+      "Mem:            3927        1718         187           0        2304        2209",
+      "Swap:           2303        1015        1288",
+      "............................................................................................s.........................................................................................sss",
+      "----------------------------------------------------------------------",
+      "Ran 1342 tests in 270.754s",
+      "",
+      "OK (skipped=7, expected failures=1)"
+    ]
+  },
+  "custody-final-tests.log": {
+    "sha256": "f5d986777ea6941393be5927928f44f7f3ca68c9d7e52a62b4320b4d723dcb29",
+    "tail": [
+      "..............................................................................................................................................................................................................................................",
+      "----------------------------------------------------------------------",
+      "Ran 238 tests in 256.494s",
+      "",
+      "OK"
+    ]
+  }
+}

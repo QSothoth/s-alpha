@@ -1,0 +1,87 @@
+{
+  "frozen_input_files": 21,
+  "inputs_unchanged": true,
+  "models_equal_R028": true,
+  "holdout_used": false,
+  "candidates": {
+    "S2": {
+      "parent": "L2",
+      "actual_lists_match": true,
+      "long_entries": 641,
+      "one_r_stop_fills_checked": 0,
+      "one_r_entry_risk_bound": true
+    },
+    "S4": {
+      "parent": "L4",
+      "actual_lists_match": true,
+      "long_entries": 1003,
+      "one_r_stop_fills_checked": 0,
+      "one_r_entry_risk_bound": true
+    },
+    "H2": {
+      "parent": "L2",
+      "actual_lists_match": true,
+      "long_entries": 764,
+      "one_r_stop_fills_checked": 365,
+      "one_r_entry_risk_bound": true
+    },
+    "H4": {
+      "parent": "L4",
+      "actual_lists_match": true,
+      "long_entries": 1179,
+      "one_r_stop_fills_checked": 542,
+      "one_r_entry_risk_bound": true
+    },
+    "C2": {
+      "parent": "L2",
+      "actual_lists_match": true,
+      "long_entries": 558,
+      "one_r_stop_fills_checked": 253,
+      "one_r_entry_risk_bound": true
+    }
+  },
+  "real_execution_prefixes": [
+    [
+      "S2",
+      "2024-09-30"
+    ],
+    [
+      "S2",
+      "2025-09-30"
+    ],
+    [
+      "S4",
+      "2024-09-30"
+    ],
+    [
+      "S4",
+      "2025-09-30"
+    ],
+    [
+      "H2",
+      "2024-09-30"
+    ],
+    [
+      "H2",
+      "2025-09-30"
+    ],
+    [
+      "H4",
+      "2024-09-30"
+    ],
+    [
+      "H4",
+      "2025-09-30"
+    ],
+    [
+      "C2",
+      "2024-09-30"
+    ],
+    [
+      "C2",
+      "2025-09-30"
+    ]
+  ],
+  "same_28_legs_all_profiles": true,
+  "peak_rss_mib": 402.5390625
+}

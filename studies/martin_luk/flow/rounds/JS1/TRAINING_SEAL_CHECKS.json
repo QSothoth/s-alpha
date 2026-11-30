@@ -1,0 +1,23 @@
+{
+  "main": {
+    "2024": 720,
+    "2025": 720,
+    "cluster": 720
+  },
+  "regime_cv": {
+    "state0": 64,
+    "state1": 64,
+    "state2": 64,
+    "state3": 64,
+    "state4": 64
+  },
+  "new_trials": 2480,
+  "excluded_prior": 55,
+  "total_including_prior": 2535,
+  "unique_vectors_within_main_folds": true,
+  "fold_sha256_match": true,
+  "cv_vectors_equal_preregistered": true,
+  "validation_not_started": true,
+  "main_selections_sha256": "024986c0242827a9c9069e2da53fba813321ccb3f9fb5b9770504734cb31132a",
+  "regime_selections_sha256": "b20c5a6a65a929db63f22f109f9bc5a24ab95c94459a9a4032218b91d44b0bd0"
+}

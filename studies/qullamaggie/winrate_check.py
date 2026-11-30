@@ -9,7 +9,7 @@ import numpy as np
 
 from studies.trader_replication import systems as SY, shorts as SH, panels, system as Y
 
-x = SY.get('qullamaggie')
+x = SY.get('qullamaggie_r11')
 st, cfg = x.load()
 long_cfg = SH.split_cfg(cfg)[0]
 A = st.arrays('us')

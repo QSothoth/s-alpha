@@ -1,0 +1,12 @@
+{
+  "selection_end": "2025-12-31",
+  "data_identity": "269ecab14f3c24809d09b4ecec47ce422905cb0ad74039c9db5cc0ac67eadef3",
+  "days_sha256": "00bae788eb86d08af17871402cc7dc04cebd59f2471a4e574bdc35e5228f8b0a",
+  "codes_sha256": "58bbe987038c4702ef4ff7cdf5ae687b1b15adb22653c8332f3e30ab33340ee3",
+  "dataset_digest": "920f88c4c039149473552f095c24052261d7e74d2d12e363490746d3ea745158",
+  "files": {
+    "us/actions.csv.gz": "f7e98e700dd213e968a9a72560c09d508602b6ea803f68ee48a8b52a257d9bb5",
+    "us/bars_raw.csv.gz": "1cf065412b686492b62d1555111a8c50f241ad0c7f253dfe1f6deb1d12fe915a",
+    "options.npy": "fa306aae37836a12cc3e9d438bbf5d30b0d39cbdc18a65503ae451ab6c02f6e0"
+  }
+}

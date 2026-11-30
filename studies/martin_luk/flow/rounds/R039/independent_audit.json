@@ -1,0 +1,12 @@
+{
+  "directory": "/root/replication-jobs/r039-local-review-20261115",
+  "report_sha256": "177a5c1c1603dd7c8e87867ea3575697f4e10bf0f78d8169f365b0bd908d1771",
+  "manifest_sha256": "ad3c4bca6622ba9f07eca030d217bc27e5a62d2d05342619dd87e6bf16c11850",
+  "evidence_files": 132,
+  "account_artifacts": 45,
+  "captures": 1260,
+  "full_candidate_replays": 9,
+  "independent_rs_prefixes": 2,
+  "default_baselines": 6,
+  "fingerprint_restarts": 2
+}

@@ -1,0 +1,106 @@
+{
+  "passed": true,
+  "checks": [
+    "source hashes unchanged",
+    "all frozen nightly IE47 picks reproduced",
+    "centre preference selects middle rather than maximum",
+    "events strictly before buy day",
+    "tie midranks",
+    "all quantile/overlap denominators",
+    "all two-fold hits rejoined from daily lists",
+    "out-of-universe ETF remains a miss",
+    "no portfolio replay and selection-only input guard"
+  ],
+  "stock_prefix_checks": [
+    {
+      "code": "US.COIN",
+      "cut": "2024-02-07"
+    },
+    {
+      "code": "US.COIN",
+      "cut": "2024-12-30"
+    },
+    {
+      "code": "US.COIN",
+      "cut": "2025-08-07"
+    },
+    {
+      "code": "US.AMC",
+      "cut": "2024-02-07"
+    },
+    {
+      "code": "US.AMC",
+      "cut": "2024-12-30"
+    },
+    {
+      "code": "US.AMC",
+      "cut": "2025-08-07"
+    },
+    {
+      "code": "US.CRCL",
+      "cut": "2024-02-07"
+    },
+    {
+      "code": "US.CRCL",
+      "cut": "2024-12-30"
+    },
+    {
+      "code": "US.CRCL",
+      "cut": "2025-08-07"
+    },
+    {
+      "code": "US.IONQ",
+      "cut": "2024-02-07"
+    },
+    {
+      "code": "US.IONQ",
+      "cut": "2024-12-30"
+    },
+    {
+      "code": "US.IONQ",
+      "cut": "2025-08-07"
+    },
+    {
+      "code": "US.SMCI",
+      "cut": "2024-02-07"
+    },
+    {
+      "code": "US.SMCI",
+      "cut": "2024-12-30"
+    },
+    {
+      "code": "US.SMCI",
+      "cut": "2025-08-07"
+    },
+    {
+      "code": "US.AMD",
+      "cut": "2024-02-07"
+    },
+    {
+      "code": "US.AMD",
+      "cut": "2024-12-30"
+    },
+    {
+      "code": "US.AMD",
+      "cut": "2025-08-07"
+    },
+    {
+      "code": "US.TSLA",
+      "cut": "2024-02-07"
+    },
+    {
+      "code": "US.TSLA",
+      "cut": "2024-12-30"
+    },
+    {
+      "code": "US.TSLA",
+      "cut": "2025-08-07"
+    }
+  ],
+  "stateless_roster_cells_checked": 2581616,
+  "ipo_missing_events_stay_unknown": true,
+  "recognition_unchanged_after_missingness_fix": true,
+  "script_sha256": "711b0b10dd6a1efc724c3b29a7c29819d03b1ef83e7e6941cf8ae1a417316177",
+  "report_sha256": "a36af4d735c2e019eceeca5fa89b6e3e6ca3b53aa34598621ee09bb46cf41d16",
+  "result_sha256": "92002fc9e733ca978c78833db64d924b20269d9b724cfca922c2dc48881b5a6a"
+}

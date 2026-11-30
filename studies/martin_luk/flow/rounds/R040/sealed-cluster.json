@@ -1,0 +1,287 @@
+{
+  "fold": "cluster",
+  "completed": 93,
+  "eligible": 10,
+  "selected": [
+    {
+      "id": "cluster-092",
+      "theta": {
+        "initial_mode": "risk",
+        "initial_risk": 0.003077,
+        "stop_floor": 0.009572,
+        "stop_cap": 0.02075,
+        "skip_width": 0.092688,
+        "skip_gap": 0.090771,
+        "proof_risk_cap": 0.001306,
+        "position_cap": 0.203693,
+        "daily": 3,
+        "open": 17,
+        "gross": 1.632255,
+        "likelihood_k": 16,
+        "native_quota": 6,
+        "likelihood_quota": 20,
+        "retry_days": 37,
+        "retry_max": 0
+      },
+      "training": {
+        "distance": 0.30403218838283147,
+        "terms": {
+          "entries": 0.23890014548071295,
+          "win_rate": 0.5177248462262625,
+          "mean_win": 0.28959912995185627,
+          "mean_loss": 0.24962098719700684,
+          "single_peak": 0.2325456707457123,
+          "gross_peak": 0.5393679506539324
+        },
+        "behavior": {
+          "entries": 607,
+          "closed": 595,
+          "long_entries": 547,
+          "win_rate": 0.13109243697478992,
+          "mean_win": 0.10554746536666403,
+          "mean_loss": -0.026954315783416893,
+          "holding_win": 9.26923076923077,
+          "holding_loss": 1.4642166344294003,
+          "concurrent_mean": 7.458536585365854,
+          "concurrent_peak": 11,
+          "single_peak": 0.3785424218276054,
+          "gross_peak": 1.632726744460968,
+          "gross_mean": 1.2648545358480214,
+          "stop_width_mean": 0.019884999524415838,
+          "stop_width_median": 0.02075000000000003,
+          "loss_groups": {
+            "gap_stop": {
+              "n": 130,
+              "mean_loss": -0.050642709962547675,
+              "loss_sum": -6.5835522951311995
+            },
+            "other": {
+              "n": 282,
+              "mean_loss": -0.017942815329567114,
+              "loss_sum": -5.059873922937929
+            },
+            "added": {
+              "n": 96,
+              "mean_loss": -0.01742360245139324,
+              "loss_sum": -1.672665835333751
+            },
+            "unadded": {
+              "n": 316,
+              "mean_loss": -0.031553039185871434,
+              "loss_sum": -9.970760382735401
+            }
+          },
+          "attempts": {
+            "filled": 485,
+            "daily_long": 1950,
+            "same_code": 144,
+            "risk_or_gross": 645
+          }
+        },
+        "capture_sum": 4.051397235714093,
+        "capture_count": 5,
+        "captures": {
+          "US.SMR:2025-01-02:2025-01-23": 0.10823134996947667,
+          "US.TEM:2025-01-02:2025-02-14": 0.0,
+          "US.BBAI:2025-02-04:2025-02-13": 0.8221390637894186,
+          "US.OKLO:2025-05-01:2025-07-29": 0.5876962204472437,
+          "US.UPST:2025-05-01:2025-07-29": 0.5657550062276969,
+          "US.HOOD:2025-05-07:2025-07-18": 0.9675755952802579,
+          "US.IONQ:2025-05-08:2025-05-28": 1.0,
+          "US.CRCL:2025-07-01:2025-07-18": 0.0,
+          "US.RIVN:2025-11-25:2025-12-22": 0.0
+        },
+        "fraction": 0.82,
+        "replay_seconds": 4.496747652068734
+      },
+      "normalized_improvement": 0.27732942337382205
+    },
+    {
+      "id": "cluster-072",
+      "theta": {
+        "initial_mode": "risk",
+        "initial_risk": 0.007393,
+        "stop_floor": 0.012715,
+        "stop_cap": 0.035696,
+        "skip_width": 0.119834,
+        "skip_gap": 0.075745,
+        "proof_risk_cap": 0.001042,
+        "position_cap": 0.278849,
+        "daily": 4,
+        "open": 18,
+        "gross": 2.503115,
+        "likelihood_k": 19,
+        "native_quota": 2,
+        "likelihood_quota": 4,
+        "retry_days": 38,
+        "retry_max": 3
+      },
+      "training": {
+        "distance": 0.3341514776077098,
+        "terms": {
+          "entries": 0.10928911277254132,
+          "win_rate": 0.31697115115831176,
+          "mean_win": 0.24648041703003035,
+          "mean_loss": 0.39626804592007664,
+          "single_peak": 0.492548920980159,
+          "gross_peak": 0.11152293459293708
+        },
+        "behavior": {
+          "entries": 691,
+          "closed": 674,
+          "long_entries": 635,
+          "win_rate": 0.16023738872403562,
+          "mean_win": 0.1101980799612783,
+          "mean_loss": -0.031211620695009774,
+          "holding_win": 8.518518518518519,
+          "holding_loss": 1.4876325088339222,
+          "concurrent_mean": 8.985365853658537,
+          "concurrent_peak": 13,
+          "single_peak": 0.49094465163017237,
+          "gross_peak": 2.5045184551591895,
+          "gross_mean": 2.1383000982670883,
+          "stop_width_mean": 0.030374845434320334,
+          "stop_width_median": 0.03472364989762866,
+          "loss_groups": {
+            "gap_stop": {
+              "n": 134,
+              "mean_loss": -0.04895817360324323,
+              "loss_sum": -6.560395262834595
+            },
+            "other": {
+              "n": 312,
+              "mean_loss": -0.024889807367423945,
+              "loss_sum": -7.765619898636266
+            },
+            "added": {
+              "n": 109,
+              "mean_loss": -0.013149242903303675,
+              "loss_sum": -1.4332674764600997
+            },
+            "unadded": {
+              "n": 337,
+              "mean_loss": -0.038257411528221846,
+              "loss_sum": -12.892747685010782
+            }
+          },
+          "attempts": {
+            "filled": 543,
+            "same_code": 138,
+            "daily_long": 447,
+            "risk_or_gross": 684
+          }
+        },
+        "capture_sum": 4.609260230156116,
+        "capture_count": 5,
+        "captures": {
+          "US.SMR:2025-01-02:2025-01-23": 0.2627721340689078,
+          "US.TEM:2025-01-02:2025-02-14": 0.0,
+          "US.BBAI:2025-02-04:2025-02-13": 0.8221390637894186,
+          "US.OKLO:2025-05-01:2025-07-29": 0.7557653398893147,
+          "US.UPST:2025-05-01:2025-07-29": 0.5361733986882722,
+          "US.HOOD:2025-05-07:2025-07-18": 0.9675755952802579,
+          "US.IONQ:2025-05-08:2025-05-28": 1.0,
+          "US.CRCL:2025-07-01:2025-07-18": 0.0,
+          "US.RIVN:2025-11-25:2025-12-22": 0.2648346984399451
+        },
+        "fraction": 0.82,
+        "replay_seconds": 3.8842639930080622
+      },
+      "normalized_improvement": 0.2057372533884989
+    },
+    {
+      "id": "cluster-041",
+      "theta": {
+        "initial_mode": "risk",
+        "initial_risk": 0.00595,
+        "stop_floor": 0.013508,
+        "stop_cap": 0.025838,
+        "skip_width": 0.126593,
+        "skip_gap": 0.066851,
+        "proof_risk_cap": 0.004855,
+        "position_cap": 0.218425,
+        "daily": 4,
+        "open": 7,
+        "gross": 2.585768,
+        "likelihood_k": 7,
+        "native_quota": 5,
+        "likelihood_quota": 17,
+        "retry_days": 35,
+        "retry_max": 5
+      },
+      "training": {
+        "distance": 0.3376881519762665,
+        "terms": {
+          "entries": 0.38212772380250143,
+          "win_rate": 0.14948591390634938,
+          "mean_win": 0.45638250928825524,
+          "mean_loss": 0.3820309136508593,
+          "single_peak": 0.2679414989006442,
+          "gross_peak": 0.4894403354437715
+        },
+        "behavior": {
+          "entries": 526,
+          "closed": 512,
+          "long_entries": 488,
+          "win_rate": 0.189453125,
+          "mean_win": 0.08933357357306985,
+          "mean_loss": -0.03077040499864631,
+          "holding_win": 7.463917525773196,
+          "holding_loss": 1.4481927710843374,
+          "concurrent_mean": 6.770731707317073,
+          "concurrent_peak": 7,
+          "single_peak": 0.39218119830212406,
+          "gross_peak": 1.716314195193149,
+          "gross_mean": 1.4506900280812045,
+          "stop_width_mean": 0.024259703593084617,
+          "stop_width_median": 0.02583800000000001,
+          "loss_groups": {
+            "gap_stop": {
+              "n": 102,
+              "mean_loss": -0.04822087957446074,
+              "loss_sum": -4.918529716594996
+            },
+            "other": {
+              "n": 224,
+              "mean_loss": -0.02398718744379085,
+              "loss_sum": -5.373129987409156
+            },
+            "added": {
+              "n": 42,
+              "mean_loss": -0.017122906294466837,
+              "loss_sum": -0.719162064367607
+            },
+            "unadded": {
+              "n": 284,
+              "mean_loss": -0.03370597760435401,
+              "loss_sum": -9.572497639636559
+            }
+          },
+          "attempts": {
+            "filled": 410,
+            "daily_long": 246,
+            "same_code": 141,
+            "max_open": 1305
+          }
+        },
+        "capture_sum": 3.984133271236587,
+        "capture_count": 4,
+        "captures": {
+          "US.SMR:2025-01-02:2025-01-23": 0.27437511869944486,
+          "US.TEM:2025-01-02:2025-02-14": 0.0,
+          "US.BBAI:2025-02-04:2025-02-13": 0.0,
+          "US.OKLO:2025-05-01:2025-07-29": 0.6553520737741578,
+          "US.UPST:2025-05-01:2025-07-29": 0.7183000322152693,
+          "US.HOOD:2025-05-07:2025-07-18": 1.0,
+          "US.IONQ:2025-05-08:2025-05-28": 1.0,
+          "US.CRCL:2025-07-01:2025-07-18": 0.0,
+          "US.RIVN:2025-11-25:2025-12-22": 0.3361060465477149
+        },
+        "fraction": 0.82,
+        "replay_seconds": 4.02756218588911
+      },
+      "normalized_improvement": 0.19733074051609997
+    }
+  ],
+  "trials_prefix_sha256": "018dfd586f6c6b4f70549b760349b7f35e05dbf7f194a49972a39ef133b05f03"
+}

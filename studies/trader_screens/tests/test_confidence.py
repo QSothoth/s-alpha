@@ -3,6 +3,7 @@ cut, nothing after t or of today's close entering the features and the scenario 
 models, the thresholds, the candidate features, and (with the local HK data) the scenario rerun equal to a whole
 rebuild."""
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import numpy as np
@@ -299,6 +300,22 @@ class LiveTests(unittest.TestCase):
         self.assertIn('观察（1）', text)
         self.assertIn('0.91', text)
         self.assertIn('破跟踪线', text)
+
+
+class DefaultSystems(unittest.TestCase):
+    """decide_many without systems reruns that market's board (P3B-2a R1); an explicit [] stays empty."""
+
+    def test_default_names_follow_the_market_board(self):
+        from studies.trader_replication import systems as SY
+        P = dict(days=np.array(['2025-01-02']), codes=np.array(['HK.00001']))
+        with mock.patch.object(SY, 'board', return_value=[]) as board, \
+                mock.patch.object(SY, 'all_', side_effect=AssertionError('the old carried list')):
+            self.assertEqual(CF.decide_many(P, 0, {'r': {}}, 'hk'), {'r': {}})
+            board.assert_called_once_with('hk')
+            board.reset_mock()
+            self.assertEqual(CF.decide_many(P, 0, {'r': {}}, 'hk', systems=[]), {'r': {}})
+            board.assert_not_called()
+        self.assertEqual({x.id for x in SY.board('hk')}, {'mark_minervini', 'marios_stamatoudis', 'dan_zanger'})
 
 
 @unittest.skipUnless((ROOT / 'data' / 'trader-screens' / 'k5').exists(), 'needs the local HK data')

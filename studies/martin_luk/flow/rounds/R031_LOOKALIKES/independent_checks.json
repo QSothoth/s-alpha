@@ -1,0 +1,43 @@
+{
+  "formal_round": "R030",
+  "sources_unchanged": true,
+  "full_candidate_lists_rebuilt": true,
+  "baseline_accounts_match": true,
+  "real_prefixes": [
+    [
+      "D1",
+      "2024-09-30"
+    ],
+    [
+      "D1",
+      "2025-09-30"
+    ],
+    [
+      "D2",
+      "2024-09-30"
+    ],
+    [
+      "D2",
+      "2025-09-30"
+    ],
+    [
+      "C1",
+      "2024-09-30"
+    ],
+    [
+      "C1",
+      "2025-09-30"
+    ],
+    [
+      "DC",
+      "2024-09-30"
+    ],
+    [
+      "DC",
+      "2025-09-30"
+    ]
+  ],
+  "holdout_used": false,
+  "independent_g1": [],
+  "peak_rss_mib": 580.56640625
+}

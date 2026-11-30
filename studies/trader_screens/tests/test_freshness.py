@@ -12,11 +12,15 @@ from studies.trader_screens import scan
 
 
 class FreshnessTests(unittest.TestCase):
-    def setUp(self):
-        refresh = mock.patch('studies.trader_options.live.refresh',
-                             return_value=dict(codes=0, rows=0, earnings=0, errors=[]))
-        refresh.start()
-        self.addCleanup(refresh.stop)
+    def test_live_refresh_never_triggers_option_refresh(self):
+        freshness = dict(market='us', last_before='2026-10-16', missing=[],
+                         method=None, rows=0, actions=0, expected_last_day='2026-10-16',
+                         last_day='2026-10-16', status='current')
+        with mock.patch.object(trader_data, 'dataset', return_value=SimpleNamespace(update=lambda: freshness)), \
+                mock.patch('studies.trader_options.live.refresh',
+                           side_effect=AssertionError('stock board must not refresh option data')), \
+                contextlib.redirect_stdout(io.StringIO()):
+            scan.main(['refresh', 'us'])
 
     def test_live_json_preserves_calendar_verified_update_status(self):
         freshness = dict(market='us', last_before='2026-10-16', missing=['2026-10-19'],

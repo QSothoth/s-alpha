@@ -16,12 +16,32 @@ session, or a history re-read when several sessions are missing.  Dataset and Pr
 """
 from __future__ import annotations
 
+import hashlib as _hashlib
 import os
 from pathlib import Path
 
+
+def _snapshot_package_sources(pkg_dir: Path) -> dict:
+    snap = {}
+    for p in sorted(pkg_dir.glob('*.py')):
+        if p.is_file():
+            r = p.resolve()
+            snap[r] = _hashlib.sha256(r.read_bytes()).hexdigest()
+    return snap
+
+
+_IMPORT_SOURCE_SNAPSHOT = _snapshot_package_sources(Path(__file__).resolve().parent)
+
 from .dataset import Dataset, FolderDataset
 from .live import LiveDataset, Provisional
-from . import panel, providers
+from . import benchmarks, panel, providers
+from .benchmarks import (
+    DEFAULT_TAG as BENCHMARK_TAG,
+    SYMBOLS as BENCHMARK_SYMBOLS,
+    benchmark,
+    benchmark_ohlc,
+    benchmarks as load_benchmarks,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 MODES = ('frozen', 'live')
@@ -40,8 +60,8 @@ def tag(value=None):
     return value or os.environ.get('TRADER_DATA_TAG', DEFAULT_TAG)
 
 
-def frozen(market, version=None):
-    ds = FolderDataset(ROOT / 'data' / tag(version), market)
+def frozen(market, version=None, *, end=None):
+    ds = FolderDataset(ROOT / 'data' / tag(version), market, end=end)
     if not ds.exists():
         raise FileNotFoundError(f'{ds.sub}: unpack {tag(version)}.zip of the GitHub release trader-pack-20261025 into data/ (docs/DATA.md)')
     return ds

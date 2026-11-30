@@ -122,6 +122,11 @@ def level_width(A, sc, d, j):
     return max(w, sc.get('stop_min', .01))
 
 
+OPEN_FIRST = 1e13      # priority prefix of a short sold at the 9:30 open when sc['open_first'] (the priority is minus
+                       # the 20-day turnover, at most ~1e11): the engine settles the open batch before any short
+                       # that only trades up to its limit later in the day (v5.2 gate 1)
+
+
 def level_entries(A, name, armed, level, sc, out, at_open=False, below=False, stop_line=None):
     """A sell-short limit at `level`, decided before day t (armed and level use t-1 data): filled when the day opens
     below the level and trades up to it; the stop sits stop_w above the level and, when the day's high reaches it,
@@ -131,33 +136,48 @@ def level_entries(A, name, armed, level, sc, out, at_open=False, below=False, st
     opens under it; when the day's high also reaches the stop the short counts as stopped that day -- exact after an
     open under the level, a pessimistic bound otherwise (the high may have come before the fill).
     stop_line: the stop at this (days x codes) line known before the day instead of stop_w (at least stop_min
-    above the fill)."""
+    above the fill).
+    sc['open_first']: a short filled at the open (at_open, a sell-stop the day opens through, or a limit the day
+    opens at or above) is ahead of the shorts that fill later in the day: priority prefix OPEN_FIRST.  Such a limit
+    is filled at the open with the stop it rested with (at least stop_min above the fill), and not at all when the
+    day opens at or above that stop; without open_first it is not filled."""
     o, h, l, to20 = A['open'], A['high'], A['low'], A['to20']
     for d, j in zip(*np.nonzero(armed)):
         if d == 0:
             continue
         lv = o[d, j] if at_open else level[d, j]
+        open_fill = bool(at_open)
+        line = None if stop_line is None else stop_line[d, j]
         if below and np.isfinite(lv) and np.isfinite(o[d, j]) and l[d, j] <= lv:
+            open_fill = bool(o[d, j] <= lv)
             lv = min(o[d, j], lv)
+        elif sc.get('open_first') and not at_open and not below and np.isfinite(lv) and o[d, j] >= lv:
+            if line is None:
+                line = lv * (1 + level_width(A, sc, d, j))      # the stop of the resting limit
+            if not o[d, j] < line:                              # opened at or above its stop
+                continue
+            open_fill, lv = True, o[d, j]
         elif not (np.isfinite(lv) and np.isfinite(o[d, j]) and (at_open or (not below and o[d, j] < lv <= h[d, j]))):
             continue
         w = level_width(A, sc, d, j)
-        if stop_line is not None:
-            if not np.isfinite(stop_line[d, j]):
+        if line is not None:
+            if not np.isfinite(line):
                 continue
-            w = max(stop_line[d, j] / lv - 1, sc.get('stop_min', .01))
-        s = max(stop_line[d, j], lv * (1 + sc.get('stop_min', .01))) if stop_line is not None else lv * (1 + w)
+            w = max(line / lv - 1, sc.get('stop_min', .01))
+        s = max(line, lv * (1 + sc.get('stop_min', .01))) if line is not None else lv * (1 + w)
         if too_wide(A, sc, d, j, lv, s):
             continue
         pr = -to20[d - 1, j] if np.isfinite(to20[d - 1, j]) else 0.0
+        if open_fill and sc.get('open_first'):
+            pr -= OPEN_FIRST
         mult = sc.get('risk_mult', 1.0)
         out[d].append((float(pr), int(j), -1, float(lv), float(s), f's_{name}', float(s) if h[d, j] >= s else None,
                        w / mult if mult != 1.0 else None))
 
 
-def fired(A, m):
+def fired(A, m, sc=None):
     """Days a short setup would have filled: a close mask itself; a level entry where the day traded up to the
-    level from below the open."""
+    level from below the open, or (sc['open_first']) opened at or above it and under its stop line."""
     if not isinstance(m, dict):
         return m
     if m.get('at_open') or m.get('stop') is not None:
@@ -166,7 +186,13 @@ def fired(A, m):
         with np.errstate(invalid='ignore'):
             return m['armed'] & (A['low'] <= m['level'])
     with np.errstate(invalid='ignore'):
-        return m['armed'] & (A['open'] < m['level']) & (m['level'] <= A['high'])
+        hit = (A['open'] < m['level']) & (m['level'] <= A['high'])
+        if sc and sc.get('open_first'):
+            through = A['open'] >= m['level']
+            if m.get('stop_line') is not None:
+                through &= A['open'] < m['stop_line']
+            hit |= through
+        return m['armed'] & hit
 
 
 def short_entries(A, masks, sc):
@@ -201,13 +227,44 @@ def short_entries(A, masks, sc):
             width = (s - fill) / fill
             out[d].append((float(pr), int(j), -1, float(fill), float(s), f's_{name}', None,
                            width / mult if mult != 1.0 else None))
+    if sc.get('open_first'):        # one entry a name a day, the earliest phase (open before intraday) first
+        at_open = {f's_{k}' for k, m in masks.items() if isinstance(m, dict) and m.get('at_open')}
+        out = [one_a_name(lst, at_open) for lst in out]
     return out
 
 
-def combine(longs, shorts, short_last=True):
-    """One entry list a day: with short_last every long of the day comes before any short (engine order)."""
+def one_a_name(lst, at_open=()):
+    """The day's short entries by priority (open fills carry the OPEN_FIRST prefix), the first of each name only: the
+    open order of a name is kept, its later limit is dropped before any max_new cut.  Of two fills at the same open
+    (an at_open short and a limit the day opened through) the at_open kind is kept."""
+    seen, keep = set(), []
+    for e in sorted(lst, key=lambda x: (x[0], x[5] not in at_open)):
+        if e[1] not in seen:
+            seen.add(e[1])
+            keep.append(e)
+    return keep
+
+
+def open_long(e):
+    """A long priority carrying the 9:30-open prefix (christian_flanders.OPEN_FIRST, 1e8; scores are a few units)."""
+    return e[0] < -5e7
+
+
+def open_short(e):
+    """A short priority carrying OPEN_FIRST (1e13; a plain short's priority is minus its turnover, at least -1e11)."""
+    return e[0] < -OPEN_FIRST / 2
+
+
+def combine(longs, shorts, short_last=True, open_first=False):
+    """One entry list a day: with short_last every long of the day comes before any short (engine order).  With
+    open_first the order is: open fills (longs, then shorts), then the intraday ones (longs, then shorts): nothing
+    filled later in the day takes a slot from an order filled at the open."""
     if not short_last:
         return [a + b for a, b in zip(longs, shorts)]
+    if open_first:
+        return [[((0 if open_long(e) else 2, e[0]),) + tuple(e[1:]) for e in a]
+                + [((1 if open_short(e) else 3, e[0]),) + tuple(e[1:]) for e in b]
+                for a, b in zip(longs, shorts)]
     return [[((0, e[0]),) + tuple(e[1:]) for e in a] + [((1, e[0]),) + tuple(e[1:]) for e in b]
             for a, b in zip(longs, shorts)]
 
@@ -226,6 +283,10 @@ def short_rules(rules, sc, kinds):
 
 
 def split_cfg(cfg):
+    from .config import Config, SECTIONS, plain
+    if any(k in cfg for k in SECTIONS):
+        parts = plain(Config(cfg))
+        return parts, parts['trade'].pop('short', None)
     return {k: v for k, v in cfg.items() if k != 'short'}, cfg.get('short')
 
 
@@ -275,10 +336,14 @@ class LongShort:
         masks = {k: dict(m, armed=m['armed'] & ok[:, None]) if isinstance(m, dict) else m & ok[:, None]
                  for k, m in masks.items()}
         se = short_entries(A, masks, sc)
-        if sc.get('max_new'):
+        if not getattr(self.base, 'legacy', True) and 'regime' in A:
+            from . import allocation
+            from .config import Config
+            se = allocation.switch_entries(A, se, Config(cfg)['switch'].get('controls', ()))
+        if sc.get('max_new'):                      # (open_first: the open fills lead the sort, one entry a name)
             se = [sorted(lst, key=lambda e: e[0])[:sc['max_new']] for lst in se]
         if trace is not None:
-            trace['short_mask'] = np.any(np.stack([fired(A, m) for m in masks.values()]), axis=0) if masks                 else np.zeros_like(mask)
+            trace['short_mask'] = np.any(np.stack([fired(A, m, sc) for m in masks.values()]), axis=0) if masks                 else np.zeros_like(mask)
             trace['short_entries'] = se
             trace['short_pool'] = spool
         kinds = [f's_{k}' for k in masks]
@@ -288,7 +353,52 @@ class LongShort:
         A['kind_pools'] = {**A.get('kind_pools', {}), **{k: spool for k in kinds}}   # each short's own pool
         if sc.get('max_open'):                     # open shorts of each short setup
             rules = replace(rules, max_open_by_kind={**rules.max_open_by_kind, **{k: sc['max_open'] for k in kinds}})
-        return combine(entries, se, sc.get('short_last', True)), rules, mask, pool | spool
+        if A.get('resting_orders') is not None and sc.get('short_last', True):
+            A['resting_rank_mode'] = 'open_first' if sc.get('open_first') else 'short_last'
+        return combine(entries, se, sc.get('short_last', True), bool(sc.get('open_first'))), rules, mask, pool | spool
+
+    def next_orders(self, A, cfg):
+        """The long side's next_orders plus the short levels armed for the last row, with level_entries' stop."""
+        long_cfg, sc = split_cfg({k: v for k, v in cfg.items() if k != 'human'})
+        orders, conditional = self.base.next_orders(A, long_cfg)
+        if not sc or A['market'] != 'us':
+            return orders, conditional
+        d = len(A['days']) - 1
+        masks, _ = self.base.short_setups(A, sc)
+        allowed = gate_days(A, sc.get('gate', ''))[d]
+        shorts = []
+        for name, m in masks.items():
+            kind = f's_{name}'
+            if not isinstance(m, dict) or m.get('stop') is not None:
+                conditional.append(dict(setup=kind, at='close'))
+                continue
+            at_open, below = bool(m.get('at_open')), bool(m.get('below'))
+            if at_open:
+                conditional.append(dict(setup=kind, at='open'))     # some also read the open (a gap)
+            if not allowed:
+                continue
+            line = m.get('stop_line')
+            for j in np.flatnonzero(m['armed'][d]):
+                item = dict(code=str(A['codes'][j]), side=-1, setup=kind, status='armed', price=None, stop=None,
+                            type='market_open' if at_open else 'stop' if below else 'limit',
+                            rank=float(-A['to20'][d-1, j]) if np.isfinite(A['to20'][d-1, j]) else 0.)
+                if line is not None:
+                    if not np.isfinite(line[d, j]):
+                        continue
+                    item['stop'] = float(line[d, j])
+                if not at_open:
+                    level = float(m['level'][d, j])
+                    if not level > 0:
+                        continue
+                    floor = level * (1 + sc.get('stop_min', .01))
+                    stop = max(item['stop'], floor) if line is not None else level * (1 + level_width(A, sc, d, j))
+                    if too_wide(A, sc, d, j, level, stop):
+                        continue
+                    item.update(price=level, stop=float(stop))
+                    if not below:               # an open through the limit: not filled, or (open_first) under the stop
+                        item['max_open_price'] = item['stop'] if sc.get('open_first') else level
+                shorts.append(item)
+        return orders + sorted(shorts, key=lambda x: (x['rank'], x['code'])), conditional
 
     def short_only(self, A, cfg):
         """The same system with the longs taken out: (entries, rules, short pool)."""

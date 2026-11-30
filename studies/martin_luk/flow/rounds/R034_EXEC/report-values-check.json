@@ -1,0 +1,151 @@
+{
+  "accounts": [
+    {
+      "system": "v5",
+      "leverage": "L1",
+      "score": 35.64980934497493,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "v5",
+      "leverage": "L2",
+      "score": 41.79399194336754,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "v5",
+      "leverage": "L2.8",
+      "score": 57.56663942596104,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "H4",
+      "leverage": "L1",
+      "score": 46.77542907373832,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "H4",
+      "leverage": "L2",
+      "score": 45.281321795515,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "H4",
+      "leverage": "L2.8",
+      "score": 45.800981996951606,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "B",
+      "leverage": "L1",
+      "score": 44.32431318397023,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "B",
+      "leverage": "L2",
+      "score": 47.56384681010233,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "B",
+      "leverage": "L2.8",
+      "score": 49.38455684226159,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "T",
+      "leverage": "L1",
+      "score": 43.24262887351058,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "T",
+      "leverage": "L2",
+      "score": 47.187631869887106,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "T",
+      "leverage": "L2.8",
+      "score": 46.31682680453318,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "W",
+      "leverage": "L1",
+      "score": 42.22510900462642,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "W",
+      "leverage": "L2",
+      "score": 49.462335422517825,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "W",
+      "leverage": "L2.8",
+      "score": 48.64530579673751,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "L",
+      "leverage": "L1",
+      "score": 46.77542907373832,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "L",
+      "leverage": "L2",
+      "score": 46.10893480034271,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "L",
+      "leverage": "L2.8",
+      "score": 46.10214011981087,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "WL",
+      "leverage": "L1",
+      "score": 42.22510900462642,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "WL",
+      "leverage": "L2",
+      "score": 49.649680906403944,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "WL",
+      "leverage": "L2.8",
+      "score": 48.906744912055586,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "TWL",
+      "leverage": "L1",
+      "score": 42.42117348301741,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "TWL",
+      "leverage": "L2",
+      "score": 49.66700957358742,
+      "annual_and_lot_pnl_match": true
+    },
+    {
+      "system": "TWL",
+      "leverage": "L2.8",
+      "score": 48.733534501996324,
+      "annual_and_lot_pnl_match": true
+    }
+  ],
+  "common_28": true,
+  "holdout_used": false,
+  "source_report_sha256": "b51d2cf266b3b43665e89a95e92f0b94fd8c1b3c9cf859484ba61038f9fbd0bd"
+}

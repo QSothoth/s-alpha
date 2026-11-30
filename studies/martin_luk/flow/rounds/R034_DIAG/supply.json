@@ -1,0 +1,177 @@
+{
+  "folds": {
+    "2024": {
+      "train": "2025",
+      "training_n": 21,
+      "training_p25": 5.475441726605069,
+      "training_p50": 7.655021643549758,
+      "daily_n": 252,
+      "daily_quantiles": [
+        4.0,
+        18.0,
+        22.0,
+        28.0,
+        43.0,
+        54.0
+      ],
+      "days_over5": 251,
+      "hits": [
+        {
+          "key": "US.SMCI:2024-01-05:2024-03-08",
+          "timely_day": "2024-01-05"
+        },
+        {
+          "key": "US.COIN:2024-02-07:2024-03-25",
+          "timely_day": "2024-02-07"
+        },
+        {
+          "key": "US.AMC:2024-05-13:2024-05-14",
+          "timely_day": null
+        },
+        {
+          "key": "US.GME:2024-05-13:2024-05-14",
+          "timely_day": null
+        },
+        {
+          "key": "US.SOFI:2024-11-05:2025-01-24",
+          "timely_day": "2024-11-13"
+        },
+        {
+          "key": "US.COIN:2024-11-06:2024-12-06",
+          "timely_day": "2024-11-06"
+        },
+        {
+          "key": "US.LMND:2024-11-19:2024-11-25",
+          "timely_day": null
+        },
+        {
+          "key": "US.SOUN:2024-11-21:2024-12-26",
+          "timely_day": "2024-11-21"
+        },
+        {
+          "key": "US.QUBT:2024-12-16:2024-12-18",
+          "timely_day": "2024-12-16"
+        }
+      ],
+      "prior_measurement": "R031_LOOKALIKES measured width at entry dates; no threshold account candidate in R028–R031"
+    },
+    "2025": {
+      "train": "2024",
+      "training_n": 12,
+      "training_p25": 7.4569403619056915,
+      "training_p50": 9.254212958424194,
+      "daily_n": 250,
+      "daily_quantiles": [
+        0.0,
+        3.0,
+        7.0,
+        12.0,
+        19.0,
+        36.0
+      ],
+      "days_over5": 152,
+      "hits": [
+        {
+          "key": "US.SMR:2025-01-02:2025-01-23",
+          "timely_day": "2025-01-07"
+        },
+        {
+          "key": "US.TEM:2025-01-02:2025-02-14",
+          "timely_day": null
+        },
+        {
+          "key": "US.BBAI:2025-02-04:2025-02-13",
+          "timely_day": "2025-02-04"
+        },
+        {
+          "key": "US.OKLO:2025-05-01:2025-07-29",
+          "timely_day": "2025-05-01"
+        },
+        {
+          "key": "US.UPST:2025-05-01:2025-07-29",
+          "timely_day": "2025-05-05"
+        },
+        {
+          "key": "US.HOOD:2025-05-07:2025-07-18",
+          "timely_day": "2025-05-07"
+        },
+        {
+          "key": "US.IONQ:2025-05-08:2025-05-28",
+          "timely_day": "2025-05-08"
+        },
+        {
+          "key": "US.CRCL:2025-07-01:2025-07-18",
+          "timely_day": null
+        },
+        {
+          "key": "US.FUTU:2025-07-07:2025-09-05",
+          "timely_day": "2025-07-09"
+        },
+        {
+          "key": "US.PL:2025-09-08:2025-10-08",
+          "timely_day": "2025-09-08"
+        },
+        {
+          "key": "US.QBTS:2025-09-08:2025-10-15",
+          "timely_day": "2025-09-12"
+        },
+        {
+          "key": "US.IONQ:2025-09-09:2025-10-13",
+          "timely_day": "2025-09-11"
+        },
+        {
+          "key": "US.RGTI:2025-09-09:2025-10-14",
+          "timely_day": "2025-09-12"
+        },
+        {
+          "key": "US.TSLA:2025-09-10:2025-11-03",
+          "timely_day": null
+        },
+        {
+          "key": "US.AMPX:2025-09-11:2025-10-15",
+          "timely_day": null
+        },
+        {
+          "key": "US.ACHR:2025-10-01:2025-10-15",
+          "timely_day": null
+        },
+        {
+          "key": "US.AMD:2025-10-01:2025-10-29",
+          "timely_day": null
+        },
+        {
+          "key": "US.ASTS:2025-10-01:2025-10-16",
+          "timely_day": "2025-10-01"
+        },
+        {
+          "key": "US.RIVN:2025-11-25:2025-12-22",
+          "timely_day": null
+        }
+      ],
+      "prior_measurement": "R031_LOOKALIKES measured width at entry dates; no threshold account candidate in R028–R031"
+    }
+  },
+  "frozen_inputs": {
+    "daily/us/actions.csv.gz": "f7e98e700dd213e968a9a72560c09d508602b6ea803f68ee48a8b52a257d9bb5",
+    "daily/us/bars_raw.csv.gz": "1cf065412b686492b62d1555111a8c50f241ad0c7f253dfe1f6deb1d12fe915a",
+    "selection-bench/adr.npy": "384e5c08ebb18807bab734daad0a92610e636d119f6533a2ddff523be433b135",
+    "selection-bench/close.npy": "0bf319dd50bd307560ceb8f019ed813730babd5b78ce1f6f72586d975a2d6652",
+    "selection-bench/e21.npy": "7b88499d19c9eef485f8c672dc2886aa5a4c657d0601dc8cbbe908426ff2612d",
+    "selection-bench/e9.npy": "664c5285e448c2f38ee203d9e984a62e6df7a96048394ef73d1af66aaf57448d",
+    "selection-bench/high.npy": "7e27ff90bc0b0140f2e20d147b32ea1fe37d4e08a0f80d0fe5da570cf19bc421",
+    "selection-bench/low.npy": "14a11e61509295a293f8884fabf1426ee88659aacf458eaf507c410bcd2ee2a1",
+    "selection-bench/open.npy": "df28aa58e3a81bedb742dec13235ceabf1a11140e74f82a729ab89e0d36e910c",
+    "selection-inputs.json": "335f2b75427d140648e45800ac3e2609bc42fde17e2e09ff4c055f8854adbcfb",
+    "selection-isolation.json": "ace773b2415a1f2703eb8ac4f8c071fc8ae14bd1701723c576391e4f3d494c86",
+    "selection-job.json": "beae04bc9951e94483c8859a604afa6e8cd9dd34d8791d677192721e68c30012",
+    "selection-panel/close.npy": "3afbe9fad65cd6cab69317b2af2b5531b72e1574e386380eaabbbebda5cb4d70",
+    "selection-panel/codes.npy": "58bbe987038c4702ef4ff7cdf5ae687b1b15adb22653c8332f3e30ab33340ee3",
+    "selection-panel/days.npy": "00bae788eb86d08af17871402cc7dc04cebd59f2471a4e574bdc35e5228f8b0a",
+    "selection-panel/high.npy": "c65e9d3d0cf0981c971639aedb41429cfb497f7c112aac5c9ed992a05c5ac486",
+    "selection-panel/low.npy": "47553f3de46368c29ffaff373ad05f06976eab16f087e368beef672a3877651f",
+    "selection-panel/open.npy": "40ce98adcf49978e9fd93cce0d09900cd6a8e1465bfb61e7263b0ac22e77082d",
+    "selection-panel/raw_close.npy": "8130c65846044b35a0a5f65f93bc41a048c819989a18af5aa827e0598be7bc24",
+    "selection-panel/turnover.npy": "8edbbb06d171d095d437b1f41e91575b064f9f5c1d4fda2feb1bdc3cb04b8f10",
+    "selection-panel/volume.npy": "c04f41a349f769e68bf8fe6c5e05511e4a6e44fd076517361358bda86902e198"
+  }
+}

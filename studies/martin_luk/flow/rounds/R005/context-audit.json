@@ -1,0 +1,42 @@
+{
+  "ok": true,
+  "report_sha256": "fafe9fbe1677cc75e41d90938e46d78d101338ebe754f023b4331ecec82508d7",
+  "candidates": {
+    "E1": {
+      "account_sha256": "b4008ea5e621ec4518dd09ab68c0bc83fc30285974ef630a13ca5558167106ab",
+      "summary_sha256": "2b60feddc6e4bea1834ab58ee1ef436eac491b3510d320e020ed1f1a54a10f79",
+      "annual": {
+        "2024": {
+          "ok": true,
+          "trades": 231,
+          "annual_return": -0.11113375380818413,
+          "months": 12
+        },
+        "2025": {
+          "ok": true,
+          "trades": 255,
+          "annual_return": 0.46824556426282116,
+          "months": 12
+        }
+      }
+    },
+    "D1": {
+      "account_sha256": "e3dc493f8284d68f91ddf62fe56be7ac334a754aec14ac9eea8868af155ffcf6",
+      "summary_sha256": "377947776c603b041acba58b36d0967933082016b7495639e29e89a7df3ffec5",
+      "annual": {
+        "2024": {
+          "ok": true,
+          "trades": 346,
+          "annual_return": 1.068967314212776,
+          "months": 12
+        },
+        "2025": {
+          "ok": true,
+          "trades": 379,
+          "annual_return": 0.19374167340299442,
+          "months": 12
+        }
+      }
+    }
+  }
+}

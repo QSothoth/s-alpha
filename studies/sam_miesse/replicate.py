@@ -22,8 +22,8 @@ from pathlib import Path
 import numpy as np
 
 from studies.trader_replication import panels, study, system as Y
+from studies.trader_replication.study import GoalMixin
 from studies.trader_screens import screens as S
-from studies.trader_options.goal import GoalMixin
 
 ROOT = Path(__file__).resolve().parents[2]
 lag = S.lag

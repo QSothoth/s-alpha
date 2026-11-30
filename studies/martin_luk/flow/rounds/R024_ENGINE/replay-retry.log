@@ -1,0 +1,10 @@
+/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/shorts.py:78: RuntimeWarning: Mean of empty slice
+  mean = np.nanmean(r, axis=1)
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/rounds/R024_ENGINE/replay.py", line 48, in <module>
+    main()
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/flow/rounds/R024_ENGINE/replay.py", line 35, in main
+    raise AssertionError((round_id, delta[:10], score_delta[:10]))
+AssertionError: ('R020', ['/baseline/attempts/9/held/2/confirmed', '/baseline/attempts/13/held/4/confirmed', '/baseline/attempts/14/held/4/confirmed', '/baseline/attempts/15/held/2/confirmed', '/baseline/attempts/16/held/2/confirmed', '/baseline/attempts/27/held/5/confirmed', '/baseline/attempts/28/held/5/confirmed', '/baseline/attempts/29/held/length', '/baseline/attempts/29/held/4/code', '/baseline/attempts/29/held/4/confirmed'], ['/annual/2024/included_weight', '/annual/2024/missing/length', '/annual/2024/parts/coverage/actual', '/annual/2024/parts/coverage/excluded', '/annual/2024/parts/coverage/score', '/annual/2024/parts/payoff/actual', '/annual/2024/parts/payoff/excluded', '/annual/2024/parts/payoff/score', '/annual/2024/score', '/annual/2025/included_weight'])

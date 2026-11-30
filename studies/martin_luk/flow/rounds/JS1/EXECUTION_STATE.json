@@ -1,0 +1,32 @@
+{
+  "phase": "complete",
+  "unit": null,
+  "execution_commit": "0f3aff8",
+  "main_plan": "plan-regime-fast.json",
+  "cv_plan": "regime-folds-fast.json",
+  "main_trials": 2160,
+  "cv_trials": 320,
+  "old_trials_excluded": 55,
+  "selection_only": true,
+  "controller": "/tmp/js1-run-control.sh",
+  "next_steps": [
+    "finish main training",
+    "run js1_regime_cv train under same controller",
+    "commit all sealed training before any validation",
+    "run each main/CV validation once",
+    "finalize all annual ladders, reconcile, compact report and self review",
+    "commit without push or PR"
+  ],
+  "completed_main_trials": 2160,
+  "completed_cv_trials": 320,
+  "training_seal_commit": "808b7eb",
+  "concentration_accounts": 99,
+  "state_sample_configs": 11,
+  "overall_bidirectional_pass": false,
+  "qualified_2024_to_2025": 2,
+  "qualified_2025_to_2024": 0,
+  "final_custody_tests": 238,
+  "owner_cli_verified": true,
+  "pushed": false,
+  "pr_opened": false
+}

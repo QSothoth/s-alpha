@@ -1,0 +1,32 @@
+{
+  "R020": {
+    "account_differences": [],
+    "score_differences": [],
+    "compared_sections": [
+      "candidate",
+      "risk_track"
+    ],
+    "trades": 855,
+    "score": 57.56663942596104,
+    "saved_sha256": "045a56d89155c02131bfa6a1dae646de091e8ee53680dc795608a37baea99818",
+    "actual_sha256": "49dcc9d559712750f0463bdd83470f75c049cc671c9ebefc99ddcb4b1c1abfe2"
+  },
+  "R023": {
+    "account_differences": [],
+    "score_differences": [],
+    "compared_sections": [
+      "baseline",
+      "candidate",
+      "risk_track"
+    ],
+    "trades": 1034,
+    "score": 46.974359780520004,
+    "saved_sha256": "9800772ca5ce0d45e578e514dfde302948f1659996307e83845de238fdae4bc6",
+    "actual_sha256": "9800772ca5ce0d45e578e514dfde302948f1659996307e83845de238fdae4bc6"
+  },
+  "resources": {
+    "threads": 1,
+    "peak_rss_mib": 589.91796875,
+    "python": "/opt/opend-us-options/.venv/bin/python"
+  }
+}

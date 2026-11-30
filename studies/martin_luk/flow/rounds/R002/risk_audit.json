@@ -1,0 +1,80 @@
+{
+  "2024": {
+    "closed": 361,
+    "losses": {
+      "count": 279,
+      "at_most_1": 194,
+      "over_1_to_2": 50,
+      "over_2": 35,
+      "median": 0.5103541349603993,
+      "p90_nearest_rank": 2.1785908049034974,
+      "max": 6.759201355920852
+    },
+    "confirmed_hard_stop_losses": {
+      "count": 37,
+      "at_most_1": 5,
+      "over_1_to_2": 10,
+      "over_2": 22,
+      "median": 2.2043835485566023,
+      "p90_nearest_rank": 3.48355892701502,
+      "max": 6.759201355920852
+    },
+    "confirmed_gap_stop_losses": {
+      "count": 4,
+      "at_most_1": 0,
+      "over_1_to_2": 1,
+      "over_2": 3,
+      "median": 2.712846432574052,
+      "p90_nearest_rank": 5.116709200491897,
+      "max": 5.116709200491897
+    },
+    "max_close_gross": {
+      "ratio": 2.775615425441738,
+      "day": "2024-02-13"
+    },
+    "max_close_single": {
+      "ratio": 0.5968614052320842,
+      "day": "2024-12-30",
+      "code": "US.RGTI"
+    }
+  },
+  "2025": {
+    "closed": 361,
+    "losses": {
+      "count": 285,
+      "at_most_1": 183,
+      "over_1_to_2": 61,
+      "over_2": 41,
+      "median": 0.5139689624535284,
+      "p90_nearest_rank": 2.3122811738236417,
+      "max": 6.470636543937896
+    },
+    "confirmed_hard_stop_losses": {
+      "count": 38,
+      "at_most_1": 4,
+      "over_1_to_2": 11,
+      "over_2": 23,
+      "median": 2.260133417866689,
+      "p90_nearest_rank": 4.9799954766597505,
+      "max": 6.470636543937896
+    },
+    "confirmed_gap_stop_losses": {
+      "count": 7,
+      "at_most_1": 0,
+      "over_1_to_2": 1,
+      "over_2": 6,
+      "median": 4.059852415465775,
+      "p90_nearest_rank": 6.470636543937896,
+      "max": 6.470636543937896
+    },
+    "max_close_gross": {
+      "ratio": 2.6761335810746347,
+      "day": "2025-05-16"
+    },
+    "max_close_single": {
+      "ratio": 0.6499031688616845,
+      "day": "2025-01-02",
+      "code": "US.RGTI"
+    }
+  }
+}

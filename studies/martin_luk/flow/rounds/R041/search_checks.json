@@ -1,0 +1,16 @@
+{
+  "configs": 216,
+  "validation_configs": 9,
+  "active_parameter_vectors": 213,
+  "active_vector_scope": "Remove kind-specific fields, inactive stop mode, and retry_max when retry_days=0; further execution equivalences are not collapsed",
+  "fold_counts": {
+    "2024": 72,
+    "2025": 72,
+    "cluster": 72
+  },
+  "all_parameters_match_registration": true,
+  "all_objectives_recalculated": true,
+  "all_selection_ranks_and_seals_match": true,
+  "source_hashes_match": true,
+  "annual_qualified": []
+}

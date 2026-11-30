@@ -112,13 +112,42 @@ class ProvisionalTests(Base):
         with mock.patch.object(runner, 'run', side_effect=replay), mock.patch.object(scan.data, 'industries', return_value={}):
             result = I.run('us', now=ny(TODAY, 15, 50), provider=provider, calendar=calendar(),
                            board=scan.run, log=lambda *_: None)
-        stock = {s.id for s in systems.board('us') if not s.board_run}     # Holguin sells at the open: not provisional
+        stock = {s.id for s in systems.board('us') if not s.skip_provisional}   # Holguin sells at the open: not provisional
         self.assertEqual({sid for sid, _ in seen}, stock)
         self.assertEqual(len(result['traders']), len(stock))
         self.assertEqual(provider.calls, ['snapshot'])
         self.assertEqual(self.files(), before)
         for _, values in seen:
             np.testing.assert_array_equal(values, seen[0][1])
+
+    def test_one_trader_with_missing_inputs_does_not_stop_the_board(self):
+        """A trader whose inputs are missing (RuntimeError / FileNotFoundError) is listed as unavailable; the others
+        (mark_minervini among them) still run."""
+        from studies.trader_replication import panels, runner, systems
+        from studies.trader_screens import board, scan
+
+        stock = {s.id for s in systems.board('us') if not s.skip_provisional}
+        for error in (RuntimeError('no cached inputs'), FileNotFoundError('has no bar')):
+            def replay(system, market, mode, days):
+                if system.id == 'martin_luk':
+                    raise error
+                p = panels.load(market, mode=mode)
+                return dict(id=system.id, name=system.id, last_day=str(p['days'][-1]),
+                            buys=[], sells=[], holdings=[], wanted=[])
+            with self.subTest(error=type(error).__name__), mock.patch.object(runner, 'run', side_effect=replay), \
+                    mock.patch.object(scan.data, 'industries', return_value={}):
+                result = I.run('us', now=ny(TODAY, 15, 50), provider=Fake(SESS, snap={
+                    c: quote(LAST[c] + 1, LAST[c]) for c in CODES}), calendar=calendar(), board=scan.run,
+                    log=lambda *_: None)
+                ids = {t['id'] for t in result['traders']}
+                self.assertIn('mark_minervini', ids)
+                self.assertEqual(ids, stock - {'martin_luk'})
+                self.assertEqual([u['id'] for u in result['unavailable']], ['martin_luk'])
+                self.assertIn(str(error), result['unavailable'][0]['error'])
+                self.assertTrue(any('Martin Luk' in line and '不可用' in line
+                                    for line in board.unavailable_lines(result)))
+                with self.assertRaises(type(error)):                # an explicit request still stops
+                    scan.run('us', 'live', 1, only={'martin_luk'}, panel=TD.dataset('us', 'live').panel())
 
     def test_systems_see_the_stored_sessions_and_the_snapshot_only(self):
         before = self.files()
@@ -187,14 +216,19 @@ class ProvisionalTests(Base):
         quotes['US.HALT'] = dict(quote(10, 10), trading=False, time='2026-10-16 16:00:00')  # suspended: not a bad quote
         self.assertEqual(I.check_time('us', quotes, TODAY, now=ny(TODAY, 15, 50))['rejected_times'], codes[:1])
 
-    def test_read_only_industry_lookup_does_not_write_seed_cache(self):
+    def test_read_only_industry_lookup_does_not_write_or_read_private_cache(self):
         from studies.trader_screens import data
-        seed = self.root / 'data' / 'martin-luk-cache' / 'industry.json'
-        seed.parent.mkdir(parents=True)
-        seed.write_text('{"US.A": "Technology"}')
-        with mock.patch.object(data, 'ROOT', self.root), mock.patch.object(data, 'CACHE', self.root / 'industry-cache'):
-            self.assertEqual(data.industries(['US.A'], 'us'), {'US.A': 'Technology'})
-        self.assertFalse((self.root / 'industry-cache').exists())
+        private = self.root / 'data' / 'martin-luk-cache' / 'industry.json'
+        private.parent.mkdir(parents=True)
+        private.write_text('{"US.A": "Private"}')
+        cache = self.root / 'industry-cache'
+        with mock.patch.object(data, 'ROOT', self.root), mock.patch.object(data, 'CACHE', cache):
+            self.assertEqual(data.industries(['US.A'], 'us'), {'US.A': ''})
+        self.assertFalse(cache.exists())
+        cache.mkdir(parents=True)
+        (cache / 'industry_us.json').write_text('{"US.A": "Technology"}')
+        with mock.patch.object(data, 'ROOT', self.root), mock.patch.object(data, 'CACHE', cache):
+            self.assertEqual(data.industries(['US.A', 'US.B'], 'us'), {'US.A': 'Technology', 'US.B': ''})
 
     def test_sina_tick_time_must_be_recent(self):
         fresh = {'US.A': dict(trading=True, time='15:45:00')}

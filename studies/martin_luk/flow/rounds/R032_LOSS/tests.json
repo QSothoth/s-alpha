@@ -1,0 +1,38 @@
+{
+  "exits": {
+    "custody": 0,
+    "watch": 0,
+    "martin": 1,
+    "trader": 0
+  },
+  "custody": {
+    "total": 238,
+    "errors": 0
+  },
+  "watch": {
+    "total": 41,
+    "errors": 0
+  },
+  "martin": {
+    "total": 508,
+    "passed": 505,
+    "errors": 1,
+    "skipped": 2,
+    "existing_error": "test_round_context.RoundContextTests.test_report_contains_each_factor_and_candidate: behaviour_card_files"
+  },
+  "trader_replication": {
+    "total": 1261,
+    "exit": 0,
+    "skipped": 33,
+    "expected_failures": 1
+  },
+  "new_tests": 6,
+  "selection_only_guard": true,
+  "formal_round": "R032",
+  "candidates": 3,
+  "ablations": 13,
+  "engineering_aborts": 1,
+  "fingerprint_aborts": 0,
+  "holdout_used": false,
+  "independent_g1": false
+}

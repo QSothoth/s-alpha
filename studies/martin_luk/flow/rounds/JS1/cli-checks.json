@@ -1,0 +1,12 @@
+{
+  "single_lines": 1,
+  "batch_lines": 2,
+  "workers": 2,
+  "all_summary_fields_equal": true,
+  "single_internal_seconds": 11.913636487908661,
+  "single_cache_load_seconds": 3.7051372479181737,
+  "per_worker_peak_mib": [
+    507.5625,
+    507.6015625
+  ]
+}

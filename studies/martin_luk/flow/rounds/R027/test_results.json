@@ -1,0 +1,23 @@
+{
+  "custody": {
+    "exit_code": 0,
+    "log": "/tmp/r027-custody-tests.log",
+    "selection_only_guard": false
+  },
+  "watch": {
+    "exit_code": 0,
+    "log": "/tmp/r027-watch-tests.log",
+    "selection_only_guard": false
+  },
+  "martin": {
+    "exit_code": 1,
+    "log": "/tmp/r027-martin-tests.log",
+    "selection_only_guard": true
+  },
+  "trader_replication": {
+    "exit_code": 0,
+    "log": "/tmp/r027-trader_replication-tests.log",
+    "selection_only_guard": true
+  },
+  "max_child_rss_mib": 113.61328125
+}

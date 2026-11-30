@@ -1,0 +1,450 @@
+{
+ "trader": "alfredo_holguin",
+ "version": "P2-v5",
+ "updated": "2026-11-22",
+ "note": "看板按 2026-11-22 任务书沿用期权口径（v2 模型估价），同时并列正股代理与周度分布。期权盈亏是模型估值，不是他的成交。",
+ "instrument": {
+  "own": "option",
+  "replicated_as": "option",
+  "mapping": "看板：按当时报价卖当周 Put（v2 估价）；对照：同一批单子当天开盘买正股、到期日收盘卖"
+ },
+ "sources": {
+  "ledger": {
+   "path": "studies/alfredo_holguin/notes/trades_holguin.csv",
+   "sha256": "d3b5d1741b770eec2e5b90042ba8eedf206578871623ba115d941e1d7ef0bb53",
+   "rows": 1417,
+   "note": "2024-12-23 → 2026-05-28；名单公开时点需单列"
+  },
+  "weeks": {
+   "path": "studies/alfredo_holguin/notes/weeks_holguin.csv",
+   "sha256": "5a2c49f9a591e0da3a43070e05da48f21070fac0a797ba5372c0bb5ea78ca301",
+   "rows": 74
+  },
+  "quotes": "studies/alfredo_holguin/notes/RULES_CN.md",
+  "data": {
+   "tag": "trader-data-v1"
+  },
+  "preference": {
+   "path": "studies/alfredo_holguin/reports/v5_preference.json",
+   "fit": [
+    "2024-12-23",
+    "2025-12-31"
+   ],
+   "last_entry": "2025-12-30",
+   "rows": 896
+  },
+  "earnings": {
+   "path": "earnings.csv（trader-options 期权数据，studies/trader_options/pricing.py earnings）",
+   "note": "只有财报日 + BMO/AMC（盘前 / 盘后），没有历史公告时间戳；按提前排定的日历输入处理"
+  }
+ },
+ "versions": {
+  "board": "alfredo_holguin v5 PUT-PREF（期权，研究版）",
+  "research_baseline": "alfredo_holguin_err7（原看板版）；STK0 照抄方向（诊断，2025 −9.33%，850 笔）",
+  "fast_control": null
+ },
+ "scoring": {
+  "standard": "v5.2 五维差距卡（skills/trader-replication/references/PLAYBOOK_CN.md） + 周度分布",
+  "note": "卖权流派自然胜率约 90%，不套 ≤ 35%；胜率不作优劣证据，看周度分布、回撤、票与周重合",
+  "compare_on": [
+   "周度收益分布（盈利周 / 亏损周 / 最差周）",
+   "最大回撤",
+   "持有期与交易频率",
+   "同周同票重合",
+   "成本后单笔盈亏"
+  ],
+  "hard_lines": {
+   "win_rate_max": 1.0,
+   "entries_per_year_min": 52,
+   "max_new": 4,
+   "max_position": 0.1,
+   "max_gross": 1.0
+  },
+  "target_band": {
+   "win_rate": 0.15
+  },
+  "ceiling": "开仓/加码逐笔当下 0 越界，收盘浮亏被动漂移不私加强平（SKILL v5.3 第 4 条）"
+ },
+ "targets": {
+  "weekly_2025": {
+   "value": {
+    "compound": 0.5605,
+    "up_weeks": 42,
+    "down_weeks": 10,
+    "worst_week": -0.104
+   },
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/alfredo_holguin/notes/weeks_holguin.csv（2025 年 52 周）",
+     "n": 52
+    }
+   ]
+  },
+  "option_success_2025": {
+   "value": 0.902,
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/trades_holguin.csv（2025 年与正股匹配的 850 笔，期权标成功 767）",
+     "n": 850
+    }
+   ],
+   "note": "期权胜负，不是正股代理的胜率目标"
+  },
+  "holding_days": {
+   "value": 3.65,
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/trades_holguin.csv 持有天数中位",
+     "n": 1417
+    }
+   ]
+  },
+  "trades_per_week": {
+   "value": 18,
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/trades_holguin.csv 每周笔数中位",
+     "n": 1417
+    }
+   ]
+  },
+  "stock_proxy_win": {
+   "value": null,
+   "unknown": true,
+   "note": "正股代理的胜率目标没有出处，不代填"
+  },
+  "usic_2025": {
+   "value": 1.002,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 来源（USIC 官方榜，另一账户）",
+     "n": 1
+    }
+   ],
+   "note": "与周表不是同一账户，不作年度目标"
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "preference_intervals",
+   "layer": "selection",
+   "rule": "偏好区间分 ≥ 门槛（六项，前一日值）；运行时不读台账",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/reports/v5_preference.json（只读 2025-12-31 及以前入场）",
+     "n": 896
+    },
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 第 37 条（选股是拟合他的偏好区间）"
+    }
+   ],
+   "params": {
+    "pref_model": "v5_preference.json",
+    "pref_min": 0.0
+   }
+  },
+  {
+   "id": "preference_order",
+   "layer": "ranking",
+   "rule": "前一日偏好分 + 0.05 × IV 分位",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/reports/v5_preference.json（只读 2025-12-31 及以前入场）",
+     "n": 896
+    },
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 同日按权利金 / 执行价（IV 是前一晚可知的代理）",
+     "n": 1417
+    },
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 一点五（只用日 K、不用未来函数）"
+    }
+   ],
+   "params": {
+    "priority": "pref"
+   }
+  },
+  {
+   "id": "strike_cushion",
+   "layer": "entry",
+   "rule": "执行价 = 开盘 − 2 × 前一日 ATR14",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 执行价距离中位 −2.0 ATR",
+     "n": 1417
+    }
+   ],
+   "params": {
+    "cushion": 2.0
+   }
+  },
+  {
+   "id": "weekly_cycle",
+   "layer": "exit",
+   "rule": "当周到期（不到 2 天卖下周），持有到期",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 距到期 5 天 / 持有 3.65 天",
+     "n": 1417
+    }
+   ],
+   "params": {
+    "min_dte": 2
+   }
+  },
+  {
+   "id": "no_earnings",
+   "layer": "selection",
+   "rule": "不跨财报",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 财报：1309 笔 N/A、108 笔跨财报",
+     "n": 1417
+    }
+   ]
+  },
+  {
+   "id": "position_5pct",
+   "layer": "sizing",
+   "rule": "每笔占用 5% 净值，开仓后总占用 ≤ 100%",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md risk_per_trade 中位 4.9%",
+     "n": 1417
+    }
+   ],
+   "params": {
+    "frac": 0.05,
+    "cap": 1.0
+   }
+  },
+  {
+   "id": "daily_cap_4",
+   "layer": "sizing",
+   "rule": "每天最多新开 4 笔",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 每周中位 18 笔",
+     "n": 1417
+    },
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 一点五（每天开仓必须有上限；同时持仓 ≤ 15）"
+    }
+   ],
+   "params": {
+    "max_new": 4
+   }
+  },
+  {
+   "id": "per_name_2",
+   "layer": "sizing",
+   "rule": "同一只票最多 2 笔（隔天再卖）",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/trader_replication/reports/ERR_ROUNDS_20261027_CN.md ERR2（同票同周多笔 147 个里 130 个隔天）",
+     "n": 147
+    }
+   ],
+   "params": {
+    "per_name": 2
+   }
+  },
+  {
+   "id": "regt_margin",
+   "layer": "execution",
+   "rule": "Reg-T 裸卖 Put 初始保证金",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "waveB_brief.md §3（2026-11-22）：期权口径 + 正股对照"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 每笔 risk_per_trade",
+     "proxy": "入场时的初始占用",
+     "impact": "不做盘中追加保证金；净值回撤时收盘占用会高于 100%"
+    }
+   ],
+   "params": {
+    "margin": "regt"
+   }
+  },
+  {
+   "id": "exchange_calendar",
+   "layer": "execution",
+   "rule": "到期与财报按提前可知的交易所日历",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 一点五（只用日 K、不用未来函数）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/alfredo_holguin/replicate.py nyse_holidays",
+     "proxy": "计划内休市日历；财报表只有财报日与盘前 / 盘后，没有历史公告时间戳，当作提前排定的日历输入",
+     "impact": "临时休市与事后改期的财报日不建模；不能证明每个财报日在下单前已经公布"
+    }
+   ],
+   "params": {
+    "calendar": true
+   }
+  },
+  {
+   "id": "quoted_prices",
+   "layer": "execution",
+   "rule": "行权价间距、最小价差、佣金按开盘前已知的换算：当天除权步长 × 前一根 K 线的未复权 / 复权收盘；不读当天收盘",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 一点五（只用日 K、不用未来函数）"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/alfredo_holguin/reports/v5_chosen.json R1、R2",
+     "proxy": "前一根 K 线 + 当天除权还原报价",
+     "impact": "float32 精度约 3e-7：行权价取整留 1e-6 相对容差；次日除息时权利金仍可能差约 1e-6"
+    }
+   ],
+   "params": {
+    "quoted": true
+   }
+  },
+  {
+   "id": "option_model_v2",
+   "layer": "execution",
+   "rule": "v2 估价：IV / HV5、财报方差、微笑、最小价差",
+   "status": "active",
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "waveB_brief.md §3（2026-11-22）：期权口径 + 正股对照"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_options/notes/SIM_V2_PREREG_CN.md",
+     "proxy": "Black-Scholes + 日 IV",
+     "impact": "不是真实权利金；他的原单按 v2 只还原约 +20%（他 +56%）"
+    }
+   ],
+   "params": {
+    "v2": true,
+    "vol": "max5",
+    "k": 0.05,
+    "skew": 0.1,
+    "spread": 0.05
+   }
+  },
+  {
+   "id": "own_rolling_names",
+   "layer": "pool",
+   "rule": "只在他近 180 天卖过 Put 的票里选（ERR7）",
+   "status": "retired",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/trades_holguin.csv",
+     "n": 1417
+    }
+   ],
+   "params": {
+    "his_roll": 180
+   },
+   "note": "名单回声：台账止于 2026-05-28。his_names_mask(180) 在 2026-11-24 还命中 2 只（MRVL、MU），11-25 为 0；交易资格滞后一个交易日：11-25 仍可卖这 2 只，11-27 起为空"
+  },
+  {
+   "id": "yield_rank_open",
+   "layer": "ranking",
+   "rule": "按开盘算出的权利金 / 执行价排序（ERR7）",
+   "status": "retired",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/RULES_CN.md 同日排序",
+     "n": 1417
+    }
+   ],
+   "params": {
+    "priority": "yield"
+   }
+  },
+  {
+   "id": "put_as_long",
+   "layer": "execution",
+   "rule": "卖 Put 映射为做多正股（对照栏）",
+   "status": "exploration",
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 附录 30（2026-11-18）"
+    }
+   ],
+   "note": "报告并列；是否作为看板口径待用户决定"
+  },
+  {
+   "id": "pullback_small_target",
+   "layer": "exit",
+   "rule": "强势大盘股回调时买、小止盈、宽止损（正股版形态）",
+   "status": "exploration",
+   "evidence": [],
+   "note": "没有证据，未实现"
+  }
+ ],
+ "unknowns": [
+  "逐笔真实权利金",
+  "名单公开时点",
+  "正股代理的行为目标",
+  "2026-10-23 以后、他名单以外股票的期权 IV（未获准扩大取数）",
+  "各财报日首次公布的时间"
+ ],
+ "replicability_tier": "B-proxy",
+ "directive_conflict": {
+  "user": "docs/USER_VIEWS_CN.md 一点五、附录 30（2026-11-18：期权交易员按正股复刻，不用衍生品定价）",
+  "brief": "2026-11-22 Wave B 任务书：instrument option / option",
+  "resolution": "研究版沿用看板原有期权口径并明示冲突；是否改成正股代理上板待用户决定"
+ },
+ "eras": [
+  {
+   "id": "2025-26",
+   "period": [
+    "2024-12-23",
+    "2026-05-28"
+   ],
+   "summary": "公开台账期：每周卖流动大票 Put，离现价约 2 ATR，胜率约 92%",
+   "evidence": [
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/alfredo_holguin/notes/trades_holguin.csv",
+     "n": 1417
+    }
+   ]
+  }
+ ]
+}

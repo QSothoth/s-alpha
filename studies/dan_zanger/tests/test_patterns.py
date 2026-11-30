@@ -85,6 +85,25 @@ class TrendlineTests(unittest.TestCase):
 
 
 class GroupTests(unittest.TestCase):
+    def test_group_strength_is_independent_of_rs_call_order(self):
+        from unittest import mock
+        from studies.trader_screens import data as TSD
+        rs = np.tile(np.arange(26) / 26, (6, 1))
+        industries = {f'US.X{j}': f'g{j // 5}' for j in range(25)}
+        for reverse_first in (False, True):
+            A = panel(FLAT[:6])
+            for reverse in (reverse_first, not reverse_first):
+                scores = 1 - rs if reverse else rs
+                with mock.patch.object(R.STUDY, 'rs', lambda A: scores), \
+                        mock.patch.object(TSD, 'industries', return_value=industries):
+                    ranks = R.FT.industry_group_rank(A, lambda: scores)
+                    selected = R.STUDY.strength_ok(A, dict(strength='grp80'))
+                expected = np.zeros_like(selected)
+                expected[1:, :25] = np.arange(25) < 5 if reverse else np.arange(25) >= 20
+                expected[1:, 25] = scores[:-1, 25] >= .8
+                np.testing.assert_array_equal(selected, expected)
+                np.testing.assert_array_equal(ranks[1:, :25] >= .8, expected[1:, :25])
+
     def test_strongest_groups_as_of_the_day_before(self):
         from unittest import mock
         from studies.trader_screens import data as TSD
@@ -94,7 +113,7 @@ class GroupTests(unittest.TestCase):
         ind = {f'US.X{j}': f'g{j // 5}' for j in range(25)}
         with mock.patch.object(R.Zanger, 'rs', lambda self, A: rs), \
                 mock.patch.object(TSD, 'industries', lambda codes, market: {c: ind.get(c, '') for c in codes}):
-            g = R.STUDY.group_rank(A)
+            g = R.FT.industry_group_rank(A, lambda: R.STUDY.rs(A))       # moved to the shared base (P5)
             ok = R.STUDY.strength_ok(A, dict(strength='grp80'))
         self.assertTrue(np.isnan(g[0]).all())           # nothing before the first day
         self.assertAlmostEqual(g[3, 0], .1)              # row 3 reads row 2: industry 0 still the weakest

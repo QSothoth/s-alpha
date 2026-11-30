@@ -38,6 +38,16 @@ class Trade:
         return self.precision in ('exact', 'chart')
 
 
+def market(ticker):
+    """The market a ledger ticker trades in: five digits HK, six digits A-shares, anything else US."""
+    ticker = ticker.strip().upper()
+    prefix, dot, _ = ticker.partition('.')
+    exchanges = {'HK': 'hk', 'SH': 'cn', 'SZ': 'cn', 'BJ': 'cn', 'US': 'us'}
+    if dot and prefix in exchanges:
+        return exchanges[prefix]
+    return {5: 'hk', 6: 'cn'}.get(len(ticker), 'us') if ticker.isdigit() else 'us'
+
+
 def _num(s):
     return float(s) if s not in ('', None) else None
 

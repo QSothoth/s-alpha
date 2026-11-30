@@ -14,7 +14,7 @@ OUT = Path(__file__).resolve().parent / 'reports' / 'rb1.json'
 
 
 def main():
-    x = SY.get('qullamaggie')
+    x = SY.get('qullamaggie_r11')
     st, cfg = x.study, x.config
     res = {'prereg': 'notes/PREREG_RB1.md', 'base': x.version, 'configs': {}, 'results': {}}
     for k, ch in CANDS.items():

@@ -1,0 +1,106 @@
+{
+ "config_digest": "4556d56cdfce28e4e59a3ae5c1835efdec080473442fb5a4709e0d4d1ed28465",
+ "tolerance": 1e-09,
+ "basis": "every fill: gross / equity right after it, the fee paid; closes apart (passive drift)",
+ "eras": {
+  "2025_swing_key_level": {
+   "frozen": {
+    "max_gross": 1.5,
+    "fills": 501,
+    "sessions_with_fills": 335,
+    "max_at_fill": {
+     "day": "2024-01-05",
+     "code": "US.GPN",
+     "action": "entry",
+     "at": "close",
+     "gross": 1.5000000000000002,
+     "ceiling": 1.5
+    },
+    "fills_above": [],
+    "closes_above": {
+     "n": 1,
+     "max": 1.5087502200438585,
+     "days": [
+      {
+       "day": "2024-01-04",
+       "gross": 1.5087502200438585
+      }
+     ]
+    }
+   },
+   "live": {
+    "max_gross": 1.5,
+    "fills": 523,
+    "sessions_with_fills": 350,
+    "max_at_fill": {
+     "day": "2024-01-03",
+     "code": "US.VLO",
+     "action": "entry",
+     "at": "close",
+     "gross": 1.5000000000000002,
+     "ceiling": 1.5
+    },
+    "fills_above": [],
+    "closes_above": {
+     "n": 1,
+     "max": 1.5087502248818736,
+     "days": [
+      {
+       "day": "2024-01-04",
+       "gross": 1.5087502248818736
+      }
+     ]
+    }
+   },
+   "config_digest": "dca5225e13ffb74acdc8b366d1e21ab83c529f3cdf9f91e24d607f750ce0eca7"
+  }
+ },
+ "frozen": {
+  "max_gross": 1.5,
+  "fills": 544,
+  "sessions_with_fills": 366,
+  "max_at_fill": {
+   "day": "2024-01-05",
+   "code": "US.GPN",
+   "action": "entry",
+   "at": "close",
+   "gross": 1.5000000000000002,
+   "ceiling": 1.5
+  },
+  "fills_above": [],
+  "closes_above": {
+   "n": 1,
+   "max": 1.5087502200438585,
+   "days": [
+    {
+     "day": "2024-01-04",
+     "gross": 1.5087502200438585
+    }
+   ]
+  }
+ },
+ "live": {
+  "max_gross": 1.5,
+  "fills": 570,
+  "sessions_with_fills": 381,
+  "max_at_fill": {
+   "day": "2024-01-03",
+   "code": "US.VLO",
+   "action": "entry",
+   "at": "close",
+   "gross": 1.5000000000000002,
+   "ceiling": 1.5
+  },
+  "fills_above": [],
+  "closes_above": {
+   "n": 1,
+   "max": 1.5087502248818736,
+   "days": [
+    {
+     "day": "2024-01-04",
+     "gross": 1.5087502248818736
+    }
+   ]
+  }
+ }
+}

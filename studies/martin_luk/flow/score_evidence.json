@@ -1,0 +1,56 @@
+{
+  "v0": {
+    "source": "studies/martin_luk/reports/p4_work/a1/master/trades.json",
+    "sha256": "5a3a167bdc61f0bf65ddb9fdd567ce85a24a2a265d93beba5afed74bc24dbf28",
+    "annual": {
+      "2024": {
+        "short": 42,
+        "trades": 350
+      },
+      "2025": {
+        "short": 60,
+        "trades": 280
+      },
+      "2026": {
+        "short": 42,
+        "trades": 260
+      }
+    }
+  },
+  "v1": {
+    "source": "studies/martin_luk/workflow/frozen/merge/C062/account.json",
+    "sha256": "0cd5e119c845d875191585c74d47eeed8b7b10f3396d06f98797d33edc21a43f",
+    "annual": {
+      "2024": {
+        "short": 0,
+        "trades": 382
+      },
+      "2025": {
+        "short": 0,
+        "trades": 373
+      },
+      "2026": {
+        "short": 0,
+        "trades": 333
+      }
+    }
+  },
+  "v2": {
+    "source": "studies/martin_luk/workflow/frozen/merge/WF05_J3/account.json",
+    "sha256": "d5513d00721ae093cc636b700972cd6da31ec158e8c41bde557e89b2bd831a17",
+    "annual": {
+      "2024": {
+        "short": 0,
+        "trades": 361
+      },
+      "2025": {
+        "short": 0,
+        "trades": 365
+      },
+      "2026": {
+        "short": 0,
+        "trades": 316
+      }
+    }
+  }
+}

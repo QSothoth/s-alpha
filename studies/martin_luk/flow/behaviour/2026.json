@@ -1,0 +1,636 @@
+{
+  "annual": {
+    "side": {
+      "value": {
+        "long": {
+          "count": 53,
+          "fraction": 0.6091954022988506,
+          "sample_n": 87,
+          "source": "studies/martin_luk/notes/trades.csv",
+          "evidence_strength": "证据弱",
+          "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+        },
+        "short": {
+          "count": 34,
+          "fraction": 0.39080459770114945,
+          "sample_n": 87,
+          "source": "studies/martin_luk/notes/trades.csv",
+          "evidence_strength": "证据弱",
+          "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+        }
+      },
+      "source": "studies/martin_luk/notes/trades.csv",
+      "date": "2026-11-09",
+      "sample_n": 87,
+      "evidence_strength": "证据弱",
+      "reason": "公开复盘样本非完整交易，不能视为总体比例；0笔时未观测。"
+    },
+    "setup": {
+      "value": {
+        "breakout": {
+          "count": 18,
+          "fraction": 0.20689655172413793,
+          "sample_n": 87,
+          "source": "studies/martin_luk/notes/trades.csv",
+          "evidence_strength": "证据弱",
+          "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+        },
+        "ep": {
+          "count": 7,
+          "fraction": 0.08045977011494253,
+          "sample_n": 87,
+          "source": "studies/martin_luk/notes/trades.csv",
+          "evidence_strength": "证据弱",
+          "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+        },
+        "parabolic_short": {
+          "count": 5,
+          "fraction": 0.05747126436781609,
+          "sample_n": 87,
+          "source": "studies/martin_luk/notes/trades.csv",
+          "evidence_strength": "证据弱",
+          "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+        },
+        "pullback": {
+          "count": 28,
+          "fraction": 0.3218390804597701,
+          "sample_n": 87,
+          "source": "studies/martin_luk/notes/trades.csv",
+          "evidence_strength": "证据弱",
+          "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+        },
+        "short_pullback": {
+          "count": 29,
+          "fraction": 0.3333333333333333,
+          "sample_n": 87,
+          "source": "studies/martin_luk/notes/trades.csv",
+          "evidence_strength": "证据弱",
+          "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+        }
+      },
+      "source": "studies/martin_luk/notes/trades.csv",
+      "date": "2026-11-09",
+      "sample_n": 87,
+      "evidence_strength": "证据弱",
+      "reason": "公开复盘样本非完整交易，不能视为总体比例；0笔时未观测。"
+    },
+    "turnover_percentile": {
+      "value": null,
+      "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+      "date": "2026-11-09",
+      "sample_n": 0,
+      "evidence_strength": "证据弱",
+      "reason": "未观测：限定来源没有逐笔成交额或 ADR 截面分位；SOURCES 有绝对条件，不能换算成分位。",
+      "status": "证据弱，按原话"
+    },
+    "adr_percentile": {
+      "value": null,
+      "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+      "date": "2026-11-09",
+      "sample_n": 0,
+      "evidence_strength": "证据弱",
+      "reason": "未观测：限定来源没有逐笔成交额或 ADR 截面分位；SOURCES 有绝对条件，不能换算成分位。",
+      "status": "证据弱，按原话"
+    },
+    "ids": [
+      "S07",
+      "S08",
+      "S09",
+      "S10",
+      "S11",
+      "S12",
+      "S13",
+      "S14",
+      "S15",
+      "S16",
+      "S17",
+      "S18",
+      "S19",
+      "S20",
+      "S21",
+      "S22",
+      "S23",
+      "S24",
+      "S25",
+      "S26",
+      "S27",
+      "S28",
+      "S29",
+      "S30",
+      "S31",
+      "S32",
+      "S33",
+      "S34",
+      "S35",
+      "V01",
+      "V02",
+      "V03",
+      "V04",
+      "V05",
+      "V06",
+      "V07",
+      "V08",
+      "V09",
+      "V10",
+      "V11",
+      "V12",
+      "V13",
+      "V14",
+      "V15",
+      "V16",
+      "V17",
+      "V18",
+      "V19",
+      "V20",
+      "V21",
+      "V22",
+      "V23",
+      "V24",
+      "V25",
+      "V26",
+      "V27",
+      "V28",
+      "V29",
+      "V30",
+      "V31",
+      "V32",
+      "V33",
+      "V34",
+      "V35",
+      "V36",
+      "V37",
+      "V38",
+      "V39",
+      "V40",
+      "V41",
+      "V42",
+      "V43",
+      "V44",
+      "V45",
+      "V46",
+      "V47",
+      "V48",
+      "V49",
+      "V50",
+      "V51",
+      "V52",
+      "V53",
+      "V54",
+      "V55",
+      "J02",
+      "J03",
+      "J04"
+    ],
+    "return": 8.686,
+    "sources": {
+      "return": "studies/martin_luk/notes/SOURCES.md（截至7月，非全年）"
+    }
+  },
+  "by_state": {
+    "up": {
+      "side": {
+        "value": {
+          "long": {
+            "count": 27,
+            "fraction": 0.5869565217391305,
+            "sample_n": 46,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          },
+          "short": {
+            "count": 19,
+            "fraction": 0.41304347826086957,
+            "sample_n": 46,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          }
+        },
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+        "date": "2026-11-09",
+        "sample_n": 46,
+        "evidence_strength": "证据弱",
+        "reason": "公开复盘样本非完整交易，不能视为总体比例；0笔时未观测。"
+      },
+      "setup": {
+        "value": {
+          "breakout": {
+            "count": 12,
+            "fraction": 0.2608695652173913,
+            "sample_n": 46,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          },
+          "ep": {
+            "count": 5,
+            "fraction": 0.10869565217391304,
+            "sample_n": 46,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          },
+          "parabolic_short": {
+            "count": 5,
+            "fraction": 0.10869565217391304,
+            "sample_n": 46,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          },
+          "pullback": {
+            "count": 10,
+            "fraction": 0.21739130434782608,
+            "sample_n": 46,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          },
+          "short_pullback": {
+            "count": 14,
+            "fraction": 0.30434782608695654,
+            "sample_n": 46,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          }
+        },
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+        "date": "2026-11-09",
+        "sample_n": 46,
+        "evidence_strength": "证据弱",
+        "reason": "公开复盘样本非完整交易，不能视为总体比例；0笔时未观测。"
+      },
+      "turnover_percentile": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：限定来源没有逐笔成交额或 ADR 截面分位；SOURCES 有绝对条件，不能换算成分位。",
+        "status": "证据弱，按原话"
+      },
+      "adr_percentile": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：限定来源没有逐笔成交额或 ADR 截面分位；SOURCES 有绝对条件，不能换算成分位。",
+        "status": "证据弱，按原话"
+      },
+      "days": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：没有按此分组可核实的完整进出场和持有时长。",
+        "status": "证据弱，按原话"
+      },
+      "ids": [
+        "S07",
+        "S08",
+        "S09",
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14",
+        "S15",
+        "S16",
+        "S17",
+        "S18",
+        "S19",
+        "S20",
+        "S21",
+        "S22",
+        "S23",
+        "S24",
+        "S25",
+        "V04",
+        "V05",
+        "V06",
+        "V07",
+        "V08",
+        "V09",
+        "V10",
+        "V11",
+        "V12",
+        "V14",
+        "V15",
+        "V16",
+        "V17",
+        "V18",
+        "V19",
+        "V20",
+        "V21",
+        "V22",
+        "V36",
+        "V37",
+        "V38",
+        "V39",
+        "V40",
+        "V41",
+        "J02",
+        "J03",
+        "J04"
+      ],
+      "win": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      },
+      "payoff": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      },
+      "n": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      },
+      "return": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      }
+    },
+    "weak": {
+      "side": {
+        "value": {
+          "long": {
+            "count": 26,
+            "fraction": 0.6341463414634146,
+            "sample_n": 41,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          },
+          "short": {
+            "count": 15,
+            "fraction": 0.36585365853658536,
+            "sample_n": 41,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          }
+        },
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+        "date": "2026-11-09",
+        "sample_n": 41,
+        "evidence_strength": "证据弱",
+        "reason": "公开复盘样本非完整交易，不能视为总体比例；0笔时未观测。"
+      },
+      "setup": {
+        "value": {
+          "breakout": {
+            "count": 6,
+            "fraction": 0.14634146341463414,
+            "sample_n": 41,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          },
+          "ep": {
+            "count": 2,
+            "fraction": 0.04878048780487805,
+            "sample_n": 41,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          },
+          "pullback": {
+            "count": 18,
+            "fraction": 0.43902439024390244,
+            "sample_n": 41,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          },
+          "short_pullback": {
+            "count": 15,
+            "fraction": 0.36585365853658536,
+            "sample_n": 41,
+            "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+            "evidence_strength": "证据弱",
+            "reason": "公开复盘样本非完整交易；少于10笔的类别尤其不稳定"
+          }
+        },
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+        "date": "2026-11-09",
+        "sample_n": 41,
+        "evidence_strength": "证据弱",
+        "reason": "公开复盘样本非完整交易，不能视为总体比例；0笔时未观测。"
+      },
+      "turnover_percentile": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：限定来源没有逐笔成交额或 ADR 截面分位；SOURCES 有绝对条件，不能换算成分位。",
+        "status": "证据弱，按原话"
+      },
+      "adr_percentile": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：限定来源没有逐笔成交额或 ADR 截面分位；SOURCES 有绝对条件，不能换算成分位。",
+        "status": "证据弱，按原话"
+      },
+      "days": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：没有按此分组可核实的完整进出场和持有时长。",
+        "status": "证据弱，按原话"
+      },
+      "ids": [
+        "S26",
+        "S27",
+        "S28",
+        "S29",
+        "S30",
+        "S31",
+        "S32",
+        "S33",
+        "S34",
+        "S35",
+        "V01",
+        "V02",
+        "V03",
+        "V13",
+        "V23",
+        "V24",
+        "V25",
+        "V26",
+        "V27",
+        "V28",
+        "V29",
+        "V30",
+        "V31",
+        "V32",
+        "V33",
+        "V34",
+        "V35",
+        "V42",
+        "V43",
+        "V44",
+        "V45",
+        "V46",
+        "V47",
+        "V48",
+        "V49",
+        "V50",
+        "V51",
+        "V52",
+        "V53",
+        "V54",
+        "V55"
+      ],
+      "win": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      },
+      "payoff": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      },
+      "n": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      },
+      "return": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      }
+    },
+    "pullback": {
+      "side": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "公开复盘样本非完整交易，不能视为总体比例；0笔时未观测。",
+        "status": "证据弱，按原话"
+      },
+      "setup": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "公开复盘样本非完整交易，不能视为总体比例；0笔时未观测。",
+        "status": "证据弱，按原话"
+      },
+      "turnover_percentile": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：限定来源没有逐笔成交额或 ADR 截面分位；SOURCES 有绝对条件，不能换算成分位。",
+        "status": "证据弱，按原话"
+      },
+      "adr_percentile": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：限定来源没有逐笔成交额或 ADR 截面分位；SOURCES 有绝对条件，不能换算成分位。",
+        "status": "证据弱，按原话"
+      },
+      "days": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；状态日期匹配 studies/martin_luk/workflow/rounds/WF00/regime.json；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：没有按此分组可核实的完整进出场和持有时长。",
+        "status": "证据弱，按原话"
+      },
+      "ids": [],
+      "win": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      },
+      "payoff": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      },
+      "n": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      },
+      "return": {
+        "value": null,
+        "source": "studies/martin_luk/notes/trades.csv；studies/martin_luk/notes/SOURCES.md",
+        "date": "2026-11-09",
+        "sample_n": 0,
+        "evidence_strength": "证据弱",
+        "reason": "未观测：公开复盘样本不是完整交易或完整账户记录，不能推算该状态总体值。",
+        "status": "证据弱，按原话"
+      }
+    }
+  }
+}

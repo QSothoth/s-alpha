@@ -1,0 +1,9 @@
+{
+  "reason": "Full ladder numerical and truncated-prefix reconciliation approached the 700MiB search cap; postprocessing gets 100MiB headroom after checking host memory.",
+  "host_available_mib_before": 1541,
+  "search_memory_max_mib": 700,
+  "postprocessing_memory_high_mib": 700,
+  "postprocessing_memory_max_mib": 800,
+  "swap_max": 0,
+  "source_space_selection_unchanged": true
+}

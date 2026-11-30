@@ -1,0 +1,98 @@
+{
+  "real_stock_prefixes": [
+    [
+      "US.SMCI",
+      "2024-09-30"
+    ],
+    [
+      "US.SMCI",
+      "2025-09-30"
+    ],
+    [
+      "US.SMCI",
+      "2025-12-31"
+    ],
+    [
+      "US.COIN",
+      "2024-09-30"
+    ],
+    [
+      "US.COIN",
+      "2025-09-30"
+    ],
+    [
+      "US.COIN",
+      "2025-12-31"
+    ],
+    [
+      "US.QUBT",
+      "2024-09-30"
+    ],
+    [
+      "US.QUBT",
+      "2025-09-30"
+    ],
+    [
+      "US.QUBT",
+      "2025-12-31"
+    ],
+    [
+      "US.TEM",
+      "2024-09-30"
+    ],
+    [
+      "US.TEM",
+      "2025-09-30"
+    ],
+    [
+      "US.TEM",
+      "2025-12-31"
+    ],
+    [
+      "US.CRCL",
+      "2024-09-30"
+    ],
+    [
+      "US.CRCL",
+      "2025-09-30"
+    ],
+    [
+      "US.CRCL",
+      "2025-12-31"
+    ],
+    [
+      "US.AMD",
+      "2024-09-30"
+    ],
+    [
+      "US.AMD",
+      "2025-09-30"
+    ],
+    [
+      "US.AMD",
+      "2025-12-31"
+    ],
+    [
+      "US.IONQ",
+      "2024-09-30"
+    ],
+    [
+      "US.IONQ",
+      "2025-09-30"
+    ],
+    [
+      "US.IONQ",
+      "2025-12-31"
+    ]
+  ],
+  "all_ten_saved_lists_rebuilt": true,
+  "same_28_segments": true,
+  "dated_buy_denominator": 33,
+  "window_buy_denominator": 1,
+  "all_saved_accounts_selection_only": true,
+  "p4_entry_widths_in_fixed_band": true,
+  "original_pref_bands_inputs_unchanged": true,
+  "candidate_configs_unchanged": true,
+  "fitted_models_unchanged": true,
+  "unchanged_four_candidates_match_aborted_run": true
+}

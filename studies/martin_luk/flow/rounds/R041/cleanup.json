@@ -1,0 +1,130 @@
+{
+  "retained": [
+    {
+      "name": "close-L2.8-2.json",
+      "bytes": 15238759,
+      "sha256": "7e4f94d33173734dd03943fccfe0c316e984a629ad71e08fd0ea19a2bcc5f557"
+    },
+    {
+      "name": "close-L2.8-1.json",
+      "bytes": 6786600,
+      "sha256": "847bd2f05db2e5eb3130cec16177c631d2c55ef4ac41a7f468a5d714edc6be06"
+    },
+    {
+      "name": "2025-008-L2.8-2.json",
+      "bytes": 7335314,
+      "sha256": "1998c98f7026bcafc6fc2db1f8cac3da8b5859f17526cfe2c12fe2d32d766192"
+    },
+    {
+      "name": "2025-008-L2.8-0.json",
+      "bytes": 227999,
+      "sha256": "9573faaa2b1b2617885c635382be591008384ce487f7bcf6388d11ce18d5e2f6"
+    },
+    {
+      "name": "close-L2.8-0.json",
+      "bytes": 399354,
+      "sha256": "0384aec2d4cffd39bf6bc6d1725ee9d09596822f1e5fce529d1afb6c550780e0"
+    },
+    {
+      "name": "2025-008-L2.8-1.json",
+      "bytes": 2680618,
+      "sha256": "d62562944ed5811318e22a7ecbe74ec22ea5a561ee9a998217ddf4af8bb25880"
+    }
+  ],
+  "removed": [
+    {
+      "name": "ema9-L2.8-1.json",
+      "bytes": 1164500,
+      "sha256": "002f9ad971f5adcf32cc5b864c76d2d9fe1587968129f74fcb7d4c08413224eb"
+    },
+    {
+      "name": "2025-021-L2.8-1.json",
+      "bytes": 3549848,
+      "sha256": "ed6cf91448c03b1f512564099eb3152390b0968abc4c6e0ffcb839e7cceaf476"
+    },
+    {
+      "name": "ema21-L2.8-0.json",
+      "bytes": 104332,
+      "sha256": "c6b860fa3c7294ef9df2537b778355e9a7c42ad6969e46694a0ef60cc85114bc"
+    },
+    {
+      "name": "ema21-L2.8-2.json",
+      "bytes": 1347846,
+      "sha256": "0152f0884f67d342a4d423635b3c82df47a39cd953356b1582e8d8815b38bfef"
+    },
+    {
+      "name": "2025-017-L2.8-1.json",
+      "bytes": 2872883,
+      "sha256": "194a2aef4c1fff6867bc824afdfb5acbe35180e2e4649195286dc54ed1ccdcb9"
+    },
+    {
+      "name": "ep-L2.8-0.json",
+      "bytes": 42462,
+      "sha256": "fa28fda1d1ad0e1e7df193efed4dbcc520b134931c1ad0f65946efcbd00612cf"
+    },
+    {
+      "name": "breakout-L2.8-1.json",
+      "bytes": 4185998,
+      "sha256": "674e2f5baa5858e90f8e3aaeafa426ae30a877ac9b20f9154070c215ce772057"
+    },
+    {
+      "name": "ema21-L2.8-1.json",
+      "bytes": 424127,
+      "sha256": "e257c8565113227a854fe37abdb1dfa63fae0f1f53cd5ecfe5c5fefdd33fcab4"
+    },
+    {
+      "name": "2025-021-L2.8-2.json",
+      "bytes": 12599454,
+      "sha256": "a0d5fb0645c25f381963b11b87740b14f4ae0d51828a2f5e2ec4534f977fd058"
+    },
+    {
+      "name": "ep-L2.8-1.json",
+      "bytes": 131410,
+      "sha256": "0bba76dc07eb33e564e5388c397a05e1012b3ffd8c5d010e349d03abf21a89ad"
+    },
+    {
+      "name": "ema9-L2.8-0.json",
+      "bytes": 147065,
+      "sha256": "7ece6cdd91a9fc25ac5f19ec5c9431ffcde13206b98be9dd5e3bf10dbb4c74f6"
+    },
+    {
+      "name": "breakout-L2.8-0.json",
+      "bytes": 477384,
+      "sha256": "a00f5161c4e1c30cbdcc582bf9e5ee5db25700954aea6dff713bcb698cfd6ce8"
+    },
+    {
+      "name": "breakout-L2.8-2.json",
+      "bytes": 14233432,
+      "sha256": "8fd550bcf9bb4a001f6328460b0ab870c89128cfbf35ab50876b8c29ee4cd48c"
+    },
+    {
+      "name": "ep-L2.8-2.json",
+      "bytes": 316338,
+      "sha256": "84846437bbe7e4a94b989fb29f898f63e0ee0f0f312da3b8c3166a2ee915d99e"
+    },
+    {
+      "name": "2025-021-L2.8-0.json",
+      "bytes": 477160,
+      "sha256": "da094f74bfee4aab71f66f827c7526e464996de577f1991d3fde9aad7a74c3a5"
+    },
+    {
+      "name": "2025-017-L2.8-0.json",
+      "bytes": 90956,
+      "sha256": "632c55ac8a0eed94c1305ad3fabd47ac62eee9a5563a9ed8f6d6e147e09d59a9"
+    },
+    {
+      "name": "ema9-L2.8-2.json",
+      "bytes": 3371978,
+      "sha256": "024da638d12df7a6e59ecdb070187cce9f63472641c20d9760f9711f4c6c0c5e"
+    },
+    {
+      "name": "2025-017-L2.8-2.json",
+      "bytes": 7117423,
+      "sha256": "4d8c695d6818b36b978482527771a7a4c39f7e48a8c9c62a909c9bf5b7974964"
+    }
+  ],
+  "files_deleted": 18,
+  "remaining_bytes": 38037093,
+  "peak_observed_bytes_estimate": 91226112,
+  "scope": "Only untracked R041/work JSON accounts; all committed files preserved"
+}

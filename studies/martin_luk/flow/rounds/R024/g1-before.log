@@ -1,0 +1,32 @@
+FE
+======================================================================
+ERROR: test_execution_receives_and_saves_admission_adr (studies.martin_luk.tests.test_r24_g1.AdmissionG1Tests.test_execution_receives_and_saves_admission_adr)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_r24_g1.py", line 37, in test_execution_receives_and_saves_admission_adr
+    g1_martin.execution(cut, root, candidate={'trade':{'fresh_ignition_order':True}},
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/trader_replication/rflow/g1_martin.py", line 486, in execution
+    curve, dates, trades = wf05_engine.simulate(px, ema, policy, book,
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/wf05_engine.py", line 1743, in simulate
+    take(late, d, cash + value(d), False)
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/wf05_engine.py", line 1122, in take
+    longs = iter(sorted((e for e in ordered if e[2] > 0), key=ignition, reverse=True))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/wf05_engine.py", line 1117, in ignition
+    values = (c[d, j], c[d-1, j], ema['e21'][d-1, j], ema['adr'][d, j], ema['adr'][d-1, j])
+                                                      ~~~^^^^^^^
+KeyError: 'adr'
+
+======================================================================
+FAIL: test_adr_truncation_difference_is_not_ignored (studies.martin_luk.tests.test_r24_g1.AdmissionG1Tests.test_adr_truncation_difference_is_not_ignored)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/opend-us-options/.claude/worktrees/gap-review/studies/martin_luk/tests/test_r24_g1.py", line 65, in test_adr_truncation_difference_is_not_ignored
+    self.assertFalse(checks['ok'])
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.032s
+
+FAILED (failures=1, errors=1)

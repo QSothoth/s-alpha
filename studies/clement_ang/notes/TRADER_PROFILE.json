@@ -1,0 +1,767 @@
+{
+ "trader": "clement_ang",
+ "version": "v5 FPE-C P3A",
+ "updated": "2026-11-24",
+ "note": "Batch A2 v5 孪生：配置在这套配置的任何回放之前写定，R1 一轮修正只看选择期（reports/v5_chosen.json rounds）；2026 只在冻结后跑一次并登记为历史复核（HOLDOUT_LEDGER.jsonl）。P3A 选择期记录见 studies/trader_replication/reports/V5_PERF_BOOST_P3A_CN.md。",
+ "instrument": {
+  "own": "stock",
+  "replicated_as": "stock"
+ },
+ "replicability_tier": "A",
+ "eras": [
+  {
+   "id": "2024",
+   "period": [
+    "2024-01-02",
+    "2024-12-31"
+   ],
+   "summary": "基本只做 low cheat / VCP 一种形态；七只赢家贡献大部分利润",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ④ 形态 zw96@00:57:24：2024 年基本只做这一种"
+    },
+    {
+     "kind": "aggregate",
+     "ref": "studies/clement_ang/notes/RULES_CN.md 他公布的统计 2024（CA2）",
+     "n": 800
+    }
+   ]
+  },
+  {
+   "id": "2025-26",
+   "period": [
+    "2025-01-02",
+    "2026-11-20"
+   ],
+   "summary": "5000 万宽筛 + RS phase；2 ADR 卖 1/3 保本、离 50 日线 8–10 ATR 再卖；2026 起多做 EP",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ① 档案 CA1；② zw96@01:31:01；⑥ zw96@01:10:50、s3C@01:08:45"
+    },
+    {
+     "kind": "aggregate",
+     "ref": "studies/clement_ang/notes/RULES_CN.md 他公布的统计 2025（zw96@00:36:19）",
+     "n": 1294
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "ledger": {
+   "path": "studies/clement_ang/notes/trades.csv",
+   "sha256": "1cf6683e7fff735ff657f2a0f8927fb50ece363cc97fae886d1ade7b6e171f73",
+   "rows": 49
+  },
+  "quotes": "studies/clement_ang/notes/RULES_CN.md",
+  "data": {
+   "tag": "trader-data-v1",
+   "pin": "studies/trader_replication/DATA_PIN.json"
+  },
+  "user_directives": "/root/.gemini/antigravity-cli/brain/0f7c3f15-3318-4269-a5db-5832e948978f/scratch/waveA_t6_clement_brief.md"
+ },
+ "versions": {
+  "board": "v5 FPE-C P3A（研究版，选择期截至 2025-12-31）",
+  "legacy_board": "R15 AA3 + C4A + S5 + RV1 + ADR（systems.py clement_ang_r15，2026-10-20 用户冻结的看板版，v5 未获批准替代它）"
+ },
+ "scoring": {
+  "standard": "v5.2 五维差距卡（skills/trader-replication/references/PLAYBOOK_CN.md 第 3 节）",
+  "hard_lines": {
+   "win_rate_max": 0.35,
+   "entries_per_year_min": 52,
+   "annual_return_min": 0.0,
+   "max_open": 15,
+   "max_position": 0.3
+  }
+ },
+ "targets": {
+  "return_2024": {
+   "value": 0.793,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/clement_ang/notes/RULES_CN.md 他公布的统计 USIC 2024",
+     "n": 800
+    }
+   ]
+  },
+  "return_2025": {
+   "value": 1.404,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/clement_ang/notes/RULES_CN.md 他公布的统计 USIC 2025",
+     "n": 1294
+    }
+   ]
+  },
+  "trades_2024": {
+   "value": 800,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/clement_ang/notes/RULES_CN.md 他公布的统计 zw96@00:36:19",
+     "n": 800
+    }
+   ]
+  },
+  "trades_2025": {
+   "value": 1294,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/clement_ang/notes/RULES_CN.md 他公布的统计 zw96@00:37:30",
+     "n": 1294
+    }
+   ]
+  },
+  "win_2025": {
+   "value": 0.3,
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/clement_ang/notes/RULES_CN.md 他公布的统计 zw96@00:36:19",
+     "n": 1294
+    }
+   ]
+  },
+  "avg_win_loss_2025": {
+   "value": [
+    0.054,
+    -0.021
+   ],
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/clement_ang/notes/RULES_CN.md 他公布的统计 zw96@00:36:19",
+     "n": 1294
+    }
+   ]
+  },
+  "hold_days_2025": {
+   "value": [
+    3,
+    0.8
+   ],
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/clement_ang/notes/RULES_CN.md 他公布的统计 zw96@00:37:07",
+     "n": 1294
+    }
+   ]
+  },
+  "month_loss_cap": {
+   "value": [
+    0.05,
+    0.025
+   ],
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑦ 月度上限 zw96@03:02:45–03:03:56"
+    }
+   ]
+  },
+  "peak_gross": {
+   "value": 2.0,
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t6_clement_brief.md"
+    }
+   ]
+  }
+ },
+ "mechanisms": [
+  {
+   "id": "pool_fine_list",
+   "layer": "pool",
+   "status": "active",
+   "rule": "流动性好、多周大底的领涨股：50 / 200 日线上方、ADR ≥ 4%、接近年高、离 50 日线不到 4 个 ATR",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ① 档案 CA1、zw96@03:12:06–03:12:54；⑤ 离 50 日线不到 4 个 ATR 最好"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t6_clement_brief.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/clement_ang/reports/v5_chosen.json pool",
+     "proxy": "前一日：20 日成交额 ≥ 3000 万、价格 ≥ 5、ADR ≥ 4%、50 与 200 日线上方、离 52 周（或上市以来）高 25% 内（R15 取值）、高出 50 日线不到 4 ATR14",
+     "impact": "3000 万取任务书下限，低于他 2026 年说的 5000 万；低 ADR 大票和已延伸的票不入主池（GEV、TSLA 12-15、PLTR 05-06）"
+    }
+   ],
+   "params": {
+    "pool.turnover": 30000000.0,
+    "pool.adr": 4.0,
+    "pool.above50": true,
+    "pool.above200": true,
+    "pool.near": 0.25,
+    "pool.atr50_max": 4.0
+   }
+  },
+  {
+   "id": "preference_interval",
+   "layer": "ranking",
+   "status": "active",
+   "rule": "领涨、RS phase、贴着高点、窄幅",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ② 强度 CA3；zw96@01:31:01；s3C@00:54:44"
+    },
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/clement_ang/notes/trades.csv 2024-01-02..2025-12-31 带日期美股多头（不含港股 09992、03750、09626），入场前一日特征",
+     "n": 11
+    }
+   ],
+   "implementation": "截至 2025-12-31 的面板上拟合 to20、adr20、rs、rs_phase（相对强度线离它自己 21 EMA 的距离）、dist_hi252、atr50_dist、range5_adr 七项五档单峰分；正样本只有 11 笔且全在 2025 年；入池要求分 ≥ pref_min；预留与先后按分排，同分按前一日 RS 百分位 × 0.05 连续破平局",
+   "params": {
+    "pref_model": "v5_preference.json",
+    "pref_min": 0.0,
+    "priority": "pref",
+    "tiebreak": "rs"
+   }
+  },
+  {
+   "id": "setups_low_cheat_pullback",
+   "layer": "entry",
+   "status": "active",
+   "rule": "主做 VCP / low cheat（价格循环里回到均线上方筑底）；回踩 10 / 20 EMA 后收回",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ④ 形态 zw96@00:57:24、02:18:18；zo8@00:27:04"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t6_clement_brief.md"
+    }
+   ],
+   "implementation": "都按前一日收盘判断：fine_c（5 日振幅 ≤ 2 ADR）、pb_c（碰 10 EMA、收在 20 EMA 与 50 日线上方）；买入止损挂在前一日高点",
+   "params": {
+    "setups": [
+     "fine_c",
+     "pb_c",
+     "ep_c"
+    ],
+    "fine_c.tight": 2.0
+   }
+  },
+  {
+   "id": "ep_buffered",
+   "signature": true,
+   "layer": "entry",
+   "status": "active",
+   "rule": "按开盘跳空及 ADR 缓冲挂买入止损单。",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ④ EP zw96；⑤ 5 分钟 / 30 分钟开盘区间高点"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t6_clement_brief.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "skills/trader-replication/SKILL.md v5.2 铁律 ②",
+     "proxy": "开盘跳空 ≥ 8%、前一日成交额 ≥ 3000 万且价格 ≥ 5；在开盘价上方 0.15 倍前一日 ADR 挂买入止损，当日最高 ≥ 该价才按该价盘中成交；止损在开盘价下方 min(4%, 0.45 ADR)，即离成交价不超过 min(4%, 0.6 ADR)",
+     "impact": "不看当天成交量与催化；错过没越过缓冲的 EP，越过时比开盘价差约 0.15 ADR"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
+    }
+   ],
+   "params": {
+    "ep_c.gap": 0.08,
+    "ep_pool.turnover": 30000000.0,
+    "ep_pool.price": 5.0,
+    "entry_by_kind.ep_c": "open_causal",
+    "ep_orh_adr": 0.15,
+    "ep_stop_cap": 0.06,
+    "ep_adr_mult": 0.8
+   },
+   "implementation": "EP 止损宽度限制为开盘价下方 0.8 ADR 与 6%，同时限制相对成交价的宽度。"
+  },
+  {
+   "id": "causal_buy_stop",
+   "layer": "execution",
+   "status": "active",
+   "rule": "越过前一日高点买，止损当日低点",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑤ 入场 档案 CA1；zw96@01:34:27"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "skills/trader-replication/SKILL.md v5.2 铁律 ①",
+     "proxy": "前一晚挂买入止损：开盘或最高 ≥ 前一日高点时按 max(开盘, 前高) 成交；入场时当日低点还不知道，改用前一日低点",
+     "impact": "比他分时入场宽；无未来信息"
+    }
+   ],
+   "params": {
+    "entry": "causal_stop",
+    "stop_ref": "l1"
+   }
+  },
+  {
+   "id": "not_far_from_day_low",
+   "layer": "entry",
+   "status": "active",
+   "rule": "不买已离当日低点超过 0.6 ATR 的位置",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑤ 入场 档案 CA1；zw96@03:11:15"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t6_clement_brief.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/replicate.py gap_atr、lod_atr",
+     "proxy": "只读开盘价和前一日 ATR14：开盘高于枢轴 0.6 ATR 以上不追；开盘低于枢轴 0.6 ATR 以上时不接当天的触价单（当日低点不高于开盘价）",
+     "impact": "第二半是 R1 补入的必要条件：开盘离枢轴不远、盘中又跌深再拉上来的单子仍会接"
+    }
+   ],
+   "params": {
+    "gap_atr": 0.6,
+    "lod_atr": 0.6
+   }
+  },
+  {
+   "id": "stop_width",
+   "layer": "stop",
+   "status": "active",
+   "rule": "止损很窄：平均亏 2.1%、亏单不到 1 天",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md 他公布的统计 zw96@00:36:19、00:37:07；⑤ 入场"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t6_clement_brief.md"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "任务书第 2 节",
+     "proxy": "前一日低点，夹在成交价下方 1% 与 min(4%, 0.6 ADR) 之间",
+     "impact": "日 K 上入场当天止损偏多（先后未知一律按止损计）"
+    }
+   ],
+   "params": {
+    "max_stop": 0.04,
+    "max_stop_adr.fine_c": 0.6,
+    "max_stop_adr.pb_c": 0.6,
+    "stop_min": 0.01
+   }
+  },
+  {
+   "id": "resting_reservation",
+   "layer": "execution",
+   "status": "active",
+   "rule": "执行名单：好市况最多 20 只",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ③ 观察名单 CA3"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/replicate.py Flanders.reserve",
+     "proxy": "每晚按前一日偏好分取前 20 只已武装的票，只有它们次日能成交",
+     "impact": "他开盘只盯前 5 只，日 K 不分先看谁"
+    }
+   ],
+   "params": {
+    "orders": 20
+   }
+  },
+  {
+   "id": "daily_and_slot_caps",
+   "layer": "execution",
+   "status": "active",
+   "rule": "每天新开多空合计最多 11 笔，同时最多 15 只。",
+   "evidence": [
+    {
+     "kind": "aggregate",
+     "ref": "studies/clement_ang/notes/RULES_CN.md 他公布的统计 zw96@00:36:19",
+     "n": 1294
+    },
+    {
+     "kind": "user_directive",
+     "ref": "docs/USER_VIEWS_CN.md 一点五：同时持仓 ≤ 15、每天开仓必须有上限"
+    },
+    {
+     "kind": "exec_assumption",
+     "ref": "R15 AA3 的每日上限",
+     "proxy": "突破类每天 ≤ 10 笔，EP 另计 ≤ 1 笔，同时 ≤ 15 只（R15 是 30 只）",
+     "impact": "持仓上限是最常见的拒单原因"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
+    }
+   ],
+   "params": {
+    "max_new": 10,
+    "rule_opts.max_new_by_kind.ep_c": 1,
+    "rule_opts.max_open": 15,
+    "rule_opts.max_new_all": 11,
+    "rule_opts.max_new_long": 10,
+    "rule_opts.max_new_by_kind": {
+     "ep_c": 1
+    }
+   },
+   "implementation": "引擎成交时核算已开仓笔数，按实跑参数执行。"
+  },
+  {
+   "id": "progressive_risk",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "每笔 0.3%–0.5%；不顺时减半",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑦ 仓位 zw96@01:35:14、01:36:02；CA2；7wE@00:50:47：连亏一笔就把下一笔风险减半"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t6_clement_brief.md"
+    }
+   ],
+   "implementation": "每笔风险 0.4%；最近 3 笔平仓合计为负时 0.2%（原话是亏一笔就减半，3 笔窗口取自任务书）",
+   "params": {
+    "rule_opts.risk": 0.004,
+    "rule_opts.feedback": 3,
+    "rule_opts.risk_low": 0.002
+   }
+  },
+  {
+   "id": "index20_half_risk",
+   "layer": "regime",
+   "status": "active",
+   "rule": "指数在 10 / 20 EMA 上方时进攻，否则收缩",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑦ 市况 CA3；zw96@01:56:31"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t6_clement_brief.md"
+    }
+   ],
+   "implementation": "流动池等权指数前一日收在 20 EMA 下方时，新仓风险减半（多空都乘），不硬关停",
+   "params": {
+    "rule_opts.risk_scale": "idxhalf20"
+   }
+  },
+  {
+   "id": "drawdown_and_month_caps",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "每月最多亏 5%，亏了下个月 2.5%；离权益高点最多回撤 15%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑦ 月度上限 zw96@03:02:45–03:03:56；7wE@00:28:46"
+    }
+   ],
+   "implementation": "按前一日收盘净值核对：当月亏过上限后当月不再开新仓；离高点回撤超过 15% 时新仓风险减半。两者都不强平已有持仓，所以实际月亏与回撤可以超过这两个数",
+   "params": {
+    "rule_opts.dd_risk": 0.15,
+    "rule_opts.dd_risk_mult": 0.5,
+    "rule_opts.month_loss_cap": 0.05,
+    "rule_opts.month_cap_ladder": [
+     0.025
+    ]
+   }
+  },
+  {
+   "id": "position_and_margin",
+   "layer": "sizing",
+   "status": "active",
+   "rule": "最高 2.0 倍；顺利才用保证金",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑦ 仓位：顺利才加"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t6_clement_brief.md"
+    }
+   ],
+   "implementation": "单只 ≤ 25%；新开仓后总仓位 ≤ 1.0x，只有给浮盈仓位加码可到 2.0x：2.0x 是上限，实际很少用到",
+   "params": {
+    "rule_opts.max_position": 0.25,
+    "rule_opts.max_gross": 2.0,
+    "rule_opts.winner_only_leverage": true
+   }
+  },
+  {
+   "id": "capped_signal_add",
+   "layer": "add",
+   "status": "active",
+   "rule": "再次出现买点时给赢家加，不超过原仓位的一半",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑦ 仓位：顺利才加，加仓不超过原仓位的一半"
+    },
+    {
+     "kind": "ledger_stat",
+     "ref": "studies/clement_ang/notes/trades.csv A04 RDDT：added as it set up again",
+     "n": 1
+    }
+   ],
+   "implementation": "持有中的票再触发任一登记买点（不要求进预留）且收盘在成本上方时，收盘加半个首仓；每笔只加一次，止损不变",
+   "params": {
+    "rule_opts.add_signal": "sig_all",
+    "rule_opts.add_signal_frac": 0.5,
+    "rule_opts.add_signal_max": 1,
+    "rule_opts.add_signal_profit": true
+   }
+  },
+  {
+   "id": "adr_partial_breakeven",
+   "layer": "exit",
+   "status": "active",
+   "rule": "浮盈 2 倍 ADR 卖 1/3 并把止损提到成本",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑥ 离场 zw96@01:10:50；7wE@00:18:06"
+    }
+   ],
+   "implementation": "ADR 取入场前一日的值；盘中到价按价成交，止损移到成交价",
+   "params": {
+    "rule_opts.unit_adr": "adr",
+    "rule_opts.trims": [
+     2.0
+    ],
+    "rule_opts.trim_frac": 0.3333333333333333,
+    "rule_opts.breakeven_r": 2.0
+   }
+  },
+  {
+   "id": "extension_and_trail",
+   "layer": "exit",
+   "status": "active",
+   "rule": "离 50 日线 8–10 个 ATR 再卖 1/3；最后 1/3 走弱（10 / 20 日线）卖",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑥ 离场 zw96@01:10:50；s3C@01:08:45"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "2026-11-21 Batch A2 任务书 waveA_t6_clement_brief.md"
+    }
+   ],
+   "implementation": "收盘高出 50 日线 8 ATR 时卖原始仓位 1/3（每笔一次）；余下收盘跌破 10 EMA 离场",
+   "params": {
+    "rule_opts.trim_signal": "atr50x8",
+    "rule_opts.trim_signal_frac": 0.3333333333333333,
+    "rule_opts.trim_signal_max": 1,
+    "rule_opts.trail": "ema10",
+    "rule_opts.arm_trail_on_entry": true
+   }
+  },
+  {
+   "id": "short_failed_base",
+   "signature": true,
+   "layer": "short",
+   "status": "active",
+   "rule": "晚期失败底部：跌破 20 EMA 后缩量反抽到均线做空",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑧ 空头 zw96@00:57:46、01:22:25"
+    },
+    {
+     "kind": "user_directive",
+     "ref": "studies/clement_ang/notes/SHORTS_CONCLUSION_CN.md S5 C5A（2026-10-19 用户冻结的空头）"
+    }
+   ],
+   "implementation": "S5 C5A 的形态与管理原样（前一日 5 亿成交额、3 个月高 ≥ 52 周低 2 倍的前领涨股；指数连续 5 天 < 50 EMA 才开），另加 open_first：开盘已 ≥ 限价且低于止损时按开盘价成交，并先于盘中触价结算",
+   "params": {
+    "short": {
+     "setups": [
+      "fb20"
+     ],
+     "turnover": 500000000.0,
+     "run": 1.0,
+     "gate": "below50x5",
+     "max_new": 1,
+     "stop_w": "cap",
+     "max_days": 5,
+     "trail": "ema10",
+     "open_first": true
+    },
+    "rule_opts.management_by_kind": {
+     "s_fb20": {
+      "trail": "ema10"
+     }
+    },
+    "rule_opts.short_max_days": 5
+   }
+  },
+  {
+   "id": "close_confirmed_management",
+   "layer": "execution",
+   "status": "active",
+   "rule": "收盘确认的跟踪离场、信号分批与加码按确认它的那个收盘价成交",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py（trail_next_open、add_next_open 关）",
+     "proxy": "收盘确认的离场、分批和加码都按当天收盘价成交；看板在收盘前 10–15 分钟用临时日 K 出信号（preclose 代理）",
+     "impact": "比次日开盘执行略好；入场时点合约（RESTING / OPEN）不覆盖这一步"
+    }
+   ]
+  },
+  {
+   "id": "reservation_held_names",
+   "layer": "execution",
+   "status": "active",
+   "rule": "前夜预留的名额也会给已经持有的票",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/christian_flanders/replicate.py Flanders.reserve",
+     "proxy": "按前一日偏好分取前 20 只已武装的票，不排除已持有的",
+     "impact": "持有的票占掉名额时，当晚能新开的挂单少于名额数"
+    }
+   ]
+  },
+  {
+   "id": "same_day_score_order",
+   "layer": "execution",
+   "status": "active",
+   "rule": "开盘成交先于盘中触价；盘中触价之间按前一日分数先后",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py take()；OPEN_FIRST 前缀（christian_flanders/replicate.py、shorts.py）",
+     "proxy": "开盘价已不低于枢轴的订单、开盘空单先结算；盘中才触价的订单再按前一日偏好分依次占用剩余名额、席位和资金",
+     "impact": "盘中触价之间的先后与真实不同；开盘成交不受当天高点影响"
+    }
+   ]
+  },
+  {
+   "id": "same_bar_stop",
+   "layer": "execution",
+   "status": "active",
+   "rule": "入场当天最低触及止损按止损卖出",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/trader_replication/system.py day_exit",
+     "proxy": "日 K 不知道当天最低在入场之前还是之后，一律按入场后触及处理",
+     "impact": "偏保守：买入前出现的低点也会被算成止损"
+    }
+   ]
+  },
+  {
+   "id": "era_2024_vcp_only",
+   "layer": "entry",
+   "status": "exploration",
+   "rule": "2024：基本只做 low cheat / VCP 一种",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ④ 形态 zw96@00:57:24"
+    }
+   ],
+   "note": "属于 2024 代际；v5 登记的是 2025-26 代际"
+  },
+  {
+   "id": "step_trims_2026",
+   "layer": "exit",
+   "status": "exploration",
+   "rule": "2026 起 7 倍 ATR 后每多一个 ATR 再卖 10%",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑥ 离场 s3C@01:08:45"
+    }
+   ],
+   "note": "2026 年的新做法，选择期内没有，未启用"
+  },
+  {
+   "id": "warm_entry_margin",
+   "layer": "sizing",
+   "status": "exploration",
+   "rule": "赢家在走时用保证金开新仓（SKILL v5.2 第一节第 4 条）",
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "skills/trader-replication/SKILL.md v5.2 铁律 4"
+    }
+   ],
+   "note": "任务书写定 winner_only_leverage=True（新开仓 ≤ 1.0x），与这一条冲突，按任务书执行，留给用户定"
+  },
+  {
+   "id": "index20_shutoff",
+   "layer": "regime",
+   "status": "retired",
+   "rule": "R15：指数在 20 EMA 下方不开新仓",
+   "evidence": [
+    {
+     "kind": "quote",
+     "ref": "studies/clement_ang/notes/RULES_CN.md ⑦ 市况 CA3"
+    }
+   ],
+   "note": "改成风险减半、连亏降险、月度与回撤刹车（filter 空）"
+  },
+  {
+   "id": "close_entry_r15",
+   "layer": "execution",
+   "status": "retired",
+   "rule": "R15：收盘买、当日低点止损、20 EMA 跟踪、按成交额排序",
+   "evidence": [
+    {
+     "kind": "exec_assumption",
+     "ref": "studies/clement_ang/reports/r15.json",
+     "proxy": "收盘确认、当日最低价止损",
+     "impact": "均亏 −4%、赢家拿 16 天；已由前夜买入止损、10 EMA 与偏好排序取代"
+    }
+   ]
+  },
+  {
+   "id": "p3_strict_gross",
+   "layer": "execution",
+   "status": "active",
+   "rule": "严格按费用后总敞口控制开仓及加码。",
+   "implementation": "使用 shared system 的逐笔费用后敞口约束与当天同批成交校验。",
+   "params": {
+    "rule_opts.gross_cost": true,
+    "rule_opts.strict_batch_gross": true
+   },
+   "evidence": [
+    {
+     "kind": "user_directive",
+     "ref": "P3A 攻坚任务与 studies/trader_replication/notes/PREREG_P3A_PERF_BOOST_CN.md"
+    }
+   ]
+  }
+ ],
+ "unknowns": [
+  "2024 年没有带日期的台账行",
+  "他的平均赚亏是按成交的分批口径还是整笔口径未说明",
+  "5 / 30 分钟开盘区间、反向杠杆 ETF 空头不在日 K 复刻内"
+ ]
+}

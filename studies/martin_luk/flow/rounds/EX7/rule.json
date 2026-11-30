@@ -1,0 +1,10 @@
+{
+  "diagnosis_sha256": "feb94e74361526a94aefca657feb3b40bbc840fed58d2b43ec4f86925c3ddc46",
+  "feature": "stock_stage",
+  "direction": ">=",
+  "cut": 1,
+  "arms": {
+    "SAll": "all",
+    "SRetry": "retry"
+  }
+}
