@@ -49,7 +49,7 @@ from studies.signal_lab.verify import (
     verify_signal,
 )
 
-DEFAULT_FROZEN_PATH = Path(__file__).resolve().parent / "frozen_blind_candidates_v2.json"
+DEFAULT_FROZEN_PATH = Path(__file__).resolve().parent / "frozen_candidates_v2.json"
 DEFAULT_OUTPUT_PATH = Path(__file__).resolve().parent / "reports" / "final_blind_test_v2.json"
 
 
@@ -290,6 +290,9 @@ def run_final_blind_test(
             "hkex_dqe_raw_full_sha256": dqe_full_sha256,
             "verify_py_sha256": _sha256_file(src_dir / "verify.py"),
             "sources_py_sha256": _sha256_file(src_dir / "sources.py"),
+            "hkex_dqe_py_sha256": _sha256_file(src_dir / "hkex_dqe.py"),
+            "intraday_features_py_sha256": _sha256_file(src_dir / "intraday_features.py"),
+            "diagnostics_py_sha256": _sha256_file(src_dir / "diagnostics.py"),
             "splits_py_sha256": _sha256_file(src_dir / "splits.py"),
             "signal_spec_py_sha256": _sha256_file(src_dir / "signal_spec.py"),
         },

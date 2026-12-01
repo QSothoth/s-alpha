@@ -96,7 +96,12 @@ DEFAULT_LEDGER_PATH = Path(__file__).resolve().parent / "trial_ledger_v2.jsonl"
 
 def resolve_horizon_band(spec: SignalSpec) -> str:
     band = str(spec.metadata.get("horizon_band", "all"))
-    return band if band in HORIZON_BANDS else "all"
+    if band not in HORIZON_BANDS:
+        raise ValueError(
+            f"Unknown horizon_band {band!r} for signal {spec.signal_id!r}; "
+            f"expected one of {sorted(HORIZON_BANDS)}."
+        )
+    return band
 
 
 # ---------------------------------------------------------------------------
@@ -194,7 +199,7 @@ class VerifyUniverse:
         dict[tuple[str, int], np.ndarray],
     ]:
         """Return (pool_0m_matrix, pool_0m_mean, pool_2m_mean) matched to point-in-time options eligibility."""
-        if uses_options and self.opt_pool_0m_matrix:
+        if uses_options:
             return self.opt_pool_0m_matrix, self.opt_pool_0m_mean, self.opt_pool_2m_mean
         return self.pool_0m_matrix, self.pool_0m_mean, self.pool_2m_mean
 
@@ -511,8 +516,15 @@ def _compute_cscv_positive_share_leak_free(
                 continue
             for hi, h_name in enumerate(HORIZONS):
                 hd = DAILY_HORIZON_DAYS.get(h_name, 0)
-                if hd > 0 and di + hd < n_eval:
-                    exit_blks[i, hi] = max(trade_blks[i], date_to_block.get(eval_dates[di + hd], trade_blks[i]))
+                if hd > 0:
+                    if di + hd < n_eval:
+                        exit_blks[i, hi] = max(
+                            trade_blks[i],
+                            date_to_block.get(eval_dates[di + hd], CSCV_BLOCKS - 1),
+                        )
+                    else:
+                        # Exit reaches beyond eval_dates tail -> interval spans through the final block.
+                        exit_blks[i, hi] = CSCV_BLOCKS - 1
 
     pair_sum0 = np.zeros((CSCV_BLOCKS, CSCV_BLOCKS, n_h), dtype=np.float64)
     pair_sum2 = np.zeros((CSCV_BLOCKS, CSCV_BLOCKS, n_h), dtype=np.float64)
@@ -594,17 +606,19 @@ def _leave_one_out_checks(
 
 def _draw_distinct_indices(rng: np.random.Generator, k: int, c: int, n_perm: int) -> np.ndarray:
     """Draw `c` distinct indices from 0..k-1 without replacement for each of `n_perm` draws.
-    Returns int64 array of shape (n_perm, c). Falls back to with-replacement only if c > k.
+    Returns int64 array of shape (n_perm, c). Raises ValueError if c > k (strict without-replacement).
     """
+    if c <= 0 or k <= 0 or c > k:
+        raise ValueError(
+            f"Cannot draw c={c} distinct indices without replacement from pool size k={k}."
+        )
     if c == 1:
-        if k <= 1:
+        if k == 1:
             return np.zeros((n_perm, 1), dtype=np.int64)
         return rng.integers(0, k, size=(n_perm, 1))
-    if c <= k:
-        # Vectorized without-replacement sampling via random priority keys
-        scores = rng.random((n_perm, k))
-        return np.argpartition(scores, c - 1, axis=1)[:, :c]
-    return rng.integers(0, max(1, k), size=(n_perm, c))
+    # Vectorized without-replacement sampling via random priority keys
+    scores = rng.random((n_perm, k))
+    return np.argpartition(scores, c - 1, axis=1)[:, :c]
 
 
 def _group_trades_by_slot(
@@ -1135,7 +1149,7 @@ def _record_ledger(
     if ledger_path is None:
         return 1
     ledger_path.parent.mkdir(parents=True, exist_ok=True)
-    seen_hashes: set[str] = set()
+    seen_keys: set[tuple[str, str]] = set()
     if ledger_path.is_file():
         for ln in ledger_path.read_text(encoding="utf-8").splitlines():
             if not ln.strip():
@@ -1143,18 +1157,19 @@ def _record_ledger(
             try:
                 rec = json.loads(ln)
                 if rec.get("expr_hash"):
-                    seen_hashes.add(rec["expr_hash"])
+                    seen_keys.add((str(rec["expr_hash"]), str(rec.get("horizon_band", "all"))))
             except json.JSONDecodeError:
                 continue
 
     eh = spec.expr_hash()
-    seen_hashes.add(eh)
+    band = resolve_horizon_band(spec)
+    seen_keys.add((eh, band))
     entry = {
         "ts_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "signal_id": spec.signal_id,
         "expr_hash": eh,
         "sources": list(spec.sources),
-        "horizon_band": resolve_horizon_band(spec),
+        "horizon_band": band,
         "split": split,
         "n_trades": abs_res["n_trades"],
         "abs_grade": abs_res["grade"],
@@ -1164,20 +1179,20 @@ def _record_ledger(
     }
     with ledger_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-    return len(seen_hashes)
+    return len(seen_keys)
 
 
 def count_ledger_hypotheses(ledger_path: Path | None) -> int:
     if ledger_path is None or not ledger_path.is_file():
         return 0
-    seen: set[str] = set()
+    seen: set[tuple[str, str]] = set()
     for ln in ledger_path.read_text(encoding="utf-8").splitlines():
         if not ln.strip():
             continue
         try:
             rec = json.loads(ln)
             if rec.get("expr_hash"):
-                seen.add(rec["expr_hash"])
+                seen.add((str(rec["expr_hash"]), str(rec.get("horizon_band", "all"))))
         except json.JSONDecodeError:
             continue
     return len(seen)

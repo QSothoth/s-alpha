@@ -38,14 +38,16 @@ def build_intraday_mfe_tables(universe: VerifyUniverse) -> IntradayMfeTables:
     for prep in universe.prepared:
         p = prep.panel
         n = len(p.closes)
-        lmfe = np.full(n, np.nan, dtype=np.float32)
-        smfe = np.full(n, np.nan, dtype=np.float32)
-        lmae = np.full(n, np.nan, dtype=np.float32)
-        smae = np.full(n, np.nan, dtype=np.float32)
+        lmfe = np.full(n, np.nan, dtype=np.float64)
+        smfe = np.full(n, np.nan, dtype=np.float64)
+        lmae = np.full(n, np.nan, dtype=np.float64)
+        smae = np.full(n, np.nan, dtype=np.float64)
         has_opt = "hkex_options" in p.available_sources
         if n > 0:
-            hi_clean = np.where(np.isfinite(p.highs), p.highs, -np.inf)
-            lo_clean = np.where(np.isfinite(p.lows) & (p.lows > 0), p.lows, np.inf)
+            hi64 = p.highs.astype(np.float64)
+            lo64 = p.lows.astype(np.float64)
+            hi_clean = np.where(np.isfinite(hi64), hi64, -np.inf)
+            lo_clean = np.where(np.isfinite(lo64) & (lo64 > 0), lo64, np.inf)
             suf_hi = np.maximum.accumulate(hi_clean[::-1])[::-1]
             suf_lo = np.minimum.accumulate(lo_clean[::-1])[::-1]
             slot_to_idx: dict[int, int] = {}
@@ -68,10 +70,10 @@ def build_intraday_mfe_tables(universe: VerifyUniverse) -> IntradayMfeTables:
                     continue
                 lv = max(0.0, hi_after / ep0 - 1.0)
                 sv = max(0.0, 1.0 - lo_after / ep0)
-                lmfe[i] = np.float32(lv)
-                smfe[i] = np.float32(sv)
-                lmae[i] = np.float32(lo_after / ep0 - 1.0)
-                smae[i] = np.float32(1.0 - hi_after / ep0)
+                lmfe[i] = lv
+                smfe[i] = sv
+                lmae[i] = lo_after / ep0 - 1.0
+                smae[i] = 1.0 - hi_after / ep0
                 key = (p.date, s_i)
                 pool_l_acc.setdefault(key, []).append(lv)
                 pool_s_acc.setdefault(key, []).append(sv)
@@ -89,10 +91,10 @@ def build_intraday_mfe_tables(universe: VerifyUniverse) -> IntradayMfeTables:
         short_mfe=short_mfe_list,
         long_mae=long_mae_list,
         short_mae=short_mae_list,
-        pool_long_mfe={k: np.array(v, dtype=np.float32) for k, v in pool_l_acc.items()},
-        pool_short_mfe={k: np.array(v, dtype=np.float32) for k, v in pool_s_acc.items()},
-        opt_pool_long_mfe={k: np.array(v, dtype=np.float32) for k, v in opt_l_acc.items()},
-        opt_pool_short_mfe={k: np.array(v, dtype=np.float32) for k, v in opt_s_acc.items()},
+        pool_long_mfe={k: np.array(v, dtype=np.float64) for k, v in pool_l_acc.items()},
+        pool_short_mfe={k: np.array(v, dtype=np.float64) for k, v in pool_s_acc.items()},
+        opt_pool_long_mfe={k: np.array(v, dtype=np.float64) for k, v in opt_l_acc.items()},
+        opt_pool_short_mfe={k: np.array(v, dtype=np.float64) for k, v in opt_s_acc.items()},
     )
 
 
@@ -113,8 +115,8 @@ def compute_candidate_mfe_stats(
 ) -> dict[str, Any]:
     """Compute post-entry MFE/MAE tail stats & causal intraday TP/SL barriers vs source-matched pool."""
     uses_opt = "hkex_options" in spec.sources
-    pool_long = mfe_tables.opt_pool_long_mfe if (uses_opt and mfe_tables.opt_pool_long_mfe) else mfe_tables.pool_long_mfe
-    pool_short = mfe_tables.opt_pool_short_mfe if (uses_opt and mfe_tables.opt_pool_short_mfe) else mfe_tables.pool_short_mfe
+    pool_long = mfe_tables.opt_pool_long_mfe if uses_opt else mfe_tables.pool_long_mfe
+    pool_short = mfe_tables.opt_pool_short_mfe if uses_opt else mfe_tables.pool_short_mfe
 
     tr_mfe: list[float] = []
     tr_mae: list[float] = []
@@ -182,14 +184,17 @@ def compute_candidate_mfe_stats(
             j0 = slot_to_idx.get(s_i + 1)
             if j0 is not None and p.opens[j0] > 0:
                 ep = float(p.opens[j0])
+                op_a = p.opens[j0:].astype(np.float64)
                 hi_a = p.highs[j0:].astype(np.float64)
                 lo_a = p.lows[j0:].astype(np.float64)
                 eod = float(p.closes[-1])
                 if d_val > 0:
+                    op_ret = op_a / ep - 1.0
                     fav = hi_a / ep - 1.0
                     adv = lo_a / ep - 1.0
                     eod_r = eod / ep - 1.0
                 else:
+                    op_ret = 1.0 - op_a / ep
                     fav = 1.0 - lo_a / ep
                     adv = 1.0 - hi_a / ep
                     eod_r = 1.0 - eod / ep
@@ -201,7 +206,9 @@ def compute_candidate_mfe_stats(
                     if t_tp < t_sl:
                         bucket.append(tp - COST_RATE)
                     elif t_sl <= t_tp and t_sl < 999999:
-                        bucket.append(-sl - COST_RATE)
+                        # If the stop-crossing bar opens past -sl, fill at the actual gap-through open.
+                        sl_fill = min(-sl, float(op_ret[t_sl]))
+                        bucket.append(sl_fill - COST_RATE)
                     else:
                         bucket.append(eod_r - COST_RATE)
 

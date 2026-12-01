@@ -25,8 +25,8 @@
 
 | 流派 | 测试数 | 获评 G≥1 | 全局 BH `q≤0.05` | 代表优胜 / 最佳观察 | 开发期核心结论 |
 |---|---:|---:|---:|---|---|
-| **F1 深虚值 Call 狂热反手空** | 20 | 2 | 5 | `w2_f1_deep_call_pm_exhaust_sw`（双榜 G3）<br>`w1_f1_deep_call_overheat_gapfade_sw`（双榜 G1） | **空头王牌**：深虚值占比 + OTM10 Call 狂热 + 5 日过热 + 次日高开走弱/午盘衰竭，在 `5d..10d` 跑出 +262~326bp 绝对收益、+154~183bp 超额收益，且在牛市月（1/4 月）超额全正、不被轧空。 |
-| **F2 纯月权 1DTE 早盘脉冲** | 20 | 0* | 7 | `w2_f2_mon1dte_strict_orb15_in`（纯月权 6 日）<br>次优：`w3_f2_mon_1dte_prev1_orb15_in`（12 日） | **日内爆发最强**：彻底排除周权（`opt_has_1dte_monthly >= 1`），`180m..close` ABS `+68.8bp`（PF=3.66, CSCV=92%）、EXC `120m..close` `+34.5bp`（PF=2.01, CSCV=100%, `p_raw=0.0003`）、`TP+2%/SL-1.5% = +42.9bp`、`TP+3%/SL-1.5% = +45.6bp`；*唯一未入 G3 的原因是 6.5 个月 DEV 仅含 6 个月权交割日 `< MIN_ACTIVE_DAYS(8)`。 |
+| **F1 深虚值 Call 狂热反手空** | 20 | 2 | 5 | `w2_f1_deep_call_pm_exhaust_sw`（双榜 G3）<br>`w1_f1_deep_call_overheat_gapfade_sw`（ABS G1，EXC 终校 G0†） | **空头王牌**：深虚值占比 + OTM10 Call 狂热 + 5 日过热 + 次日高开走弱/午盘衰竭，在 `5d..10d` 跑出 +262~326bp 绝对收益、+154~183bp 超额收益，且在牛市月（1/4 月）超额全正、不被轧空。 |
+| **F2 纯月权 1DTE 早盘脉冲** | 20 | 0* | 7 | `w2_f2_mon1dte_strict_orb15_in`（纯月权 6 日）<br>次优：`w3_f2_mon_1dte_prev1_orb15_in`（12 日） | **日内爆发最强**：彻底排除周权（`opt_has_1dte_monthly >= 1`），`180m..close` ABS `+68.8bp`（PF=3.66, CSCV=92%, `p_adj_final=0.0930`）、EXC `120m..close` `+34.5bp`（PF=2.01, CSCV=100%, `p_raw=0.0003`, `p_adj_final=0.0360`）、`TP+2%/SL-1.5% = +42.9bp`、`TP+3%/SL-1.5% = +45.6bp`；*因 6.5 个月 DEV 仅含 6 个月权交割日 `< MIN_ACTIVE_DAYS(8)` 未入 G1+（且 ABS `p_adj_final=0.0930` 高于 G3 上限 `0.050`，仅 EXC 达 G3 显著性）。 |
 | **F3 恐慌深虚值 Put 反转** | 19 | 0 | 0 | `w1_f3_panic_put_m15_sweep_in`（次优） | **未达冻结门槛（如实记录）**：多数恐慌 Put 极值抄底在 2/3/6 月下跌期偏早接飞刀；仅 M15 下扫收回在 `1d..5d` 呈温和正收益（+45~95bp，TP2 +18.8bp），但 CSCV（32%~80%）与置换 `p_raw`（0.10~0.31）均不足，不勉强冻结。 |
 | **F4 机构 OI 净增仓与换手背离** | 21 | 0 | 1 | `w2_f4_call_liq_overheat_in`（次优） | **ABS 强、EXC 弱（未入前 8）**：高 Call 换手/OI 叠加 Call OI 净减仓（多头获利了结）在日内 `45m..close` ABS 达 `+42.6bp`（PF=2.36, CSCV=78%, TP2 +40.9bp, MFE/MAE 2.17x），但 EXC 仅 `+7.0bp`（CSCV=24%），说明主要吃大盘共振下跌，暂留作研究观察不挤占冻结名额。 |
 | **F5 解钉 + 资金流/波动率共振** | 20 | 1 | 5 | `w3_f5_iv_rich_flow_gapfade_sw`（ABS G1, EXC PF=2.36）<br>`w2_f5_iv_rich_overheat_rel_sh`（短线 EXC CS=100%） | **波动率溢价 × 主力流出空头极稳**：高 `IV-HV` 溢价 + 高 20 日 IV 分位 + 主力净流出散户接盘 + 日线过热高开走弱，在 `7d..10d` EXC 达 `+209.9bp`（牛/震/熊三市况均 +186~243bp！）；短线 `2d..3d` EXC 亦达 `+73.2bp`、CSCV=100%。纯解钉（无 IV/流过滤）单用噪声偏大。 |
@@ -42,14 +42,15 @@
 | 2 | `w2_f6_trend_leader_orb15_sw` | Long | `swing` | `daily+intra` | 699 / 126 | **G3** `7d..10d` `+341.6bp` / PF 1.97 / CS 93% / p 0.0001 / q 0.0024 | **G3** `7d..10d` `+309.7bp` / PF 1.87 / CS 100% / p 0.0001 / q 0.0020 | 2.20x / -15.7bp / -18.8bp |
 | 3 | `w2_f6_oversold_pm_accel_dd_in` | Long | `intraday` | `daily+intra` | 196 / 67 | **G3** `90m..120m` `+51.6bp` / PF 1.90 / CS 94% / p 0.0001 / q 0.0024 | **G3** `90m..120m` `+46.1bp` / PF 1.83 / CS 95% / p 0.0001 / q 0.0020 | **3.35x** / **+5.0bp** / **+15.5bp** |
 | 4 | `w2_f1_deep_call_pm_exhaust_sw` | Short | `swing` | `opt+daily+intra` | 127 / 69 | **G3** `7d..10d` `+262.4bp` / PF 2.21 / CS 89% / p 0.0002 / q 0.0035 | **G3** `5d..10d` `+153.9bp` / PF 1.79 / CS 85% / p 0.0001 / q 0.0020 | 1.55x / -28.5bp / -29.4bp |
-| 5 | `w1_f1_deep_call_overheat_gapfade_sw` | Short | `swing` | `opt+daily+intra` | 93 / 56 | **G1** `7d..10d` `+326.5bp` / PF 2.61 / CS 98% / p 0.0008 / q 0.0081 | **G1** `7d..10d` `+183.4bp` / PF 1.84 / CS 99% / p 0.0009 / q 0.0100 | 1.80x / -9.4bp / -7.3bp |
+| 5 | `w1_f1_deep_call_overheat_gapfade_sw` | Short | `swing` | `opt+daily+intra` | 93 / 56 | **G1** `7d..10d` `+326.5bp` / PF 2.61 / CS 98% / p 0.0008 / q 0.0081 | G0† `7d..10d` `+183.4bp` / PF 1.84 / CS 99% / p 0.0009 / q 0.0100 | 1.80x / -9.4bp / -7.3bp |
 | 6 | `w3_f5_iv_rich_flow_gapfade_sw` | Short | `swing` | `flow+vol+d1+in` | 150 / 61 | **G1** `5d..10d` `+134.1bp` / PF 1.75 / CS 84% / p 0.0005 / q 0.0068 | G0† `7d..10d` `+209.9bp` / PF 2.36 / CS 98% / p 0.0009 / q 0.0100 | 1.40x / **+9.4bp** / +0.4bp |
 | 7 | `w2_f2_mon1dte_strict_orb15_in` | Long | `intraday` | `opt+daily+intra` | 110 / 6* | G0* `180m..close` `+68.8bp` / PF 3.66 / CS 92% / p 0.0008 / q 0.0081 | G0* `120m..close` `+34.5bp` / PF 2.01 / CS 100% / p 0.0003 / q 0.0046 | 1.26x / **+42.9bp** / **+45.6bp** |
 | 8 | `w2_f5_iv_rich_overheat_rel_sh` | Short | `short` | `flow+vol+d1+in` | 203 / 70 | G0 `2d..3d` `+47.4bp` / PF 1.33 / CS 65% / p 0.0055 / q 0.0268 | G0 `2d..3d` `+73.2bp` / PF 1.66 / CS 100% / p 0.0053 / q 0.0294 | 0.95x / -23.7bp / -28.4bp |
 
 > 注：所有 8 个候选的参数 `±10%` 邻域存活率均为 **100%**，`+2m` 延迟留存均在 **95%~104%**。
-> - `†` `w3_f5_iv_rich_flow_gapfade_sw` 在 122 次全局 Sidak 校正下 EXC `p_adj=0.1040`（距 0.100 仅差 0.004），而 ABS 已获 G1 且 EXC BH `q=0.0100`。
-> - `*` `w2_f2_mon1dte_strict_orb15_in` 全部收益/稳健指标均达 G3+，唯一未过项为 6 个月度交割日 `< MIN_ACTIVE_DAYS(8)`；在独立评估器的 Method A 锁定窗口检验与日内屏障诊断中可完整盲测。
+> - `†` `w1_f1_deep_call_overheat_gapfade_sw` 与 `w3_f5_iv_rich_flow_gapfade_sw` 在 122 次全局 Sidak 校正下 EXC `p_adj_final=0.1040`（距 0.100 仅差 0.004，因此终校 EXC 记为 G0），而两者 ABS 均已获 G1 且 EXC BH `q=0.0100`。
+> - `*` `w2_f2_mon1dte_strict_orb15_in` 在 6.5 个月 DEV 中仅含 6 个月度交割日 `< MIN_ACTIVE_DAYS(8)`；且按 122 次全局校正，其 EXC `p_adj_final=0.0360` 达 G3 上限（`0.050`），而 ABS `p_adj_final=0.0930` 仅达 G1 上限（`0.100`）；将在独立评估器的 Method A 锁定窗口检验与日内屏障诊断中完整检验。
+> - **审前口径订正说明**：Codex 独立预审指出，挖掘期 `sources.py` 先将开盘价转为 `float32` 再算 `intra_gap_pct`，导致平开（`open == prev_close`）因浮点舍入产生约 `1e-8` 虚高开，使上述开发期历史样本中 F1（9/93 笔）与 F5（25/150 笔）纳入了平开日；已在终考前修复为全 `float64` 计算并补齐实盘 `prev_close`，8 个冻结候选规则与 `lock_sha256` 保持原样不变。
 
 ---
 

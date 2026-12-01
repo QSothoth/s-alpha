@@ -23,6 +23,15 @@ MONTH_MAP = {
 # Zero-safe option math helpers (NEVER drop zero-prior or one-sided days!)
 # ---------------------------------------------------------------------------
 
+def _safe_div_floor(num: float, denom: float, floor: float = 1.0) -> float:
+    """NaN-safe num / max(floor, denom); returns NaN whenever either operand is non-finite."""
+    nf = float(num)
+    df = float(denom)
+    if not (math.isfinite(nf) and math.isfinite(df)):
+        return math.nan
+    return nf / max(float(floor), df)
+
+
 def safe_vol_ratio(vol: float, med15: float, floor: float = 1.0) -> float:
     """Smoothed volume ratio: vol / max(floor, med15). Preserves NaN if input is unavailable, never div-by-0."""
     vf = float(vol)
@@ -539,50 +548,54 @@ def build_hkex_option_features_for_symbol(
     if not all_opt_dates:
         return {}
 
+    def _f(rec: Mapping[str, Any], key: str) -> float:
+        val = rec.get(key)
+        return float(val) if val is not None else math.nan
+
     def _get_rec(d: str) -> dict[str, float]:
         r = raw_day_map.get(d)
         fb = fallback_day_map.get(d) if fallback_day_map else None
         if r is not None:
             return {
-                "tot_vol": float(r["tot_vol"]) if r.get("tot_vol") is not None else math.nan,
-                "tot_cv": float(r.get("tot_cv", 0.0)),
-                "tot_pv": float(r.get("tot_pv", 0.0)),
-                "tot_oi_c": float(r.get("tot_oi_c", 0.0)),
-                "tot_oi_p": float(r.get("tot_oi_p", 0.0)),
-                "otm5_cv": float(r.get("otm5_cv", 0.0)),
-                "otm5_pv": float(r.get("otm5_pv", 0.0)),
-                "otm5_cd": float(r.get("otm5_cd", 0.0)),
-                "otm5_pd": float(r.get("otm5_pd", 0.0)),
-                "otm10_cv": float(r["otm10_cv"]) if r.get("otm10_cv") is not None else math.nan,
-                "otm10_pv": float(r["otm10_pv"]) if r.get("otm10_pv") is not None else math.nan,
-                "otm10_cd": float(r.get("otm10_cd", 0.0)),
-                "otm10_pd": float(r.get("otm10_pd", 0.0)),
-                "otm15_cv": float(r.get("otm15_cv", 0.0)),
-                "otm15_pv": float(r.get("otm15_pv", 0.0)),
-                "iv_otm10_cv": float(r.get("iv_otm10_cv", 0.0)),
-                "iv_otm10_pv": float(r.get("iv_otm10_pv", 0.0)),
-                "iv_otm15_cv": float(r.get("iv_otm15_cv", 0.0)),
-                "iv_otm15_pv": float(r.get("iv_otm15_pv", 0.0)),
-                "has_1dte_all": float(r["has_1dte_all"]) if r.get("has_1dte_all") is not None else math.nan,
-                "has_1dte_monthly": float(r["has_1dte_monthly"]) if r.get("has_1dte_monthly") is not None else math.nan,
-                "dte1_all_cv": float(r.get("dte1_all_cv", 0.0)),
-                "dte1_all_pv": float(r.get("dte1_all_pv", 0.0)),
-                "dte1_all_otm5_cv": float(r.get("dte1_all_otm5_cv", 0.0)),
-                "dte1_all_otm5_pv": float(r.get("dte1_all_otm5_pv", 0.0)),
-                "dte1_all_otm10_cv": float(r.get("dte1_all_otm10_cv", 0.0)),
-                "dte1_all_otm10_pv": float(r.get("dte1_all_otm10_pv", 0.0)),
-                "dte1_all_iv10_cv": float(r.get("dte1_all_iv10_cv", 0.0)),
-                "dte1_all_iv10_pv": float(r.get("dte1_all_iv10_pv", 0.0)),
-                "dte1_mon_cv": float(r.get("dte1_mon_cv", 0.0)),
-                "dte1_mon_pv": float(r.get("dte1_mon_pv", 0.0)),
-                "dte1_mon_otm5_cv": float(r.get("dte1_mon_otm5_cv", 0.0)),
-                "dte1_mon_otm5_pv": float(r.get("dte1_mon_otm5_pv", 0.0)),
-                "dte1_mon_otm10_cv": float(r.get("dte1_mon_otm10_cv", 0.0)),
-                "dte1_mon_otm10_pv": float(r.get("dte1_mon_otm10_pv", 0.0)),
-                "dte1_mon_iv10_cv": float(r.get("dte1_mon_iv10_cv", 0.0)),
-                "dte1_mon_iv10_pv": float(r.get("dte1_mon_iv10_pv", 0.0)),
-                "iv_c5": float(r.get("iv_c5", 0.0)),
-                "iv_p5": float(r.get("iv_p5", 0.0)),
+                "tot_vol": _f(r, "tot_vol"),
+                "tot_cv": _f(r, "tot_cv"),
+                "tot_pv": _f(r, "tot_pv"),
+                "tot_oi_c": _f(r, "tot_oi_c"),
+                "tot_oi_p": _f(r, "tot_oi_p"),
+                "otm5_cv": _f(r, "otm5_cv"),
+                "otm5_pv": _f(r, "otm5_pv"),
+                "otm5_cd": _f(r, "otm5_cd"),
+                "otm5_pd": _f(r, "otm5_pd"),
+                "otm10_cv": _f(r, "otm10_cv"),
+                "otm10_pv": _f(r, "otm10_pv"),
+                "otm10_cd": _f(r, "otm10_cd"),
+                "otm10_pd": _f(r, "otm10_pd"),
+                "otm15_cv": _f(r, "otm15_cv"),
+                "otm15_pv": _f(r, "otm15_pv"),
+                "iv_otm10_cv": _f(r, "iv_otm10_cv"),
+                "iv_otm10_pv": _f(r, "iv_otm10_pv"),
+                "iv_otm15_cv": _f(r, "iv_otm15_cv"),
+                "iv_otm15_pv": _f(r, "iv_otm15_pv"),
+                "has_1dte_all": _f(r, "has_1dte_all"),
+                "has_1dte_monthly": _f(r, "has_1dte_monthly"),
+                "dte1_all_cv": _f(r, "dte1_all_cv"),
+                "dte1_all_pv": _f(r, "dte1_all_pv"),
+                "dte1_all_otm5_cv": _f(r, "dte1_all_otm5_cv"),
+                "dte1_all_otm5_pv": _f(r, "dte1_all_otm5_pv"),
+                "dte1_all_otm10_cv": _f(r, "dte1_all_otm10_cv"),
+                "dte1_all_otm10_pv": _f(r, "dte1_all_otm10_pv"),
+                "dte1_all_iv10_cv": _f(r, "dte1_all_iv10_cv"),
+                "dte1_all_iv10_pv": _f(r, "dte1_all_iv10_pv"),
+                "dte1_mon_cv": _f(r, "dte1_mon_cv"),
+                "dte1_mon_pv": _f(r, "dte1_mon_pv"),
+                "dte1_mon_otm5_cv": _f(r, "dte1_mon_otm5_cv"),
+                "dte1_mon_otm5_pv": _f(r, "dte1_mon_otm5_pv"),
+                "dte1_mon_otm10_cv": _f(r, "dte1_mon_otm10_cv"),
+                "dte1_mon_otm10_pv": _f(r, "dte1_mon_otm10_pv"),
+                "dte1_mon_iv10_cv": _f(r, "dte1_mon_iv10_cv"),
+                "dte1_mon_iv10_pv": _f(r, "dte1_mon_iv10_pv"),
+                "iv_c5": _f(r, "iv_c5"),
+                "iv_p5": _f(r, "iv_p5"),
             }
         # 21-field legacy fallback when raw dqe was unavailable for a historical date:
         # Leave contract-level fields that do NOT exist in legacy schema as NaN (never fabricate!).
@@ -666,9 +679,9 @@ def build_hkex_option_features_for_symbol(
         if i > 0:
             prev_r = recs[i - 1]
             prev_tot_oi = prev_r["tot_oi_c"] + prev_r["tot_oi_p"]
-            oi_tot_chg = (tot_oi - prev_tot_oi) / max(1.0, prev_tot_oi)
-            oi_c_chg = (r["tot_oi_c"] - prev_r["tot_oi_c"]) / max(1.0, prev_r["tot_oi_c"])
-            oi_p_chg = (r["tot_oi_p"] - prev_r["tot_oi_p"]) / max(1.0, prev_r["tot_oi_p"])
+            oi_tot_chg = _safe_div_floor(tot_oi - prev_tot_oi, prev_tot_oi, 1.0)
+            oi_c_chg = _safe_div_floor(r["tot_oi_c"] - prev_r["tot_oi_c"], prev_r["tot_oi_c"], 1.0)
+            oi_p_chg = _safe_div_floor(r["tot_oi_p"] - prev_r["tot_oi_p"], prev_r["tot_oi_p"], 1.0)
             prev_cs = safe_one_sided_share(prev_r["tot_cv"], prev_r["tot_pv"])
             cur_cs = safe_one_sided_share(r["tot_cv"], r["tot_pv"])
             cs_chg_1d = cur_cs - prev_cs if (math.isfinite(cur_cs) and math.isfinite(prev_cs)) else math.nan
@@ -704,21 +717,17 @@ def build_hkex_option_features_for_symbol(
         else:
             otm10_oi_diff = math.nan
 
-        deep_otm_sh = (
-            (o10_tot / max(1.0, r["tot_vol"]))
-            if (math.isfinite(o10_tot) and math.isfinite(r["tot_vol"]))
-            else math.nan
-        )
-        iv10_tot_sh = (
-            (iv10_tot / max(1.0, r["tot_vol"]))
-            if (math.isfinite(iv10_tot) and math.isfinite(r["tot_vol"]))
-            else math.nan
-        )
+        deep_otm_sh = _safe_div_floor(o10_tot, r["tot_vol"], 1.0)
+        iv10_tot_sh = _safe_div_floor(iv10_tot, r["tot_vol"], 1.0)
 
         # 3-day trailing mean OTM / IV10 volume ratios (strictly <= i)
         w3 = recs[max(0, i - 2):i + 1]
-        o5_cv_3d = sum(x["otm5_cv"] for x in w3) / len(w3)
-        o5_cv_3d_ratio = safe_vol_ratio(o5_cv_3d, meds["otm5_cv"][i])
+        o5_cv_w3 = [x["otm5_cv"] for x in w3 if math.isfinite(x["otm5_cv"])]
+        o5_cv_3d_ratio = (
+            safe_vol_ratio(sum(o5_cv_w3) / len(o5_cv_w3), meds["otm5_cv"][i])
+            if (math.isfinite(r["otm5_cv"]) and o5_cv_w3)
+            else math.nan
+        )
         iv10_cv_w3 = [x["iv_otm10_cv"] for x in w3 if math.isfinite(x["iv_otm10_cv"])]
         iv10_pv_w3 = [x["iv_otm10_pv"] for x in w3 if math.isfinite(x["iv_otm10_pv"])]
         iv10_cv_3d_ratio = safe_vol_ratio(sum(iv10_cv_w3) / len(iv10_cv_w3), meds["iv_otm10_cv"][i]) if (math.isfinite(r["iv_otm10_cv"]) and iv10_cv_w3) else math.nan
@@ -728,14 +737,16 @@ def build_hkex_option_features_for_symbol(
         iv_skew = r["iv_c5"] - r["iv_p5"]
         skew_hist.append(iv_skew)
         sw = [x for x in skew_hist[-20:] if math.isfinite(x)]
-        if len(sw) >= 5:
+        if not math.isfinite(iv_skew):
+            iv_skew_z = math.nan
+        elif len(sw) >= 5:
             sm = sum(sw) / len(sw)
             sv = math.sqrt(sum((x - sm) ** 2 for x in sw) / len(sw))
             iv_skew_z = (iv_skew - sm) / max(1.0, sv)
         else:
             iv_skew_z = 0.0
 
-        if not math.isfinite(r["has_1dte_monthly"]):
+        if not (math.isfinite(r["has_1dte_monthly"]) and math.isfinite(r["has_1dte_all"])):
             is_weekly_only = math.nan
         else:
             is_weekly_only = 1.0 if (r["has_1dte_all"] >= 1.0 and r["has_1dte_monthly"] < 1.0) else 0.0
@@ -746,7 +757,7 @@ def build_hkex_option_features_for_symbol(
             "opt_tot_vol_ratio": safe_vol_ratio(r["tot_vol"], meds["tot_vol"][i]),
             "opt_call_share": safe_one_sided_share(r["tot_cv"], r["tot_pv"]),
             "opt_put_share": safe_one_sided_share(r["tot_pv"], r["tot_cv"]),
-            "opt_oi_pc_ratio": r["tot_oi_p"] / max(1.0, r["tot_oi_c"]),
+            "opt_oi_pc_ratio": _safe_div_floor(r["tot_oi_p"], r["tot_oi_c"], 1.0),
             "opt_otm5_cv": r["otm5_cv"],
             "opt_otm5_pv": r["otm5_pv"],
             "opt_otm5_vol_ratio": safe_vol_ratio(o5_tot, med_otm5_tot[i]),
@@ -826,16 +837,16 @@ def build_hkex_option_features_for_symbol(
             "opt_dte1_mon_iv10_cv": r["dte1_mon_iv10_cv"],
             "opt_dte1_mon_iv10_pv": r["dte1_mon_iv10_pv"],
             "opt_iv_skew": iv_skew,
-            "opt_otm5_oi_chg_diff": (r["otm5_cd"] - r["otm5_pd"]) / max(1.0, oi_chg_abs),
-            "opt_vol_oi_ratio": r["tot_vol"] / max(1.0, tot_oi),
-            "opt_cv_oi_ratio": r["tot_cv"] / max(1.0, r["tot_oi_c"]),
-            "opt_pv_oi_ratio": r["tot_pv"] / max(1.0, r["tot_oi_p"]),
+            "opt_otm5_oi_chg_diff": _safe_div_floor(r["otm5_cd"] - r["otm5_pd"], oi_chg_abs, 1.0),
+            "opt_vol_oi_ratio": _safe_div_floor(r["tot_vol"], tot_oi, 1.0),
+            "opt_cv_oi_ratio": _safe_div_floor(r["tot_cv"], r["tot_oi_c"], 1.0),
+            "opt_pv_oi_ratio": _safe_div_floor(r["tot_pv"], r["tot_oi_p"], 1.0),
             "opt_oi_tot_chg_ratio": oi_tot_chg,
             "opt_oi_call_chg_ratio": oi_c_chg,
             "opt_oi_put_chg_ratio": oi_p_chg,
             "opt_otm10_oi_chg_diff": otm10_oi_diff,
-            "opt_otm5_fresh_open_call": r["otm5_cd"] / max(1.0, r["otm5_cv"]),
-            "opt_otm5_fresh_open_put": r["otm5_pd"] / max(1.0, r["otm5_pv"]),
+            "opt_otm5_fresh_open_call": _safe_div_floor(r["otm5_cd"], r["otm5_cv"], 1.0),
+            "opt_otm5_fresh_open_put": _safe_div_floor(r["otm5_pd"], r["otm5_pv"], 1.0),
             "opt_deep_otm_share": deep_otm_sh,
             "opt_iv10_share_of_tot": iv10_tot_sh,
             "opt_call_share_chg_1d": cs_chg_1d,

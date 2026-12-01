@@ -275,6 +275,7 @@ def _load_symbol_snapshot(
                 np.array([b[5] for b in day_bars], dtype=np.float64),
                 hsi_arr,
                 hst_arr,
+                prev_close=features.get("d1_prev_close") if has_daily else None,
             )
             last_idx = len(day_bars) - 1
             for k, arr in intra_map.items():

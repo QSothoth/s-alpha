@@ -36,6 +36,8 @@ from .sources import (
     DEV_DQE_FILENAME,
     DEV_END,
     DEV_START,
+    SEALED_TEST_START,
+    SealedTestAccessError,
     audit_dev_tree_zero_sealed,
     load_dev_panels,
 )
@@ -43,6 +45,7 @@ from .verify import (
     DEFAULT_LEDGER_PATH,
     DEFAULT_N_PERM,
     VerifyUniverse,
+    _barrel_grade_and_score,
     count_ledger_hypotheses,
     extract_trades,
     resolve_horizon_band,
@@ -128,6 +131,33 @@ def trigger_jaccard(
 
 def sidak_adjust(p_raw: float, n_eff: int) -> float:
     return float(min(1.0, 1.0 - (1.0 - max(0.0, min(1.0, float(p_raw)))) ** max(1, int(n_eff))))
+
+
+def validate_cached_dev_universe(universe: VerifyUniverse) -> None:
+    """Verify every panel date and future label date inside a deserialized dev universe."""
+    if getattr(universe, "split", None) != "dev":
+        raise SealedTestAccessError(
+            f"Cached universe split must be 'dev', got {getattr(universe, 'split', None)!r}."
+        )
+    eval_dates = list(getattr(universe, "eval_dates", ()))
+    if not eval_dates or min(eval_dates) < DEV_START or max(eval_dates) > DEV_END:
+        raise SealedTestAccessError(
+            f"Cached universe eval_dates out of dev bounds: {eval_dates[:1]}..{eval_dates[-1:]}"
+        )
+    prepared = list(getattr(universe, "prepared", ()))
+    if not prepared:
+        raise SealedTestAccessError("Cached dev universe has 0 prepared panels.")
+    for prep in prepared:
+        p = prep.panel
+        if p.date < DEV_START or p.date > DEV_END or p.date >= SEALED_TEST_START:
+            raise SealedTestAccessError(
+                f"Cached panel date {p.date!r} ({p.symbol}) breaches dev cutoff {DEV_END}."
+            )
+        for fd in p.future_dates.values():
+            if fd >= SEALED_TEST_START:
+                raise SealedTestAccessError(
+                    f"Cached panel {p.symbol} {p.date} contains sealed future exit date {fd!r}."
+                )
 
 
 def ensure_dev_data_audited(data_dir: Path, cache_dir: Path) -> dict[str, Any]:
@@ -2137,9 +2167,26 @@ def build_frozen_candidate_entry(
     exc_p_adj_final = round(sidak_adjust(exc_b["p_raw"], final_total_trials), 5)
 
     def _board_summary(b: Mapping[str, Any], p_adj_final: float) -> dict[str, Any]:
+        reasons_final = [r for r in b.get("fail_reasons", []) if not str(r).startswith("p_adj>")]
+        if p_adj_final > 0.10:
+            reasons_final.append(
+                f"p_adj>0.10 ({p_adj_final:.4f}, raw={b['p_raw']:.4f}, n_eff={int(final_total_trials)})"
+            )
+        if b.get("plateau_window") is None:
+            grade_final, rank_final = 0, 0.0
+        else:
+            grade_final, rank_final = _barrel_grade_and_score(
+                floors_ok=(len(reasons_final) == 0),
+                pf=float(b["profit_factor"]),
+                cscv=float(b["cscv_pos_share"]),
+                param_surv=float(b["param_survival"]),
+                p_adj=float(p_adj_final),
+                delay_ret=float(b["delay_retention"]),
+            )
         return {
-            "grade": b["grade"],
-            "rank_score": b["rank_score"],
+            "grade": grade_final,
+            "grade_wave": b["grade"],
+            "rank_score": rank_final,
             "n_triggers": b["n_triggers"],
             "n_trades": b["n_trades"],
             "active_days": b["active_days"],
@@ -2164,8 +2211,17 @@ def build_frozen_candidate_entry(
             "excl_top_day_ok": b["excl_top_day_ok"],
             "excl_top_day_bp": b.get("excl_top_day_bp"),
             "regime_breakdown": b.get("regime_breakdown"),
-            "fail_reasons": list(b.get("fail_reasons", [])),
+            "fail_reasons": reasons_final,
         }
+
+    abs_sum = _board_summary(abs_b, abs_p_adj_final)
+    exc_sum = _board_summary(exc_b, exc_p_adj_final)
+    best_board = (
+        "absolute"
+        if (abs_sum["grade"], abs_sum["rank_score"]) >= (exc_sum["grade"], exc_sum["rank_score"])
+        else "excess"
+    )
+    best_sum = abs_sum if best_board == "absolute" else exc_sum
 
     return {
         "signal_id": result["signal_id"],
@@ -2184,13 +2240,13 @@ def build_frozen_candidate_entry(
             },
         },
         "dev_summary": {
-            "best_board": result["best_board"],
-            "best_grade": result["best_grade"],
-            "best_rank_score": result["best_rank_score"],
+            "best_board": best_board,
+            "best_grade": best_sum["grade"],
+            "best_rank_score": best_sum["rank_score"],
             "uses_options_pool": result["uses_options_pool"],
             "final_total_trials": int(final_total_trials),
-            "absolute": _board_summary(abs_b, abs_p_adj_final),
-            "excess": _board_summary(exc_b, exc_p_adj_final),
+            "absolute": abs_sum,
+            "excess": exc_sum,
             "mfe_stats": result.get("mfe_stats"),
         },
     }
@@ -2502,6 +2558,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             cached = pickle.load(f)
         if cached.get("audit") == audit and cached.get("dev_window") == [DEV_START, DEV_END]:
             universe = cached["universe"]
+            validate_cached_dev_universe(universe)
             mfe_tables = cached["mfe_tables"]
             eval_dates = universe.eval_dates
             cache_ok = True
@@ -2519,6 +2576,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             split="dev",
             allow_sealed=False,
             workers=args.workers,
+            require_prebuilt_dev=True,
         )
         universe = VerifyUniverse(panels, eval_dates, split="dev", allow_sealed=False)
         mfe_tables = build_intraday_mfe_tables(universe)

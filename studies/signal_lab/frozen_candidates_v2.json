@@ -198,12 +198,12 @@
       "dev_summary": {
         "best_board": "absolute",
         "best_grade": 3,
-        "best_rank_score": 85.64,
+        "best_rank_score": 85.43,
         "uses_options_pool": false,
         "final_total_trials": 122,
         "absolute": {
           "grade": 3,
-          "rank_score": 85.64,
+          "rank_score": 85.43,
           "n_triggers": 450,
           "n_trades": 443,
           "active_days": 106,
@@ -286,11 +286,12 @@
               }
             }
           },
-          "fail_reasons": []
+          "fail_reasons": [],
+          "grade_wave": 3
         },
         "excess": {
           "grade": 3,
-          "rank_score": 79.16,
+          "rank_score": 78.96,
           "n_triggers": 450,
           "n_trades": 443,
           "active_days": 106,
@@ -373,7 +374,8 @@
               }
             }
           },
-          "fail_reasons": []
+          "fail_reasons": [],
+          "grade_wave": 3
         },
         "mfe_stats": {
           "n_filled": 443,
@@ -447,12 +449,12 @@
       "dev_summary": {
         "best_board": "excess",
         "best_grade": 3,
-        "best_rank_score": 78.95,
+        "best_rank_score": 78.75,
         "uses_options_pool": false,
         "final_total_trials": 122,
         "absolute": {
           "grade": 3,
-          "rank_score": 77.63,
+          "rank_score": 77.44,
           "n_triggers": 709,
           "n_trades": 699,
           "active_days": 126,
@@ -535,11 +537,12 @@
               }
             }
           },
-          "fail_reasons": []
+          "fail_reasons": [],
+          "grade_wave": 3
         },
         "excess": {
           "grade": 3,
-          "rank_score": 78.95,
+          "rank_score": 78.75,
           "n_triggers": 709,
           "n_trades": 699,
           "active_days": 126,
@@ -622,7 +625,8 @@
               }
             }
           },
-          "fail_reasons": []
+          "fail_reasons": [],
+          "grade_wave": 3
         },
         "mfe_stats": {
           "n_filled": 699,
@@ -696,12 +700,12 @@
       "dev_summary": {
         "best_board": "absolute",
         "best_grade": 3,
-        "best_rank_score": 76.8,
+        "best_rank_score": 76.6,
         "uses_options_pool": false,
         "final_total_trials": 122,
         "absolute": {
           "grade": 3,
-          "rank_score": 76.8,
+          "rank_score": 76.6,
           "n_triggers": 197,
           "n_trades": 196,
           "active_days": 67,
@@ -784,11 +788,12 @@
               }
             }
           },
-          "fail_reasons": []
+          "fail_reasons": [],
+          "grade_wave": 3
         },
         "excess": {
           "grade": 3,
-          "rank_score": 75.65,
+          "rank_score": 75.45,
           "n_triggers": 197,
           "n_trades": 196,
           "active_days": 67,
@@ -871,7 +876,8 @@
               }
             }
           },
-          "fail_reasons": []
+          "fail_reasons": [],
+          "grade_wave": 3
         },
         "mfe_stats": {
           "n_filled": 196,
@@ -946,12 +952,12 @@
       "dev_summary": {
         "best_board": "absolute",
         "best_grade": 3,
-        "best_rank_score": 78.62,
+        "best_rank_score": 78.42,
         "uses_options_pool": true,
         "final_total_trials": 122,
         "absolute": {
           "grade": 3,
-          "rank_score": 78.62,
+          "rank_score": 78.42,
           "n_triggers": 128,
           "n_trades": 127,
           "active_days": 69,
@@ -1034,11 +1040,12 @@
               }
             }
           },
-          "fail_reasons": []
+          "fail_reasons": [],
+          "grade_wave": 3
         },
         "excess": {
           "grade": 3,
-          "rank_score": 70.56,
+          "rank_score": 70.36,
           "n_triggers": 128,
           "n_trades": 127,
           "active_days": 69,
@@ -1121,7 +1128,8 @@
               }
             }
           },
-          "fail_reasons": []
+          "fail_reasons": [],
+          "grade_wave": 3
         },
         "mfe_stats": {
           "n_filled": 127,
@@ -1196,12 +1204,12 @@
       "dev_summary": {
         "best_board": "absolute",
         "best_grade": 1,
-        "best_rank_score": 86.39,
+        "best_rank_score": 85.59,
         "uses_options_pool": true,
         "final_total_trials": 122,
         "absolute": {
           "grade": 1,
-          "rank_score": 86.39,
+          "rank_score": 85.59,
           "n_triggers": 95,
           "n_trades": 93,
           "active_days": 56,
@@ -1284,11 +1292,12 @@
               }
             }
           },
-          "fail_reasons": []
+          "fail_reasons": [],
+          "grade_wave": 1
         },
         "excess": {
-          "grade": 1,
-          "rank_score": 74.42,
+          "grade": 0,
+          "rank_score": 0.0,
           "n_triggers": 95,
           "n_trades": 93,
           "active_days": 56,
@@ -1371,7 +1380,10 @@
               }
             }
           },
-          "fail_reasons": []
+          "fail_reasons": [
+            "p_adj>0.10 (0.1040, raw=0.0009, n_eff=122)"
+          ],
+          "grade_wave": 1
         },
         "mfe_stats": {
           "n_filled": 93,
@@ -1536,7 +1548,8 @@
               }
             }
           },
-          "fail_reasons": []
+          "fail_reasons": [],
+          "grade_wave": 1
         },
         "excess": {
           "grade": 0,
@@ -1625,7 +1638,8 @@
           },
           "fail_reasons": [
             "p_adj>0.10 (0.1040, raw=0.0009, n_eff=122)"
-          ]
+          ],
+          "grade_wave": 0
         },
         "mfe_stats": {
           "n_filled": 150,
@@ -1783,7 +1797,8 @@
           },
           "fail_reasons": [
             "active_days<8 (6)"
-          ]
+          ],
+          "grade_wave": 0
         },
         "excess": {
           "grade": 0,
@@ -1867,7 +1882,8 @@
           },
           "fail_reasons": [
             "active_days<8 (6)"
-          ]
+          ],
+          "grade_wave": 0
         },
         "mfe_stats": {
           "n_filled": 110,
@@ -2032,8 +2048,9 @@
             }
           },
           "fail_reasons": [
-            "p_adj>0.10 (0.4548, raw=0.0055, n_eff=110)"
-          ]
+            "p_adj>0.10 (0.4898, raw=0.0055, n_eff=122)"
+          ],
+          "grade_wave": 0
         },
         "excess": {
           "grade": 0,
@@ -2121,8 +2138,9 @@
             }
           },
           "fail_reasons": [
-            "p_adj>0.10 (0.4426, raw=0.0053, n_eff=110)"
-          ]
+            "p_adj>0.10 (0.4771, raw=0.0053, n_eff=122)"
+          ],
+          "grade_wave": 0
         },
         "mfe_stats": {
           "n_filled": 203,

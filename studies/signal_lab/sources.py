@@ -368,8 +368,8 @@ def build_daily_features_for_symbol(
         hst = hstech_by_date.get(d, {})
         r1d = (c / closes[i - 1] - 1.0) if i >= 1 and closes[i - 1] > 0 else 0.0
         r5d = (c / closes[i - 5] - 1.0) if i >= 5 and closes[i - 5] > 0 else 0.0
-        hsi_r1 = hsi.get("ret_1d", 0.0)
-        hsi_r5 = hsi.get("ret_5d", 0.0)
+        hsi_r1 = float(hsi["ret_1d"]) if "ret_1d" in hsi else math.nan
+        hsi_r5 = float(hsi["ret_5d"]) if "ret_5d" in hsi else math.nan
         by_src_date[d] = {
             "d1_ret_1d": r1d,
             "d1_ret_3d": (c / closes[i - 3] - 1.0) if i >= 3 and closes[i - 3] > 0 else 0.0,
@@ -386,16 +386,16 @@ def build_daily_features_for_symbol(
             "d1_prev_low_dist": (lows[i] / c - 1.0),
             "d1_hsi_ret_1d": hsi_r1,
             "d1_hsi_ret_5d": hsi_r5,
-            "d1_hsi_trend": hsi.get("trend", 0.0),
-            "d1_hstech_ret_1d": hst.get("ret_1d", 0.0),
-            "d1_hstech_trend": hst.get("trend", 0.0),
-            "d1_market_breadth": breadth_by_date.get(d, 0.5),
+            "d1_hsi_trend": float(hsi["trend"]) if "trend" in hsi else math.nan,
+            "d1_hstech_ret_1d": float(hst["ret_1d"]) if "ret_1d" in hst else math.nan,
+            "d1_hstech_trend": float(hst["trend"]) if "trend" in hst else math.nan,
+            "d1_market_breadth": float(breadth_by_date[d]) if d in breadth_by_date else math.nan,
             "d1_prev_close": c,
-            "d1_rel_hsi_1d": r1d - hsi_r1,
-            "d1_rel_hsi_5d": r5d - hsi_r5,
-            "d1_hsi_vol_20d": hsi.get("vol_20d", 0.20),
-            "d1_hstech_ret_5d": hst.get("ret_5d", 0.0),
-            "d1_hsi_dist_ma20": hsi.get("dist_ma20", 0.0),
+            "d1_rel_hsi_1d": (r1d - hsi_r1) if math.isfinite(hsi_r1) else math.nan,
+            "d1_rel_hsi_5d": (r5d - hsi_r5) if math.isfinite(hsi_r5) else math.nan,
+            "d1_hsi_vol_20d": float(hsi["vol_20d"]) if "vol_20d" in hsi else math.nan,
+            "d1_hstech_ret_5d": float(hst["ret_5d"]) if "ret_5d" in hst else math.nan,
+            "d1_hsi_dist_ma20": float(hsi["dist_ma20"]) if "dist_ma20" in hsi else math.nan,
             "d1_range_atr_ratio": rng / max(1e-6, atr14),
             "d1_runup_20d": c / lo20 - 1.0 if lo20 > 0 else 0.0,
         }
@@ -593,10 +593,16 @@ def _index_intraday_ret_open(path: Path, max_date: str) -> dict[str, dict[str, f
 def audit_dev_tree_zero_sealed(
     dev_root: Path,
     dqe_dev_path: Path | None = None,
+    *,
+    require_marker: bool = True,
 ) -> dict[str, Any]:
     """Mechanically verify a dev-truncated tree contains ZERO dates >= SEALED_TEST_START
-    and ZERO 1m/feature/option rows > DEV_END. Raises SealedTestAccessError on ANY violation.
+    and ZERO 1m/feature/option rows > DEV_END. Raises SealedTestAccessError on ANY violation
+    or incomplete/empty dev tree.
     """
+    if not dev_root.is_dir():
+        raise SealedTestAccessError(f"Dev tree root is not a directory: {dev_root}")
+
     max_daily = ""
     max_1m = ""
     max_feat = ""
@@ -662,6 +668,20 @@ def audit_dev_tree_zero_sealed(
                         )
                     if d > max_opt:
                         max_opt = d
+
+    if not (dev_root / "manifest.json").is_file():
+        raise SealedTestAccessError(
+            f"Dev tree {dev_root} is missing manifest.json; refusing fail-open audit."
+        )
+    if require_marker and not (dev_root / DEV_TRUNCATED_MARKER).is_file():
+        raise SealedTestAccessError(
+            f"Dev tree {dev_root} is missing {DEV_TRUNCATED_MARKER}; refusing untrusted dev directory."
+        )
+    if files_checked == 0 or not max_daily or not max_1m:
+        raise SealedTestAccessError(
+            f"Dev tree {dev_root} failed completeness audit "
+            f"(files_checked={files_checked}, max_daily={max_daily!r}, max_1m={max_1m!r})."
+        )
 
     return {
         "files_checked": files_checked,
@@ -801,7 +821,11 @@ def prepare_dev_truncated_dataset(
     (dev_root / "manifest.json").write_text(json.dumps(dev_manifest, indent=2), encoding="utf-8")
 
     # Mechanically verify zero sealed dates exist anywhere in the materialized dev tree!
-    audit = audit_dev_tree_zero_sealed(dev_root, dqe_dev_path if dqe_dev_path.is_file() else None)
+    audit = audit_dev_tree_zero_sealed(
+        dev_root,
+        dqe_dev_path if dqe_dev_path.is_file() else None,
+        require_marker=False,
+    )
     marker.write_text(
         json.dumps(
             {
@@ -936,11 +960,11 @@ def _load_symbol_panels_worker(sym: str) -> list[DayPanel]:
         if not day_bars or len(day_bars) < 30:
             continue
         tks = tuple(b[0] for b in day_bars)
-        opens = np.array([b[1] for b in day_bars], dtype=np.float32)
-        highs = np.array([b[2] for b in day_bars], dtype=np.float32)
-        lows = np.array([b[3] for b in day_bars], dtype=np.float32)
-        closes = np.array([b[4] for b in day_bars], dtype=np.float32)
-        vols = np.array([b[5] for b in day_bars], dtype=np.float32)
+        opens64 = np.array([b[1] for b in day_bars], dtype=np.float64)
+        highs64 = np.array([b[2] for b in day_bars], dtype=np.float64)
+        lows64 = np.array([b[3] for b in day_bars], dtype=np.float64)
+        closes64 = np.array([b[4] for b in day_bars], dtype=np.float64)
+        vols64 = np.array([b[5] for b in day_bars], dtype=np.float64)
 
         hsi_d = hsi_intra.get(d, {})
         hst_d = hstech_intra.get(d, {})
@@ -948,17 +972,24 @@ def _load_symbol_panels_worker(sym: str) -> list[DayPanel]:
         hst_arr = np.array([hst_d.get(tk[11:16], math.nan) for tk in tks], dtype=np.float64)
 
         prev_c = next((close_by_date[pd] for pd in reversed(sorted_close_dates) if pd < d), None)
+        # Compute intraday features in float64 BEFORE float32 storage so flat opens (open == prev_close)
+        # NEVER produce phantom non-zero intra_gap_pct from float32 rounding!
         feats64 = compute_non_repainting_intraday_features(
             tks,
-            opens.astype(np.float64),
-            highs.astype(np.float64),
-            lows.astype(np.float64),
-            closes.astype(np.float64),
-            vols.astype(np.float64),
+            opens64,
+            highs64,
+            lows64,
+            closes64,
+            vols64,
             hsi_arr,
             hst_arr,
             prev_close=prev_c,
         )
+        opens = opens64.astype(np.float32)
+        highs = highs64.astype(np.float32)
+        lows = lows64.astype(np.float32)
+        closes = closes64.astype(np.float32)
+        vols = vols64.astype(np.float32)
         feats32 = {k: v.astype(np.float32) for k, v in feats64.items()}
         avail = {"intraday_bars"}
 
@@ -1021,6 +1052,7 @@ def load_dev_panels(
     split: str = "dev",
     allow_sealed: bool = False,
     workers: int = 1,
+    require_prebuilt_dev: bool = False,
 ) -> tuple[list[DayPanel], list[str]]:
     """Load strictly causal DayPanels. Dev mode ONLY reads physically truncated dev_data_v2."""
     if split == "dev":
@@ -1028,11 +1060,15 @@ def load_dev_panels(
             raise SealedTestAccessError(
                 f"Dev split end_date {end_date!r} exceeds DEV_END ({DEV_END}) or hits sealed holdout."
             )
-        effective_root = (
-            data_root
-            if (data_root / DEV_TRUNCATED_MARKER).is_file()
-            else prepare_dev_truncated_dataset(data_root, cache_dir)
-        )
+        if (data_root / DEV_TRUNCATED_MARKER).is_file():
+            effective_root = data_root
+        elif require_prebuilt_dev:
+            raise SealedTestAccessError(
+                f"Prebuilt dev tree required but {data_root / DEV_TRUNCATED_MARKER} is missing; "
+                "refusing to run prepare_dev_truncated_dataset inside dev mining."
+            )
+        else:
+            effective_root = prepare_dev_truncated_dataset(data_root, cache_dir)
     else:
         guard_date_access(start_date, allow_sealed=allow_sealed)
         guard_date_access(end_date, allow_sealed=allow_sealed)
