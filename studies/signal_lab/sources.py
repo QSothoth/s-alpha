@@ -191,6 +191,38 @@ SOURCE_REGISTRY: dict[str, SourceDefinition] = {
             "opt_dte1_mon_iv10_call_share",
             "opt_iv_skew",
             "opt_otm5_oi_chg_diff",
+            "opt_vol_oi_ratio",
+            "opt_cv_oi_ratio",
+            "opt_pv_oi_ratio",
+            "opt_oi_tot_chg_ratio",
+            "opt_oi_call_chg_ratio",
+            "opt_oi_put_chg_ratio",
+            "opt_otm10_oi_chg_diff",
+            "opt_otm5_fresh_open_call",
+            "opt_otm5_fresh_open_put",
+            "opt_iv_otm15_cv_ratio",
+            "opt_iv_otm15_pv_ratio",
+            "opt_iv_otm15_put_share",
+            "opt_deep_otm_share",
+            "opt_iv10_share_of_tot",
+            "opt_call_share_chg_1d",
+            "opt_otm5_cv_3d_ratio",
+            "opt_iv10_cv_3d_ratio",
+            "opt_iv10_pv_3d_ratio",
+            "opt_iv_skew_z",
+            "opt_dte1_all_iv10_put_share",
+            "opt_dte1_mon_iv10_put_share",
+            "opt_dte1_mon_iv10_cv",
+            "opt_dte1_mon_iv10_pv",
+            "opt_dte1_all_iv10_cv",
+            "opt_dte1_all_iv10_pv",
+            "opt_is_weekly_only_1dte",
+            "opt_was_1dte_all_prev1",
+            "opt_was_1dte_mon_prev1",
+            "opt_was_1dte_mon_prev2",
+            "opt_days_since_mon_1dte",
+            "opt_prev_dte1_mon_iv10_cv_ratio",
+            "opt_prev_dte1_mon_iv10_call_share",
         }),
     ),
     "opend_flow": SourceDefinition(
@@ -204,6 +236,10 @@ SOURCE_REGISTRY: dict[str, SourceDefinition] = {
             "flow_retail_ratio",
             "flow_main_3d_ratio",
             "flow_divergence",
+            "flow_main_chg_1d",
+            "flow_main_z15",
+            "flow_super_3d_ratio",
+            "flow_retail_3d_ratio",
         }),
     ),
     "opend_vol": SourceDefinition(
@@ -217,6 +253,10 @@ SOURCE_REGISTRY: dict[str, SourceDefinition] = {
             "vol_iv_chg_1d",
             "vol_iv_chg_5d",
             "vol_iv_rank_20d",
+            "vol_iv_hv_ratio",
+            "vol_iv_chg_3d",
+            "vol_hv_chg_5d",
+            "vol_iv_z20",
         }),
     ),
     "daily_bars": SourceDefinition(
@@ -243,6 +283,14 @@ SOURCE_REGISTRY: dict[str, SourceDefinition] = {
             "d1_hstech_ret_1d",
             "d1_hstech_trend",
             "d1_market_breadth",
+            "d1_prev_close",
+            "d1_rel_hsi_1d",
+            "d1_rel_hsi_5d",
+            "d1_hsi_vol_20d",
+            "d1_hstech_ret_5d",
+            "d1_hsi_dist_ma20",
+            "d1_range_atr_ratio",
+            "d1_runup_20d",
         }),
     ),
     "intraday_bars": SourceDefinition(
@@ -258,6 +306,20 @@ SOURCE_REGISTRY: dict[str, SourceDefinition] = {
             "intra_rel_hstech",
             "intra_vol_ratio_5m",
             "intra_range_pct",
+            "intra_day_open",
+            "intra_orb15_break",
+            "intra_orb30_break",
+            "intra_orb15_dist_hi",
+            "intra_orb15_dist_lo",
+            "intra_pos_in_day_range",
+            "intra_pullback_from_hod",
+            "intra_bounce_from_lod",
+            "intra_vwap_reclaim",
+            "intra_am_high_break",
+            "intra_pm_vol_accel",
+            "intra_close_rally_30m",
+            "intra_hsi_ret",
+            "intra_hstech_ret",
             "m5_closed",
             "m5_ret",
             "m5_ret_3",
@@ -849,6 +911,8 @@ def build_hkex_option_features_for_symbol(
                 "otm5_pd": float(r.get("otm5_pd", 0.0)),
                 "otm10_cv": float(r.get("otm10_cv", 0.0)),
                 "otm10_pv": float(r.get("otm10_pv", 0.0)),
+                "otm10_cd": float(r.get("otm10_cd", 0.0)),
+                "otm10_pd": float(r.get("otm10_pd", 0.0)),
                 "otm15_cv": float(r.get("otm15_cv", 0.0)),
                 "otm15_pv": float(r.get("otm15_pv", 0.0)),
                 "iv_otm10_cv": float(r.get("iv_otm10_cv", 0.0)),
@@ -895,6 +959,8 @@ def build_hkex_option_features_for_symbol(
             "otm5_pd": float(fb.get("otm_pd", 0.0)),
             "otm10_cv": nan,
             "otm10_pv": nan,
+            "otm10_cd": nan,
+            "otm10_pd": nan,
             "otm15_cv": nan,
             "otm15_pv": nan,
             "iv_otm10_cv": nan,
@@ -940,6 +1006,8 @@ def build_hkex_option_features_for_symbol(
     med_pv_tot = rolling_median_causal([r["tot_pv"] for r in recs], 15)
 
     by_opt_date: dict[str, dict[str, float]] = {}
+    skew_hist: list[float] = []
+    days_since_mon = 99
     for i, d in enumerate(all_opt_dates):
         r = recs[i]
         o5_tot = r["otm5_cv"] + r["otm5_pv"]
@@ -948,6 +1016,77 @@ def build_hkex_option_features_for_symbol(
         iv10_tot = r["iv_otm10_cv"] + r["iv_otm10_pv"]
         iv15_tot = r["iv_otm15_cv"] + r["iv_otm15_pv"]
         oi_chg_abs = abs(r["otm5_cd"]) + abs(r["otm5_pd"])
+        tot_oi = r["tot_oi_c"] + r["tot_oi_p"]
+
+        # Causal previous-day OI & call share deltas
+        if i > 0:
+            prev_r = recs[i - 1]
+            prev_tot_oi = prev_r["tot_oi_c"] + prev_r["tot_oi_p"]
+            oi_tot_chg = (tot_oi - prev_tot_oi) / max(1.0, prev_tot_oi)
+            oi_c_chg = (r["tot_oi_c"] - prev_r["tot_oi_c"]) / max(1.0, prev_r["tot_oi_c"])
+            oi_p_chg = (r["tot_oi_p"] - prev_r["tot_oi_p"]) / max(1.0, prev_r["tot_oi_p"])
+            prev_cs = safe_one_sided_share(prev_r["tot_cv"], prev_r["tot_pv"])
+            cur_cs = safe_one_sided_share(r["tot_cv"], r["tot_pv"])
+            cs_chg_1d = cur_cs - prev_cs if (math.isfinite(cur_cs) and math.isfinite(prev_cs)) else math.nan
+            was_1dte_all_p1 = prev_r["has_1dte_all"]
+            was_1dte_mon_p1 = prev_r["has_1dte_monthly"]
+            prev_mon_iv10_cv_ratio = safe_vol_ratio(prev_r["dte1_mon_iv10_cv"], meds["iv_otm10_cv"][i - 1])
+            prev_mon_iv10_cs = safe_one_sided_share(prev_r["dte1_mon_iv10_cv"], prev_r["dte1_mon_iv10_pv"])
+        else:
+            oi_tot_chg = 0.0
+            oi_c_chg = 0.0
+            oi_p_chg = 0.0
+            cs_chg_1d = 0.0
+            was_1dte_all_p1 = 0.0
+            was_1dte_mon_p1 = 0.0
+            prev_mon_iv10_cv_ratio = 0.0
+            prev_mon_iv10_cs = 0.5
+        was_1dte_mon_p2 = recs[i - 2]["has_1dte_monthly"] if i >= 2 else 0.0
+
+        # Causal days since monthly 1DTE
+        if not math.isfinite(r["has_1dte_monthly"]):
+            d_since_mon_val = math.nan
+        else:
+            if r["has_1dte_monthly"] >= 1.0:
+                days_since_mon = 0
+            elif days_since_mon < 99:
+                days_since_mon += 1
+            d_since_mon_val = float(days_since_mon)
+
+        # NaN-safe deep OTM OI diff & shares
+        if math.isfinite(r["otm10_cd"]) and math.isfinite(r["otm10_pd"]):
+            o10_cd_abs = abs(r["otm10_cd"]) + abs(r["otm10_pd"])
+            otm10_oi_diff = (r["otm10_cd"] - r["otm10_pd"]) / max(1.0, o10_cd_abs)
+        else:
+            otm10_oi_diff = math.nan
+
+        deep_otm_sh = (o10_tot / max(1.0, r["tot_vol"])) if math.isfinite(o10_tot) else math.nan
+        iv10_tot_sh = (iv10_tot / max(1.0, r["tot_vol"])) if math.isfinite(iv10_tot) else math.nan
+
+        # 3-day trailing mean OTM / IV10 volume ratios (strictly <= i)
+        w3 = recs[max(0, i - 2):i + 1]
+        o5_cv_3d = sum(x["otm5_cv"] for x in w3) / len(w3)
+        o5_cv_3d_ratio = safe_vol_ratio(o5_cv_3d, meds["otm5_cv"][i])
+        iv10_cv_w3 = [x["iv_otm10_cv"] for x in w3 if math.isfinite(x["iv_otm10_cv"])]
+        iv10_pv_w3 = [x["iv_otm10_pv"] for x in w3 if math.isfinite(x["iv_otm10_pv"])]
+        iv10_cv_3d_ratio = safe_vol_ratio(sum(iv10_cv_w3) / len(iv10_cv_w3), meds["iv_otm10_cv"][i]) if (math.isfinite(r["iv_otm10_cv"]) and iv10_cv_w3) else math.nan
+        iv10_pv_3d_ratio = safe_vol_ratio(sum(iv10_pv_w3) / len(iv10_pv_w3), meds["iv_otm10_pv"][i]) if (math.isfinite(r["iv_otm10_pv"]) and iv10_pv_w3) else math.nan
+
+        # Causal 20d z-score of IV skew
+        iv_skew = r["iv_c5"] - r["iv_p5"]
+        skew_hist.append(iv_skew)
+        sw = [x for x in skew_hist[-20:] if math.isfinite(x)]
+        if len(sw) >= 5:
+            sm = sum(sw) / len(sw)
+            sv = math.sqrt(sum((x - sm) ** 2 for x in sw) / len(sw))
+            iv_skew_z = (iv_skew - sm) / max(1.0, sv)
+        else:
+            iv_skew_z = 0.0
+
+        if not math.isfinite(r["has_1dte_monthly"]):
+            is_weekly_only = math.nan
+        else:
+            is_weekly_only = 1.0 if (r["has_1dte_all"] >= 1.0 and r["has_1dte_monthly"] < 1.0) else 0.0
 
         by_opt_date[d] = {
             "opt_has_data": 1.0,
@@ -987,7 +1126,10 @@ def build_hkex_option_features_for_symbol(
             "opt_iv_otm15_cv": r["iv_otm15_cv"],
             "opt_iv_otm15_pv": r["iv_otm15_pv"],
             "opt_iv_otm15_vol_ratio": safe_vol_ratio(iv15_tot, med_iv15_tot[i]),
+            "opt_iv_otm15_cv_ratio": safe_vol_ratio(r["iv_otm15_cv"], meds["iv_otm15_cv"][i]),
+            "opt_iv_otm15_pv_ratio": safe_vol_ratio(r["iv_otm15_pv"], meds["iv_otm15_pv"][i]),
             "opt_iv_otm15_call_share": safe_one_sided_share(r["iv_otm15_cv"], r["iv_otm15_pv"]),
+            "opt_iv_otm15_put_share": safe_one_sided_share(r["iv_otm15_pv"], r["iv_otm15_cv"]),
             "opt_has_1dte_all": r["has_1dte_all"],
             "opt_has_1dte_monthly": r["has_1dte_monthly"],
             # Normalize 1DTE volumes against stock's normal daily total/OTM median (since 1DTE only occurs on expiry-1 days)
@@ -1008,6 +1150,9 @@ def build_hkex_option_features_for_symbol(
             "opt_dte1_all_iv10_cv_ratio": safe_vol_ratio(r["dte1_all_iv10_cv"], meds["iv_otm10_cv"][i]),
             "opt_dte1_all_iv10_pv_ratio": safe_vol_ratio(r["dte1_all_iv10_pv"], meds["iv_otm10_pv"][i]),
             "opt_dte1_all_iv10_call_share": safe_one_sided_share(r["dte1_all_iv10_cv"], r["dte1_all_iv10_pv"]),
+            "opt_dte1_all_iv10_put_share": safe_one_sided_share(r["dte1_all_iv10_pv"], r["dte1_all_iv10_cv"]),
+            "opt_dte1_all_iv10_cv": r["dte1_all_iv10_cv"],
+            "opt_dte1_all_iv10_pv": r["dte1_all_iv10_pv"],
             "opt_dte1_mon_vol_ratio": safe_vol_ratio(r["dte1_mon_cv"] + r["dte1_mon_pv"], meds["tot_vol"][i]),
             "opt_dte1_mon_cv_ratio": safe_vol_ratio(r["dte1_mon_cv"], med_cv_tot[i]),
             "opt_dte1_mon_pv_ratio": safe_vol_ratio(r["dte1_mon_pv"], med_pv_tot[i]),
@@ -1025,8 +1170,34 @@ def build_hkex_option_features_for_symbol(
             "opt_dte1_mon_iv10_cv_ratio": safe_vol_ratio(r["dte1_mon_iv10_cv"], meds["iv_otm10_cv"][i]),
             "opt_dte1_mon_iv10_pv_ratio": safe_vol_ratio(r["dte1_mon_iv10_pv"], meds["iv_otm10_pv"][i]),
             "opt_dte1_mon_iv10_call_share": safe_one_sided_share(r["dte1_mon_iv10_cv"], r["dte1_mon_iv10_pv"]),
-            "opt_iv_skew": r["iv_c5"] - r["iv_p5"],
+            "opt_dte1_mon_iv10_put_share": safe_one_sided_share(r["dte1_mon_iv10_pv"], r["dte1_mon_iv10_cv"]),
+            "opt_dte1_mon_iv10_cv": r["dte1_mon_iv10_cv"],
+            "opt_dte1_mon_iv10_pv": r["dte1_mon_iv10_pv"],
+            "opt_iv_skew": iv_skew,
             "opt_otm5_oi_chg_diff": (r["otm5_cd"] - r["otm5_pd"]) / max(1.0, oi_chg_abs),
+            "opt_vol_oi_ratio": r["tot_vol"] / max(1.0, tot_oi),
+            "opt_cv_oi_ratio": r["tot_cv"] / max(1.0, r["tot_oi_c"]),
+            "opt_pv_oi_ratio": r["tot_pv"] / max(1.0, r["tot_oi_p"]),
+            "opt_oi_tot_chg_ratio": oi_tot_chg,
+            "opt_oi_call_chg_ratio": oi_c_chg,
+            "opt_oi_put_chg_ratio": oi_p_chg,
+            "opt_otm10_oi_chg_diff": otm10_oi_diff,
+            "opt_otm5_fresh_open_call": r["otm5_cd"] / max(1.0, r["otm5_cv"]),
+            "opt_otm5_fresh_open_put": r["otm5_pd"] / max(1.0, r["otm5_pv"]),
+            "opt_deep_otm_share": deep_otm_sh,
+            "opt_iv10_share_of_tot": iv10_tot_sh,
+            "opt_call_share_chg_1d": cs_chg_1d,
+            "opt_otm5_cv_3d_ratio": o5_cv_3d_ratio,
+            "opt_iv10_cv_3d_ratio": iv10_cv_3d_ratio,
+            "opt_iv10_pv_3d_ratio": iv10_pv_3d_ratio,
+            "opt_iv_skew_z": iv_skew_z,
+            "opt_is_weekly_only_1dte": is_weekly_only,
+            "opt_was_1dte_all_prev1": was_1dte_all_p1,
+            "opt_was_1dte_mon_prev1": was_1dte_mon_p1,
+            "opt_was_1dte_mon_prev2": was_1dte_mon_p2,
+            "opt_days_since_mon_1dte": d_since_mon_val,
+            "opt_prev_dte1_mon_iv10_cv_ratio": prev_mon_iv10_cv_ratio,
+            "opt_prev_dte1_mon_iv10_call_share": prev_mon_iv10_cs,
         }
 
     # Align strictly T-1: trade date T gets the IMMEDIATELY preceding trading day strictly < T
@@ -1100,6 +1271,15 @@ def compute_non_repainting_intraday_features(
     cum_vol = 0.0
     day_high = -1e18
     day_low = 1e18
+    orb15_high = -1e18
+    orb15_low = 1e18
+    orb30_high = -1e18
+    orb30_low = 1e18
+    am_high = -1e18
+    am_low = 1e18
+    am_vol_sum = 0.0
+    am_bar_count = 0
+    vwap_side_hist: list[int] = []  # -1 below vwap, +1 above vwap, 0 at vwap
 
     # Maintain closed higher-timeframe bar histories per timeframe (strictly causal)
     # Each closed bar tuple: (open, high, low, close, vol, vwap_at_close)
@@ -1199,9 +1379,29 @@ def compute_non_repainting_intraday_features(
             day_high = h
         if l < day_low:
             day_low = l
+        if 0 <= slot < 15:
+            if h > orb15_high:
+                orb15_high = h
+            if l < orb15_low:
+                orb15_low = l
+        if 0 <= slot < 30:
+            if h > orb30_high:
+                orb30_high = h
+            if l < orb30_low:
+                orb30_low = l
+        if 0 <= slot < 150:
+            if h > am_high:
+                am_high = h
+            if l < am_low:
+                am_low = l
+            am_vol_sum += v
+            am_bar_count += 1
         cum_pv += c * v
         cum_vol += v
         vwap = (cum_pv / cum_vol) if cum_vol > 0 else c
+        vwap_side_now = 1 if c > vwap else (-1 if c < vwap else 0)
+        recent_vwap_sides = vwap_side_hist[-15:]
+        vwap_side_hist.append(vwap_side_now)
 
         vol_hist_1m.append(v)
         v5_now = sum(vol_hist_1m[-5:])
@@ -1245,14 +1445,46 @@ def compute_non_repainting_intraday_features(
                     closed_flags[tf] = 1.0
 
         ret_open = (c / day_open - 1.0) if day_open > 0 else 0.0
+        hsi_r = float(hsi_ret_open[i]) if hsi_ret_open is not None else 0.0
+        hst_r = float(hstech_ret_open[i]) if hstech_ret_open is not None else 0.0
         out["intra_min_of_day"][i] = float(max(0, slot))
         out["intra_is_morning"][i] = 1.0 if 0 <= slot < 150 else 0.0
         out["intra_ret_open"][i] = ret_open
         out["intra_vwap_dev"][i] = (c / vwap - 1.0) if vwap > 0 else 0.0
-        out["intra_rel_hsi"][i] = ret_open - (float(hsi_ret_open[i]) if hsi_ret_open is not None else 0.0)
-        out["intra_rel_hstech"][i] = ret_open - (float(hstech_ret_open[i]) if hstech_ret_open is not None else 0.0)
+        out["intra_rel_hsi"][i] = ret_open - hsi_r
+        out["intra_rel_hstech"][i] = ret_open - hst_r
         out["intra_vol_ratio_5m"][i] = v5_now / max(1.0, med_v5)
         out["intra_range_pct"][i] = (day_high - day_low) / day_open if day_open > 0 else 0.0
+        out["intra_day_open"][i] = day_open
+        out["intra_hsi_ret"][i] = hsi_r
+        out["intra_hstech_ret"][i] = hst_r
+        day_rng = day_high - day_low
+        out["intra_pos_in_day_range"][i] = (c - day_low) / day_rng if day_rng > 1e-12 else 0.5
+        out["intra_pullback_from_hod"][i] = (c / day_high - 1.0) if day_high > 0 else 0.0
+        out["intra_bounce_from_lod"][i] = (c / day_low - 1.0) if day_low > 0 and day_low < 1e17 else 0.0
+
+        if slot >= 15 and orb15_high > 0 and 0.0 < orb15_low < 1e17:
+            out["intra_orb15_break"][i] = 1.0 if c > orb15_high else (-1.0 if c < orb15_low else 0.0)
+            out["intra_orb15_dist_hi"][i] = c / orb15_high - 1.0
+            out["intra_orb15_dist_lo"][i] = c / orb15_low - 1.0
+        if slot >= 30 and orb30_high > 0 and 0.0 < orb30_low < 1e17:
+            out["intra_orb30_break"][i] = 1.0 if c > orb30_high else (-1.0 if c < orb30_low else 0.0)
+
+        # VWAP sweep & reclaim (strictly causal: dipped below/above VWAP in prior 15m and now reclaimed)
+        ref_o5 = float(opens[max(0, i - 4)])
+        if vwap_side_now > 0 and (-1 in recent_vwap_sides) and c > ref_o5:
+            out["intra_vwap_reclaim"][i] = 1.0
+        elif vwap_side_now < 0 and (1 in recent_vwap_sides) and c < ref_o5:
+            out["intra_vwap_reclaim"][i] = -1.0
+
+        if slot >= 150 and am_high > 0 and am_low < 1e17:
+            out["intra_am_high_break"][i] = 1.0 if c > am_high else (-1.0 if c < am_low else 0.0)
+            am_avg_15m = (am_vol_sum / max(1, am_bar_count)) * 15.0
+            pm_v15 = sum(vol_hist_1m[-15:])
+            out["intra_pm_vol_accel"][i] = pm_v15 / max(1.0, am_avg_15m)
+
+        c30 = float(closes[max(0, i - 30)])
+        out["intra_close_rally_30m"][i] = (c / c30 - 1.0) if c30 > 0 else 0.0
 
         s5 = last_tf_state[5]
         s15 = last_tf_state[15]
@@ -1380,13 +1612,18 @@ def build_daily_features_for_symbol(
         ma20 = sum(closes[max(0, i - 19):i + 1]) / max(1, min(20, i + 1))
         ma60 = sum(closes[max(0, i - 59):i + 1]) / max(1, min(60, i + 1))
         hi20 = max(highs[max(0, i - 19):i + 1])
+        lo20 = min(lows[max(0, i - 19):i + 1])
         rng = highs[i] - lows[i]
         hsi = hsi_by_date.get(d, {})
         hst = hstech_by_date.get(d, {})
+        r1d = (c / closes[i - 1] - 1.0) if i >= 1 and closes[i - 1] > 0 else 0.0
+        r5d = (c / closes[i - 5] - 1.0) if i >= 5 and closes[i - 5] > 0 else 0.0
+        hsi_r1 = hsi.get("ret_1d", 0.0)
+        hsi_r5 = hsi.get("ret_5d", 0.0)
         by_src_date[d] = {
-            "d1_ret_1d": (c / closes[i - 1] - 1.0) if i >= 1 and closes[i - 1] > 0 else 0.0,
+            "d1_ret_1d": r1d,
             "d1_ret_3d": (c / closes[i - 3] - 1.0) if i >= 3 and closes[i - 3] > 0 else 0.0,
-            "d1_ret_5d": (c / closes[i - 5] - 1.0) if i >= 5 and closes[i - 5] > 0 else 0.0,
+            "d1_ret_5d": r5d,
             "d1_ret_20d": (c / closes[i - 20] - 1.0) if i >= 20 and closes[i - 20] > 0 else 0.0,
             "d1_atr_pct": atr14 / c,
             "d1_dist_ma5": c / ma5 - 1.0 if ma5 > 0 else 0.0,
@@ -1397,12 +1634,20 @@ def build_daily_features_for_symbol(
             "d1_close_pos": (c - lows[i]) / rng if rng > 1e-12 else 0.5,
             "d1_prev_high_dist": (highs[i] / c - 1.0),
             "d1_prev_low_dist": (lows[i] / c - 1.0),
-            "d1_hsi_ret_1d": hsi.get("ret_1d", 0.0),
-            "d1_hsi_ret_5d": hsi.get("ret_5d", 0.0),
+            "d1_hsi_ret_1d": hsi_r1,
+            "d1_hsi_ret_5d": hsi_r5,
             "d1_hsi_trend": hsi.get("trend", 0.0),
             "d1_hstech_ret_1d": hst.get("ret_1d", 0.0),
             "d1_hstech_trend": hst.get("trend", 0.0),
             "d1_market_breadth": breadth_by_date.get(d, 0.5),
+            "d1_prev_close": c,
+            "d1_rel_hsi_1d": r1d - hsi_r1,
+            "d1_rel_hsi_5d": r5d - hsi_r5,
+            "d1_hsi_vol_20d": hsi.get("vol_20d", 0.20),
+            "d1_hstech_ret_5d": hst.get("ret_5d", 0.0),
+            "d1_hsi_dist_ma20": hsi.get("dist_ma20", 0.0),
+            "d1_range_atr_ratio": rng / max(1e-6, atr14),
+            "d1_runup_20d": c / lo20 - 1.0 if lo20 > 0 else 0.0,
         }
 
     # Strictly T-1 alignment: date T gets daily features from latest trading date strictly < T
@@ -1431,7 +1676,10 @@ def build_flow_and_vol_features(
 
     f_dates = sorted(feat_json.keys())
     ivs = [float(feat_json[d].get("iv", 0.0) or 0.0) for d in f_dates]
+    hvs = [float(feat_json[d].get("hv", 0.0) or 0.0) for d in f_dates]
     main_ratios: list[float] = []
+    super_ratios: list[float] = []
+    retail_ratios: list[float] = []
 
     flow_src: dict[str, dict[str, float]] = {}
     vol_src: dict[str, dict[str, float]] = {}
@@ -1452,25 +1700,49 @@ def build_flow_and_vol_features(
             sup_f = float(raw_sup or 0.0)
             retail_f = in_f - main_f
             mr = main_f / denom
+            sr = sup_f / denom
+            rr = retail_f / denom
+            prev_mr = main_ratios[-1] if main_ratios else mr
             main_ratios.append(mr)
+            super_ratios.append(sr)
+            retail_ratios.append(rr)
             mr3 = sum(main_ratios[-3:]) / len(main_ratios[-3:])
+            sr3 = sum(super_ratios[-3:]) / len(super_ratios[-3:])
+            rr3 = sum(retail_ratios[-3:]) / len(retail_ratios[-3:])
+            w15 = main_ratios[-15:]
+            if len(w15) >= 5:
+                mw = sum(w15) / len(w15)
+                sw = math.sqrt(sum((x - mw) ** 2 for x in w15) / len(w15))
+                mr_z15 = (mr - mw) / max(1e-4, sw)
+            else:
+                mr_z15 = 0.0
             flow_src[d] = {
                 "flow_in_ratio": in_f / denom,
                 "flow_main_ratio": mr,
-                "flow_super_ratio": sup_f / denom,
-                "flow_retail_ratio": retail_f / denom,
+                "flow_super_ratio": sr,
+                "flow_retail_ratio": rr,
                 "flow_main_3d_ratio": mr3,
                 "flow_divergence": (main_f - retail_f) / denom,
+                "flow_main_chg_1d": mr - prev_mr,
+                "flow_main_z15": mr_z15,
+                "flow_super_3d_ratio": sr3,
+                "flow_retail_3d_ratio": rr3,
             }
 
         iv = ivs[i]
-        hv = float(rec.get("hv", 0.0) or 0.0)
+        hv = hvs[i]
         if iv > 0.0 and hv > 0.0:
             win = [x for x in ivs[max(0, i - 19):i + 1] if x > 0]
             if len(win) >= 2 and max(win) > min(win):
                 iv_rank = (iv - min(win)) / (max(win) - min(win))
             else:
                 iv_rank = 0.5
+            if len(win) >= 5:
+                iv_m = sum(win) / len(win)
+                iv_s = math.sqrt(sum((x - iv_m) ** 2 for x in win) / len(win))
+                iv_z20 = (iv - iv_m) / max(1.0, iv_s)
+            else:
+                iv_z20 = 0.0
             vol_src[d] = {
                 "vol_iv": iv,
                 "vol_hv": hv,
@@ -1478,6 +1750,10 @@ def build_flow_and_vol_features(
                 "vol_iv_chg_1d": (iv - ivs[i - 1]) if i >= 1 and ivs[i - 1] > 0 else 0.0,
                 "vol_iv_chg_5d": (iv - ivs[i - 5]) if i >= 5 and ivs[i - 5] > 0 else 0.0,
                 "vol_iv_rank_20d": iv_rank,
+                "vol_iv_hv_ratio": iv / max(1.0, hv),
+                "vol_iv_chg_3d": (iv - ivs[i - 3]) if i >= 3 and ivs[i - 3] > 0 else 0.0,
+                "vol_hv_chg_5d": (hv - hvs[i - 5]) if i >= 5 and hvs[i - 5] > 0 else 0.0,
+                "vol_iv_z20": iv_z20,
             }
 
     def _align_t1(src: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
@@ -1513,16 +1789,28 @@ def _index_daily_stats(path: Path, max_date_excl: str | None = None) -> dict[str
         rows = [r for r in rows if r["time_key"][:10] < max_date_excl]
     closes = [float(r["close"]) for r in rows]
     dates = [r["time_key"][:10] for r in rows]
+    rets: list[float] = [
+        (closes[i] / closes[i - 1] - 1.0) if i >= 1 and closes[i - 1] > 0 else 0.0
+        for i in range(len(closes))
+    ]
     out: dict[str, dict[str, float]] = {}
     for i, d in enumerate(dates):
         c = closes[i]
         ma20 = sum(closes[max(0, i - 19):i + 1]) / max(1, min(20, i + 1))
         ma60 = sum(closes[max(0, i - 59):i + 1]) / max(1, min(60, i + 1))
         trend = 1.0 if (c > ma20 and ma20 > ma60) else (-1.0 if (c < ma20 and ma20 < ma60) else 0.0)
+        rw = rets[max(1, i - 19):i + 1]
+        if len(rw) >= 5:
+            rm = sum(rw) / len(rw)
+            vol20 = math.sqrt(sum((x - rm) ** 2 for x in rw) / len(rw)) * math.sqrt(252.0)
+        else:
+            vol20 = 0.20
         out[d] = {
-            "ret_1d": (c / closes[i - 1] - 1.0) if i >= 1 and closes[i - 1] > 0 else 0.0,
+            "ret_1d": rets[i],
             "ret_5d": (c / closes[i - 5] - 1.0) if i >= 5 and closes[i - 5] > 0 else 0.0,
             "trend": trend,
+            "vol_20d": vol20,
+            "dist_ma20": (c / ma20 - 1.0) if ma20 > 0 else 0.0,
         }
     return out
 
@@ -1652,6 +1940,138 @@ class DayPanel:
             self.scalar_features = {}
 
 
+_LOADER_CTX: dict[str, Any] | None = None
+
+
+def _load_symbol_panels_worker(sym: str) -> list[DayPanel]:
+    assert _LOADER_CTX is not None
+    ctx = _LOADER_CTX
+    effective_root: Path = ctx["effective_root"]
+    d_rows = ctx["daily_rows_by_sym"].get(sym)
+    b1m_path = effective_root / "bars_1m" / f"{sym}.csv.gz"
+    if not d_rows or not b1m_path.is_file():
+        return []
+
+    eval_dates = ctx["eval_dates"]
+    all_cal_dates = ctx["all_cal_dates"]
+    cal_idx_map = ctx["cal_idx_map"]
+    start_date = ctx["start_date"]
+    end_date = ctx["end_date"]
+    max_horizon_days = ctx["max_horizon_days"]
+    split = ctx["split"]
+    allow_sealed = ctx["allow_sealed"]
+
+    d1_feats, close_by_date = build_daily_features_for_symbol(
+        d_rows, ctx["hsi_daily"], ctx["hstech_daily"], ctx["breadth_by_date"], eval_dates
+    )
+    feat_path = effective_root / "features" / f"{sym}_daily.json"
+    flow_feats: dict[str, dict[str, float]] = {}
+    vol_feats: dict[str, dict[str, float]] = {}
+    if feat_path.is_file():
+        raw_feat = json.loads(feat_path.read_text(encoding="utf-8"))
+        flow_feats, vol_feats = build_flow_and_vol_features(raw_feat, d_rows, eval_dates)
+
+    opt_feats = build_hkex_option_features_for_symbol(
+        ctx["raw_dqe_by_sym"].get(sym, {}),
+        ctx["fallback_by_sym"].get(sym),
+        eval_dates,
+    )
+
+    bars_by_day: dict[str, list[tuple[str, float, float, float, float, float]]] = {}
+    with gzip.open(b1m_path, "rt", encoding="utf-8") as f:
+        f.readline()
+        for ln in f:
+            parts = ln.strip().split(",")
+            if len(parts) < 7:
+                continue
+            tk = parts[1]
+            d = tk[:10]
+            if d < start_date or d > end_date:
+                continue
+            bars_by_day.setdefault(d, []).append((
+                tk, float(parts[2]), float(parts[3]), float(parts[4]), float(parts[5]), float(parts[6])
+            ))
+
+    hsi_intra = ctx["hsi_intra"]
+    hstech_intra = ctx["hstech_intra"]
+    sym_panels: list[DayPanel] = []
+    for d in eval_dates:
+        day_bars = bars_by_day.get(d)
+        if not day_bars or len(day_bars) < 30:
+            continue
+        tks = tuple(b[0] for b in day_bars)
+        opens = np.array([b[1] for b in day_bars], dtype=np.float32)
+        highs = np.array([b[2] for b in day_bars], dtype=np.float32)
+        lows = np.array([b[3] for b in day_bars], dtype=np.float32)
+        closes = np.array([b[4] for b in day_bars], dtype=np.float32)
+        vols = np.array([b[5] for b in day_bars], dtype=np.float32)
+
+        hsi_d = hsi_intra.get(d, {})
+        hst_d = hstech_intra.get(d, {})
+        hsi_arr = np.array([hsi_d.get(tk[11:16], 0.0) for tk in tks], dtype=np.float64)
+        hst_arr = np.array([hst_d.get(tk[11:16], 0.0) for tk in tks], dtype=np.float64)
+
+        feats64 = compute_non_repainting_intraday_features(
+            tks,
+            opens.astype(np.float64),
+            highs.astype(np.float64),
+            lows.astype(np.float64),
+            closes.astype(np.float64),
+            vols.astype(np.float64),
+            hsi_arr,
+            hst_arr,
+        )
+        feats32 = {k: v.astype(np.float32) for k, v in feats64.items()}
+        avail = {"intraday_bars"}
+
+        scalars: dict[str, float] = {}
+        if d in d1_feats:
+            avail.add("daily_bars")
+            scalars.update(d1_feats[d])
+        if d in opt_feats:
+            avail.add("hkex_options")
+            scalars.update(opt_feats[d])
+        if d in flow_feats:
+            avail.add("opend_flow")
+            scalars.update(flow_feats[d])
+        if d in vol_feats:
+            avail.add("opend_vol")
+            scalars.update(vol_feats[d])
+
+        fut_closes: dict[int, float] = {}
+        fut_dates: dict[int, str] = {}
+        c_idx = cal_idx_map[d]
+        for h_day in range(1, max_horizon_days + 1):
+            if c_idx + h_day < len(all_cal_dates):
+                fd = all_cal_dates[c_idx + h_day]
+                guard_label_horizon(
+                    d, fd, max_horizon_days=max_horizon_days,
+                    trading_days=all_cal_dates, split=split, allow_sealed=allow_sealed,
+                )
+                if fd in close_by_date:
+                    fut_closes[h_day] = close_by_date[fd]
+                    fut_dates[h_day] = fd
+
+        atr_pct = d1_feats[d]["d1_atr_pct"] if d in d1_feats else 0.025
+        sym_panels.append(DayPanel(
+            symbol=sym,
+            date=d,
+            time_keys=tks,
+            opens=opens,
+            highs=highs,
+            lows=lows,
+            closes=closes,
+            volumes=vols,
+            atr_pct=atr_pct,
+            features=feats32,
+            available_sources=frozenset(avail),
+            future_closes=fut_closes,
+            future_dates=fut_dates,
+            scalar_features=scalars,
+        ))
+    return sym_panels
+
+
 def load_dev_panels(
     data_root: Path = DEFAULT_DATA_ROOT,
     cache_dir: Path = DEFAULT_CACHE_DIR,
@@ -1662,6 +2082,7 @@ def load_dev_panels(
     max_horizon_days: int = DEFAULT_MAX_HORIZON_DAYS,
     split: str = "dev",
     allow_sealed: bool = False,
+    workers: int = 1,
 ) -> tuple[list[DayPanel], list[str]]:
     """Load strictly causal dev-period DayPanels from physically truncated dev tree (zero sealed reads)."""
     if split == "dev":
@@ -1726,121 +2147,43 @@ def load_dev_panels(
                     up_counts[d] = up_counts.get(d, 0) + 1
     breadth_by_date = {d: up_counts.get(d, 0) / max(1, tot_counts[d]) for d in tot_counts}
 
+    global _LOADER_CTX
+    _LOADER_CTX = {
+        "effective_root": effective_root,
+        "daily_rows_by_sym": daily_rows_by_sym,
+        "hsi_daily": hsi_daily,
+        "hstech_daily": hstech_daily,
+        "breadth_by_date": breadth_by_date,
+        "hsi_intra": hsi_intra,
+        "hstech_intra": hstech_intra,
+        "raw_dqe_by_sym": raw_dqe_by_sym,
+        "fallback_by_sym": fallback_by_sym,
+        "eval_dates": eval_dates,
+        "all_cal_dates": all_cal_dates,
+        "cal_idx_map": {d: i for i, d in enumerate(all_cal_dates)},
+        "start_date": start_date,
+        "end_date": end_date,
+        "max_horizon_days": max_horizon_days,
+        "split": split,
+        "allow_sealed": allow_sealed,
+    }
     panels: list[DayPanel] = []
-    cal_idx_map = {d: i for i, d in enumerate(all_cal_dates)}
-
-    for sym in uni_syms:
-        d_rows = daily_rows_by_sym.get(sym)
-        b1m_path = effective_root / "bars_1m" / f"{sym}.csv.gz"
-        if not d_rows or not b1m_path.is_file():
-            continue
-
-        d1_feats, close_by_date = build_daily_features_for_symbol(
-            d_rows, hsi_daily, hstech_daily, breadth_by_date, eval_dates
-        )
-        feat_path = effective_root / "features" / f"{sym}_daily.json"
-        flow_feats: dict[str, dict[str, float]] = {}
-        vol_feats: dict[str, dict[str, float]] = {}
-        if feat_path.is_file():
-            raw_feat = json.loads(feat_path.read_text(encoding="utf-8"))
-            flow_feats, vol_feats = build_flow_and_vol_features(raw_feat, d_rows, eval_dates)
-
-        opt_feats = build_hkex_option_features_for_symbol(
-            raw_dqe_by_sym.get(sym, {}),
-            fallback_by_sym.get(sym),
-            eval_dates,
-        )
-
-        bars_by_day: dict[str, list[tuple[str, float, float, float, float, float]]] = {}
-        with gzip.open(b1m_path, "rt", encoding="utf-8") as f:
-            f.readline()
-            for ln in f:
-                parts = ln.strip().split(",")
-                if len(parts) < 7:
-                    continue
-                tk = parts[1]
-                d = tk[:10]
-                if d < start_date or d > end_date:
-                    continue
-                bars_by_day.setdefault(d, []).append((
-                    tk, float(parts[2]), float(parts[3]), float(parts[4]), float(parts[5]), float(parts[6])
-                ))
-
-        for d in eval_dates:
-            day_bars = bars_by_day.get(d)
-            if not day_bars or len(day_bars) < 30:
-                continue
-            tks = tuple(b[0] for b in day_bars)
-            opens = np.array([b[1] for b in day_bars], dtype=np.float32)
-            highs = np.array([b[2] for b in day_bars], dtype=np.float32)
-            lows = np.array([b[3] for b in day_bars], dtype=np.float32)
-            closes = np.array([b[4] for b in day_bars], dtype=np.float32)
-            vols = np.array([b[5] for b in day_bars], dtype=np.float32)
-
-            hsi_d = hsi_intra.get(d, {})
-            hst_d = hstech_intra.get(d, {})
-            hsi_arr = np.array([hsi_d.get(tk[11:16], 0.0) for tk in tks], dtype=np.float64)
-            hst_arr = np.array([hst_d.get(tk[11:16], 0.0) for tk in tks], dtype=np.float64)
-
-            feats64 = compute_non_repainting_intraday_features(
-                tks,
-                opens.astype(np.float64),
-                highs.astype(np.float64),
-                lows.astype(np.float64),
-                closes.astype(np.float64),
-                vols.astype(np.float64),
-                hsi_arr,
-                hst_arr,
-            )
-            feats32 = {k: v.astype(np.float32) for k, v in feats64.items()}
-            avail = {"intraday_bars"}
-
-            # Store T-1 daily/option/flow/vol fields as compact scalars (ZERO 330x array duplication!)
-            scalars: dict[str, float] = {}
-            if d in d1_feats:
-                avail.add("daily_bars")
-                scalars.update(d1_feats[d])
-            if d in opt_feats:
-                avail.add("hkex_options")
-                scalars.update(opt_feats[d])
-            if d in flow_feats:
-                avail.add("opend_flow")
-                scalars.update(flow_feats[d])
-            if d in vol_feats:
-                avail.add("opend_vol")
-                scalars.update(vol_feats[d])
-
-            fut_closes: dict[int, float] = {}
-            fut_dates: dict[int, str] = {}
-            c_idx = cal_idx_map[d]
-            for h_day in range(1, max_horizon_days + 1):
-                if c_idx + h_day < len(all_cal_dates):
-                    fd = all_cal_dates[c_idx + h_day]
-                    guard_label_horizon(
-                        d, fd, max_horizon_days=max_horizon_days,
-                        trading_days=all_cal_dates, split=split, allow_sealed=allow_sealed,
-                    )
-                    if fd in close_by_date:
-                        fut_closes[h_day] = close_by_date[fd]
-                        fut_dates[h_day] = fd
-
-            atr_pct = d1_feats[d]["d1_atr_pct"] if d in d1_feats else 0.025
-            panels.append(DayPanel(
-                symbol=sym,
-                date=d,
-                time_keys=tks,
-                opens=opens,
-                highs=highs,
-                lows=lows,
-                closes=closes,
-                volumes=vols,
-                atr_pct=atr_pct,
-                features=feats32,
-                available_sources=frozenset(avail),
-                future_closes=fut_closes,
-                future_dates=fut_dates,
-                scalar_features=scalars,
-            ))
+    try:
+        if workers > 1 and len(uni_syms) > 4:
+            import multiprocessing as mp
+            ctx_mp = mp.get_context("fork") if "fork" in mp.get_all_start_methods() else mp.get_context()
+            if ctx_mp.get_start_method() == "fork":
+                with ctx_mp.Pool(processes=workers) as pool:
+                    for sym_panels in pool.map(_load_symbol_panels_worker, uni_syms, chunksize=2):
+                        panels.extend(sym_panels)
+            else:
+                for sym in uni_syms:
+                    panels.extend(_load_symbol_panels_worker(sym))
+        else:
+            for sym in uni_syms:
+                panels.extend(_load_symbol_panels_worker(sym))
+    finally:
+        _LOADER_CTX = None
 
     return panels, eval_dates
 

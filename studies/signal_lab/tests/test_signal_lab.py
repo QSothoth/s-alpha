@@ -539,6 +539,106 @@ CLASS COG - COUNTRY GARDEN                        CLOSING PRICE HK$  0.400
             self.assertEqual(s0["skipped_signals"][0]["missing_sources"], ["hkex_options"])
             self.assertEqual([a["signal_id"] for a in s0["active_signals"]], ["kl_s"])
 
+    def test_seed1_hunt_mfe_post_entry_and_bh_reconcile(self) -> None:
+        from studies.signal_lab.hunt_seed1 import (
+            build_intraday_mfe_tables,
+            build_wave1_specs,
+            compute_bh_qvalues,
+            compute_candidate_mfe_stats,
+            reconcile_multiple_testing,
+        )
+
+        # 1. All Wave 1 specs pass AST & complexity validation
+        w1 = build_wave1_specs()
+        self.assertGreaterEqual(len(w1), 40)
+        for sp in w1:
+            validate_signal_spec(sp)
+
+        # 2. MFE strictly excludes pre-entry highs (huge spike at bar 5 must NOT leak into trigger at bar 25!)
+        tks = tuple(_make_hk_day_time_keys("2026-03-10", 60))
+        opens = np.full(60, 100.0, dtype=np.float32)
+        highs = np.full(60, 100.5, dtype=np.float32)
+        lows = np.full(60, 99.5, dtype=np.float32)
+        closes = np.full(60, 100.0, dtype=np.float32)
+        vols = np.full(60, 10000.0, dtype=np.float32)
+        highs[5] = 150.0   # Pre-entry +50% spike MUST be ignored!
+        highs[40] = 104.0  # Post-entry +4% MFE
+        sig_v = np.zeros(60, dtype=np.float32)
+        sig_v[25] = 3.0
+        panel = DayPanel(
+            symbol="HK.00700", date="2026-03-10", time_keys=tks,
+            opens=opens, highs=highs, lows=lows, closes=closes, volumes=vols,
+            atr_pct=0.03,
+            features={"m5_closed": np.ones(60, dtype=np.float32), "m5_vol_ratio": sig_v},
+            available_sources=frozenset({"intraday_bars"}),
+            future_closes={}, future_dates={},
+        )
+        u = VerifyUniverse([panel], ["2026-03-10"], split="dev")
+        mfe_tbl = build_intraday_mfe_tables(u)
+        spec = SignalSpec(
+            signal_id="mfe_t", name="MFE", description="MFE test",
+            sources=("intraday_bars",), long_expr="m5_closed >= 1 and m5_vol_ratio >= 2.0",
+        )
+        st = compute_candidate_mfe_stats(spec, u, mfe_tbl)
+        self.assertEqual(st["n_filled"], 1)
+        self.assertAlmostEqual(st["mfe_p90_bp"], 400.0, places=1)  # +4%, NOT +50%!
+        self.assertEqual(st["mfe_ge_3pct"], 1.0)
+        self.assertEqual(st["mfe_ge_5pct"], 0.0)
+
+        # 3. BH q-values & Sidak reconciliation never promote grade via q_bh
+        q = compute_bh_qvalues([0.001, 0.02, 0.50], total_m=10)
+        self.assertAlmostEqual(q[0], 0.01, places=5)
+        self.assertAlmostEqual(q[1], 0.10, places=5)
+        self.assertEqual(q[2], 1.0)
+        mock_res = [{
+            "signal_id": "s1",
+            "absolute": {
+                "plateau_window": "4d..7d", "p_raw": 0.01, "p_adj": 0.01,
+                "profit_factor": 2.0, "cscv_pos_share": 0.90, "param_survival": 0.90,
+                "delay_retention": 0.90, "fail_reasons": [], "grade": 4, "rank_score": 80.0,
+            },
+            "excess": {
+                "plateau_window": None, "p_raw": 1.0, "p_adj": 1.0,
+                "profit_factor": 0.0, "cscv_pos_share": 0.0, "param_survival": 0.0,
+                "delay_retention": 0.0, "fail_reasons": ["no_contiguous_positive_plateau_len>=2"],
+                "grade": 0, "rank_score": 0.0,
+            },
+        }]
+        reconcile_multiple_testing(mock_res, total_hypotheses=100)
+        # p_raw=0.01 across 100 trials -> Sidak p_adj ~ 0.634 > 0.10 -> MUST drop to Grade 0!
+        self.assertGreater(mock_res[0]["absolute"]["p_adj"], 0.60)
+        self.assertEqual(mock_res[0]["absolute"]["grade"], 0)
+        self.assertEqual(mock_res[0]["best_grade"], 0)
+
+        # 4. Overlapping field in features & scalar_features MUST preserve array-first precedence & NaN masking
+        overlap_spec = SignalSpec(
+            signal_id="ov", name="Overlap", description="Array precedence over scalar",
+            sources=("intraday_bars",), long_expr="m5_ret != 0",
+        )
+        arr_with_nan = np.array([1.0, np.nan, 0.0], dtype=np.float32)
+        out_ov = evaluate_signal_vectorized(
+            overlap_spec,
+            {"m5_ret": arr_with_nan},
+            frozenset({"intraday_bars"}),
+            3,
+            scalar_features={"m5_ret": 1.0},  # finite scalar MUST NOT bypass array NaN mask!
+        )
+        self.assertEqual(out_ov.tolist(), [1, 0, 0])
+        out_ov2 = evaluate_signal_vectorized(
+            overlap_spec,
+            {"m5_ret": np.array([1.0, 1.0, 0.0], dtype=np.float32)},
+            frozenset({"intraday_bars"}),
+            3,
+            scalar_features={"m5_ret": float("nan")},  # stale scalar NaN MUST NOT suppress valid array!
+        )
+        self.assertEqual(out_ov2.tolist(), [1, 1, 0])
+
+        # 5. Sealed-holdout cache guard rejects non-dev split
+        from studies.signal_lab.hunt_seed1 import _validate_dev_universe_cache
+        u_bad = VerifyUniverse([], [], split="sealed", allow_sealed=False)
+        with self.assertRaises(SealedTestAccessError):
+            _validate_dev_universe_cache(u_bad)
+
 
 if __name__ == "__main__":
     unittest.main()

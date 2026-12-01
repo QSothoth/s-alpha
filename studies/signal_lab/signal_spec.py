@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 from dataclasses import dataclass, field
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -98,11 +99,12 @@ class SignalSpec:
         return spec
 
 
+@lru_cache(maxsize=4096)
 def _validate_ast_expr(
     expr: str,
     declared_sources: frozenset[str],
     param_names: frozenset[str],
-) -> tuple[ast.Expression, set[str]]:
+) -> tuple[ast.Expression, frozenset[str]]:
     """Parse and statically verify one boolean expression against whitelisted AST & sources."""
     try:
         tree = ast.parse(expr, mode="eval")
@@ -180,7 +182,41 @@ def _validate_ast_expr(
         raise SignalComplexityError(
             f"Expression has {clause_count} comparison clauses (max {MAX_CLAUSES})."
         )
-    return tree, used_fields
+    return tree, frozenset(used_fields)
+
+
+@lru_cache(maxsize=4096)
+def _parse_expr_cached(expr: str) -> ast.Expression:
+    return ast.parse(expr, mode="eval")
+
+
+@lru_cache(maxsize=4096)
+def _expr_and_clauses_with_names(expr: str) -> tuple[tuple[ast.AST, frozenset[str]], ...]:
+    """Return top-level AND clauses and the identifier names referenced by each clause."""
+    tree = _parse_expr_cached(expr)
+    body = tree.body
+    clauses = body.values if (isinstance(body, ast.BoolOp) and isinstance(body.op, ast.And)) else [body]
+    out: list[tuple[ast.AST, frozenset[str]]] = []
+    for cl in clauses:
+        names = frozenset(
+            n.id for n in ast.walk(cl) if isinstance(n, ast.Name) and n.id not in ALLOWED_FUNCS
+        )
+        out.append((cl, names))
+    return tuple(out)
+
+
+def _scalar_prefilter_pass(
+    expr: str,
+    features: Mapping[str, np.ndarray],
+    scalars: Mapping[str, float],
+    params: Mapping[str, float],
+) -> bool:
+    """Fast exact short-circuit: evaluate top-level AND clauses using only scalar_features & params."""
+    for cl, names in _expr_and_clauses_with_names(expr):
+        if all((nm not in features and (nm in scalars or nm in params)) for nm in names):
+            if not bool(_eval_node_scalar(cl, scalars, params)):
+                return False
+    return True
 
 
 def validate_signal_spec(spec: SignalSpec) -> set[str]:
@@ -326,24 +362,37 @@ def evaluate_signal_vectorized(
         return np.zeros(n_rows, dtype=np.int8)
 
     sc = scalar_features or {}
-    # Enforce finite mask across all referenced fields so `NaN != 0` never triggers in research!
-    finite_mask = np.ones(n_rows, dtype=bool)
+    # 1. Preserve array-first precedence (matching _eval_node_vec): check scalar-only & missing fields O(1)
+    array_fields: list[str] = []
     for f in used_fields:
         if f in features:
-            finite_mask &= np.isfinite(features[f])
+            array_fields.append(f)
         elif f in sc:
             if not np.isfinite(float(sc[f])):
                 return np.zeros(n_rows, dtype=np.int8)
         else:
             return np.zeros(n_rows, dtype=np.int8)
 
+    # 2. Exact scalar short-circuit on top-level AND clauses (skips 90%+ panels with zero array ops)
+    long_s = spec.long_expr.strip()
+    short_s = spec.short_expr.strip()
+    eval_long = bool(long_s) and _scalar_prefilter_pass(long_s, features, sc, spec.params)
+    eval_short = bool(short_s) and _scalar_prefilter_pass(short_s, features, sc, spec.params)
+    if not eval_long and not eval_short:
+        return np.zeros(n_rows, dtype=np.int8)
+
+    # 3. Enforce finite mask across array fields only when at least one side survived scalar prefilter
+    finite_mask = np.ones(n_rows, dtype=bool)
+    for f in array_fields:
+        finite_mask &= np.isfinite(features[f])
+
     long_hit = np.zeros(n_rows, dtype=bool)
     short_hit = np.zeros(n_rows, dtype=bool)
-    if spec.long_expr.strip():
-        tree_l = ast.parse(spec.long_expr.strip(), mode="eval")
+    if eval_long:
+        tree_l = _parse_expr_cached(long_s)
         long_hit = _eval_node_vec(tree_l, features, sc, spec.params, n_rows).astype(bool) & finite_mask
-    if spec.short_expr.strip():
-        tree_s = ast.parse(spec.short_expr.strip(), mode="eval")
+    if eval_short:
+        tree_s = _parse_expr_cached(short_s)
         short_hit = _eval_node_vec(tree_s, features, sc, spec.params, n_rows).astype(bool) & finite_mask
 
     out = np.zeros(n_rows, dtype=np.int8)
@@ -431,9 +480,9 @@ def evaluate_signal_scalar(
     long_hit = False
     short_hit = False
     if spec.long_expr.strip():
-        long_hit = bool(_eval_node_scalar(ast.parse(spec.long_expr.strip(), mode="eval"), features, spec.params))
+        long_hit = bool(_eval_node_scalar(_parse_expr_cached(spec.long_expr.strip()), features, spec.params))
     if spec.short_expr.strip():
-        short_hit = bool(_eval_node_scalar(ast.parse(spec.short_expr.strip(), mode="eval"), features, spec.params))
+        short_hit = bool(_eval_node_scalar(_parse_expr_cached(spec.short_expr.strip()), features, spec.params))
 
     direction = 1 if (long_hit and not short_hit) else (-1 if (short_hit and not long_hit) else 0)
     snapshot = {f: round(float(features[f]), 6) for f in sorted(used_fields)}
