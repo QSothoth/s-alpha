@@ -908,7 +908,7 @@ def build_hkex_option_features_for_symbol(
         fb = fallback_day_map.get(d) if fallback_day_map else None
         if r is not None:
             return {
-                "tot_vol": float(r.get("tot_vol", 0.0)),
+                "tot_vol": float(r["tot_vol"]) if r.get("tot_vol") is not None else math.nan,
                 "tot_cv": float(r.get("tot_cv", 0.0)),
                 "tot_pv": float(r.get("tot_pv", 0.0)),
                 "tot_oi_c": float(r.get("tot_oi_c", 0.0)),
@@ -917,8 +917,8 @@ def build_hkex_option_features_for_symbol(
                 "otm5_pv": float(r.get("otm5_pv", 0.0)),
                 "otm5_cd": float(r.get("otm5_cd", 0.0)),
                 "otm5_pd": float(r.get("otm5_pd", 0.0)),
-                "otm10_cv": float(r.get("otm10_cv", 0.0)),
-                "otm10_pv": float(r.get("otm10_pv", 0.0)),
+                "otm10_cv": float(r["otm10_cv"]) if r.get("otm10_cv") is not None else math.nan,
+                "otm10_pv": float(r["otm10_pv"]) if r.get("otm10_pv") is not None else math.nan,
                 "otm10_cd": float(r.get("otm10_cd", 0.0)),
                 "otm10_pd": float(r.get("otm10_pd", 0.0)),
                 "otm15_cv": float(r.get("otm15_cv", 0.0)),
@@ -927,8 +927,8 @@ def build_hkex_option_features_for_symbol(
                 "iv_otm10_pv": float(r.get("iv_otm10_pv", 0.0)),
                 "iv_otm15_cv": float(r.get("iv_otm15_cv", 0.0)),
                 "iv_otm15_pv": float(r.get("iv_otm15_pv", 0.0)),
-                "has_1dte_all": float(r.get("has_1dte_all", 0.0)),
-                "has_1dte_monthly": float(r.get("has_1dte_monthly", 0.0)),
+                "has_1dte_all": float(r["has_1dte_all"]) if r.get("has_1dte_all") is not None else math.nan,
+                "has_1dte_monthly": float(r["has_1dte_monthly"]) if r.get("has_1dte_monthly") is not None else math.nan,
                 "dte1_all_cv": float(r.get("dte1_all_cv", 0.0)),
                 "dte1_all_pv": float(r.get("dte1_all_pv", 0.0)),
                 "dte1_all_otm5_cv": float(r.get("dte1_all_otm5_cv", 0.0)),
@@ -1068,8 +1068,16 @@ def build_hkex_option_features_for_symbol(
         else:
             otm10_oi_diff = math.nan
 
-        deep_otm_sh = (o10_tot / max(1.0, r["tot_vol"])) if math.isfinite(o10_tot) else math.nan
-        iv10_tot_sh = (iv10_tot / max(1.0, r["tot_vol"])) if math.isfinite(iv10_tot) else math.nan
+        deep_otm_sh = (
+            (o10_tot / max(1.0, r["tot_vol"]))
+            if (math.isfinite(o10_tot) and math.isfinite(r["tot_vol"]))
+            else math.nan
+        )
+        iv10_tot_sh = (
+            (iv10_tot / max(1.0, r["tot_vol"]))
+            if (math.isfinite(iv10_tot) and math.isfinite(r["tot_vol"]))
+            else math.nan
+        )
 
         # 3-day trailing mean OTM / IV10 volume ratios (strictly <= i)
         w3 = recs[max(0, i - 2):i + 1]
@@ -1506,8 +1514,8 @@ def compute_non_repainting_intraday_features(
         out["intra_day_low"][i] = day_low
         out["intra_day_close"][i] = c
         ret_open = (c / day_open - 1.0) if day_open > 0 else 0.0
-        hsi_r = float(hsi_ret_open[i]) if hsi_ret_open is not None else 0.0
-        hst_r = float(hstech_ret_open[i]) if hstech_ret_open is not None else 0.0
+        hsi_r = float(hsi_ret_open[i]) if hsi_ret_open is not None else math.nan
+        hst_r = float(hstech_ret_open[i]) if hstech_ret_open is not None else math.nan
         out["intra_min_of_day"][i] = float(max(0, slot))
         out["intra_is_morning"][i] = 1.0 if 0 <= slot < 150 else 0.0
         out["intra_ret_open"][i] = ret_open
@@ -2053,19 +2061,21 @@ def _load_symbol_panels_worker(sym: str) -> list[DayPanel]:
     allow_sealed = ctx["allow_sealed"]
 
     d1_feats, close_by_date = build_daily_features_for_symbol(
-        d_rows, ctx["hsi_daily"], ctx["hstech_daily"], ctx["breadth_by_date"], eval_dates
+        d_rows, ctx["hsi_daily"], ctx["hstech_daily"], ctx["breadth_by_date"], all_cal_dates
     )
     feat_path = effective_root / "features" / f"{sym}_daily.json"
     flow_feats: dict[str, dict[str, float]] = {}
     vol_feats: dict[str, dict[str, float]] = {}
     if feat_path.is_file():
         raw_feat = json.loads(feat_path.read_text(encoding="utf-8"))
-        flow_feats, vol_feats = build_flow_and_vol_features(raw_feat, d_rows, eval_dates)
+        if split != "dev":
+            raw_feat = {k: v for k, v in raw_feat.items() if k <= end_date}
+        flow_feats, vol_feats = build_flow_and_vol_features(raw_feat, d_rows, all_cal_dates)
 
     opt_feats = build_hkex_option_features_for_symbol(
         ctx["raw_dqe_by_sym"].get(sym, {}),
         ctx["fallback_by_sym"].get(sym),
-        eval_dates,
+        all_cal_dates,
     )
 
     bars_by_day: dict[str, list[tuple[str, float, float, float, float, float]]] = {}
@@ -2192,7 +2202,11 @@ def load_dev_panels(
     manifest = json.loads((effective_root / "manifest.json").read_text(encoding="utf-8"))
     uni_syms = list(symbols) if symbols else list(manifest["universe_symbols"])
 
-    max_label_date = SEALED_TEST_START if split == "dev" else "9999-12-31"
+    max_label_date = (
+        SEALED_TEST_START
+        if split == "dev"
+        else (date.fromisoformat(end_date) + timedelta(days=1)).isoformat()
+    )
     hsi_rows = [r for r in _read_csv_gz(effective_root / "index" / "HK.800000_daily.csv.gz") if r["time_key"][:10] < max_label_date]
     all_cal_dates = [r["time_key"][:10] for r in hsi_rows]
     eval_dates = [d for d in all_cal_dates if start_date <= d <= end_date]
@@ -2207,17 +2221,38 @@ def load_dev_panels(
     hsi_intra = _index_intraday_ret_open(effective_root / "index" / "HK.800000_1m.csv.gz", end_date)
     hstech_intra = _index_intraday_ret_open(effective_root / "index" / "HK.800700_1m.csv.gz", end_date)
 
-    # Load HKEX raw dqe dev file (physically truncated <= DEV_END) + dev-truncated legacy fallback
-    raw_dqe_dev_path = cache_dir / "hkex_dqe_dev.json.gz"
+    # Load HKEX raw dqe file (only unlock full archive when explicitly authorized; dev/locked paths stay on dev file)
+    sealed_unlocked = bool(allow_sealed and os.environ.get(SEALED_UNLOCK_ENV) == SEALED_UNLOCK_TOKEN)
+    if split == "dev" or not sealed_unlocked:
+        raw_dqe_path = cache_dir / "hkex_dqe_dev.json.gz"
+    else:
+        guard_date_access(end_date, allow_sealed=allow_sealed)
+        raw_dqe_path = cache_dir / "hkex_dqe_raw_full.json.gz"
+        if not raw_dqe_path.is_file():
+            raw_dqe_path = cache_dir / "hkex_dqe_dev.json.gz"
     raw_dqe_by_sym: dict[str, dict[str, Any]] = {}
-    if raw_dqe_dev_path.is_file():
-        with gzip.open(raw_dqe_dev_path, "rt", encoding="utf-8") as f:
-            raw_dqe_by_sym = json.load(f)
+    if raw_dqe_path.is_file():
+        with gzip.open(raw_dqe_path, "rt", encoding="utf-8") as f:
+            raw_loaded = json.load(f)
+        if split == "dev":
+            raw_dqe_by_sym = raw_loaded
+        else:
+            raw_dqe_by_sym = {
+                s: {d: v for d, v in dm.items() if d <= end_date}
+                for s, dm in raw_loaded.items()
+            }
     fallback_path = effective_root / "hkex_otm_daily_all.json.gz"
     fallback_by_sym: dict[str, dict[str, Any]] = {}
     if fallback_path.is_file():
         with gzip.open(fallback_path, "rt", encoding="utf-8") as f:
-            fallback_by_sym = json.load(f)
+            fb_loaded = json.load(f)
+        if split == "dev":
+            fallback_by_sym = fb_loaded
+        else:
+            fallback_by_sym = {
+                s: {d: v for d, v in dm.items() if d <= end_date}
+                for s, dm in fb_loaded.items()
+            }
 
     # Pre-read dev-truncated daily files to compute causal daily market breadth
     daily_rows_by_sym: dict[str, list[dict[str, str]]] = {}

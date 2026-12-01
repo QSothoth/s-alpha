@@ -90,12 +90,21 @@ def evaluate_symbol_snapshot(
     for spec, meta in catalog:
         validate_signal_spec(spec)
         sig_grade = int(meta.get("best_grade", meta.get("grade", 0)))
-        sig_status = str(meta.get("status", "approved"))
-        if sig_status == "dev_observation_only" and not include_observation:
+        sig_status = str(meta.get("status") or "missing_status")
+        if sig_status == "dev_observation_only":
+            if not include_observation:
+                skipped.append({
+                    "signal_id": spec.signal_id,
+                    "name": spec.name,
+                    "reason": "dev_observation_only",
+                    "missing_sources": [],
+                })
+                continue
+        elif sig_status != "approved":
             skipped.append({
                 "signal_id": spec.signal_id,
                 "name": spec.name,
-                "reason": "dev_observation_only",
+                "reason": sig_status,
                 "missing_sources": [],
             })
             continue
@@ -393,7 +402,12 @@ def _format_human(payload: Mapping[str, Any]) -> str:
             f"loaded={len(item['loaded_signals'])} | skipped={len(item['skipped_signals'])}"
         )
         for sk in item["skipped_signals"]:
-            lines.append(f"    [SKIP] {sk['signal_id']} (missing: {', '.join(sk['missing_sources'])})")
+            detail = (
+                f"missing: {', '.join(sk['missing_sources'])}"
+                if sk.get("missing_sources")
+                else sk.get("reason", "skipped")
+            )
+            lines.append(f"    [SKIP] {sk['signal_id']} ({detail})")
         if not item["active_signals"]:
             lines.append("    (no active trigger)")
         for act in item["active_signals"]:

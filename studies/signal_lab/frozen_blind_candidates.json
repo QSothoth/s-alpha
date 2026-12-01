@@ -1,0 +1,466 @@
+{
+  "schema_version": "signal_lab_frozen_blind_v1",
+  "frozen_utc": "2026-12-01T13:03:23+00:00",
+  "blind_window": {
+    "start_date": "2026-08-15",
+    "end_date": "2026-11-27"
+  },
+  "protocol": {
+    "n_candidates": 4,
+    "n_eff": 4,
+    "n_perm": 10000,
+    "cost_bp": 12.0,
+    "one_shot_only": true
+  },
+  "lock_sha256": "69f3585645156fd12a7f7fda7c27929fd81b2ad14ccf6c984778fd5b7e373741",
+  "candidates": [
+    {
+      "signal_id": "f7_all_1dte_orb15_burst",
+      "source_report": "seed1_hunt.json",
+      "direction": "long",
+      "track_intraday_mfe": true,
+      "spec": {
+        "signal_id": "f7_all_1dte_orb15_burst",
+        "name": "F7: All 1DTE IV-OTM Call + 15m ORB Breakout Burst",
+        "description": "0DTE morning breakout: any 1DTE IV-OTM call surge breaking ORB15 high.",
+        "sources": [
+          "hkex_options",
+          "intraday_bars"
+        ],
+        "long_expr": "opt_has_1dte_all >= 1 and opt_dte1_all_iv10_cv_ratio >= vr_min and opt_dte1_all_iv10_call_share >= share_min and intra_orb15_break >= 1 and intra_vwap_dev > 0 and m5_closed >= 1 and intra_min_of_day <= 90",
+        "short_expr": "",
+        "params": {
+          "share_min": 0.65,
+          "vr_min": 1.8
+        },
+        "metadata": {
+          "family": "F7_expiry_timing_windows",
+          "wave": 1
+        },
+        "expr_hash": "7191108f5403af36"
+      },
+      "dev_locked_windows": {
+        "absolute": {
+          "plateau_window": "4d..10d",
+          "plateau_span_idx": [
+            11,
+            14
+          ]
+        },
+        "excess": {
+          "plateau_window": "2d..7d",
+          "plateau_span_idx": [
+            9,
+            13
+          ]
+        }
+      },
+      "dev_summary": {
+        "best_grade": 0,
+        "best_board": "absolute",
+        "absolute": {
+          "grade": 0,
+          "rank_score": 0.0,
+          "n_trades": 42,
+          "active_days": 10,
+          "plateau_window": "4d..10d",
+          "plateau_span_idx": [
+            11,
+            14
+          ],
+          "mean_0m_bp": 442.88,
+          "mean_2m_bp": 438.35,
+          "delay_retention": 0.9898,
+          "profit_factor": 9.11,
+          "win_rate": 0.8095,
+          "cscv_pos_share": 1.0,
+          "param_survival": 1.0,
+          "p_raw": 0.08579,
+          "p_adj": 0.99057
+        },
+        "excess": {
+          "grade": 0,
+          "rank_score": 0.0,
+          "n_trades": 42,
+          "active_days": 10,
+          "plateau_window": "2d..7d",
+          "plateau_span_idx": [
+            9,
+            13
+          ],
+          "mean_0m_bp": 191.02,
+          "mean_2m_bp": 192.52,
+          "delay_retention": 1.0079,
+          "profit_factor": 2.872,
+          "win_rate": 0.5952,
+          "cscv_pos_share": 0.9802,
+          "param_survival": 1.0,
+          "p_raw": 0.05189,
+          "p_adj": 0.93739
+        },
+        "intraday_mfe": {
+          "n_filled": 42,
+          "n_long": 42,
+          "n_short": 0,
+          "mfe_ge_2pct": 0.3095,
+          "pool_mfe_ge_2pct": 0.241,
+          "lift_ge_2pct": 1.28,
+          "mfe_ge_3pct": 0.2619,
+          "pool_mfe_ge_3pct": 0.125,
+          "lift_ge_3pct": 2.1,
+          "mfe_ge_5pct": 0.0476,
+          "pool_mfe_ge_5pct": 0.0419,
+          "lift_ge_5pct": 1.14,
+          "mfe_p50_bp": 94.3,
+          "mfe_p75_bp": 291.4,
+          "mfe_p90_bp": 471.0,
+          "pool_mfe_p90_bp": 323.0,
+          "mae_p50_bp": 69.5,
+          "mfe_mae_p50_ratio": 1.36
+        },
+        "intraday_curve_abs": {
+          "60m": {
+            "horizon": "60m",
+            "n_0m": 42,
+            "mean_0m_bp": 27.36,
+            "mean_2m_bp": 28.84,
+            "win_rate": 0.5
+          },
+          "90m": {
+            "horizon": "90m",
+            "n_0m": 42,
+            "mean_0m_bp": 52.58,
+            "mean_2m_bp": 50.21,
+            "win_rate": 0.5
+          },
+          "120m": {
+            "horizon": "120m",
+            "n_0m": 42,
+            "mean_0m_bp": 63.06,
+            "mean_2m_bp": 57.66,
+            "win_rate": 0.5476
+          },
+          "180m": {
+            "horizon": "180m",
+            "n_0m": 42,
+            "mean_0m_bp": 61.6,
+            "mean_2m_bp": 62.08,
+            "win_rate": 0.5714
+          },
+          "close": {
+            "horizon": "close",
+            "n_0m": 42,
+            "mean_0m_bp": 55.97,
+            "mean_2m_bp": 52.7,
+            "win_rate": 0.5238
+          }
+        },
+        "intraday_curve_exc": {
+          "60m": {
+            "horizon": "60m",
+            "n_0m": 42,
+            "mean_0m_bp": 19.99,
+            "mean_2m_bp": 20.38,
+            "win_rate": 0.4524
+          },
+          "90m": {
+            "horizon": "90m",
+            "n_0m": 42,
+            "mean_0m_bp": 39.02,
+            "mean_2m_bp": 36.64,
+            "win_rate": 0.4524
+          },
+          "120m": {
+            "horizon": "120m",
+            "n_0m": 42,
+            "mean_0m_bp": 51.51,
+            "mean_2m_bp": 45.75,
+            "win_rate": 0.4762
+          },
+          "180m": {
+            "horizon": "180m",
+            "n_0m": 42,
+            "mean_0m_bp": 24.19,
+            "mean_2m_bp": 25.56,
+            "win_rate": 0.4286
+          },
+          "close": {
+            "horizon": "close",
+            "n_0m": 42,
+            "mean_0m_bp": 20.58,
+            "mean_2m_bp": 16.05,
+            "win_rate": 0.4048
+          }
+        }
+      }
+    },
+    {
+      "signal_id": "f3_deep_otm_gap_up_fade_short",
+      "source_report": "seed1_hunt.json",
+      "direction": "short",
+      "track_intraday_mfe": false,
+      "spec": {
+        "signal_id": "f3_deep_otm_gap_up_fade_short",
+        "name": "F3: Deep-OTM Call Mania + Gap-Up Fail Short",
+        "description": "High deep-OTM call lottery share followed by next-day gap-up that fails below open & VWAP.",
+        "sources": [
+          "hkex_options",
+          "daily_bars",
+          "intraday_bars"
+        ],
+        "long_expr": "",
+        "short_expr": "opt_has_1dte_monthly < 1 and opt_deep_otm_share >= dsh_min and opt_otm10_call_share >= share_min and (intra_day_open / d1_prev_close - 1.0) >= gap_min and intra_ret_open <= -drop_min and intra_vwap_dev < 0 and m5_closed >= 1 and intra_min_of_day >= 15 and intra_min_of_day <= 150",
+        "params": {
+          "drop_min": 0.005,
+          "dsh_min": 0.2,
+          "gap_min": 0.008,
+          "share_min": 0.68
+        },
+        "metadata": {
+          "family": "F3_retail_lottery_fade",
+          "wave": 1
+        },
+        "expr_hash": "c7f39293adb36140"
+      },
+      "dev_locked_windows": {
+        "absolute": {
+          "plateau_window": "4d..10d",
+          "plateau_span_idx": [
+            11,
+            14
+          ]
+        },
+        "excess": {
+          "plateau_window": "7d..10d",
+          "plateau_span_idx": [
+            13,
+            14
+          ]
+        }
+      },
+      "dev_summary": {
+        "best_grade": 2,
+        "best_board": "excess",
+        "absolute": {
+          "grade": 1,
+          "rank_score": 51.23,
+          "n_trades": 618,
+          "active_days": 130,
+          "plateau_window": "4d..10d",
+          "plateau_span_idx": [
+            11,
+            14
+          ],
+          "mean_0m_bp": 88.99,
+          "mean_2m_bp": 84.36,
+          "delay_retention": 0.9479,
+          "profit_factor": 1.383,
+          "win_rate": 0.5485,
+          "cscv_pos_share": 0.6627,
+          "param_survival": 1.0,
+          "p_raw": 0.0011,
+          "p_adj": 0.05562
+        },
+        "excess": {
+          "grade": 2,
+          "rank_score": 64.2,
+          "n_trades": 618,
+          "active_days": 130,
+          "plateau_window": "7d..10d",
+          "plateau_span_idx": [
+            13,
+            14
+          ],
+          "mean_0m_bp": 110.58,
+          "mean_2m_bp": 106.23,
+          "delay_retention": 0.9606,
+          "profit_factor": 1.473,
+          "win_rate": 0.5874,
+          "cscv_pos_share": 0.8889,
+          "param_survival": 1.0,
+          "p_raw": 0.0006,
+          "p_adj": 0.03073
+        }
+      }
+    },
+    {
+      "signal_id": "seed2_w1_hk_session_early_cover",
+      "source_report": "seed2_hunt.json",
+      "direction": "long",
+      "track_intraday_mfe": false,
+      "spec": {
+        "signal_id": "seed2_w1_hk_session_early_cover",
+        "name": "hk_session/early_cover",
+        "description": "早盘闭合半小时后的覆盖",
+        "sources": [
+          "intraday_bars"
+        ],
+        "long_expr": "m5_closed >= 1 and intra_min_of_day >= 30 and intra_min_of_day <= 90 and cov_5m_over_30m * 1 > 0 and m5_body_ratio >= body_min",
+        "short_expr": "",
+        "params": {
+          "body_min": 0.5
+        },
+        "metadata": {
+          "family": "hk_session",
+          "wave": "W1",
+          "rationale": "早盘闭合半小时后的覆盖",
+          "seed": "seed2",
+          "stage": "predeclared",
+          "ohlcv_only": true,
+          "side": "long"
+        },
+        "expr_hash": "8c9716490fffefef"
+      },
+      "dev_locked_windows": {
+        "absolute": {
+          "plateau_window": "7d..10d",
+          "plateau_span_idx": [
+            13,
+            14
+          ]
+        },
+        "excess": {
+          "plateau_window": "7d..10d",
+          "plateau_span_idx": [
+            13,
+            14
+          ]
+        }
+      },
+      "dev_summary": {
+        "best_grade": 0,
+        "best_board": "absolute",
+        "absolute": {
+          "grade": 0,
+          "rank_score": 0.0,
+          "n_trades": 1910,
+          "active_days": 161,
+          "plateau_window": "7d..10d",
+          "plateau_span_idx": [
+            13,
+            14
+          ],
+          "mean_0m_bp": 87.21,
+          "mean_2m_bp": 80.22,
+          "delay_retention": 0.9199,
+          "profit_factor": 1.295,
+          "win_rate": 0.5293,
+          "cscv_pos_share": 0.5794,
+          "param_survival": 1.0,
+          "p_raw": 0.0003,
+          "p_adj": 0.05427
+        },
+        "excess": {
+          "grade": 0,
+          "rank_score": 0.0,
+          "n_trades": 1910,
+          "active_days": 161,
+          "plateau_window": "7d..10d",
+          "plateau_span_idx": [
+            13,
+            14
+          ],
+          "mean_0m_bp": 62.18,
+          "mean_2m_bp": 58.57,
+          "delay_retention": 0.9418,
+          "profit_factor": 1.218,
+          "win_rate": 0.5026,
+          "cscv_pos_share": 0.9683,
+          "param_survival": 1.0,
+          "p_raw": 0.0006,
+          "p_adj": 0.10562
+        }
+      }
+    },
+    {
+      "signal_id": "seed2_w1_gaps_filled_reclaim",
+      "source_report": "seed2_hunt.json",
+      "direction": "short",
+      "track_intraday_mfe": false,
+      "spec": {
+        "signal_id": "seed2_w1_gaps_filled_reclaim",
+        "name": "gaps/filled_reclaim",
+        "description": "缺口回补后跨越成交均价",
+        "sources": [
+          "daily_bars",
+          "intraday_bars"
+        ],
+        "long_expr": "",
+        "short_expr": "m5_closed >= 1 and d1_prev_close > 0 and (intra_day_open / d1_prev_close - 1) * -1 <= -gap_min and (intra_day_close - d1_prev_close) * -1 >= 0 and intra_vwap_cross * -1 > 0",
+        "params": {
+          "gap_min": 0.005
+        },
+        "metadata": {
+          "family": "gaps",
+          "wave": "W1",
+          "rationale": "缺口回补后跨越成交均价",
+          "seed": "seed2",
+          "stage": "predeclared",
+          "ohlcv_only": true,
+          "side": "short"
+        },
+        "expr_hash": "fd4bf6a772c97b4b"
+      },
+      "dev_locked_windows": {
+        "absolute": {
+          "plateau_window": "7d..10d",
+          "plateau_span_idx": [
+            13,
+            14
+          ]
+        },
+        "excess": {
+          "plateau_window": "7d..10d",
+          "plateau_span_idx": [
+            13,
+            14
+          ]
+        }
+      },
+      "dev_summary": {
+        "best_grade": 0,
+        "best_board": "absolute",
+        "absolute": {
+          "grade": 0,
+          "rank_score": 0.0,
+          "n_trades": 1253,
+          "active_days": 159,
+          "plateau_window": "7d..10d",
+          "plateau_span_idx": [
+            13,
+            14
+          ],
+          "mean_0m_bp": 32.4,
+          "mean_2m_bp": 30.1,
+          "delay_retention": 0.9288,
+          "profit_factor": 1.096,
+          "win_rate": 0.5411,
+          "cscv_pos_share": 0.2817,
+          "param_survival": 1.0,
+          "p_raw": 0.0189,
+          "p_adj": 0.97124
+        },
+        "excess": {
+          "grade": 0,
+          "rank_score": 0.0,
+          "n_trades": 1253,
+          "active_days": 159,
+          "plateau_window": "7d..10d",
+          "plateau_span_idx": [
+            13,
+            14
+          ],
+          "mean_0m_bp": 48.67,
+          "mean_2m_bp": 44.82,
+          "delay_retention": 0.921,
+          "profit_factor": 1.161,
+          "win_rate": 0.5595,
+          "cscv_pos_share": 0.6944,
+          "param_survival": 1.0,
+          "p_raw": 0.0093,
+          "p_adj": 0.82408
+        }
+      }
+    }
+  ]
+}

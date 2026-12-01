@@ -278,6 +278,7 @@ class TestSignalLabAntiCheat(unittest.TestCase):
                 "otm10_cv": 0 if i < 15 else 250,
                 "otm10_pv": 0,
                 "has_1dte_all": 1 if i == 16 else 0,
+                "has_1dte_monthly": 0,
                 "dte1_all_otm5_cv": 200 if i == 16 else 0,
                 "dte1_all_otm5_pv": 0,
             }
@@ -464,8 +465,8 @@ CLASS COG - COUNTRY GARDEN                        CLOSING PRICE HK$  0.400
             long_expr="m5_ret > 0.005",
         )
         catalog = [
-            (opt_sig, {"best_grade": 3, "best_board": "excess", "grade_label": "dev_grade", "plateau_window": "30m..close"}),
-            (kline_sig, {"best_grade": 2, "best_board": "absolute", "grade_label": "dev_grade", "plateau_window": "15m..60m"}),
+            (opt_sig, {"status": "approved", "best_grade": 3, "best_board": "excess", "grade_label": "dev_grade", "plateau_window": "30m..close"}),
+            (kline_sig, {"status": "approved", "best_grade": 2, "best_board": "absolute", "grade_label": "dev_grade", "plateau_window": "15m..60m"}),
         ]
 
         # Non-option stock: hkex_options absent -> opt_sig MUST be skipped, kline_sig fires cleanly
