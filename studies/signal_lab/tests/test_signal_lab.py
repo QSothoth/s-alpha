@@ -206,8 +206,8 @@ class TestSignalLabAntiCheat(unittest.TestCase):
         tampered = compute_non_repainting_intraday_features(tks, o2, h2, l2, c2, v2)
         for fname, arr1 in base.items():
             arr2 = tampered[fname]
-            max_diff = float(np.max(np.abs(arr1[:cutoff + 1] - arr2[:cutoff + 1])))
-            self.assertEqual(max_diff, 0.0, f"Future tampering leaked into {fname} at <= {cutoff}!")
+            np.testing.assert_array_equal(arr1[:cutoff + 1], arr2[:cutoff + 1],
+                                          err_msg=f"Future tampering leaked into {fname}")
 
     def test_ast_source_contract_and_complexity_locks(self) -> None:
         # 1. Undeclared source field rejected
