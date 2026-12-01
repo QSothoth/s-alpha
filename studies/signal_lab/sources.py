@@ -224,6 +224,7 @@ SOURCE_REGISTRY: dict[str, SourceDefinition] = {
         ready_time="T-1 20:30",
         description="Underlying and HK index daily OHLCV structure (MAs, ATR, drawdown, regime)",
         fields=frozenset({
+            "d1_prev_close",
             "d1_ret_1d",
             "d1_ret_3d",
             "d1_ret_5d",
@@ -250,6 +251,15 @@ SOURCE_REGISTRY: dict[str, SourceDefinition] = {
         ready_time="T-day closed 1m bars",
         description="Non-repainting HK session 5m/15m/30m/60m closed bars, VWAP, rel strength, small-over-big TF",
         fields=frozenset({
+            *{f"m{tf}_{field}" for tf in (5, 15, 30, 60) for field in (
+                "sweep_low", "sweep_high", "range_ratio", "prev_range_ratio",
+                "lower_wick", "upper_wick", "pullback_up", "pullback_down", "obv_balance",
+            )},
+            "intra_or15_hi_dev", "intra_or15_lo_dev", "intra_pm_open_ret",
+            "intra_am_high_dev", "intra_am_low_dev", "intra_vwap_cross",
+            "intra_vwap_slope_5m", "intra_gap_fill", "intra_gap_pct", "intra_gap_max_fill",
+            "m5_sweep_low_6", "m5_sweep_high_6",
+            "intra_day_open", "intra_day_high", "intra_day_low", "intra_day_close",
             "intra_min_of_day",
             "intra_is_morning",
             "intra_ret_open",
@@ -1079,6 +1089,7 @@ def compute_non_repainting_intraday_features(
     volumes: np.ndarray,
     hsi_ret_open: np.ndarray | None = None,
     hstech_ret_open: np.ndarray | None = None,
+    prev_close: float | None = None,
 ) -> dict[str, np.ndarray]:
     """Compute strictly causal, non-repainting 5m/15m/30m/60m closed bar features for one HK day.
 
@@ -1086,6 +1097,10 @@ def compute_non_repainting_intraday_features(
     Modifying bars [t+1..N-1] MUST produce bit-identical values at all indices <= t.
     """
     n = len(closes)
+    if any(len(x) != n for x in (time_keys, opens, highs, lows, volumes)):
+        raise ValueError("Intraday OHLCV and time arrays must have equal lengths")
+    if any(x is not None and len(x) != n for x in (hsi_ret_open, hstech_ret_open)):
+        raise ValueError("Benchmark return arrays must align with intraday bars")
     slots = np.array([_hk_session_slot(tk[11:16] if len(tk) >= 16 else tk[:5]) for tk in time_keys], dtype=np.int32)
 
     # Pre-allocate output arrays (all float64, initialized to 0.0)
@@ -1105,6 +1120,7 @@ def compute_non_repainting_intraday_features(
     # Each closed bar tuple: (open, high, low, close, vol, vwap_at_close)
     tf_list = (5, 15, 30, 60)
     cur_bucket: dict[int, int] = {tf: -1 for tf in tf_list}
+    bucket_counts = {tf: 0 for tf in tf_list}
     cur_bar: dict[int, list[float]] = {tf: [0.0, 0.0, 0.0, 0.0, 0.0] for tf in tf_list}
     closed_bars: dict[int, list[tuple[float, float, float, float, float]]] = {tf: [] for tf in tf_list}
     ema_fast: dict[int, float] = {tf: 0.0 for tf in tf_list}
@@ -1119,8 +1135,25 @@ def compute_non_repainting_intraday_features(
     }
 
     vol_hist_1m: list[float] = []
+    extra_fields = ("sweep_low", "sweep_high", "range_ratio", "prev_range_ratio",
+                    "lower_wick", "upper_wick", "pullback_up", "pullback_down", "obv_balance")
+    extra_state = {tf: {k: math.nan for k in extra_fields} for tf in tf_list}
+    or_high, or_low = -math.inf, math.inf
+    or_count = 0
+    strict_sweep_low = math.nan
+    strict_sweep_high = math.nan
+    am_high, am_low = -math.inf, math.inf
+    pm_open = math.nan
+    vwap_history: list[tuple[int, float]] = []
+    previous_vwap_dev = math.nan
+    for key in ("intra_or15_hi_dev", "intra_or15_lo_dev", "intra_pm_open_ret",
+                "intra_am_high_dev", "intra_am_low_dev", "intra_vwap_slope_5m",
+                "intra_gap_fill", "intra_gap_pct", "intra_gap_max_fill",
+                "m5_sweep_low_6", "m5_sweep_high_6"):
+        out[key].fill(math.nan)
 
     def _close_tf_bar(tf: int, bar: list[float]) -> None:
+        nonlocal strict_sweep_low, strict_sweep_high
         bo, bh, bl, bc, bv = bar[0], bar[1], bar[2], bar[3], bar[4]
         hist = closed_bars[tf]
         # Compute volume ratio against prior closed bars of this TF
@@ -1185,6 +1218,26 @@ def compute_non_repainting_intraday_features(
             st["bh3"] = 1.0 if (len(hist) >= 1 and bc > prev_h) else 0.0
             st["bl3"] = 1.0 if (len(hist) >= 1 and bc < prev_l) else 0.0
 
+        ex = extra_state[tf]
+        prior = hist[-6:]
+        ranges = [b[1] - b[2] for b in prior]
+        med_range = float(np.median(ranges)) if ranges else math.nan
+        ex["prev_range_ratio"] = ex["range_ratio"]
+        ex["range_ratio"] = rng / med_range if med_range > 0 else math.nan
+        ex["lower_wick"] = (min(bo, bc) - bl) / rng if rng > 0 else 0.0
+        ex["upper_wick"] = (bh - max(bo, bc)) / rng if rng > 0 else 0.0
+        ex["sweep_low"] = float(bool(prior) and bl < min(b[2] for b in prior) < bc)
+        ex["sweep_high"] = float(bool(prior) and bh > max(b[1] for b in prior) > bc)
+        ex["pullback_up"] = float(len(hist) >= 2 and hist[-1][3] > hist[-2][3] and bc < bo and bv < hist[-1][4])
+        ex["pullback_down"] = float(len(hist) >= 2 and hist[-1][3] < hist[-2][3] and bc > bo and bv < hist[-1][4])
+        obv_bars = prior + [(bo, bh, bl, bc, bv)]
+        signed = sum((1 if b[3] > a[3] else -1 if b[3] < a[3] else 0) * b[4]
+                     for a, b in zip(obv_bars, obv_bars[1:]))
+        obv_vol = sum(b[4] for b in obv_bars[1:])
+        ex["obv_balance"] = signed / obv_vol if obv_vol > 0 else math.nan
+        if tf == 5:
+            strict_sweep_low = float(bl < min(b[2] for b in prior) < bc) if len(prior) == 6 else math.nan
+            strict_sweep_high = float(bh > max(b[1] for b in prior) > bc) if len(prior) == 6 else math.nan
         hist.append((bo, bh, bl, bc, bv))
 
     for i in range(n):
@@ -1193,7 +1246,14 @@ def compute_non_repainting_intraday_features(
         h = float(highs[i])
         l = float(lows[i])
         c = float(closes[i])
-        v = max(0.0, float(volumes[i]))
+        v = float(volumes[i])
+        if slot < 0 or not all(math.isfinite(x) for x in (o, h, l, c, v)) or min(o, h, l, c) <= 0 or v < 0:
+            for arr in out.values():
+                arr[i] = math.nan
+            # A missing/invalid minute cannot silently become a valid closed TF bar.
+            for tf in tf_list:
+                cur_bucket[tf] = -1
+            continue
 
         if h > day_high:
             day_high = h
@@ -1201,7 +1261,7 @@ def compute_non_repainting_intraday_features(
             day_low = l
         cum_pv += c * v
         cum_vol += v
-        vwap = (cum_pv / cum_vol) if cum_vol > 0 else c
+        vwap = (cum_pv / cum_vol) if cum_vol > 0 else math.nan
 
         vol_hist_1m.append(v)
         v5_now = sum(vol_hist_1m[-5:])
@@ -1222,11 +1282,9 @@ def compute_non_repainting_intraday_features(
             for tf in tf_list:
                 b_id = sess * 1000 + (sess_off // tf)
                 if cur_bucket[tf] != b_id:
-                    # If previous bucket hadn't explicitly closed (due to missing minute), close it now
-                    if cur_bucket[tf] != -1:
-                        _close_tf_bar(tf, cur_bar[tf])
-                        closed_flags[tf] = 1.0
+                    # Incomplete buckets are discarded, never represented as a full bar.
                     cur_bucket[tf] = b_id
+                    bucket_counts[tf] = 1
                     cur_bar[tf] = [o, h, l, c, v]
                 else:
                     b = cur_bar[tf]
@@ -1236,21 +1294,28 @@ def compute_non_repainting_intraday_features(
                         b[2] = l
                     b[3] = c
                     b[4] += v
+                    bucket_counts[tf] += 1
 
                 # Exact bucket boundary close (strictly non-repainting!)
                 is_bucket_end = ((sess_off + 1) % tf == 0) or (sess_off + 1 == sess_len)
                 if is_bucket_end:
-                    _close_tf_bar(tf, cur_bar[tf])
+                    expected = min(tf, sess_len - (sess_off // tf) * tf)
+                    if bucket_counts[tf] == expected:
+                        _close_tf_bar(tf, cur_bar[tf])
+                        closed_flags[tf] = 1.0
                     cur_bucket[tf] = -1
-                    closed_flags[tf] = 1.0
 
+        out["intra_day_open"][i] = day_open
+        out["intra_day_high"][i] = day_high
+        out["intra_day_low"][i] = day_low
+        out["intra_day_close"][i] = c
         ret_open = (c / day_open - 1.0) if day_open > 0 else 0.0
         out["intra_min_of_day"][i] = float(max(0, slot))
         out["intra_is_morning"][i] = 1.0 if 0 <= slot < 150 else 0.0
         out["intra_ret_open"][i] = ret_open
-        out["intra_vwap_dev"][i] = (c / vwap - 1.0) if vwap > 0 else 0.0
-        out["intra_rel_hsi"][i] = ret_open - (float(hsi_ret_open[i]) if hsi_ret_open is not None else 0.0)
-        out["intra_rel_hstech"][i] = ret_open - (float(hstech_ret_open[i]) if hstech_ret_open is not None else 0.0)
+        out["intra_vwap_dev"][i] = (c / vwap - 1.0) if vwap > 0 else math.nan
+        out["intra_rel_hsi"][i] = ret_open - (float(hsi_ret_open[i]) if hsi_ret_open is not None else math.nan)
+        out["intra_rel_hstech"][i] = ret_open - (float(hstech_ret_open[i]) if hstech_ret_open is not None else math.nan)
         out["intra_vol_ratio_5m"][i] = v5_now / max(1.0, med_v5)
         out["intra_range_pct"][i] = (day_high - day_low) / day_open if day_open > 0 else 0.0
 
@@ -1326,6 +1391,39 @@ def compute_non_repainting_intraday_features(
                 out["cov_15m_over_60m"][i] = -1.0
 
         out["cov_5m_turn_count"][i] = s5["turn"]
+        out["m5_sweep_low_6"][i] = strict_sweep_low
+        out["m5_sweep_high_6"][i] = strict_sweep_high
+        for tf in tf_list:
+            for key, value in extra_state[tf].items():
+                out[f"m{tf}_{key}"][i] = value
+        if slot < 15:
+            or_high, or_low = max(or_high, h), min(or_low, l)
+            or_count += 1
+        if slot >= 14 and or_count == 15:
+            out["intra_or15_hi_dev"][i] = c / or_high - 1.0
+            out["intra_or15_lo_dev"][i] = c / or_low - 1.0
+        if slot < 150:
+            am_high, am_low = max(am_high, h), min(am_low, l)
+        else:
+            if slot == 150:
+                pm_open = o
+            out["intra_pm_open_ret"][i] = c / pm_open - 1.0
+            if math.isfinite(am_high):
+                out["intra_am_high_dev"][i] = c / am_high - 1.0
+                out["intra_am_low_dev"][i] = c / am_low - 1.0
+        dev = out["intra_vwap_dev"][i]
+        out["intra_vwap_cross"][i] = (1.0 if dev > 0 and previous_vwap_dev <= 0 else
+                                              -1.0 if dev < 0 and previous_vwap_dev >= 0 else 0.0)
+        previous_vwap_dev = dev
+        if len(vwap_history) >= 5 and vwap_history[-5][0] == slot - 5 and vwap_history[-5][1] > 0:
+            out["intra_vwap_slope_5m"][i] = vwap / vwap_history[-5][1] - 1.0
+        vwap_history.append((slot, vwap))
+        if prev_close is not None and math.isfinite(prev_close) and prev_close > 0:
+            gap = day_open / prev_close - 1.0
+            out["intra_gap_pct"][i] = gap
+            out["intra_gap_fill"][i] = (day_open - c) / (day_open - prev_close) if gap else math.nan
+            gap_extreme = day_low if gap > 0 else day_high
+            out["intra_gap_max_fill"][i] = (day_open - gap_extreme) / (day_open - prev_close) if gap else math.nan
 
     return out
 
@@ -1384,6 +1482,7 @@ def build_daily_features_for_symbol(
         hsi = hsi_by_date.get(d, {})
         hst = hstech_by_date.get(d, {})
         by_src_date[d] = {
+            "d1_prev_close": c,
             "d1_ret_1d": (c / closes[i - 1] - 1.0) if i >= 1 and closes[i - 1] > 0 else 0.0,
             "d1_ret_3d": (c / closes[i - 3] - 1.0) if i >= 3 and closes[i - 3] > 0 else 0.0,
             "d1_ret_5d": (c / closes[i - 5] - 1.0) if i >= 5 and closes[i - 5] > 0 else 0.0,
@@ -1779,8 +1878,8 @@ def load_dev_panels(
 
             hsi_d = hsi_intra.get(d, {})
             hst_d = hstech_intra.get(d, {})
-            hsi_arr = np.array([hsi_d.get(tk[11:16], 0.0) for tk in tks], dtype=np.float64)
-            hst_arr = np.array([hst_d.get(tk[11:16], 0.0) for tk in tks], dtype=np.float64)
+            hsi_arr = np.array([hsi_d.get(tk[11:16], math.nan) for tk in tks], dtype=np.float64)
+            hst_arr = np.array([hst_d.get(tk[11:16], math.nan) for tk in tks], dtype=np.float64)
 
             feats64 = compute_non_repainting_intraday_features(
                 tks,
@@ -1791,6 +1890,7 @@ def load_dev_panels(
                 vols.astype(np.float64),
                 hsi_arr,
                 hst_arr,
+                prev_close=next((close_by_date[pd] for pd in reversed(sorted(close_by_date)) if pd < d), None),
             )
             feats32 = {k: v.astype(np.float32) for k, v in feats64.items()}
             avail = {"intraday_bars"}
