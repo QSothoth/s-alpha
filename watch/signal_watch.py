@@ -33,6 +33,7 @@ from studies.signal_lab.signal_spec import (
 from studies.signal_lab.sources import (
     DEFAULT_CACHE_DIR,
     DEFAULT_DATA_ROOT,
+    DEV_DQE_FILENAME,
     _index_daily_stats,
     _index_intraday_ret_open,
     build_daily_features_for_symbol,
@@ -354,7 +355,7 @@ def run_once(
             breadth_by_date[d1] = up_by_d.get(d1, 0) / max(1, tc)
 
     raw_dqe_map: dict[str, Any] = {}
-    for cand in (cache_dir / "hkex_dqe_raw_full.json.gz", cache_dir / "hkex_dqe_dev.json.gz"):
+    for cand in (cache_dir / "hkex_dqe_raw_full.json.gz", cache_dir / DEV_DQE_FILENAME, cache_dir / "hkex_dqe_dev.json.gz"):
         if cand.is_file():
             with gzip.open(cand, "rt", encoding="utf-8") as f:
                 raw_all = json.load(f)

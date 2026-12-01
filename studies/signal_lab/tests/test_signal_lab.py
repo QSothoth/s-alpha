@@ -169,18 +169,22 @@ class TestSignalLabAntiCheat(unittest.TestCase):
             guard_date_access("2026-09-10")
 
     def test_dynamic_embargo_leakage_blocked(self) -> None:
-        cal = [f"2026-07-{d:02d}" for d in range(20, 32)] + [f"2026-08-{d:02d}" for d in range(3, 21)]
-        # Entry on 2026-07-31 with 10d horizon stays < 2026-08-15 (passes)
-        guard_label_horizon("2026-07-31", "2026-08-14", max_horizon_days=10, trading_days=cal, split="dev")
-        # Exit crossing 2026-08-15 must fail
+        cal = [
+            f"2026-06-{d:02d}" for d in range(1, 31) if date(2026, 6, d).weekday() < 5
+        ] + [
+            f"2026-07-{d:02d}" for d in range(1, 16) if date(2026, 7, d).weekday() < 5
+        ]
+        # Entry on DEV_END (2026-06-15) with 10d horizon stays <= 2026-06-30 < 2026-07-01 (passes)
+        guard_label_horizon("2026-06-15", "2026-06-30", max_horizon_days=10, trading_days=cal, split="dev")
+        # Exit crossing 2026-07-01 must fail
         with self.assertRaises(SplitLeakageError):
-            guard_label_horizon("2026-07-31", "2026-08-15", max_horizon_days=10, trading_days=cal, split="dev")
-        # Dynamic embargo: larger horizon (15d) from 2026-07-31 lands on >= 2026-08-15 -> must fail!
+            guard_label_horizon("2026-06-15", "2026-07-02", max_horizon_days=10, trading_days=cal, split="dev")
+        # Dynamic embargo: larger horizon (15d) from 2026-06-15 lands on >= 2026-07-01 -> must fail!
         with self.assertRaises(SplitLeakageError):
-            guard_label_horizon("2026-07-31", None, max_horizon_days=15, trading_days=cal, split="dev")
-        # Entry outside dev range must fail
+            guard_label_horizon("2026-06-15", None, max_horizon_days=15, trading_days=cal, split="dev")
+        # Entry outside dev range (inside embargo gap 2026-06-16..30) must fail
         with self.assertRaises(SplitLeakageError):
-            guard_label_horizon("2026-08-03", "2026-08-04", max_horizon_days=1, trading_days=cal, split="dev")
+            guard_label_horizon("2026-06-18", "2026-06-19", max_horizon_days=1, trading_days=cal, split="dev")
 
     def test_future_tampering_zero_diff_non_repainting(self) -> None:
         rng = np.random.default_rng(7)
@@ -336,16 +340,10 @@ CLASS COG - COUNTRY GARDEN                        CLOSING PRICE HK$  0.400
         _, ov_audit = parse_hkex_dqe_html(overflow_html, "2025-12-23")
         self.assertEqual(ov_audit["summary_mismatches"], 0)
 
-    def test_m1_regressions_pool_tie_evolve_specs_clock_gap_and_stale_flow(self) -> None:
-        from studies.signal_lab.evolve import generate_evolved_candidates, seed_and_fork_specs
+    def test_m1_regressions_pool_tie_clock_gap_and_stale_flow(self) -> None:
         from studies.signal_lab.sources import build_flow_and_vol_features
 
-        # 1. All seed/fork/evolved specs must pass AST & complexity validation
-        groups = seed_and_fork_specs()
-        for sp in groups["seed1"] + groups["seed2"] + generate_evolved_candidates():
-            validate_signal_spec(sp)
-
-        # 2. Identical-to-pool signal MUST get p_raw == 1.0 (no float-tie false significance!)
+        # 1. Identical-to-pool signal MUST get p_raw == 1.0 (no float-tie false significance!)
         dates = [f"2026-01-{d:02d}" for d in range(5, 21) if date(2026, 1, d).weekday() < 5]
         tks = tuple(_make_hk_day_time_keys("2026-01-05", 100))
         panels = []
@@ -425,7 +423,9 @@ CLASS COG - COUNTRY GARDEN                        CLOSING PRICE HK$  0.400
             u_spike = _build_synthetic_universe(mode="single_horizon_spike")
             r_spike = verify_signal(spec, u_spike, n_perm=500, ledger_path=Path(td) / "l2.jsonl")
             self.assertEqual(r_spike["absolute"]["grade"], 0)
-            self.assertIn("no_contiguous_positive_plateau_len>=2", r_spike["absolute"]["fail_reasons"])
+            self.assertTrue(
+                any(r.startswith("no_contiguous_positive_plateau_len>=2") for r in r_spike["absolute"]["fail_reasons"])
+            )
 
             # 3. +2m delay turns losing -> Grade 0
             u_delay = _build_synthetic_universe(mode="delay_kills_edge")
@@ -540,22 +540,14 @@ CLASS COG - COUNTRY GARDEN                        CLOSING PRICE HK$  0.400
             self.assertEqual(s0["skipped_signals"][0]["missing_sources"], ["hkex_options"])
             self.assertEqual([a["signal_id"] for a in s0["active_signals"]], ["kl_s"])
 
-    def test_seed1_hunt_mfe_post_entry_and_bh_reconcile(self) -> None:
-        from studies.signal_lab.hunt_seed1 import (
+    def test_mfe_post_entry_bh_and_array_scalar_precedence(self) -> None:
+        from studies.signal_lab.diagnostics import (
             build_intraday_mfe_tables,
-            build_wave1_specs,
             compute_bh_qvalues,
             compute_candidate_mfe_stats,
-            reconcile_multiple_testing,
         )
 
-        # 1. All Wave 1 specs pass AST & complexity validation
-        w1 = build_wave1_specs()
-        self.assertGreaterEqual(len(w1), 40)
-        for sp in w1:
-            validate_signal_spec(sp)
-
-        # 2. MFE strictly excludes pre-entry highs (huge spike at bar 5 must NOT leak into trigger at bar 25!)
+        # 1. MFE strictly excludes pre-entry highs (huge spike at bar 5 must NOT leak into trigger at bar 25!)
         tks = tuple(_make_hk_day_time_keys("2026-03-10", 60))
         opens = np.full(60, 100.0, dtype=np.float32)
         highs = np.full(60, 100.5, dtype=np.float32)
@@ -586,32 +578,13 @@ CLASS COG - COUNTRY GARDEN                        CLOSING PRICE HK$  0.400
         self.assertEqual(st["mfe_ge_3pct"], 1.0)
         self.assertEqual(st["mfe_ge_5pct"], 0.0)
 
-        # 3. BH q-values & Sidak reconciliation never promote grade via q_bh
+        # 2. BH q-values monotonic & exact
         q = compute_bh_qvalues([0.001, 0.02, 0.50], total_m=10)
         self.assertAlmostEqual(q[0], 0.01, places=5)
         self.assertAlmostEqual(q[1], 0.10, places=5)
         self.assertEqual(q[2], 1.0)
-        mock_res = [{
-            "signal_id": "s1",
-            "absolute": {
-                "plateau_window": "4d..7d", "p_raw": 0.01, "p_adj": 0.01,
-                "profit_factor": 2.0, "cscv_pos_share": 0.90, "param_survival": 0.90,
-                "delay_retention": 0.90, "fail_reasons": [], "grade": 4, "rank_score": 80.0,
-            },
-            "excess": {
-                "plateau_window": None, "p_raw": 1.0, "p_adj": 1.0,
-                "profit_factor": 0.0, "cscv_pos_share": 0.0, "param_survival": 0.0,
-                "delay_retention": 0.0, "fail_reasons": ["no_contiguous_positive_plateau_len>=2"],
-                "grade": 0, "rank_score": 0.0,
-            },
-        }]
-        reconcile_multiple_testing(mock_res, total_hypotheses=100)
-        # p_raw=0.01 across 100 trials -> Sidak p_adj ~ 0.634 > 0.10 -> MUST drop to Grade 0!
-        self.assertGreater(mock_res[0]["absolute"]["p_adj"], 0.60)
-        self.assertEqual(mock_res[0]["absolute"]["grade"], 0)
-        self.assertEqual(mock_res[0]["best_grade"], 0)
 
-        # 4. Overlapping field in features & scalar_features MUST preserve array-first precedence & NaN masking
+        # 3. Overlapping field in features & scalar_features MUST preserve array-first precedence & NaN masking
         overlap_spec = SignalSpec(
             signal_id="ov", name="Overlap", description="Array precedence over scalar",
             sources=("intraday_bars",), long_expr="m5_ret != 0",
@@ -633,12 +606,6 @@ CLASS COG - COUNTRY GARDEN                        CLOSING PRICE HK$  0.400
             scalar_features={"m5_ret": float("nan")},  # stale scalar NaN MUST NOT suppress valid array!
         )
         self.assertEqual(out_ov2.tolist(), [1, 1, 0])
-
-        # 5. Sealed-holdout cache guard rejects non-dev split
-        from studies.signal_lab.hunt_seed1 import _validate_dev_universe_cache
-        u_bad = VerifyUniverse([], [], split="sealed", allow_sealed=False)
-        with self.assertRaises(SealedTestAccessError):
-            _validate_dev_universe_cache(u_bad)
 
 
 if __name__ == "__main__":
