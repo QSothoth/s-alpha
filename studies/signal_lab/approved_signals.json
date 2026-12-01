@@ -1,0 +1,93 @@
+[
+  {
+    "status": "dev_observation_only",
+    "signal_id": "seed1_fork_iv_otm_monthly",
+    "name": "Seed 1 Fork: IV-Normalized Deep-OTM z>=1.0 (Monthly-Only 1DTE)",
+    "grade_label": "dev_grade",
+    "best_grade": 0,
+    "best_board": "absolute",
+    "plateau_window": "4d..10d",
+    "absolute": {
+      "grade": 0,
+      "plateau_window": "4d..10d",
+      "mean_0m_bp": 196.26,
+      "p_raw": 0.04624,
+      "p_adj": 0.91471
+    },
+    "excess": {
+      "grade": 0,
+      "plateau_window": "4d..7d",
+      "mean_0m_bp": 115.94,
+      "p_raw": 0.04784,
+      "p_adj": 0.92184
+    },
+    "spec": {
+      "signal_id": "seed1_fork_iv_otm_monthly",
+      "name": "Seed 1 Fork: IV-Normalized Deep-OTM z>=1.0 (Monthly-Only 1DTE)",
+      "description": "Monthly expiry T-1 only with IV-normalized deep-OTM + 5m confirmation.",
+      "sources": [
+        "hkex_options",
+        "intraday_bars"
+      ],
+      "long_expr": "opt_has_1dte_monthly >= 1 and opt_dte1_mon_iv10_cv_ratio >= vr_min and opt_dte1_mon_iv10_call_share >= share_min and m5_closed >= 1 and m5_ret > m5_ret_min and m5_vwap_above > 0 and intra_min_of_day <= max_min",
+      "short_expr": "opt_has_1dte_monthly >= 1 and opt_dte1_mon_iv10_pv_ratio >= vr_min and opt_dte1_mon_iv10_call_share <= (1.0 - share_min) and m5_closed >= 1 and m5_ret < -m5_ret_min and m5_vwap_above < 0 and intra_min_of_day <= max_min",
+      "params": {
+        "m5_ret_min": 0.002,
+        "max_min": 120.0,
+        "share_min": 0.7,
+        "vr_min": 2.0
+      },
+      "metadata": {
+        "family": "seed1",
+        "stage": "fork",
+        "otm_def": "iv_z1",
+        "expiry_def": "monthly_only"
+      },
+      "expr_hash": "200bd997c6ba402b"
+    }
+  },
+  {
+    "status": "dev_observation_only",
+    "signal_id": "evo_s2_5m_over_30m_long_oversold",
+    "name": "Evolved S2: 5m Overrides 30m Long After D1 Pullback",
+    "grade_label": "dev_grade",
+    "best_grade": 0,
+    "best_board": "absolute",
+    "plateau_window": "5d..10d",
+    "absolute": {
+      "grade": 0,
+      "plateau_window": "5d..10d",
+      "mean_0m_bp": 88.58,
+      "p_raw": 0.11272,
+      "p_adj": 0.99801
+    },
+    "excess": {
+      "grade": 0,
+      "plateau_window": "7d..10d",
+      "mean_0m_bp": 32.67,
+      "p_raw": 0.13439,
+      "p_adj": 0.99945
+    },
+    "spec": {
+      "signal_id": "evo_s2_5m_over_30m_long_oversold",
+      "name": "Evolved S2: 5m Overrides 30m Long After D1 Pullback",
+      "description": "Universal (no options): after D1 pullback, 5m overrides 30m high with strong volume & VWAP reclaim.",
+      "sources": [
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "m5_closed >= 1 and cov_5m_over_30m >= 1 and d1_ret_3d <= -d1_drop and d1_dist_ma60 >= -0.08 and m5_vol_ratio >= vr_min and m5_close_pos >= cpos_min and intra_vwap_dev > 0 and intra_min_of_day >= 35 and intra_min_of_day <= 270",
+      "short_expr": "",
+      "params": {
+        "cpos_min": 0.65,
+        "d1_drop": 0.02,
+        "vr_min": 1.6
+      },
+      "metadata": {
+        "family": "seed2",
+        "stage": "evolved"
+      },
+      "expr_hash": "f836f800da14efbe"
+    }
+  }
+]
