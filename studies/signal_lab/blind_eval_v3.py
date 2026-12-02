@@ -50,9 +50,11 @@ from studies.signal_lab.splits import (
     SEALED_UNLOCK_TOKEN,
     SealedTestAccessError,
 )
-from studies.signal_lab.verify import COST_BP, COST_RATE, FLOAT_TIE_EPS, _profit_factor
 from studies.signal_lab.verify_v3 import (
     BARRIER_PRESETS_V3,
+    COST_BP,
+    COST_RATE,
+    FLOAT_TIE_EPS,
     HORIZONS_V3,
     ExtractedTradesV3,
     VerifyUniverseV3,
@@ -61,6 +63,7 @@ from studies.signal_lab.verify_v3 import (
     _perm_pvalue_horizon_v3,
     _perm_pvalue_mfe_burst_v3,
     _positive_day_share,
+    _profit_factor,
     deduplicate_signals_v3,
     extract_trades_v3,
     resolve_band_v3,
@@ -819,7 +822,6 @@ def run_final_blind_test_v3(
             "frozen_candidates_file_sha256": frozen_file_sha256,
             "hkex_dqe_raw_full_sha256": dqe_full_sha256,
             "verify_v3_py_sha256": _sha256_file(src_dir / "verify_v3.py"),
-            "verify_py_sha256": _sha256_file(src_dir / "verify.py"),
             "sources_py_sha256": _sha256_file(src_dir / "sources.py"),
             "hkex_dqe_py_sha256": _sha256_file(src_dir / "hkex_dqe.py"),
             "intraday_features_py_sha256": _sha256_file(src_dir / "intraday_features.py"),

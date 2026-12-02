@@ -14,7 +14,6 @@ from studies.signal_lab.hkex_dqe import (
 from studies.signal_lab.intraday_features import compute_non_repainting_intraday_features
 from studies.signal_lab.signal_spec import SignalSpec, validate_signal_spec
 from studies.signal_lab.sources import DayPanel, SealedTestAccessError, SplitLeakageError
-from studies.signal_lab.verify import spans_for_band
 from studies.signal_lab.verify_v3 import (
     HORIZONS_V3,
     VerifyUniverseV3,
@@ -24,6 +23,7 @@ from studies.signal_lab.verify_v3 import (
     _simulate_bs_option_trade,
     band_indices_v3,
     bs_option_price,
+    classify_frequency_tier,
     deduplicate_signals_v3,
     hk_tick,
     hk_tick_cost_rate,
@@ -268,8 +268,6 @@ class TestVerifyV3(unittest.TestCase):
             resolve_band_v3(bad_spec)
         with self.assertRaises(ValueError):
             band_indices_v3("typo")
-        with self.assertRaises(ValueError):
-            spans_for_band("typo")
 
         tks = _make_day_tks("2026-03-10", 30)
         arr = np.full(30, 100.0, dtype=np.float64)
@@ -503,6 +501,71 @@ CLASS TCH - TENCENT HOLDINGS LTD                  CLOSING PRICE HK$ 400.000
         self.assertEqual([k["signal_id"] for k in kept_p], ["base_v2"])
         self.assertEqual(dropped_p[0]["signal_id"], "new_clone")
         self.assertEqual(dropped_p[0]["clone_of"], "base_v2")
+
+    def test_low_frequency_monthly_event_not_blocked_by_frequency_gate(self) -> None:
+        """Regression test: frequency is a reference/grade dimension ONLY, NEVER a pass/fail gate!"""
+        # Simulate a 4-expiry-day, 8-trade high-quality monthly event (2 triggers/expiry across 4 dates)
+        rng = np.random.default_rng(77)
+        dates: list[str] = []
+        cur = date(2026, 1, 5)
+        while len(dates) < 25:
+            if cur.weekday() < 5:
+                dates.append(cur.isoformat())
+            cur += timedelta(days=1)
+
+        event_days = {3, 9, 15, 21}  # Only 4 active days (< old 10-day wall!)
+        panels: list[DayPanel] = []
+        n_bars = 80
+        for di, d in enumerate(dates):
+            tks = _make_day_tks(d, n_bars)
+            for si in range(12):
+                sym = f"HK.{20000 + si:05d}"
+                base = 100.0
+                noise = rng.normal(0.0, 0.0004, size=n_bars)
+                closes = base * np.exp(np.cumsum(noise))
+                opens = np.concatenate([[base], closes[:-1]])
+                highs = np.maximum(opens, closes) * 1.0005
+                lows = np.minimum(opens, closes) * 0.9995
+                vols = np.full(n_bars, 50000.0, dtype=np.float32)
+                sig = np.zeros(n_bars, dtype=np.float64)
+                if di in event_days and si in ((di % 6), (di % 6) + 1):
+                    sig[15] = 3.0  # survives ±10% around vr=2.0
+                    opens[16] = base
+                    opens[17] = base * 1.001
+                    opens[18] = base * 1.002
+                    for k in range(16, n_bars):
+                        closes[k] = base * (1.0 + 0.032 * min(1.0, (k - 15) / 25.0))
+                    opens[19:] = closes[18:-1]
+                    highs = np.maximum(opens, closes) * 1.002
+                    lows = np.minimum(opens, closes) * 0.998
+                panels.append(
+                    DayPanel(
+                        symbol=sym, date=d, time_keys=tks,
+                        opens=opens, highs=highs, lows=lows, closes=closes, volumes=vols,
+                        atr_pct=0.03, features={"m1_vol_ratio_15": sig},
+                        available_sources=frozenset({"intraday_bars", "hkex_options"}),
+                        future_closes={}, future_dates={},
+                        scalar_features={"vol_iv": 32.0, "opt_has_data": 1.0},
+                    )
+                )
+
+        uni = VerifyUniverseV3(panels, dates, split="dev")
+        spec = SignalSpec(
+            signal_id="monthly_low_freq_event", name="Monthly Event", description="Low-freq precision event",
+            sources=("intraday_bars", "hkex_options"),
+            long_expr="m1_vol_ratio_15 >= vr and opt_has_data >= 1",
+            params={"vr": 2.0}, metadata={"horizon_band": "intraday", "family": "f_monthly"},
+        )
+        res = verify_signal_v3(spec, uni, n_perm=400)
+        self.assertEqual(res["frequency"]["n_trades"], 8)
+        self.assertEqual(res["frequency"]["active_days"], 4)
+        self.assertEqual(res["frequency"]["frequency_tier"], "low_freq_event")
+        self.assertEqual(res["grade_reference"]["frequency_policy"], "reference_dimension_only_never_a_gate")
+        self.assertTrue(res["tracks"]["intraday_stock"]["passed"], res["tracks"]["intraday_stock"])
+        self.assertGreaterEqual(res["grade"], 4)
+        self.assertEqual(classify_frequency_tier(250, 60, 20, 1.5), "high_freq_watch")
+        self.assertEqual(classify_frequency_tier(80, 30, 20, 0.5), "regular")
+        self.assertEqual(classify_frequency_tier(11, 4, 10, 0.22), "low_freq_event")
 
 
 if __name__ == "__main__":

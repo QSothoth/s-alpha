@@ -1,7 +1,11 @@
-"""Anti-cheat negative self-verification & unit test suite for Signal Lab v1."""
+"""Anti-cheat, isolation, feature parity & live-watch unit tests for Signal Lab."""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
+import gzip
+import json
+import math
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -17,22 +21,29 @@ from studies.signal_lab.signal_spec import (
     validate_signal_spec,
 )
 from studies.signal_lab.sources import (
+    DEV_DQE_FILENAME,
     DEV_END,
     DEV_START,
+    DEV_TRUNCATED_MARKER,
     SEALED_TEST_START,
     DayPanel,
     SealedTestAccessError,
     SplitLeakageError,
+    audit_dev_tree_zero_sealed,
+    build_daily_features_for_symbol,
     build_hkex_option_features_for_symbol,
     compute_non_repainting_intraday_features,
     guard_date_access,
     guard_label_horizon,
+    load_dev_panels,
     parse_hkex_dqe_html,
+    prepare_dev_truncated_dataset,
     safe_one_sided_share,
     safe_vol_ratio,
 )
-from studies.signal_lab.verify import VerifyUniverse, verify_signal
-from watch.signal_watch import available_sources, evaluate_symbol_snapshot
+from studies.signal_lab.splits import SEALED_UNLOCK_ENV
+from studies.signal_lab.verify_v3 import VerifyUniverseV3, _draw_distinct_indices, extract_trades_v3, verify_signal_v3
+from watch.signal_watch import _load_symbol_snapshot, available_sources, evaluate_symbol_snapshot
 
 
 def _make_hk_day_time_keys(day_str: str, n_bars: int = 120) -> list[str]:
@@ -44,120 +55,10 @@ def _make_hk_day_time_keys(day_str: str, n_bars: int = 120) -> list[str]:
     return out
 
 
-def _build_synthetic_universe(
-    *,
-    mode: str,
-    n_days: int = 40,
-    n_syms: int = 12,
-    n_bars: int = 100,
-    seed: int = 123,
-) -> VerifyUniverse:
-    """Build deterministic synthetic dev universe to calibrate Verify v1 examiner."""
-    rng = np.random.default_rng(seed)
-    start = date(2026, 1, 5)
-    dates: list[str] = []
-    cur = start
-    while len(dates) < n_days:
-        if cur.weekday() < 5:
-            dates.append(cur.isoformat())
-        cur += timedelta(days=1)
-
-    panels: list[DayPanel] = []
-    syms = [f"HK.{10000 + i:05d}" for i in range(n_syms)]
-
-    for di, d in enumerate(dates):
-        tks = tuple(_make_hk_day_time_keys(d, n_bars))
-        for si, sym in enumerate(syms):
-            # Random walk baseline around 100
-            step = rng.normal(0.0, 0.0012, size=n_bars)
-            closes = 100.0 * np.cumprod(1.0 + step)
-            opens = np.concatenate(([100.0], closes[:-1]))
-            highs = np.maximum(opens, closes) * 1.001
-            lows = np.minimum(opens, closes) * 0.999
-            vols = rng.uniform(5000.0, 20000.0, size=n_bars)
-
-            # Synthetic trigger feature `m5_vol_ratio` fires at bar 25 on selected (d, s)
-            sig_feat = np.full(n_bars, 0.5, dtype=np.float64)
-            is_event = ((di + si) % 7 == 0)
-            if mode == "sparse_true_edge":
-                # Exactly ~18 events spread across >= 10 distinct days
-                is_event = (si == 0 and di % 2 == 0 and di < 36) or (si == 1 and di % 4 == 1 and di < 36)
-            elif mode == "single_stock_fluke":
-                is_event = (si in (0, 1, 2) and di % 2 == 0)
-
-            fut_closes = {hd: float(closes[-1]) * (1.0 + rng.normal(0.0, 0.004)) for hd in range(1, 11)}
-
-            if is_event:
-                sig_feat[25] = 3.0  # comfortably survives ±10% around 2.0
-                if mode in ("true_edge", "sparse_true_edge"):
-                    # Persistent positive drift starting after t+1 open and continuing across 15m..close..3d
-                    for k in range(26, n_bars):
-                        closes[k] = closes[25] * (1.0 + 0.0005 * (k - 25))
-                    opens[26:] = closes[25:-1]
-                    opens[26] = closes[25] * 1.0002
-                    opens[28] = closes[25] * 1.0010  # slight +2m drift, still >85% profit retained
-                    highs = np.maximum(opens, closes) * 1.001
-                    lows = np.minimum(opens, closes) * 0.999
-                    for hd in range(1, 11):
-                        fut_closes[hd] = float(closes[-1]) * (1.0 + 0.002 * min(hd, 5))
-                elif mode == "single_horizon_spike":
-                    # Only positive at bar 26+60 (60m horizon); negative everywhere else!
-                    base = closes[25]
-                    opens[26:] = base
-                    closes[26:] = base * 0.992  # -80bp everywhere
-                    if 26 + 60 < n_bars:
-                        closes[26 + 60] = base * 1.045  # +450bp ONLY at 60m!
-                    if 28 + 60 < n_bars:
-                        closes[28 + 60] = base * 1.045
-                    for hd in range(1, 11):
-                        fut_closes[hd] = base * 0.990
-                elif mode == "delay_kills_edge":
-                    # Profitable at t+1 open, but jumps +2.5% by t+3 open so +2m delay loses money!
-                    base = closes[25]
-                    opens[26] = base
-                    closes[26] = base * 1.025
-                    opens[27] = base * 1.025
-                    closes[27] = base * 1.028
-                    opens[28] = base * 1.030  # +2m entry buys the top
-                    closes[28:] = base * 1.015  # 0m makes +1.5% - 12bp > 0, +2m loses -1.5%!
-                    for hd in range(1, 11):
-                        fut_closes[hd] = base * 1.015
-                elif mode == "single_stock_fluke":
-                    base = closes[25]
-                    opens[26:] = base
-                    if si == 0:
-                        # Massive gain ONLY on HK.10000
-                        closes[26:] = base * 1.15
-                        for hd in range(1, 11):
-                            fut_closes[hd] = base * 1.15
-                    else:
-                        # Slight loss on all other stocks
-                        closes[26:] = base * 0.995
-                        for hd in range(1, 11):
-                            fut_closes[hd] = base * 0.995
-
-            feats = {
-                "m5_closed": np.ones(n_bars, dtype=np.float64),
-                "m5_vol_ratio": sig_feat,
-                "intra_min_of_day": np.arange(n_bars, dtype=np.float64),
-            }
-            panels.append(DayPanel(
-                symbol=sym,
-                date=d,
-                time_keys=tks,
-                opens=opens,
-                highs=highs,
-                lows=lows,
-                closes=closes,
-                volumes=vols,
-                atr_pct=0.03,
-                features=feats,
-                available_sources=frozenset({"intraday_bars"}),
-                future_closes=fut_closes,
-                future_dates={},
-            ))
-
-    return VerifyUniverse(panels, dates, split="dev")
+def _write_gz(path: Path, lines: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 class TestSignalLabAntiCheat(unittest.TestCase):
@@ -375,35 +276,35 @@ CLASS COG - COUNTRY GARDEN                        CLOSING PRICE HK$  0.400
                     symbol=sym, date=d, time_keys=tks_d,
                     opens=opens, highs=closes, lows=opens, closes=closes, volumes=vols,
                     atr_pct=0.03, features=feats, available_sources=frozenset({"intraday_bars"}),
-                    future_closes={hd: 103.5 for hd in range(1, 11)}, future_dates={},
+                    future_closes={}, future_dates={},
                 ))
-        u_tie = VerifyUniverse(panels, dates, split="dev")
+        u_tie = VerifyUniverseV3(panels, dates, split="dev")
         tie_spec = SignalSpec(
             signal_id="tie_test", name="Tie", description="Identical to pool",
             sources=("intraday_bars",), long_expr="m5_closed >= 1 and m5_vol_ratio >= 2.0",
         )
         with tempfile.TemporaryDirectory() as td:
-            r_tie = verify_signal(tie_spec, u_tie, n_perm=200, ledger_path=Path(td) / "tie.jsonl")
-            self.assertEqual(r_tie["absolute"]["p_raw"], 1.0)
-            self.assertEqual(r_tie["absolute"]["grade"], 0)
+            r_tie = verify_signal_v3(tie_spec, u_tie, n_perm=200, ledger_path=Path(td) / "tie.jsonl")
+            self.assertEqual(r_tie["stock"]["p_stock_qual"], 1.0)
+            self.assertEqual(r_tie["grade"], 0)
 
         # 3. Real clock check: missing minute gap (14:00 -> 15:54) must NOT fill; post-close intraday horizons must be NaN
         gap_panel = DayPanel(
             symbol="HK.00700", date="2026-02-02",
             time_keys=("2026-02-02 14:00:00", "2026-02-02 15:54:00", "2026-02-02 15:55:00", "2026-02-02 15:56:00"),
-            opens=np.array([100.0, 101.0, 101.5, 102.0], dtype=np.float32),
-            highs=np.array([100.5, 101.5, 102.0, 102.5], dtype=np.float32),
-            lows=np.array([99.5, 100.5, 101.0, 101.5], dtype=np.float32),
-            closes=np.array([100.0, 101.2, 101.8, 102.2], dtype=np.float32),
+            opens=np.array([100.0, 101.0, 101.5, 102.0], dtype=np.float64),
+            highs=np.array([100.5, 101.5, 102.0, 102.5], dtype=np.float64),
+            lows=np.array([99.5, 100.5, 101.0, 101.5], dtype=np.float64),
+            closes=np.array([100.0, 101.2, 101.8, 102.2], dtype=np.float64),
             volumes=np.array([5000.0, 5000.0, 5000.0, 5000.0], dtype=np.float32),
             atr_pct=0.03, features={}, available_sources=frozenset({"intraday_bars"}),
             future_closes={}, future_dates={},
         )
-        prep = VerifyUniverse._prepare_one(gap_panel)
+        prep = VerifyUniverseV3._prepare_one(gap_panel)
         self.assertFalse(bool(prep.fillable_0m[0]))  # 14:00 -> 15:54 is NOT next minute!
         self.assertTrue(bool(prep.fillable_0m[1]))   # 15:54 -> 15:55 IS next minute
-        # At 15:55 entry, 15m..180m (indices 0..6) are past 15:59 close -> MUST all be NaN!
-        self.assertTrue(np.all(np.isnan(prep.gross_ret_0m[1, :7])))
+        # At 15:55 entry, 10m..180m (indices 2..9 in HORIZONS_V3) are past 15:59 close -> MUST all be NaN!
+        self.assertTrue(np.all(np.isnan(prep.gross_ret_0m[1, 2:10])))
 
         # 4. Stale January flow does NOT leak into July 31, and HV-only does NOT produce opend_vol
         raw_feat = {
@@ -417,51 +318,143 @@ CLASS COG - COUNTRY GARDEN                        CLOSING PRICE HK$  0.400
         self.assertNotIn("2026-07-31", fl)  # Stale (>10d old) rejected!
         self.assertNotIn("2026-07-31", vl)  # Stale (>10d old) rejected!
 
-    def test_verify_rejects_noise_spike_delay_and_fluke_and_grades_real_edge(self) -> None:
-        spec = SignalSpec(
-            signal_id="calib_sig",
-            name="Calibration Signal",
-            description="Test signal for verify calibration",
-            sources=("intraday_bars",),
-            long_expr="m5_closed >= 1 and m5_vol_ratio >= thr and intra_min_of_day >= 20",
-            params={"thr": 2.0},
-        )
+    def test_physical_dev_truncation_zero_sealed_and_excludes_future_ipo(self) -> None:
+        dates = [
+            "2026-06-12", "2026-06-15",
+            "2026-06-16", "2026-06-30",
+            "2026-07-02", "2026-07-06",
+        ]
         with tempfile.TemporaryDirectory() as td:
-            # 1. Pure noise -> Grade 0
-            u_noise = _build_synthetic_universe(mode="noise")
-            r_noise = verify_signal(spec, u_noise, n_perm=500, ledger_path=Path(td) / "l1.jsonl")
-            self.assertEqual(r_noise["absolute"]["grade"], 0)
-            self.assertEqual(r_noise["excess"]["grade"], 0)
-
-            # 2. Single-horizon spike -> Grade 0
-            u_spike = _build_synthetic_universe(mode="single_horizon_spike")
-            r_spike = verify_signal(spec, u_spike, n_perm=500, ledger_path=Path(td) / "l2.jsonl")
-            self.assertEqual(r_spike["absolute"]["grade"], 0)
-            self.assertTrue(
-                any(r.startswith("no_contiguous_positive_plateau_len>=2") for r in r_spike["absolute"]["fail_reasons"])
+            root = Path(td) / "full_data"
+            cache = Path(td) / "cache"
+            root.mkdir(parents=True, exist_ok=True)
+            cache.mkdir(parents=True, exist_ok=True)
+            (root / "manifest.json").write_text(
+                json.dumps({"universe_symbols": ["HK.00700", "HK.09999"]}), encoding="utf-8"
             )
+            daily_700 = ["time_key,open,high,low,close,volume"]
+            for i, d in enumerate(dates):
+                px = 100.0 + i
+                daily_700.append(f"{d} 00:00:00,{px},{px+1},{px-1},{px},100000")
+            _write_gz(root / "daily" / "HK.00700.csv.gz", daily_700)
+            _write_gz(root / "index" / "HK.800000_daily.csv.gz", daily_700)
+            _write_gz(root / "index" / "HK.800700_daily.csv.gz", daily_700)
+            _write_gz(root / "daily" / "HK.09999.csv.gz", [
+                "time_key,open,high,low,close,volume",
+                "2026-07-02 00:00:00,50,51,49,50,10000",
+            ])
 
-            # 3. +2m delay turns losing -> Grade 0
-            u_delay = _build_synthetic_universe(mode="delay_kills_edge")
-            r_delay = verify_signal(spec, u_delay, n_perm=500, ledger_path=Path(td) / "l3.jsonl")
-            self.assertEqual(r_delay["absolute"]["grade"], 0)
+            m1_700 = ["code,time_key,open,high,low,close,volume"]
+            m1_ipo = ["code,time_key,open,high,low,close,volume"]
+            idx_m1 = ["time_key,open,high,low,close,volume"]
+            for d in dates:
+                for m in range(35):
+                    hh = 9 + (31 + m) // 60
+                    mm = (31 + m) % 60
+                    tk = f"{d} {hh:02d}:{mm:02d}:00"
+                    m1_700.append(f"HK.00700,{tk},100,101,99,100.5,1000")
+                    idx_m1.append(f"{tk},20000,20010,19990,20005,1000")
+                    if d >= "2026-07-02":
+                        m1_ipo.append(f"HK.09999,{tk},50,51,49,50.2,1000")
+            _write_gz(root / "bars_1m" / "HK.00700.csv.gz", m1_700)
+            _write_gz(root / "bars_1m" / "HK.09999.csv.gz", m1_ipo)
+            _write_gz(root / "index" / "HK.800000_1m.csv.gz", idx_m1)
+            _write_gz(root / "index" / "HK.800700_1m.csv.gz", idx_m1)
 
-            # 4. Single-stock fluke -> Grade 0
-            u_fluke = _build_synthetic_universe(mode="single_stock_fluke")
-            r_fluke = verify_signal(spec, u_fluke, n_perm=500, ledger_path=Path(td) / "l4.jsonl")
-            self.assertEqual(r_fluke["absolute"]["grade"], 0)
+            dqe_full = {
+                "HK.00700": {d: {"tot_vol": 500, "has_1dte_all": 0.0, "has_1dte_monthly": 0.0} for d in dates},
+                "HK.09999": {"2026-07-02": {"tot_vol": 100, "has_1dte_all": 0.0, "has_1dte_monthly": 0.0}},
+            }
+            with gzip.open(cache / "hkex_dqe_raw_full.json.gz", "wt", encoding="utf-8") as f:
+                json.dump(dqe_full, f)
 
-            # 5. Real multi-horizon positive edge -> High grade (>= 4) & labeled dev_grade
-            u_true = _build_synthetic_universe(mode="true_edge")
-            r_true = verify_signal(spec, u_true, n_perm=1000, ledger_path=Path(td) / "l5.jsonl")
-            self.assertEqual(r_true["grade_label"], "dev_grade")
-            self.assertGreaterEqual(r_true["absolute"]["grade"], 4)
-            self.assertGreaterEqual(r_true["excess"]["grade"], 4)
+            dev_root = prepare_dev_truncated_dataset(root, cache, force_rebuild=True)
+            dev_manifest = json.loads((dev_root / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(dev_manifest["universe_symbols"], ["HK.00700"])
+            self.assertFalse((dev_root / "daily" / "HK.09999.csv.gz").exists())
 
-            # 6. Sparse genuine signal (~24 trades over >=15 days) NOT falsely killed
-            u_sparse = _build_synthetic_universe(mode="sparse_true_edge")
-            r_sparse = verify_signal(spec, u_sparse, n_perm=1000, ledger_path=Path(td) / "l6.jsonl")
-            self.assertGreaterEqual(r_sparse["absolute"]["grade"], 3)
+            audit = audit_dev_tree_zero_sealed(dev_root, cache / DEV_DQE_FILENAME)
+            self.assertTrue(audit["zero_sealed_verified"])
+            self.assertLess(audit["max_daily_date"], SEALED_TEST_START)
+            self.assertLessEqual(audit["max_1m_date"], DEV_END)
+            self.assertLessEqual(audit["max_option_date"], DEV_END)
+
+            _write_gz(dev_root / "daily" / "HK.00700.csv.gz", daily_700)
+            with self.assertRaises(SealedTestAccessError):
+                audit_dev_tree_zero_sealed(dev_root, cache / DEV_DQE_FILENAME)
+
+    def test_sealed_split_and_loader_and_watch_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "data"
+            cache = Path(td) / "cache"
+            root.mkdir()
+            cache.mkdir()
+            prev = os.environ.pop(SEALED_UNLOCK_ENV, None)
+            try:
+                with self.assertRaises(SealedTestAccessError):
+                    load_dev_panels(root, cache, start_date="2026-07-01", end_date="2026-11-27", split="blind", allow_sealed=True)
+                with self.assertRaises(SealedTestAccessError):
+                    load_dev_panels(root, cache, start_date="2025-12-01", end_date="2026-07-02", split="dev")
+            finally:
+                if prev is not None:
+                    os.environ[SEALED_UNLOCK_ENV] = prev
+
+        # Without-replacement draws must never duplicate an index
+        rng = np.random.default_rng(7)
+        draws = _draw_distinct_indices(rng, k=10, c=4, n_perm=300)
+        self.assertEqual(draws.shape, (300, 4))
+        for row in draws:
+            self.assertEqual(len(set(row.tolist())), 4)
+
+        # Missing benchmark & partial DQE emit NaN (never fill-zero!)
+        rows = [
+            {"time_key": f"2026-01-{d:02d}", "open": "100", "high": "102", "low": "99", "close": str(100 + d), "volume": "1000"}
+            for d in range(1, 10)
+        ]
+        daily, _ = build_daily_features_for_symbol(rows, {}, {}, {}, ["2026-01-09"])
+        self.assertTrue(math.isnan(daily["2026-01-09"]["d1_rel_hsi_5d"]))
+        opt_partial = build_hkex_option_features_for_symbol(
+            {"2026-03-09": {"has_1dte_monthly": 1, "dte1_mon_cv": 100}}, None, ["2026-03-09", "2026-03-10"]
+        )
+        self.assertTrue(math.isnan(opt_partial["2026-03-10"]["opt_dte1_mon_call_share"]))
+
+        # Live watch passes prev_close cleanly for intra_gap_pct and blocks blind_failed/missing status
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _write_gz(
+                root / "daily" / "HK.00700.csv.gz",
+                [
+                    "time_key,open,high,low,close,volume",
+                    "2026-03-09 00:00:00,100.0,101.0,99.0,100.0,100000",
+                    "2026-03-10 00:00:00,101.0,102.0,99.5,100.2,100000",
+                ],
+            )
+            m1_lines = ["code,time_key,open,high,low,close,volume"]
+            for m in range(20):
+                px = 101.0 - 0.05 * m
+                m1_lines.append(f"HK.00700,2026-03-10 09:{31 + m:02d}:00,{px},{px+0.1},{px-0.1},{px},5000")
+            _write_gz(root / "bars_1m" / "HK.00700.csv.gz", m1_lines)
+            feats, avail, _ = _load_symbol_snapshot(
+                "HK.00700", root, "2026-03-10", ["2026-03-09", "2026-03-10"],
+                {}, {}, {}, {}, {}, {}, {},
+            )
+            self.assertIn("daily_bars", avail)
+            self.assertAlmostEqual(feats["intra_gap_pct"], 0.01, places=5)
+
+        spec_w = SignalSpec(
+            signal_id="s_watch", name="W", description="W",
+            sources=("intraday_bars",), long_expr="m5_closed >= 1",
+        )
+        for bad_meta, expected_reason in [
+            ({"status": "blind_failed", "best_grade": 0}, "blind_failed"),
+            ({"best_grade": 5}, "missing_status"),
+        ]:
+            res = evaluate_symbol_snapshot(
+                "HK.00700", {"m5_closed": 1.0}, frozenset({"intraday_bars"}), [(spec_w, bad_meta)],
+                min_grade=0, include_observation=True,
+            )
+            self.assertEqual(res["loaded_signals"], [])
+            self.assertEqual(res["skipped_signals"][0]["reason"], expected_reason)
 
     def test_live_watch_source_gating_no_fill_zero_false_trigger(self) -> None:
         opt_sig = SignalSpec(
@@ -554,51 +547,36 @@ CLASS COG - COUNTRY GARDEN                        CLOSING PRICE HK$  0.400
             self.assertEqual(s0["skipped_signals"][0]["missing_sources"], ["hkex_options"])
             self.assertEqual([a["signal_id"] for a in s0["active_signals"]], ["kl_s"])
 
-    def test_mfe_post_entry_bh_and_array_scalar_precedence(self) -> None:
-        from studies.signal_lab.diagnostics import (
-            build_intraday_mfe_tables,
-            compute_bh_qvalues,
-            compute_candidate_mfe_stats,
-        )
-
-        # 1. MFE strictly excludes pre-entry highs (huge spike at bar 5 must NOT leak into trigger at bar 25!)
+    def test_mfe_post_entry_and_array_scalar_precedence(self) -> None:
+        # 1. VerifyUniverseV3 MFE strictly excludes pre-entry highs (spike at bar 5 must NOT leak into bar 25!)
         tks = tuple(_make_hk_day_time_keys("2026-03-10", 60))
-        opens = np.full(60, 100.0, dtype=np.float32)
-        highs = np.full(60, 100.5, dtype=np.float32)
-        lows = np.full(60, 99.5, dtype=np.float32)
-        closes = np.full(60, 100.0, dtype=np.float32)
+        opens = np.full(60, 100.0, dtype=np.float64)
+        highs = np.full(60, 100.5, dtype=np.float64)
+        lows = np.full(60, 99.5, dtype=np.float64)
+        closes = np.full(60, 100.0, dtype=np.float64)
         vols = np.full(60, 10000.0, dtype=np.float32)
         highs[5] = 150.0   # Pre-entry +50% spike MUST be ignored!
         highs[40] = 104.0  # Post-entry +4% MFE
-        sig_v = np.zeros(60, dtype=np.float32)
+        sig_v = np.zeros(60, dtype=np.float64)
         sig_v[25] = 3.0
         panel = DayPanel(
             symbol="HK.00700", date="2026-03-10", time_keys=tks,
             opens=opens, highs=highs, lows=lows, closes=closes, volumes=vols,
             atr_pct=0.03,
-            features={"m5_closed": np.ones(60, dtype=np.float32), "m5_vol_ratio": sig_v},
+            features={"m5_closed": np.ones(60, dtype=np.float64), "m5_vol_ratio": sig_v},
             available_sources=frozenset({"intraday_bars"}),
             future_closes={}, future_dates={},
         )
-        u = VerifyUniverse([panel], ["2026-03-10"], split="dev")
-        mfe_tbl = build_intraday_mfe_tables(u)
+        u = VerifyUniverseV3([panel], ["2026-03-10"], split="dev")
         spec = SignalSpec(
             signal_id="mfe_t", name="MFE", description="MFE test",
             sources=("intraday_bars",), long_expr="m5_closed >= 1 and m5_vol_ratio >= 2.0",
         )
-        st = compute_candidate_mfe_stats(spec, u, mfe_tbl)
-        self.assertEqual(st["n_filled"], 1)
-        self.assertAlmostEqual(st["mfe_p90_bp"], 400.0, places=1)  # +4%, NOT +50%!
-        self.assertEqual(st["mfe_ge_3pct"], 1.0)
-        self.assertEqual(st["mfe_ge_5pct"], 0.0)
+        tr = extract_trades_v3(spec, u)
+        self.assertEqual(tr.filled_count, 1)
+        self.assertAlmostEqual(float(tr.mfe_eod[0]) * 10000.0, 400.0, places=1)  # +4%, NOT +50%!
 
-        # 2. BH q-values monotonic & exact
-        q = compute_bh_qvalues([0.001, 0.02, 0.50], total_m=10)
-        self.assertAlmostEqual(q[0], 0.01, places=5)
-        self.assertAlmostEqual(q[1], 0.10, places=5)
-        self.assertEqual(q[2], 1.0)
-
-        # 3. Overlapping field in features & scalar_features MUST preserve array-first precedence & NaN masking
+        # 2. Overlapping field in features & scalar_features MUST preserve array-first precedence & NaN masking
         overlap_spec = SignalSpec(
             signal_id="ov", name="Overlap", description="Array precedence over scalar",
             sources=("intraday_bars",), long_expr="m5_ret != 0",

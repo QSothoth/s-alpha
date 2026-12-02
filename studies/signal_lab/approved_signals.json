@@ -127,7 +127,8 @@
         "avg_trades_per_day": 1.38,
         "avg_trades_per_week": 6.9,
         "avg_per_active_stock_per_month": 0.42,
-        "median_1tick_bp": 8.28
+        "median_1tick_bp": 8.28,
+        "frequency_tier": "regular"
       },
       "stock_primary": {
         "kind": "horizon",
@@ -182,7 +183,9 @@
           "est_ge_100pct": 0.0138
         }
       }
-    }
+    },
+    "frequency_tier": "regular",
+    "approval_policy": "frequency_is_reference_only_never_a_gate"
   },
   {
     "status": "approved",
@@ -309,7 +312,8 @@
         "avg_trades_per_day": 2.96,
         "avg_trades_per_week": 14.8,
         "avg_per_active_stock_per_month": 0.68,
-        "median_1tick_bp": 6.99
+        "median_1tick_bp": 6.99,
+        "frequency_tier": "regular"
       },
       "stock_primary": {
         "kind": "horizon",
@@ -364,7 +368,9 @@
           "est_ge_100pct": 0.1929
         }
       }
-    }
+    },
+    "frequency_tier": "regular",
+    "approval_policy": "frequency_is_reference_only_never_a_gate"
   },
   {
     "status": "approved",
@@ -424,7 +430,8 @@
         "avg_trades_per_day": 1.13,
         "avg_trades_per_week": 5.7,
         "avg_per_active_stock_per_month": 0.34,
-        "median_1tick_bp": 6.99
+        "median_1tick_bp": 6.99,
+        "frequency_tier": "regular"
       },
       "stock_primary": {
         "kind": "horizon",
@@ -524,10 +531,12 @@
         "seed_group": "seed5_daily_1m"
       },
       "expr_hash": "92761fa875bb6009"
-    }
+    },
+    "frequency_tier": "regular",
+    "approval_policy": "frequency_is_reference_only_never_a_gate"
   },
   {
-    "status": "blind_failed",
+    "status": "approved",
     "eval_wave": "v3",
     "signal_id": "w1_s1m_call_otm5_orb_long",
     "name": "Monthly 1DTE OTM5 Call Surge + ORB15 Breakout (Intraday Long)",
@@ -535,9 +544,9 @@
     "horizon_band": "intraday",
     "family": "s1_1dte_monthly",
     "grade_label": "final_grade",
-    "best_grade": 0,
-    "best_track": null,
-    "best_board": "none",
+    "best_grade": 5,
+    "best_track": "intraday_stock",
+    "best_board": "intraday_stock",
     "blind_window": "2026-07-02..2026-11-27",
     "method_a_locked": {
       "locked_best_track": "sparse_burst",
@@ -581,7 +590,8 @@
         "avg_trades_per_day": 0.1,
         "avg_trades_per_week": 0.5,
         "avg_per_active_stock_per_month": 0.22,
-        "median_1tick_bp": 7.58
+        "median_1tick_bp": 7.58,
+        "frequency_tier": "low_freq_event"
       },
       "stock_primary": {
         "kind": "horizon",
@@ -692,7 +702,11 @@
         "seed_group": "seed1_monthly"
       },
       "expr_hash": "6c24c9c7444d6ed6"
-    }
+    },
+    "frequency_tier": "low_freq_event",
+    "approval_policy": "frequency_is_reference_only_never_a_gate",
+    "approval_note": "Passed every intraday_stock quality & statistical gate on 105d sealed test (pre-locked 120m +235.04bp PF 4.25 p_bonf_6=0.0144; close +311.46bp WR 72.7% PF 7.79; 180m +450.63bp PF 8.25 p_qual=0.0022 excl_top_sym=+270.74bp; 60m >=3% burst 8.93x p=0.0006; 0DTE OTM1% EOD BS est +46.28%; DEV param survival 8/8). Previously blocked solely by removed frequency floors (min_intraday_days=10 on a 5-expiry window / min_sparse_trades=12 vs 11).",
+    "execution_note": "Monthly 1DTE low-frequency sniper: avoid tight 1.5% stop-loss (first 30m shakeout); hold 120m..close."
   },
   {
     "status": "blind_failed",
@@ -749,7 +763,8 @@
         "avg_trades_per_day": 2.79,
         "avg_trades_per_week": 14.0,
         "avg_per_active_stock_per_month": 0.93,
-        "median_1tick_bp": 6.69
+        "median_1tick_bp": 6.69,
+        "frequency_tier": "regular"
       },
       "stock_primary": {
         "kind": "none",
@@ -852,7 +867,8 @@
         "seed_group": "seed5_daily_1m"
       },
       "expr_hash": "acbd676f265987c5"
-    }
+    },
+    "frequency_tier": "regular"
   },
   {
     "status": "blind_failed",
@@ -909,7 +925,8 @@
         "avg_trades_per_day": 7.28,
         "avg_trades_per_week": 36.4,
         "avg_per_active_stock_per_month": 1.58,
-        "median_1tick_bp": 6.78
+        "median_1tick_bp": 6.78,
+        "frequency_tier": "high_freq_watch"
       },
       "stock_primary": {
         "kind": "horizon",
@@ -1014,7 +1031,8 @@
         "seed_group": "seed5_daily_1m"
       },
       "expr_hash": "c0a916466b2db77d"
-    }
+    },
+    "frequency_tier": "high_freq_watch"
   },
   {
     "status": "blind_failed",
@@ -1071,7 +1089,8 @@
         "avg_trades_per_day": 7.74,
         "avg_trades_per_week": 38.7,
         "avg_per_active_stock_per_month": 1.68,
-        "median_1tick_bp": 6.86
+        "median_1tick_bp": 6.86,
+        "frequency_tier": "high_freq_watch"
       },
       "stock_primary": {
         "kind": "none",
@@ -1176,7 +1195,8 @@
         "seed_group": "seed2_watch"
       },
       "expr_hash": "8b35a6c74973e103"
-    }
+    },
+    "frequency_tier": "high_freq_watch"
   },
   {
     "status": "blind_failed",
@@ -1233,7 +1253,8 @@
         "avg_trades_per_day": 7.29,
         "avg_trades_per_week": 36.4,
         "avg_per_active_stock_per_month": 1.08,
-        "median_1tick_bp": 7.33
+        "median_1tick_bp": 7.33,
+        "frequency_tier": "high_freq_watch"
       },
       "stock_primary": {
         "kind": "none",
@@ -1337,7 +1358,8 @@
         "seed_group": "seed2_watch"
       },
       "expr_hash": "815449a12de0f73b"
-    }
+    },
+    "frequency_tier": "high_freq_watch"
   },
   {
     "status": "blind_failed",

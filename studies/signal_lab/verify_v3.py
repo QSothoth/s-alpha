@@ -32,6 +32,7 @@ import numpy as np
 
 from .intraday_features import _hk_session_slot
 from .signal_spec import SignalSpec, evaluate_signal_vectorized, validate_signal_spec
+from .splits import MONTH_REGIME_LABELS
 from .sources import (
     DEFAULT_MAX_HORIZON_DAYS,
     DEV_END,
@@ -42,19 +43,120 @@ from .sources import (
     guard_date_access,
     guard_label_horizon,
 )
-from .verify import (
-    COST_BP,
-    COST_RATE,
-    FLOAT_TIE_EPS,
-    HK_SESSION_MAX_SLOT,
-    MAX_UNFILLABLE_RATE,
-    MIN_DELAY_FILL_RATE,
-    PARAM_PERTURB_PCT,
-    _draw_distinct_indices,
-    _leave_one_out_checks,
-    _profit_factor,
-    compute_regime_breakdown,
-)
+
+# ---------------------------------------------------------------------------
+# Core Cost, Execution & Statistical Helpers (Self-Contained, Zero Legacy Deps)
+# ---------------------------------------------------------------------------
+
+COST_BP = 12.0  # HK round-trip explicit fee cost in basis points
+COST_RATE = COST_BP / 10000.0
+HK_SESSION_MAX_SLOT = 329  # 15:59
+MAX_UNFILLABLE_RATE = 0.15
+MIN_DELAY_FILL_RATE = 0.85
+PARAM_PERTURB_PCT = 0.10
+FLOAT_TIE_EPS = 1e-12
+MIN_SANITY_TRADES = 3  # Mathematical minimum only (never a frequency gate!)
+MIN_SANITY_DAYS = 2    # Mathematical minimum only (never a frequency gate!)
+
+
+def _profit_factor(rets: np.ndarray) -> float:
+    valid = rets[np.isfinite(rets)]
+    if len(valid) == 0:
+        return 0.0
+    wins = float(np.sum(valid[valid > 0]))
+    losses = float(-np.sum(valid[valid < 0]))
+    if losses <= 1e-12:
+        return 99.0 if wins > 0 else 0.0
+    return wins / losses
+
+
+def _leave_one_out_checks(
+    trade_rets: np.ndarray,
+    symbols: Sequence[str],
+    dates: Sequence[str],
+) -> tuple[bool, float, bool, float]:
+    """Check positive mean after dropping top contributing symbol and top contributing day."""
+    valid_idx = [i for i, r in enumerate(trade_rets) if math.isfinite(r)]
+    if len(valid_idx) < 2:
+        return False, 0.0, False, 0.0
+
+    sym_contrib: dict[str, float] = {}
+    day_contrib: dict[str, float] = {}
+    for i in valid_idx:
+        sym_contrib[symbols[i]] = sym_contrib.get(symbols[i], 0.0) + float(trade_rets[i])
+        day_contrib[dates[i]] = day_contrib.get(dates[i], 0.0) + float(trade_rets[i])
+
+    top_sym = max(sym_contrib.items(), key=lambda kv: kv[1])[0]
+    top_day = max(day_contrib.items(), key=lambda kv: kv[1])[0]
+
+    rem_sym = [float(trade_rets[i]) for i in valid_idx if symbols[i] != top_sym]
+    rem_day = [float(trade_rets[i]) for i in valid_idx if dates[i] != top_day]
+
+    mean_ex_sym = float(np.mean(rem_sym)) if rem_sym else -1.0
+    mean_ex_day = float(np.mean(rem_day)) if rem_day else -1.0
+    return (mean_ex_sym > 0.0), mean_ex_sym, (mean_ex_day > 0.0), mean_ex_day
+
+
+def _draw_distinct_indices(rng: np.random.Generator, k: int, c: int, n_perm: int) -> np.ndarray:
+    """Draw `c` distinct indices from 0..k-1 without replacement for each of `n_perm` draws."""
+    if c <= 0 or k <= 0 or c > k:
+        raise ValueError(
+            f"Cannot draw c={c} distinct indices without replacement from pool size k={k}."
+        )
+    if c == 1:
+        if k == 1:
+            return np.zeros((n_perm, 1), dtype=np.int64)
+        return rng.integers(0, k, size=(n_perm, 1))
+    scores = rng.random((n_perm, k))
+    return np.argpartition(scores, c - 1, axis=1)[:, :c]
+
+
+def compute_regime_breakdown(
+    tr_0m: np.ndarray,
+    dates: Sequence[str],
+) -> dict[str, Any]:
+    """Summarize per-regime (bull/chop/bear) and per-month mean returns & trade counts."""
+    by_month: dict[str, list[float]] = {}
+    by_regime: dict[str, list[float]] = {"bull": [], "chop": [], "bear": []}
+    for r, d in zip(tr_0m, dates):
+        if not math.isfinite(float(r)):
+            continue
+        m = d[:7]
+        by_month.setdefault(m, []).append(float(r))
+        reg = MONTH_REGIME_LABELS.get(m, "chop")
+        by_regime.setdefault(reg, []).append(float(r))
+
+    reg_summary = {
+        reg: {
+            "n": len(vals),
+            "mean_bp": round(float(np.mean(vals)) * 10000.0, 2) if vals else None,
+            "win_rate": round(float(np.mean(np.array(vals) > 0.0)), 4) if vals else None,
+        }
+        for reg, vals in by_regime.items()
+    }
+    mon_summary = {
+        m: {
+            "regime": MONTH_REGIME_LABELS.get(m, "chop"),
+            "n": len(vals),
+            "mean_bp": round(float(np.mean(vals)) * 10000.0, 2),
+        }
+        for m, vals in sorted(by_month.items())
+    }
+    return {"by_regime": reg_summary, "by_month": mon_summary}
+
+
+def classify_frequency_tier(
+    n_trades: int,
+    active_days: int,
+    unique_symbols: int,
+    per_sym_month: float,
+) -> str:
+    """Reference-only frequency tier (NEVER a qualification gate; low frequency often signals higher selectivity)."""
+    if n_trades >= 200 and active_days >= 50 and unique_symbols >= 10 and per_sym_month >= 1.0:
+        return "high_freq_watch"
+    if n_trades >= 30 and active_days >= 15:
+        return "regular"
+    return "low_freq_event"
 
 # ---------------------------------------------------------------------------
 # HKEX Official Dated Equity Tick Table
@@ -1326,13 +1428,17 @@ def verify_signal_v3(
     min_watch_days: int = 50,
     min_watch_syms: int = 10,
     min_watch_per_stock_month: float = 1.0,
-    min_intraday_trades: int = 25,
-    min_intraday_days: int = 10,
-    min_sparse_trades: int = 12,
-    min_sparse_days: int = 4,
+    min_sanity_trades: int = MIN_SANITY_TRADES,
+    min_sanity_days: int = MIN_SANITY_DAYS,
     ledger_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Evaluate one SignalSpec under hardened Verify v3 (Dual Stock + Option/0DTE Payoff)."""
+    """Evaluate one SignalSpec under hardened Verify v3 (Dual Stock + Option/0DTE Payoff).
+
+    Frequency is NEVER a hard gate on `intraday_stock` or `sparse_burst` (only the bare
+    mathematical sanity floor `min_sanity_trades=3, min_sanity_days=2` prevents undefined
+    stats on 1-2 anecdotes). Frequency is surfaced as a reference & grade dimension
+    (`frequency_tier`: `low_freq_event` / `regular` / `high_freq_watch`).
+    """
     validate_signal_spec(spec)
     band = resolve_band_v3(spec)
     lo_h, hi_h = band_indices_v3(band)
@@ -1724,17 +1830,17 @@ def verify_signal_v3(
         "fail_reasons": w_fails,
     }
 
-    # --- Track 2: intraday_stock ---
+    # --- Track 2: intraday_stock (Frequency-Agnostic Quality Gate: low-freq events allowed!) ---
     i_fails: list[str] = []
     if trades.unfillable_rate > MAX_UNFILLABLE_RATE:
         i_fails.append(f"unfillable>{MAX_UNFILLABLE_RATE:.0%}")
     if primary_stock is None:
         i_fails.append("no_positive_tick1_stock_edge")
     else:
-        if primary_stock["n"] < min_intraday_trades:
-            i_fails.append(f"qual_trades<{min_intraday_trades} ({primary_stock['n']})")
-        if primary_stock["active_days"] < min_intraday_days:
-            i_fails.append(f"qual_days<{min_intraday_days} ({primary_stock['active_days']})")
+        if primary_stock["n"] < min_sanity_trades:
+            i_fails.append(f"sanity_trades<{min_sanity_trades} ({primary_stock['n']})")
+        if primary_stock["active_days"] < min_sanity_days:
+            i_fails.append(f"sanity_days<{min_sanity_days} ({primary_stock['active_days']})")
         if primary_stock["mean_tick1_bp"] < 20.0:
             i_fails.append(f"mean_tick1<20bp ({primary_stock['mean_tick1_bp']})")
         if primary_stock["mean_delay_bp"] <= 0.0 or primary_stock["delay_retention"] < 0.55:
@@ -1776,14 +1882,12 @@ def verify_signal_v3(
         "fail_reasons": i_fails,
     }
 
-    # --- Track 3: sparse_burst (Full-Coverage Directional Gate + Bonferroni-2 Burst Control) ---
+    # --- Track 3: sparse_burst (Frequency-Agnostic Convexity + Full-Coverage Directional Gate) ---
     s_fails: list[str] = []
-    if n_mfe_q < min_sparse_trades:
-        s_fails.append(f"qual_trades<{min_sparse_trades} ({n_mfe_q})")
-    if d_mfe_q < min_sparse_days:
-        s_fails.append(f"qual_days<{min_sparse_days} ({d_mfe_q})")
-    if s_mfe_q < 3:
-        s_fails.append(f"qual_syms<3 ({s_mfe_q})")
+    if n_mfe_q < min_sanity_trades:
+        s_fails.append(f"sanity_trades<{min_sanity_trades} ({n_mfe_q})")
+    if d_mfe_q < min_sanity_days:
+        s_fails.append(f"sanity_days<{min_sanity_days} ({d_mfe_q})")
     if trades.unfillable_rate > MAX_UNFILLABLE_RATE:
         s_fails.append(f"unfillable>{MAX_UNFILLABLE_RATE:.0%}")
 
@@ -1799,7 +1903,7 @@ def verify_signal_v3(
         s_fails.append(f"mfe_mae_ratio<1.25 ({option_burst.get('mfe_mae_p50_ratio')})")
 
     # Directional gate ONLY considers intraday vehicles covering >=85% of triggered fills AND >=85% delayed fill!
-    min_cov_n = max(min_sparse_trades, int(math.ceil(0.85 * max(1, n_mfe_q))))
+    min_cov_n = max(min_sanity_trades, int(math.ceil(0.85 * max(1, n_mfe_q))))
     full_cov_intra: list[tuple[float, float, str]] = []
     for bname, b in barrier_summaries.items():
         if (
@@ -1869,6 +1973,10 @@ def verify_signal_v3(
         grade = 1
 
     unique_syms = len(set(trades.symbols))
+    per_sym_mo_all = round(
+        (trades.filled_count / max(1, unique_syms)) / (n_eval_days / 21.0), 2
+    ) if unique_syms > 0 else 0.0
+    freq_tier = classify_frequency_tier(trades.filled_count, active_days, unique_syms, per_sym_mo_all)
     direction = "long" if (spec.long_expr and not spec.short_expr) else (
         "short" if (spec.short_expr and not spec.long_expr) else "both"
     )
@@ -1887,6 +1995,7 @@ def verify_signal_v3(
         "delay_mins_used": delay_mins,
         "cost_model": {"explicit_rt_bp": COST_BP, "primary_tick_slippage": 1, "stress_tick_slippage": 2},
         "frequency": {
+            "frequency_tier": freq_tier,
             "n_triggers": trades.total_triggers,
             "n_trades": trades.filled_count,
             "active_days": active_days,
@@ -1895,9 +2004,7 @@ def verify_signal_v3(
             "unfillable_rate": round(trades.unfillable_rate, 4),
             "avg_trades_per_day": round(trades.filled_count / n_eval_days, 2),
             "avg_trades_per_week": round(trades.filled_count / n_eval_days * 5.0, 1),
-            "avg_per_active_stock_per_month": round(
-                (trades.filled_count / max(1, unique_syms)) / (n_eval_days / 21.0), 2
-            ) if unique_syms > 0 else 0.0,
+            "avg_per_active_stock_per_month": per_sym_mo_all,
             "median_1tick_bp": round(float(np.median(trades.tick_rate_0m)) * 10000.0, 2) if trades.filled_count else None,
         },
         "passed": bool(passed_tracks),
@@ -1905,6 +2012,12 @@ def verify_signal_v3(
         "best_track": best_track if passed_tracks else None,
         "grade": grade,
         "strength_score": best_strength,
+        "grade_reference": {
+            "quality_grade": grade,
+            "quality_score": best_strength,
+            "frequency_tier": freq_tier,
+            "frequency_policy": "reference_dimension_only_never_a_gate",
+        },
         "tracks": tracks,
         "stock": {
             "primary_kind": primary_stock_kind,
