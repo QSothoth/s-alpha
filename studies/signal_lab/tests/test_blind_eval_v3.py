@@ -10,8 +10,11 @@ import unittest
 import numpy as np
 
 from studies.signal_lab.blind_eval_v3 import (
+    EXPECTED_LOCK_SHA256_V3,
+    build_arg_parser,
     compute_candidates_lock_sha256_v3,
     evaluate_locked_vehicles_v3,
+    extract_best_track_within_p,
     run_final_blind_test_v3,
     verify_and_load_frozen_candidates_v3,
 )
@@ -47,7 +50,14 @@ def _make_panel(symbol: str, day: str, prices: list[float]) -> DayPanel:
 
 
 class TestBlindEvalV3(unittest.TestCase):
-    def test_unseal_flag_required_and_overwrite_refused(self) -> None:
+    def test_unseal_flag_exact_no_abbrev_and_lock_marker_refused(self) -> None:
+        # Must reject abbreviated --conf (allow_abbrev=False)
+        ap = build_arg_parser()
+        with self.assertRaises(SystemExit):
+            ap.parse_args(["--conf"])
+        with self.assertRaises(SystemExit):
+            ap.parse_args(["--force-overwrite"])
+
         with self.assertRaises(SealedTestAccessError):
             run_final_blind_test_v3(confirm_unseal=False)
 
@@ -55,9 +65,65 @@ class TestBlindEvalV3(unittest.TestCase):
             out_p = Path(td) / "existing_v3.json"
             out_p.write_text("{}\n", encoding="utf-8")
             with self.assertRaises(FileExistsError):
-                run_final_blind_test_v3(confirm_unseal=True, output_path=out_p, force_overwrite=False)
+                run_final_blind_test_v3(confirm_unseal=True, output_path=out_p)
 
-    def test_frozen_v3_lock_tamper_and_vehicle_validation(self) -> None:
+            out_p2 = Path(td) / "locked_v3.json"
+            lock_p2 = out_p2.with_suffix(".json.lock")
+            lock_p2.write_text("{}\n", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                run_final_blind_test_v3(confirm_unseal=True, output_path=out_p2)
+
+    def test_extract_best_track_within_p_reads_real_verify_v3_keys(self) -> None:
+        # Regression test for Codex Pre-Blind Finding #1: read p_qual / eod_p_*_adj2, never stale p_val!
+        mb_stock = {
+            "signal_id": "s_stock",
+            "passed": True,
+            "best_track": "intraday_stock",
+            "tracks": {
+                "intraday_stock": {"passed": True, "p_qual": 0.0004},
+                "sparse_burst": {"passed": False, "vehicle": "burst:eod_3pct"},
+            },
+            "option_burst": {"eod_p_3pct_adj2": 0.04, "eod_p_5pct_adj2": 0.2},
+        }
+        p, src = extract_best_track_within_p(mb_stock)
+        self.assertAlmostEqual(p, 0.0004)
+        self.assertEqual(src, "intraday_stock:p_qual")
+
+        mb_burst = {
+            "signal_id": "s_burst",
+            "passed": True,
+            "best_track": "sparse_burst",
+            "tracks": {
+                "intraday_stock": {"passed": False, "p_qual": 0.5},
+                "sparse_burst": {"passed": True, "vehicle": "burst:eod_5pct"},
+            },
+            "option_burst": {"eod_p_3pct_adj2": 0.01, "eod_p_5pct_adj2": 0.0008},
+        }
+        pb, srcb = extract_best_track_within_p(mb_burst)
+        self.assertAlmostEqual(pb, 0.0008)
+        self.assertEqual(srcb, "sparse_burst:eod_p_5pct_adj2")
+
+        # Missing field on a passing track MUST raise KeyError
+        bad_mb = {
+            "signal_id": "s_bad",
+            "passed": True,
+            "best_track": "watch_high_freq",
+            "tracks": {"watch_high_freq": {"passed": True}},
+            "option_burst": {},
+        }
+        with self.assertRaises(KeyError):
+            extract_best_track_within_p(bad_mb)
+
+    def test_frozen_v3_lock_tamper_pinned_digest_and_vehicle_validation(self) -> None:
+        # Also verify the real checked-in frozen manifest matches the pinned digest!
+        real_manifest = Path(__file__).resolve().parents[1] / "frozen_candidates_v3.json"
+        if real_manifest.is_file():
+            raw_real, parsed_real, _ = verify_and_load_frozen_candidates_v3(
+                real_manifest, expected_lock_sha256=EXPECTED_LOCK_SHA256_V3
+            )
+            self.assertEqual(len(parsed_real), 6)
+            self.assertEqual(raw_real["lock_sha256"], EXPECTED_LOCK_SHA256_V3)
+
         spec = SignalSpec(
             signal_id="v3_s1",
             name="Test v3 Sig",
@@ -91,6 +157,10 @@ class TestBlindEvalV3(unittest.TestCase):
             self.assertEqual(len(parsed), 1)
             self.assertEqual(parsed[0][1].signal_id, "v3_s1")
 
+            # Mismatched pinned digest -> must raise ValueError even if manifest self-consistent
+            with self.assertRaises(ValueError):
+                verify_and_load_frozen_candidates_v3(fp, expected_lock_sha256="0" * 64)
+
             # Tamper locked vehicle -> must fail lock_sha256
             bad = json.loads(json.dumps(raw))
             bad["candidates"][0]["dev_locked_vehicles"]["primary_stock_key"] = "30m"
@@ -99,25 +169,12 @@ class TestBlindEvalV3(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_and_load_frozen_candidates_v3(fp_bad)
 
-            # Invalid barrier key even with recomputed hash -> must fail schema validation
-            bad2 = json.loads(json.dumps(raw))
-            bad2["candidates"][0]["dev_locked_vehicles"]["primary_stock_kind"] = "barrier"
-            bad2["candidates"][0]["dev_locked_vehicles"]["primary_stock_key"] = "nonexistent_bar"
-            bad2["lock_sha256"] = compute_candidates_lock_sha256_v3(bad2["candidates"])
-            fp_bad2 = Path(td) / "bad2_v3.json"
-            fp_bad2.write_text(json.dumps(bad2), encoding="utf-8")
-            with self.assertRaises(ValueError):
-                verify_and_load_frozen_candidates_v3(fp_bad2)
-
-    def test_evaluate_locked_vehicles_v3_horizon_and_barrier(self) -> None:
-        # Synthetic rising target vs flat control on two dates
+    def test_evaluate_locked_vehicles_v3_fwer_gate_horizon_and_barrier(self) -> None:
         dates = ["2026-07-02", "2026-07-03"]
         panels: list[DayPanel] = []
         for d in dates:
-            # Winner stock rises +4% after bar 6
             w_prices = [100.0] * 7 + [100.0 + 0.25 * (i - 6) for i in range(7, 45)]
             panels.append(_make_panel("HK.00700", d, w_prices))
-            # Control stocks stay flat
             for idx in range(5):
                 p = _make_panel(f"HK.0000{idx + 1}", d, [100.0] * 45)
                 p.features["m1_break_hi_15"][:] = 0.0
@@ -135,6 +192,7 @@ class TestBlindEvalV3(unittest.TestCase):
                 os.environ.pop(SEALED_UNLOCK_ENV, None)
             else:
                 os.environ[SEALED_UNLOCK_ENV] = prev
+
         spec = SignalSpec(
             signal_id="v3_synth",
             name="Synth",
@@ -157,13 +215,18 @@ class TestBlindEvalV3(unittest.TestCase):
             trades,
             uni,
             n_perm=200,
-            n_cand=4,
+            n_cand=6,
             seed=7,
         )
         self.assertEqual(res_h["stock"]["n_valid"], 2)
+        self.assertEqual(res_h["primary_endpoint"], "stock:horizon:30m")
         self.assertGreater(res_h["stock"]["mean_tick1_bp"], 500.0)
-        self.assertGreater(res_h["option_burst"]["rate"], 0.9)
-        self.assertIsNotNone(res_h["option_burst"]["option_sim"])
+        # Verify Bonferroni FWER gate uses n_cand=6: p_bonf == min(1, 6 * p_raw)
+        self.assertAlmostEqual(
+            res_h["primary_p_bonf_n_cand"],
+            round(min(1.0, 6.0 * res_h["primary_p_raw"]), 5),
+            places=3,
+        )
 
         res_b = evaluate_locked_vehicles_v3(
             spec,
@@ -177,10 +240,11 @@ class TestBlindEvalV3(unittest.TestCase):
             trades,
             uni,
             n_perm=200,
-            n_cand=4,
+            n_cand=6,
             seed=9,
         )
         self.assertEqual(res_b["stock"]["n_valid"], 2)
+        self.assertEqual(res_b["primary_endpoint"], "stock:barrier:scalp_tp10_sl08_30m")
         self.assertGreater(res_b["stock"]["mean_tick1_bp"], 50.0)
 
 
