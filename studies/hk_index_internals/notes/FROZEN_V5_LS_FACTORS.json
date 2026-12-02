@@ -1,0 +1,155 @@
+{
+  "study": "HK-IDX-FULL-SPACE-V5",
+  "frozen_date": "2026-12-02",
+  "status": "paper_observation_2026_12_plus",
+  "live_trading_authorized": false,
+  "data_window": "2026-01-16..2026-11-27",
+  "n_days": 214,
+  "trading_window_hk": {
+    "full_day": "09:45..15:35",
+    "half_day": "09:45..11:30",
+    "entry_rule": "next_1m_open_or_shallow_limit_chase",
+    "eod_flatten": "15:59"
+  },
+  "recommended_execution": {
+    "HSImain": {
+      "primary": "hyb_004_w3_chase",
+      "pullback_atr": 0.04,
+      "max_wait_min": 3,
+      "timeout_action": "chase_next_1m_open",
+      "conservative_baseline": "market_t_plus_1_open_3bp"
+    },
+    "HTImain": {
+      "primary": "hyb_008_w5_chase",
+      "pullback_atr": 0.08,
+      "max_wait_min": 5,
+      "timeout_action": "chase_next_1m_open",
+      "conservative_baseline": "market_t_plus_1_open_3bp"
+    }
+  },
+  "atomic_factors": {
+    "S_AX1_vol_pcr": {
+      "axis": "AX1_OPTIONS",
+      "side": "SHORT",
+      "feature": "t1_hsio_vol_pcr",
+      "condition": "t1_hsio_vol_pcr >= 1.40",
+      "exit_template": "E1_fast_scalp",
+      "description_cn": "前一日恒指期权成交量 PCR 异常偏高，早盘做空快进快出（止损0.35ATR/止盈0.70ATR/最长90m）"
+    },
+    "S_AX3_ah_gap": {
+      "axis": "AX3_REBAL_CLOCK",
+      "side": "SHORT",
+      "feature": "hsim_ah_ret_bp",
+      "condition": "hsim_ah_ret_bp >= 55.0",
+      "exit_template": "E5_hold_eod",
+      "description_cn": "恒指期货夜盘涨幅过高（>=+55bp），早盘反手做空持至尾盘"
+    },
+    "S_AX5_3033_disc": {
+      "axis": "AX5_PRICE_DISC",
+      "side": "SHORT",
+      "feature": "ax5_etf3033_prem_bp",
+      "condition": "ax5_etf3033_prem_bp <= -16.0",
+      "exit_template": "E1_fast_scalp",
+      "description_cn": "恒生科技 ETF 3033 相对科指盘中显著折价（<=-16bp），做空快进快出"
+    },
+    "S_AX4_vrp20": {
+      "axis": "AX4_VOL_JUMP",
+      "side": "SHORT",
+      "feature": "ax4_vrp_20d",
+      "condition": "ax4_vrp_20d <= 0.002",
+      "exit_template": "E5_hold_eod",
+      "description_cn": "20日隐含波动率风险溢价转低或倒挂（<=0.002），早盘做空持至尾盘"
+    },
+    "S_AX2_dw_div": {
+      "axis": "AX2_CBBC_DW",
+      "side": "SHORT",
+      "feature": "ax2_dw_vs_cbbc_div",
+      "condition": "ax2_dw_vs_cbbc_div >= 0.45",
+      "exit_template": "E5_hold_eod",
+      "description_cn": "窝轮相对牛熊证散户净买背离偏高（>=0.45），做空持至尾盘（科指弹性显著）"
+    },
+    "L_AX5_roll_lowvr": {
+      "axis": "AX5_PRICE_DISC+AX8_AUCTION_REGIME",
+      "side": "LONG",
+      "feature": "ax5_hsif_roll_chg3d",
+      "condition": "ax5_hsif_roll_chg3d >= 5.0 and ax8_var_ratio_5m <= 0.90",
+      "exit_template": "E5_hold_eod",
+      "description_cn": "恒指期货近远月展期3日升水扩大（>=+5bp）叠加低方差比震荡状态，做多持至尾盘"
+    },
+    "L_AX2_cbbc_near": {
+      "axis": "AX2_CBBC_DW",
+      "side": "LONG",
+      "feature": "ax2_cbbc_bull_mag_atr",
+      "condition": "0.0 <= ax2_cbbc_bull_mag_atr <= 0.80",
+      "exit_template": "E5_hold_eod",
+      "description_cn": "价格临近下方恒指牛证重货区（0..0.80 ATR），博弈支撑反抽做多持至尾盘"
+    },
+    "L_AX1_charm_lowvr": {
+      "axis": "AX1_OPTIONS+AX8_AUCTION_REGIME",
+      "side": "LONG",
+      "feature": "ax1_charm_flow",
+      "condition": "ax1_charm_flow >= -0.60 and ax8_var_ratio_5m <= 0.90",
+      "exit_template": "E5_hold_eod",
+      "known_limitation": "Post-expiry rollover first trading day (10d/yr) uses expired front_month OI in current snapshot; skip Charm leg on rollover day or store next-month chain before live watch.",
+      "description_cn": "期权 Charm 流偏正托底（>=-0.60）叠加低方差比震荡状态，做多持至尾盘"
+    }
+  },
+  "portfolios": {
+    "P4_ULTRA_ORTHO_3S_3L": {
+      "primary_instrument": "HSImain",
+      "short_legs": ["S_AX1_vol_pcr", "S_AX3_ah_gap", "S_AX5_3033_disc"],
+      "long_legs": ["L_AX5_roll_lowvr", "L_AX2_cbbc_near", "L_AX1_charm_lowvr"],
+      "weight_per_leg_divisor": 2.0,
+      "hsim_3bp_summary": {
+        "trades": 355,
+        "active_days": 184,
+        "mean_per_trade_bp": 13.56,
+        "mean_daily_bp": 11.25,
+        "ann_sharpe": 4.97,
+        "cpcv_pos_splits": "15/15",
+        "pool_cpcv_pbo": 0.2,
+        "dsr_m8_emp_var": 0.997,
+        "dsr_m1520_null": 0.899,
+        "dsr_m5416_null": 0.82,
+        "up_day_daily_bp": 11.9,
+        "dn_day_daily_bp": 10.8,
+        "h1_daily_bp": 15.5,
+        "h2_daily_bp": 6.8,
+        "pos_months": "10/11",
+        "breakeven_cost_bp": 16.56
+      }
+    },
+    "P3_DERIV_PURE_LS": {
+      "primary_instrument": "HTImain",
+      "short_legs": ["S_AX1_vol_pcr", "S_AX4_vrp20", "S_AX2_dw_div", "S_AX5_3033_disc"],
+      "long_legs": ["L_AX1_charm_lowvr", "L_AX2_cbbc_near", "L_AX5_roll_lowvr"],
+      "weight_per_leg_divisor": 2.333333,
+      "htim_3bp_summary": {
+        "trades": 399,
+        "active_days": 191,
+        "mean_per_trade_bp": 19.56,
+        "mean_daily_bp": 15.63,
+        "ann_sharpe": 4.45,
+        "cpcv_pos_splits": "15/15",
+        "pool_cpcv_pbo": 0.2,
+        "dsr_m8_emp_var": 0.984,
+        "dsr_m1520_null": 0.783,
+        "dsr_m5416_null": 0.662,
+        "up_day_daily_bp": 13.0,
+        "dn_day_daily_bp": 17.7,
+        "h1_daily_bp": 19.7,
+        "h2_daily_bp": 11.3,
+        "pos_months": "10/11",
+        "breakeven_cost_bp": 22.56
+      }
+    }
+  },
+  "truth_artifacts": [
+    "studies/hk_index_internals/reports/HK_INDEX_V5_FULL_SPACE_CN.md",
+    "studies/hk_index_internals/reports/v5_w2_exec_deep.json",
+    "studies/hk_index_internals/reports/v5_w2_ortho_combo.json",
+    "studies/hk_index_internals/reports/v5_w2_robust_verify.json",
+    "studies/hk_index_internals/reports/codex_blind_review_v5_r1.md",
+    "studies/hk_index_internals/reports/codex_blind_review_v5_r2.md"
+  ]
+}

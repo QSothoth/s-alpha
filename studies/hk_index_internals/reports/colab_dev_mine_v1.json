@@ -1,0 +1,1830 @@
+{
+  "split": "dev_only_airgapped",
+  "date_range": [
+    "2025-12-01",
+    "2026-06-15"
+  ],
+  "n_days_dev": 130,
+  "n_candidates": 286,
+  "n_perm": 2000,
+  "seed": 20261202,
+  "n_pass_dev_mine": 7,
+  "n_dual_ok": 7,
+  "top_candidates": [
+    {
+      "rule": {
+        "name": "S1_TRIN_DVOL_ge2p5_am_S",
+        "family": "S1_TRIN_DVOL",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1130,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "trin_dvol",
+            "thr": 2.5
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 10,
+        "win_rate": 0.8,
+        "mean_raw_bp": 48.96,
+        "mean_net_bp": 42.96,
+        "median_net_bp": 55.15,
+        "mean_stress_bp": 36.96,
+        "sum_net_bp": 429.6,
+        "profit_factor": 21.783,
+        "leave_top1_net_bp": 37.14,
+        "leave_top2_net_bp": 31.27,
+        "t_stat": 3.611,
+        "mean_mfe_bp": 76.7,
+        "p75_mfe_bp": 100.4,
+        "mean_mae_bp": -25.0,
+        "etf_mean_net_bp": 43.41,
+        "p_slot": 0.007
+      },
+      "hstech": {
+        "n_days": 10,
+        "win_rate": 0.8,
+        "mean_raw_bp": 81.33,
+        "mean_net_bp": 75.33,
+        "median_net_bp": 75.87,
+        "mean_stress_bp": 69.33,
+        "sum_net_bp": 753.3,
+        "profit_factor": 30.411,
+        "leave_top1_net_bp": 62.23,
+        "leave_top2_net_bp": 52.42,
+        "t_stat": 3.81,
+        "mean_mfe_bp": 120.3,
+        "p75_mfe_bp": 156.0,
+        "mean_mae_bp": -27.4,
+        "etf_mean_net_bp": 75.79,
+        "p_slot": 0.0035
+      },
+      "dual_ok": true,
+      "neighbor_stability": 1.0,
+      "top30_proxy": {
+        "hsi_n": 10,
+        "hsi_net_bp": 28.1,
+        "hstech_n": 10,
+        "hstech_net_bp": 58.19
+      },
+      "pass_dev_mine": true,
+      "p_fwer_hsi": 0.1434
+    },
+    {
+      "rule": {
+        "name": "S1_TRIN_DVOL_ge2p5_all_S",
+        "family": "S1_TRIN_DVOL",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "trin_dvol",
+            "thr": 2.5
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 10,
+        "win_rate": 0.8,
+        "mean_raw_bp": 48.96,
+        "mean_net_bp": 42.96,
+        "median_net_bp": 55.15,
+        "mean_stress_bp": 36.96,
+        "sum_net_bp": 429.6,
+        "profit_factor": 21.783,
+        "leave_top1_net_bp": 37.14,
+        "leave_top2_net_bp": 31.27,
+        "t_stat": 3.611,
+        "mean_mfe_bp": 76.7,
+        "p75_mfe_bp": 100.4,
+        "mean_mae_bp": -25.0,
+        "etf_mean_net_bp": 43.41,
+        "p_slot": 0.007
+      },
+      "hstech": {
+        "n_days": 10,
+        "win_rate": 0.8,
+        "mean_raw_bp": 81.33,
+        "mean_net_bp": 75.33,
+        "median_net_bp": 75.87,
+        "mean_stress_bp": 69.33,
+        "sum_net_bp": 753.3,
+        "profit_factor": 30.411,
+        "leave_top1_net_bp": 62.23,
+        "leave_top2_net_bp": 52.42,
+        "t_stat": 3.81,
+        "mean_mfe_bp": 120.3,
+        "p75_mfe_bp": 156.0,
+        "mean_mae_bp": -27.4,
+        "etf_mean_net_bp": 75.79,
+        "p_slot": 0.0035
+      },
+      "dual_ok": true,
+      "neighbor_stability": 1.0,
+      "top30_proxy": {
+        "hsi_n": 12,
+        "hsi_net_bp": 26.22,
+        "hstech_n": 12,
+        "hstech_net_bp": 53.46
+      },
+      "pass_dev_mine": true,
+      "p_fwer_hsi": 0.1434
+    },
+    {
+      "rule": {
+        "name": "S1_TRIN_DVOL_ge2p0_am_S",
+        "family": "S1_TRIN_DVOL",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1130,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "trin_dvol",
+            "thr": 2.0
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 16,
+        "win_rate": 0.6875,
+        "mean_raw_bp": 35.91,
+        "mean_net_bp": 29.91,
+        "median_net_bp": 21.86,
+        "mean_stress_bp": 23.91,
+        "sum_net_bp": 478.5,
+        "profit_factor": 20.44,
+        "leave_top1_net_bp": 25.24,
+        "leave_top2_net_bp": 21.81,
+        "t_stat": 3.475,
+        "mean_mfe_bp": 67.9,
+        "p75_mfe_bp": 85.6,
+        "mean_mae_bp": -26.9,
+        "etf_mean_net_bp": 30.72,
+        "p_slot": 0.011
+      },
+      "hstech": {
+        "n_days": 16,
+        "win_rate": 0.75,
+        "mean_raw_bp": 57.67,
+        "mean_net_bp": 51.67,
+        "median_net_bp": 52.09,
+        "mean_stress_bp": 45.67,
+        "sum_net_bp": 826.7,
+        "profit_factor": 13.4,
+        "leave_top1_net_bp": 43.26,
+        "leave_top2_net_bp": 36.3,
+        "t_stat": 3.397,
+        "mean_mfe_bp": 102.9,
+        "p75_mfe_bp": 129.0,
+        "mean_mae_bp": -34.1,
+        "etf_mean_net_bp": 51.86,
+        "p_slot": 0.0085
+      },
+      "dual_ok": true,
+      "neighbor_stability": 1.0,
+      "top30_proxy": {
+        "hsi_n": 22,
+        "hsi_net_bp": 10.84,
+        "hstech_n": 22,
+        "hstech_net_bp": 41.66
+      },
+      "pass_dev_mine": true,
+      "p_fwer_hsi": 0.1739
+    },
+    {
+      "rule": {
+        "name": "S1_TRIN_DVOL_ge2p0_all_S",
+        "family": "S1_TRIN_DVOL",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "trin_dvol",
+            "thr": 2.0
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 19,
+        "win_rate": 0.6316,
+        "mean_raw_bp": 29.5,
+        "mean_net_bp": 23.5,
+        "median_net_bp": 15.76,
+        "mean_stress_bp": 17.5,
+        "sum_net_bp": 446.4,
+        "profit_factor": 7.123,
+        "leave_top1_net_bp": 19.25,
+        "leave_top2_net_bp": 16.07,
+        "t_stat": 2.859,
+        "mean_mfe_bp": 60.3,
+        "p75_mfe_bp": 83.7,
+        "mean_mae_bp": -25.9,
+        "etf_mean_net_bp": 24.12,
+        "p_slot": 0.012
+      },
+      "hstech": {
+        "n_days": 19,
+        "win_rate": 0.7368,
+        "mean_raw_bp": 47.49,
+        "mean_net_bp": 41.49,
+        "median_net_bp": 21.18,
+        "mean_stress_bp": 35.49,
+        "sum_net_bp": 788.4,
+        "profit_factor": 7.469,
+        "leave_top1_net_bp": 33.93,
+        "leave_top2_net_bp": 27.64,
+        "t_stat": 2.924,
+        "mean_mfe_bp": 91.4,
+        "p75_mfe_bp": 118.2,
+        "mean_mae_bp": -33.4,
+        "etf_mean_net_bp": 41.87,
+        "p_slot": 0.011
+      },
+      "dual_ok": true,
+      "neighbor_stability": 1.0,
+      "top30_proxy": {
+        "hsi_n": 29,
+        "hsi_net_bp": 12.19,
+        "hstech_n": 29,
+        "hstech_net_bp": 38.39
+      },
+      "pass_dev_mine": true,
+      "p_fwer_hsi": 0.4128
+    },
+    {
+      "rule": {
+        "name": "S1_TRIN_OPEN_ge2p0_am_S",
+        "family": "S1_TRIN_OPEN",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1130,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "trin_open",
+            "thr": 2.0
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 21,
+        "win_rate": 0.6667,
+        "mean_raw_bp": 30.62,
+        "mean_net_bp": 24.62,
+        "median_net_bp": 27.95,
+        "mean_stress_bp": 18.62,
+        "sum_net_bp": 517.1,
+        "profit_factor": 4.914,
+        "leave_top1_net_bp": 20.86,
+        "leave_top2_net_bp": 17.89,
+        "t_stat": 2.804,
+        "mean_mfe_bp": 56.6,
+        "p75_mfe_bp": 75.7,
+        "mean_mae_bp": -35.8,
+        "etf_mean_net_bp": 25.9,
+        "p_slot": 0.0115
+      },
+      "hstech": {
+        "n_days": 21,
+        "win_rate": 0.7143,
+        "mean_raw_bp": 46.4,
+        "mean_net_bp": 40.4,
+        "median_net_bp": 45.33,
+        "mean_stress_bp": 34.4,
+        "sum_net_bp": 848.4,
+        "profit_factor": 5.205,
+        "leave_top1_net_bp": 32.66,
+        "leave_top2_net_bp": 27.87,
+        "t_stat": 2.791,
+        "mean_mfe_bp": 85.5,
+        "p75_mfe_bp": 111.8,
+        "mean_mae_bp": -54.9,
+        "etf_mean_net_bp": 41.16,
+        "p_slot": 0.017
+      },
+      "dual_ok": true,
+      "neighbor_stability": 1.0,
+      "top30_proxy": {
+        "hsi_n": 31,
+        "hsi_net_bp": 6.8,
+        "hstech_n": 31,
+        "hstech_net_bp": 17.31
+      },
+      "pass_dev_mine": true,
+      "p_fwer_hsi": 0.4423
+    },
+    {
+      "rule": {
+        "name": "S1_TRIN_OPEN_ge2p0_all_S",
+        "family": "S1_TRIN_OPEN",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "trin_open",
+            "thr": 2.0
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 25,
+        "win_rate": 0.68,
+        "mean_raw_bp": 28.42,
+        "mean_net_bp": 22.42,
+        "median_net_bp": 27.95,
+        "mean_stress_bp": 16.42,
+        "sum_net_bp": 560.5,
+        "profit_factor": 4.312,
+        "leave_top1_net_bp": 19.19,
+        "leave_top2_net_bp": 16.67,
+        "t_stat": 2.888,
+        "mean_mfe_bp": 52.2,
+        "p75_mfe_bp": 75.1,
+        "mean_mae_bp": -33.3,
+        "etf_mean_net_bp": 23.31,
+        "p_slot": 0.0045
+      },
+      "hstech": {
+        "n_days": 25,
+        "win_rate": 0.72,
+        "mean_raw_bp": 40.57,
+        "mean_net_bp": 34.57,
+        "median_net_bp": 23.96,
+        "mean_stress_bp": 28.57,
+        "sum_net_bp": 864.4,
+        "profit_factor": 4.602,
+        "leave_top1_net_bp": 27.88,
+        "leave_top2_net_bp": 23.71,
+        "t_stat": 2.75,
+        "mean_mfe_bp": 76.7,
+        "p75_mfe_bp": 105.5,
+        "mean_mae_bp": -51.8,
+        "etf_mean_net_bp": 35.13,
+        "p_slot": 0.0125
+      },
+      "dual_ok": true,
+      "neighbor_stability": 1.0,
+      "top30_proxy": {
+        "hsi_n": 41,
+        "hsi_net_bp": 4.09,
+        "hstech_n": 41,
+        "hstech_net_bp": 8.03
+      },
+      "pass_dev_mine": true,
+      "p_fwer_hsi": 0.3978
+    },
+    {
+      "rule": {
+        "name": "S2_TRIN_DVOL_recent_ge_2p0_turn_S",
+        "family": "S2_TRIN_DVOL_TURN",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "recent_ge",
+            "col": "trin_dvol",
+            "thr": 2.0,
+            "win": 15
+          },
+          {
+            "kind": "bool",
+            "col": "{tgt}_turn_dn"
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 20,
+        "win_rate": 0.7,
+        "mean_raw_bp": 28.16,
+        "mean_net_bp": 22.16,
+        "median_net_bp": 14.46,
+        "mean_stress_bp": 16.16,
+        "sum_net_bp": 443.1,
+        "profit_factor": 5.018,
+        "leave_top1_net_bp": 17.87,
+        "leave_top2_net_bp": 13.63,
+        "t_stat": 2.549,
+        "mean_mfe_bp": 58.5,
+        "p75_mfe_bp": 75.4,
+        "mean_mae_bp": -24.2,
+        "etf_mean_net_bp": 23.31,
+        "p_slot": 0.018
+      },
+      "hstech": {
+        "n_days": 20,
+        "win_rate": 0.7,
+        "mean_raw_bp": 44.62,
+        "mean_net_bp": 38.62,
+        "median_net_bp": 26.27,
+        "mean_stress_bp": 32.62,
+        "sum_net_bp": 772.4,
+        "profit_factor": 6.416,
+        "leave_top1_net_bp": 31.3,
+        "leave_top2_net_bp": 25.22,
+        "t_stat": 2.794,
+        "mean_mfe_bp": 88.2,
+        "p75_mfe_bp": 115.8,
+        "mean_mae_bp": -34.0,
+        "etf_mean_net_bp": 38.02,
+        "p_slot": 0.02
+      },
+      "dual_ok": true,
+      "neighbor_stability": 1.0,
+      "top30_proxy": {
+        "hsi_n": 35,
+        "hsi_net_bp": 15.1,
+        "hstech_n": 36,
+        "hstech_net_bp": 32.94
+      },
+      "pass_dev_mine": true,
+      "p_fwer_hsi": 0.5932
+    },
+    {
+      "rule": {
+        "name": "S1_VWAP_B_ge0p85_am_S",
+        "family": "S1_VWAP_B",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1130,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "vwap_breadth",
+            "thr": 0.85
+          }
+        ]
+      },
+      "best_horizon": "15m",
+      "hsi": {
+        "n_days": 11,
+        "win_rate": 0.6364,
+        "mean_raw_bp": 14.51,
+        "mean_net_bp": 8.51,
+        "median_net_bp": 6.27,
+        "mean_stress_bp": 2.51,
+        "sum_net_bp": 93.6,
+        "profit_factor": 2.767,
+        "leave_top1_net_bp": 3.21,
+        "leave_top2_net_bp": 1.23,
+        "t_stat": 1.225,
+        "mean_mfe_bp": 26.5,
+        "p75_mfe_bp": 34.6,
+        "mean_mae_bp": -8.7,
+        "etf_mean_net_bp": 10.16,
+        "p_slot": 0.0215
+      },
+      "hstech": {
+        "n_days": 11,
+        "win_rate": 0.6364,
+        "mean_raw_bp": 22.5,
+        "mean_net_bp": 16.5,
+        "median_net_bp": 18.95,
+        "mean_stress_bp": 10.5,
+        "sum_net_bp": 181.5,
+        "profit_factor": 2.816,
+        "leave_top1_net_bp": 10.54,
+        "leave_top2_net_bp": 5.28,
+        "t_stat": 1.415,
+        "mean_mfe_bp": 43.0,
+        "p75_mfe_bp": 68.9,
+        "mean_mae_bp": -16.2,
+        "etf_mean_net_bp": 15.76,
+        "p_slot": 0.023
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_VWAP_B_ge0p85_pm_L",
+        "family": "S1_VWAP_B",
+        "side": 1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "vwap_breadth",
+            "thr": 0.85
+          }
+        ]
+      },
+      "best_horizon": "30m",
+      "hsi": {
+        "n_days": 14,
+        "win_rate": 0.6429,
+        "mean_raw_bp": 13.68,
+        "mean_net_bp": 7.68,
+        "median_net_bp": 4.26,
+        "mean_stress_bp": 1.68,
+        "sum_net_bp": 107.5,
+        "profit_factor": 3.062,
+        "leave_top1_net_bp": 4.93,
+        "leave_top2_net_bp": 2.92,
+        "t_stat": 1.521,
+        "mean_mfe_bp": 22.6,
+        "p75_mfe_bp": 33.4,
+        "mean_mae_bp": -9.9,
+        "etf_mean_net_bp": 7.71,
+        "p_slot": 0.0125
+      },
+      "hstech": {
+        "n_days": 14,
+        "win_rate": 0.6429,
+        "mean_raw_bp": 16.6,
+        "mean_net_bp": 10.6,
+        "median_net_bp": 9.17,
+        "mean_stress_bp": 4.6,
+        "sum_net_bp": 148.4,
+        "profit_factor": 2.413,
+        "leave_top1_net_bp": 5.69,
+        "leave_top2_net_bp": 1.47,
+        "t_stat": 1.223,
+        "mean_mfe_bp": 35.7,
+        "p75_mfe_bp": 51.5,
+        "mean_mae_bp": -17.8,
+        "etf_mean_net_bp": 9.99,
+        "p_slot": 0.0395
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 0.997
+    },
+    {
+      "rule": {
+        "name": "S1_TICK1_ge0p7_pm_S",
+        "family": "S1_TICK1",
+        "side": -1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "tick1",
+            "thr": 0.7
+          }
+        ]
+      },
+      "best_horizon": "15m",
+      "hsi": {
+        "n_days": 9,
+        "win_rate": 0.6667,
+        "mean_raw_bp": 15.15,
+        "mean_net_bp": 9.15,
+        "median_net_bp": 15.01,
+        "mean_stress_bp": 3.15,
+        "sum_net_bp": 82.3,
+        "profit_factor": 2.836,
+        "leave_top1_net_bp": 5.32,
+        "leave_top2_net_bp": 2.36,
+        "t_stat": 1.211,
+        "mean_mfe_bp": 27.0,
+        "p75_mfe_bp": 35.6,
+        "mean_mae_bp": -10.9,
+        "etf_mean_net_bp": 9.23,
+        "p_slot": 0.0025
+      },
+      "hstech": {
+        "n_days": 9,
+        "win_rate": 0.6667,
+        "mean_raw_bp": 23.37,
+        "mean_net_bp": 17.37,
+        "median_net_bp": 19.3,
+        "mean_stress_bp": 11.37,
+        "sum_net_bp": 156.4,
+        "profit_factor": 4.819,
+        "leave_top1_net_bp": 11.8,
+        "leave_top2_net_bp": 6.82,
+        "t_stat": 1.881,
+        "mean_mfe_bp": 34.4,
+        "p75_mfe_bp": 39.3,
+        "mean_mae_bp": -16.7,
+        "etf_mean_net_bp": 14.88,
+        "p_slot": 0.003
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_OVOLD_ge3p5_pm_L",
+        "family": "S1_OVOLD",
+        "side": 1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "ovold",
+            "thr": 3.5
+          }
+        ]
+      },
+      "best_horizon": "60m",
+      "hsi": {
+        "n_days": 19,
+        "win_rate": 0.6842,
+        "mean_raw_bp": 14.08,
+        "mean_net_bp": 8.08,
+        "median_net_bp": 12.15,
+        "mean_stress_bp": 2.08,
+        "sum_net_bp": 153.6,
+        "profit_factor": 2.683,
+        "leave_top1_net_bp": 6.21,
+        "leave_top2_net_bp": 4.15,
+        "t_stat": 1.798,
+        "mean_mfe_bp": 26.4,
+        "p75_mfe_bp": 35.5,
+        "mean_mae_bp": -15.4,
+        "etf_mean_net_bp": 9.21,
+        "p_slot": 0.018
+      },
+      "hstech": {
+        "n_days": 19,
+        "win_rate": 0.7368,
+        "mean_raw_bp": 14.7,
+        "mean_net_bp": 8.7,
+        "median_net_bp": 23.37,
+        "mean_stress_bp": 2.7,
+        "sum_net_bp": 165.3,
+        "profit_factor": 1.867,
+        "leave_top1_net_bp": 5.96,
+        "leave_top2_net_bp": 3.9,
+        "t_stat": 1.185,
+        "mean_mfe_bp": 36.9,
+        "p75_mfe_bp": 49.0,
+        "mean_mae_bp": -26.8,
+        "etf_mean_net_bp": 9.35,
+        "p_slot": 0.0675
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 0.979
+    },
+    {
+      "rule": {
+        "name": "S1_TRIN_DVOL_le0p4_pm_L",
+        "family": "S1_TRIN_DVOL",
+        "side": 1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "le",
+            "col": "trin_dvol",
+            "thr": 0.4
+          }
+        ]
+      },
+      "best_horizon": "30m",
+      "hsi": {
+        "n_days": 15,
+        "win_rate": 0.6667,
+        "mean_raw_bp": 13.94,
+        "mean_net_bp": 7.94,
+        "median_net_bp": 11.35,
+        "mean_stress_bp": 1.94,
+        "sum_net_bp": 119.1,
+        "profit_factor": 2.142,
+        "leave_top1_net_bp": 5.08,
+        "leave_top2_net_bp": 1.8,
+        "t_stat": 1.17,
+        "mean_mfe_bp": 26.8,
+        "p75_mfe_bp": 35.8,
+        "mean_mae_bp": -15.9,
+        "etf_mean_net_bp": 8.34,
+        "p_slot": 0.0025
+      },
+      "hstech": {
+        "n_days": 15,
+        "win_rate": 0.6667,
+        "mean_raw_bp": 27.88,
+        "mean_net_bp": 21.88,
+        "median_net_bp": 22.28,
+        "mean_stress_bp": 15.88,
+        "sum_net_bp": 328.1,
+        "profit_factor": 3.352,
+        "leave_top1_net_bp": 15.6,
+        "leave_top2_net_bp": 10.67,
+        "t_stat": 1.845,
+        "mean_mfe_bp": 46.2,
+        "p75_mfe_bp": 66.4,
+        "mean_mae_bp": -24.6,
+        "etf_mean_net_bp": 24.57,
+        "p_slot": 0.001
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_ASHARE_ge0p004_am_S",
+        "family": "S1_ASHARE",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1130,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "csi300_lead_{tgt}15",
+            "thr": 0.004
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 93,
+        "win_rate": 0.5591,
+        "mean_raw_bp": 15.59,
+        "mean_net_bp": 9.59,
+        "median_net_bp": 8.23,
+        "mean_stress_bp": 3.59,
+        "sum_net_bp": 891.5,
+        "profit_factor": 1.563,
+        "leave_top1_net_bp": 8.24,
+        "leave_top2_net_bp": 6.98,
+        "t_stat": 1.758,
+        "mean_mfe_bp": 51.0,
+        "p75_mfe_bp": 75.3,
+        "mean_mae_bp": -35.3,
+        "etf_mean_net_bp": 8.68,
+        "p_slot": 0.0095
+      },
+      "hstech": {
+        "n_days": 116,
+        "win_rate": 0.5776,
+        "mean_raw_bp": 14.81,
+        "mean_net_bp": 8.81,
+        "median_net_bp": 21.82,
+        "mean_stress_bp": 2.81,
+        "sum_net_bp": 1021.8,
+        "profit_factor": 1.294,
+        "leave_top1_net_bp": 7.19,
+        "leave_top2_net_bp": 5.57,
+        "t_stat": 1.13,
+        "mean_mfe_bp": 72.8,
+        "p75_mfe_bp": 99.2,
+        "mean_mae_bp": -58.7,
+        "etf_mean_net_bp": 8.32,
+        "p_slot": 0.2639
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 0.986
+    },
+    {
+      "rule": {
+        "name": "S1_ASHARE_ge0p004_all_S",
+        "family": "S1_ASHARE",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "csi300_lead_{tgt}15",
+            "thr": 0.004
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 99,
+        "win_rate": 0.5455,
+        "mean_raw_bp": 13.93,
+        "mean_net_bp": 7.93,
+        "median_net_bp": 4.22,
+        "mean_stress_bp": 1.93,
+        "sum_net_bp": 785.0,
+        "profit_factor": 1.46,
+        "leave_top1_net_bp": 6.65,
+        "leave_top2_net_bp": 5.45,
+        "t_stat": 1.524,
+        "mean_mfe_bp": 48.9,
+        "p75_mfe_bp": 74.3,
+        "mean_mae_bp": -35.5,
+        "etf_mean_net_bp": 6.96,
+        "p_slot": 0.018
+      },
+      "hstech": {
+        "n_days": 120,
+        "win_rate": 0.5667,
+        "mean_raw_bp": 14.52,
+        "mean_net_bp": 8.52,
+        "median_net_bp": 20.83,
+        "mean_stress_bp": 2.52,
+        "sum_net_bp": 1022.7,
+        "profit_factor": 1.284,
+        "leave_top1_net_bp": 6.95,
+        "leave_top2_net_bp": 5.38,
+        "t_stat": 1.11,
+        "mean_mfe_bp": 72.0,
+        "p75_mfe_bp": 99.2,
+        "mean_mae_bp": -58.7,
+        "etf_mean_net_bp": 7.9,
+        "p_slot": 0.2494
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 0.997
+    },
+    {
+      "rule": {
+        "name": "C1_trin_hi_vwap_lo_S",
+        "family": "C_TRIN_B",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "trin_dvol",
+            "thr": 1.8
+          },
+          {
+            "kind": "le",
+            "col": "vwap_breadth",
+            "thr": 0.35
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 16,
+        "win_rate": 0.8125,
+        "mean_raw_bp": 19.02,
+        "mean_net_bp": 13.02,
+        "median_net_bp": 7.46,
+        "mean_stress_bp": 7.02,
+        "sum_net_bp": 208.3,
+        "profit_factor": 2.63,
+        "leave_top1_net_bp": 7.22,
+        "leave_top2_net_bp": 2.73,
+        "t_stat": 1.324,
+        "mean_mfe_bp": 49.0,
+        "p75_mfe_bp": 59.8,
+        "mean_mae_bp": -24.0,
+        "etf_mean_net_bp": 12.7,
+        "p_slot": 0.073
+      },
+      "hstech": {
+        "n_days": 16,
+        "win_rate": 0.5625,
+        "mean_raw_bp": 21.82,
+        "mean_net_bp": 15.82,
+        "median_net_bp": 7.79,
+        "mean_stress_bp": 9.82,
+        "sum_net_bp": 253.2,
+        "profit_factor": 2.08,
+        "leave_top1_net_bp": 9.07,
+        "leave_top2_net_bp": 2.66,
+        "t_stat": 1.061,
+        "mean_mfe_bp": 68.1,
+        "p75_mfe_bp": 75.4,
+        "mean_mae_bp": -37.1,
+        "etf_mean_net_bp": 17.98,
+        "p_slot": 0.1799
+      },
+      "dual_ok": false,
+      "neighbor_stability": 0.75,
+      "top30_proxy": {
+        "hsi_n": 28,
+        "hsi_net_bp": 15.41,
+        "hstech_n": 28,
+        "hstech_net_bp": 30.64
+      },
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_RTRIN15_ge2p2_pm_L",
+        "family": "S1_RTRIN15",
+        "side": 1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "rtrin15",
+            "thr": 2.2
+          }
+        ]
+      },
+      "best_horizon": "eod",
+      "hsi": {
+        "n_days": 87,
+        "win_rate": 0.5057,
+        "mean_raw_bp": 9.72,
+        "mean_net_bp": 3.72,
+        "median_net_bp": 0.03,
+        "mean_stress_bp": -2.28,
+        "sum_net_bp": 323.8,
+        "profit_factor": 1.353,
+        "leave_top1_net_bp": 2.38,
+        "leave_top2_net_bp": 1.2,
+        "t_stat": 1.009,
+        "mean_mfe_bp": 32.6,
+        "p75_mfe_bp": 43.1,
+        "mean_mae_bp": -23.2,
+        "etf_mean_net_bp": 4.44,
+        "p_slot": 0.084
+      },
+      "hstech": {
+        "n_days": 87,
+        "win_rate": 0.5287,
+        "mean_raw_bp": 13.35,
+        "mean_net_bp": 7.35,
+        "median_net_bp": 3.31,
+        "mean_stress_bp": 1.35,
+        "sum_net_bp": 639.3,
+        "profit_factor": 1.419,
+        "leave_top1_net_bp": 5.37,
+        "leave_top2_net_bp": 3.41,
+        "t_stat": 1.189,
+        "mean_mfe_bp": 51.3,
+        "p75_mfe_bp": 67.2,
+        "mean_mae_bp": -37.0,
+        "etf_mean_net_bp": 6.1,
+        "p_slot": 0.076
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_TRIN_VOL_ge2p0_pm_S",
+        "family": "S1_TRIN_VOL",
+        "side": -1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "trin_vol",
+            "thr": 2.0
+          }
+        ]
+      },
+      "best_horizon": "30m",
+      "hsi": {
+        "n_days": 9,
+        "win_rate": 0.7778,
+        "mean_raw_bp": 12.88,
+        "mean_net_bp": 6.88,
+        "median_net_bp": 10.4,
+        "mean_stress_bp": 0.88,
+        "sum_net_bp": 61.9,
+        "profit_factor": 3.645,
+        "leave_top1_net_bp": 4.69,
+        "leave_top2_net_bp": 3.15,
+        "t_stat": 1.566,
+        "mean_mfe_bp": 19.9,
+        "p75_mfe_bp": 28.6,
+        "mean_mae_bp": -5.2,
+        "etf_mean_net_bp": 7.01,
+        "p_slot": 0.0275
+      },
+      "hstech": {
+        "n_days": 9,
+        "win_rate": 0.5556,
+        "mean_raw_bp": 12.98,
+        "mean_net_bp": 6.98,
+        "median_net_bp": 10.13,
+        "mean_stress_bp": 0.98,
+        "sum_net_bp": 62.8,
+        "profit_factor": 2.368,
+        "leave_top1_net_bp": 3.29,
+        "leave_top2_net_bp": 0.14,
+        "t_stat": 1.001,
+        "mean_mfe_bp": 24.6,
+        "p75_mfe_bp": 31.4,
+        "mean_mae_bp": -14.1,
+        "etf_mean_net_bp": 8.49,
+        "p_slot": 0.1099
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 0.997
+    },
+    {
+      "rule": {
+        "name": "C3_cap_lag_weak_breadth_S",
+        "family": "C_CAP_EW",
+        "side": -1,
+        "start_hhmm": 1000,
+        "end_hhmm": 1500,
+        "clauses": [
+          {
+            "kind": "le",
+            "col": "{tgt}_cap_ew_spread",
+            "thr": -0.004
+          },
+          {
+            "kind": "le",
+            "col": "vwap_breadth",
+            "thr": 0.45
+          }
+        ]
+      },
+      "best_horizon": "60m",
+      "hsi": {
+        "n_days": 20,
+        "win_rate": 0.7,
+        "mean_raw_bp": 17.76,
+        "mean_net_bp": 11.76,
+        "median_net_bp": 8.98,
+        "mean_stress_bp": 5.76,
+        "sum_net_bp": 235.2,
+        "profit_factor": 3.038,
+        "leave_top1_net_bp": 8.59,
+        "leave_top2_net_bp": 6.1,
+        "t_stat": 1.82,
+        "mean_mfe_bp": 37.8,
+        "p75_mfe_bp": 53.6,
+        "mean_mae_bp": -17.8,
+        "etf_mean_net_bp": 15.4,
+        "p_slot": 0.023
+      },
+      "hstech": {
+        "n_days": 58,
+        "win_rate": 0.5862,
+        "mean_raw_bp": 12.68,
+        "mean_net_bp": 6.68,
+        "median_net_bp": 15.53,
+        "mean_stress_bp": 0.68,
+        "sum_net_bp": 387.3,
+        "profit_factor": 1.399,
+        "leave_top1_net_bp": 4.39,
+        "leave_top2_net_bp": 2.64,
+        "t_stat": 0.993,
+        "mean_mfe_bp": 43.5,
+        "p75_mfe_bp": 59.2,
+        "mean_mae_bp": -35.6,
+        "etf_mean_net_bp": 5.04,
+        "p_slot": 0.1279
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 0.9745
+    },
+    {
+      "rule": {
+        "name": "S1_RTRIN30_ge2p2_pm_L",
+        "family": "S1_RTRIN30",
+        "side": 1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "rtrin30",
+            "thr": 2.2
+          }
+        ]
+      },
+      "best_horizon": "eod",
+      "hsi": {
+        "n_days": 70,
+        "win_rate": 0.5286,
+        "mean_raw_bp": 10.27,
+        "mean_net_bp": 4.27,
+        "median_net_bp": 1.55,
+        "mean_stress_bp": -1.73,
+        "sum_net_bp": 299.2,
+        "profit_factor": 1.419,
+        "leave_top1_net_bp": 2.95,
+        "leave_top2_net_bp": 1.68,
+        "t_stat": 1.106,
+        "mean_mfe_bp": 30.6,
+        "p75_mfe_bp": 43.4,
+        "mean_mae_bp": -23.6,
+        "etf_mean_net_bp": 5.39,
+        "p_slot": 0.0715
+      },
+      "hstech": {
+        "n_days": 70,
+        "win_rate": 0.4571,
+        "mean_raw_bp": 12.18,
+        "mean_net_bp": 6.18,
+        "median_net_bp": -6.91,
+        "mean_stress_bp": 0.18,
+        "sum_net_bp": 432.7,
+        "profit_factor": 1.349,
+        "leave_top1_net_bp": 4.28,
+        "leave_top2_net_bp": 2.43,
+        "t_stat": 0.979,
+        "mean_mfe_bp": 47.7,
+        "p75_mfe_bp": 60.0,
+        "mean_mae_bp": -38.3,
+        "etf_mean_net_bp": 3.26,
+        "p_slot": 0.1439
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_TICK1_lem0p7_pm_L",
+        "family": "S1_TICK1",
+        "side": 1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "le",
+            "col": "tick1",
+            "thr": -0.7
+          }
+        ]
+      },
+      "best_horizon": "30m",
+      "hsi": {
+        "n_days": 9,
+        "win_rate": 0.6667,
+        "mean_raw_bp": 15.56,
+        "mean_net_bp": 9.56,
+        "median_net_bp": 24.99,
+        "mean_stress_bp": 3.56,
+        "sum_net_bp": 86.0,
+        "profit_factor": 2.092,
+        "leave_top1_net_bp": 6.06,
+        "leave_top2_net_bp": 1.6,
+        "t_stat": 0.971,
+        "mean_mfe_bp": 34.1,
+        "p75_mfe_bp": 44.4,
+        "mean_mae_bp": -16.2,
+        "etf_mean_net_bp": 12.38,
+        "p_slot": 0.023
+      },
+      "hstech": {
+        "n_days": 9,
+        "win_rate": 0.7778,
+        "mean_raw_bp": 24.32,
+        "mean_net_bp": 18.32,
+        "median_net_bp": 27.59,
+        "mean_stress_bp": 12.32,
+        "sum_net_bp": 164.9,
+        "profit_factor": 2.572,
+        "leave_top1_net_bp": 12.77,
+        "leave_top2_net_bp": 6.8,
+        "t_stat": 1.242,
+        "mean_mfe_bp": 51.3,
+        "p75_mfe_bp": 69.0,
+        "mean_mae_bp": -22.5,
+        "etf_mean_net_bp": 22.93,
+        "p_slot": 0.019
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_TRIN_VOL_le0p5_pm_L",
+        "family": "S1_TRIN_VOL",
+        "side": 1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "le",
+            "col": "trin_vol",
+            "thr": 0.5
+          }
+        ]
+      },
+      "best_horizon": "eod",
+      "hsi": {
+        "n_days": 32,
+        "win_rate": 0.5938,
+        "mean_raw_bp": 13.36,
+        "mean_net_bp": 7.36,
+        "median_net_bp": 9.85,
+        "mean_stress_bp": 1.36,
+        "sum_net_bp": 235.6,
+        "profit_factor": 1.713,
+        "leave_top1_net_bp": 4.32,
+        "leave_top2_net_bp": 1.96,
+        "t_stat": 1.164,
+        "mean_mfe_bp": 36.9,
+        "p75_mfe_bp": 53.4,
+        "mean_mae_bp": -25.3,
+        "etf_mean_net_bp": 11.4,
+        "p_slot": 0.1
+      },
+      "hstech": {
+        "n_days": 32,
+        "win_rate": 0.5625,
+        "mean_raw_bp": 15.64,
+        "mean_net_bp": 9.64,
+        "median_net_bp": 9.76,
+        "mean_stress_bp": 3.64,
+        "sum_net_bp": 308.5,
+        "profit_factor": 1.556,
+        "leave_top1_net_bp": 4.28,
+        "leave_top2_net_bp": 1.26,
+        "t_stat": 0.936,
+        "mean_mfe_bp": 56.6,
+        "p75_mfe_bp": 79.0,
+        "mean_mae_bp": -39.4,
+        "etf_mean_net_bp": 9.53,
+        "p_slot": 0.1804
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_TICK1_lem0p7_am_L",
+        "family": "S1_TICK1",
+        "side": 1,
+        "start_hhmm": 945,
+        "end_hhmm": 1130,
+        "clauses": [
+          {
+            "kind": "le",
+            "col": "tick1",
+            "thr": -0.7
+          }
+        ]
+      },
+      "best_horizon": "eod",
+      "hsi": {
+        "n_days": 17,
+        "win_rate": 0.5294,
+        "mean_raw_bp": 23.62,
+        "mean_net_bp": 17.62,
+        "median_net_bp": 10.32,
+        "mean_stress_bp": 11.62,
+        "sum_net_bp": 299.6,
+        "profit_factor": 2.016,
+        "leave_top1_net_bp": 7.21,
+        "leave_top2_net_bp": -3.18,
+        "t_stat": 0.91,
+        "mean_mfe_bp": 73.8,
+        "p75_mfe_bp": 88.9,
+        "mean_mae_bp": -59.0,
+        "etf_mean_net_bp": 23.86,
+        "p_slot": 0.055
+      },
+      "hstech": {
+        "n_days": 17,
+        "win_rate": 0.5294,
+        "mean_raw_bp": 33.54,
+        "mean_net_bp": 27.54,
+        "median_net_bp": 3.84,
+        "mean_stress_bp": 21.54,
+        "sum_net_bp": 468.2,
+        "profit_factor": 1.875,
+        "leave_top1_net_bp": 12.54,
+        "leave_top2_net_bp": -3.68,
+        "t_stat": 0.899,
+        "mean_mfe_bp": 113.3,
+        "p75_mfe_bp": 137.4,
+        "mean_mae_bp": -89.8,
+        "etf_mean_net_bp": 29.73,
+        "p_slot": 0.048
+      },
+      "dual_ok": false,
+      "neighbor_stability": 0.5,
+      "top30_proxy": {
+        "hsi_n": 111,
+        "hsi_net_bp": -8.5,
+        "hstech_n": 111,
+        "hstech_net_bp": -11.94
+      },
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "C5_a50_lead_dn_breadth_S",
+        "family": "C_ASHARE",
+        "side": -1,
+        "start_hhmm": 950,
+        "end_hhmm": 1455,
+        "clauses": [
+          {
+            "kind": "le",
+            "col": "a50_lead_{tgt}15",
+            "thr": -0.003
+          },
+          {
+            "kind": "le",
+            "col": "vwap_breadth",
+            "thr": 0.45
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 60,
+        "win_rate": 0.5167,
+        "mean_raw_bp": 10.6,
+        "mean_net_bp": 4.6,
+        "median_net_bp": 2.98,
+        "mean_stress_bp": -1.4,
+        "sum_net_bp": 276.0,
+        "profit_factor": 1.343,
+        "leave_top1_net_bp": 2.28,
+        "leave_top2_net_bp": 0.83,
+        "t_stat": 0.872,
+        "mean_mfe_bp": 41.3,
+        "p75_mfe_bp": 54.3,
+        "mean_mae_bp": -27.2,
+        "etf_mean_net_bp": 5.24,
+        "p_slot": 0.073
+      },
+      "hstech": {
+        "n_days": 85,
+        "win_rate": 0.5647,
+        "mean_raw_bp": 13.29,
+        "mean_net_bp": 7.29,
+        "median_net_bp": 11.17,
+        "mean_stress_bp": 1.29,
+        "sum_net_bp": 619.6,
+        "profit_factor": 1.28,
+        "leave_top1_net_bp": 5.35,
+        "leave_top2_net_bp": 3.83,
+        "t_stat": 0.93,
+        "mean_mfe_bp": 60.2,
+        "p75_mfe_bp": 85.6,
+        "mean_mae_bp": -49.9,
+        "etf_mean_net_bp": 7.8,
+        "p_slot": 0.1289
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_TRIN_DVOL_ge2p5_pm_S",
+        "family": "S1_TRIN_DVOL",
+        "side": -1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "trin_dvol",
+            "thr": 2.5
+          }
+        ]
+      },
+      "best_horizon": "15m",
+      "hsi": {
+        "n_days": 5,
+        "win_rate": 0.6,
+        "mean_raw_bp": 17.42,
+        "mean_net_bp": 11.42,
+        "median_net_bp": 7.47,
+        "mean_stress_bp": 5.42,
+        "sum_net_bp": 57.1,
+        "profit_factor": 3.61,
+        "leave_top1_net_bp": -1.18,
+        "leave_top2_net_bp": -4.8,
+        "t_stat": 0.855,
+        "mean_mfe_bp": 27.0,
+        "p75_mfe_bp": 29.3,
+        "mean_mae_bp": -6.6,
+        "etf_mean_net_bp": 11.64,
+        "p_slot": 0.012
+      },
+      "hstech": {
+        "n_days": 5,
+        "win_rate": 0.6,
+        "mean_raw_bp": 35.19,
+        "mean_net_bp": 29.19,
+        "median_net_bp": 18.65,
+        "mean_stress_bp": 23.19,
+        "sum_net_bp": 146.0,
+        "profit_factor": 6.399,
+        "leave_top1_net_bp": 5.58,
+        "leave_top2_net_bp": -2.8,
+        "t_stat": 1.158,
+        "mean_mfe_bp": 49.3,
+        "p75_mfe_bp": 49.0,
+        "mean_mae_bp": -14.5,
+        "etf_mean_net_bp": 25.66,
+        "p_slot": 0.003
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_OADD_lem0p65_am_L",
+        "family": "S1_OADD",
+        "side": 1,
+        "start_hhmm": 945,
+        "end_hhmm": 1130,
+        "clauses": [
+          {
+            "kind": "le",
+            "col": "oadd_ratio",
+            "thr": -0.65
+          }
+        ]
+      },
+      "best_horizon": "60m",
+      "hsi": {
+        "n_days": 17,
+        "win_rate": 0.5882,
+        "mean_raw_bp": 16.08,
+        "mean_net_bp": 10.08,
+        "median_net_bp": 2.68,
+        "mean_stress_bp": 4.08,
+        "sum_net_bp": 171.3,
+        "profit_factor": 1.611,
+        "leave_top1_net_bp": 5.82,
+        "leave_top2_net_bp": 1.7,
+        "t_stat": 0.834,
+        "mean_mfe_bp": 43.5,
+        "p75_mfe_bp": 84.3,
+        "mean_mae_bp": -27.2,
+        "etf_mean_net_bp": 14.26,
+        "p_slot": 0.013
+      },
+      "hstech": {
+        "n_days": 17,
+        "win_rate": 0.5294,
+        "mean_raw_bp": 23.77,
+        "mean_net_bp": 17.77,
+        "median_net_bp": 9.39,
+        "mean_stress_bp": 11.77,
+        "sum_net_bp": 302.0,
+        "profit_factor": 1.923,
+        "leave_top1_net_bp": 10.91,
+        "leave_top2_net_bp": 3.93,
+        "t_stat": 1.106,
+        "mean_mfe_bp": 66.7,
+        "p75_mfe_bp": 112.1,
+        "mean_mae_bp": -38.3,
+        "etf_mean_net_bp": 18.62,
+        "p_slot": 0.011
+      },
+      "dual_ok": false,
+      "neighbor_stability": 0.0,
+      "top30_proxy": {
+        "hsi_n": 40,
+        "hsi_net_bp": -8.91,
+        "hstech_n": 40,
+        "hstech_net_bp": -5.01
+      },
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_VOLD_le0p28_pm_S",
+        "family": "S1_VOLD",
+        "side": -1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "le",
+            "col": "vold",
+            "thr": 0.28
+          }
+        ]
+      },
+      "best_horizon": "60m",
+      "hsi": {
+        "n_days": 29,
+        "win_rate": 0.5517,
+        "mean_raw_bp": 10.4,
+        "mean_net_bp": 4.4,
+        "median_net_bp": 6.53,
+        "mean_stress_bp": -1.6,
+        "sum_net_bp": 127.7,
+        "profit_factor": 1.448,
+        "leave_top1_net_bp": 2.06,
+        "leave_top2_net_bp": 0.43,
+        "t_stat": 0.81,
+        "mean_mfe_bp": 29.5,
+        "p75_mfe_bp": 39.2,
+        "mean_mae_bp": -19.0,
+        "etf_mean_net_bp": 2.58,
+        "p_slot": 0.0225
+      },
+      "hstech": {
+        "n_days": 29,
+        "win_rate": 0.5172,
+        "mean_raw_bp": 12.54,
+        "mean_net_bp": 6.54,
+        "median_net_bp": 6.66,
+        "mean_stress_bp": 0.54,
+        "sum_net_bp": 189.7,
+        "profit_factor": 1.467,
+        "leave_top1_net_bp": 2.76,
+        "leave_top2_net_bp": 0.41,
+        "t_stat": 0.825,
+        "mean_mfe_bp": 41.0,
+        "p75_mfe_bp": 56.4,
+        "mean_mae_bp": -30.4,
+        "etf_mean_net_bp": 7.02,
+        "p_slot": 0.0655
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_RTRIN30_ge2p8_am_L",
+        "family": "S1_RTRIN30",
+        "side": 1,
+        "start_hhmm": 945,
+        "end_hhmm": 1130,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "rtrin30",
+            "thr": 2.8
+          }
+        ]
+      },
+      "best_horizon": "eod",
+      "hsi": {
+        "n_days": 20,
+        "win_rate": 0.65,
+        "mean_raw_bp": 18.82,
+        "mean_net_bp": 12.82,
+        "median_net_bp": 11.76,
+        "mean_stress_bp": 6.82,
+        "sum_net_bp": 256.3,
+        "profit_factor": 1.999,
+        "leave_top1_net_bp": 5.16,
+        "leave_top2_net_bp": 0.07,
+        "t_stat": 1.093,
+        "mean_mfe_bp": 56.3,
+        "p75_mfe_bp": 72.8,
+        "mean_mae_bp": -40.5,
+        "etf_mean_net_bp": 13.74,
+        "p_slot": 0.0795
+      },
+      "hstech": {
+        "n_days": 20,
+        "win_rate": 0.6,
+        "mean_raw_bp": 21.51,
+        "mean_net_bp": 15.51,
+        "median_net_bp": 22.46,
+        "mean_stress_bp": 9.51,
+        "sum_net_bp": 310.2,
+        "profit_factor": 1.626,
+        "leave_top1_net_bp": 3.44,
+        "leave_top2_net_bp": -5.39,
+        "t_stat": 0.795,
+        "mean_mfe_bp": 83.3,
+        "p75_mfe_bp": 107.8,
+        "mean_mae_bp": -62.5,
+        "etf_mean_net_bp": 11.86,
+        "p_slot": 0.1219
+      },
+      "dual_ok": false,
+      "neighbor_stability": 0.5,
+      "top30_proxy": {
+        "hsi_n": 36,
+        "hsi_net_bp": -7.64,
+        "hstech_n": 36,
+        "hstech_net_bp": -8.69
+      },
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_TRIN_DVOL_ge2p0_pm_L",
+        "family": "S1_TRIN_DVOL",
+        "side": 1,
+        "start_hhmm": 1305,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "trin_dvol",
+            "thr": 2.0
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 11,
+        "win_rate": 0.8182,
+        "mean_raw_bp": 14.4,
+        "mean_net_bp": 8.4,
+        "median_net_bp": 13.43,
+        "mean_stress_bp": 2.4,
+        "sum_net_bp": 92.4,
+        "profit_factor": 1.887,
+        "leave_top1_net_bp": 3.16,
+        "leave_top2_net_bp": -0.33,
+        "t_stat": 0.779,
+        "mean_mfe_bp": 40.9,
+        "p75_mfe_bp": 39.2,
+        "mean_mae_bp": -26.4,
+        "etf_mean_net_bp": 8.83,
+        "p_slot": 0.1514
+      },
+      "hstech": {
+        "n_days": 11,
+        "win_rate": 0.7273,
+        "mean_raw_bp": 29.01,
+        "mean_net_bp": 23.01,
+        "median_net_bp": 30.71,
+        "mean_stress_bp": 17.01,
+        "sum_net_bp": 253.2,
+        "profit_factor": 2.922,
+        "leave_top1_net_bp": 16.77,
+        "leave_top2_net_bp": 9.2,
+        "t_stat": 1.469,
+        "mean_mfe_bp": 71.0,
+        "p75_mfe_bp": 64.3,
+        "mean_mae_bp": -39.4,
+        "etf_mean_net_bp": 23.33,
+        "p_slot": 0.0745
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_ASHARE_ge0p004_am_S",
+        "family": "S1_ASHARE",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1130,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "a50_lead_{tgt}15",
+            "thr": 0.004
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 92,
+        "win_rate": 0.5326,
+        "mean_raw_bp": 11.42,
+        "mean_net_bp": 5.42,
+        "median_net_bp": 6.46,
+        "mean_stress_bp": -0.58,
+        "sum_net_bp": 498.3,
+        "profit_factor": 1.284,
+        "leave_top1_net_bp": 4.44,
+        "leave_top2_net_bp": 3.46,
+        "t_stat": 0.978,
+        "mean_mfe_bp": 47.8,
+        "p75_mfe_bp": 73.0,
+        "mean_mae_bp": -38.2,
+        "etf_mean_net_bp": 4.36,
+        "p_slot": 0.1284
+      },
+      "hstech": {
+        "n_days": 117,
+        "win_rate": 0.5556,
+        "mean_raw_bp": 11.81,
+        "mean_net_bp": 5.81,
+        "median_net_bp": 16.49,
+        "mean_stress_bp": -0.19,
+        "sum_net_bp": 679.8,
+        "profit_factor": 1.193,
+        "leave_top1_net_bp": 4.18,
+        "leave_top2_net_bp": 2.7,
+        "t_stat": 0.778,
+        "mean_mfe_bp": 70.4,
+        "p75_mfe_bp": 93.5,
+        "mean_mae_bp": -61.3,
+        "etf_mean_net_bp": 6.19,
+        "p_slot": 0.5827
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    },
+    {
+      "rule": {
+        "name": "S1_ADD_ge0p65_all_S",
+        "family": "S1_ADD",
+        "side": -1,
+        "start_hhmm": 945,
+        "end_hhmm": 1515,
+        "clauses": [
+          {
+            "kind": "ge",
+            "col": "add_ratio",
+            "thr": 0.65
+          }
+        ]
+      },
+      "best_horizon": "120m",
+      "hsi": {
+        "n_days": 21,
+        "win_rate": 0.4762,
+        "mean_raw_bp": 13.6,
+        "mean_net_bp": 7.6,
+        "median_net_bp": -4.14,
+        "mean_stress_bp": 1.6,
+        "sum_net_bp": 159.6,
+        "profit_factor": 1.55,
+        "leave_top1_net_bp": 4.18,
+        "leave_top2_net_bp": 0.47,
+        "t_stat": 0.774,
+        "mean_mfe_bp": 50.4,
+        "p75_mfe_bp": 73.4,
+        "mean_mae_bp": -35.6,
+        "etf_mean_net_bp": 9.35,
+        "p_slot": 0.2954
+      },
+      "hstech": {
+        "n_days": 21,
+        "win_rate": 0.619,
+        "mean_raw_bp": 35.6,
+        "mean_net_bp": 29.6,
+        "median_net_bp": 10.61,
+        "mean_stress_bp": 23.6,
+        "sum_net_bp": 621.6,
+        "profit_factor": 3.107,
+        "leave_top1_net_bp": 21.32,
+        "leave_top2_net_bp": 13.09,
+        "t_stat": 1.843,
+        "mean_mfe_bp": 85.5,
+        "p75_mfe_bp": 104.4,
+        "mean_mae_bp": -42.9,
+        "etf_mean_net_bp": 32.09,
+        "p_slot": 0.088
+      },
+      "dual_ok": false,
+      "neighbor_stability": null,
+      "top30_proxy": null,
+      "pass_dev_mine": false,
+      "p_fwer_hsi": 1.0
+    }
+  ]
+}
