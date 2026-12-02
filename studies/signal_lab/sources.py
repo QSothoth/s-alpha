@@ -923,6 +923,7 @@ def _load_symbol_panels_worker(sym: str) -> list[DayPanel]:
     max_horizon_days = ctx["max_horizon_days"]
     split = ctx["split"]
     allow_sealed = ctx["allow_sealed"]
+    feat_dtype = np.float64 if ctx.get("feature_dtype") == "float64" else np.float32
 
     d1_feats, close_by_date = build_daily_features_for_symbol(
         d_rows, ctx["hsi_daily"], ctx["hstech_daily"], ctx["breadth_by_date"], all_cal_dates
@@ -998,7 +999,7 @@ def _load_symbol_panels_worker(sym: str) -> list[DayPanel]:
         lows = lows64
         closes = closes64
         vols = vols64.astype(np.float32)
-        feats32 = {k: v.astype(np.float32) for k, v in feats64.items()}
+        feats_stored = {k: (v if feat_dtype is np.float64 else v.astype(np.float32)) for k, v in feats64.items()}
         avail = {"intraday_bars"}
 
         scalars: dict[str, float] = {}
@@ -1040,7 +1041,7 @@ def _load_symbol_panels_worker(sym: str) -> list[DayPanel]:
             closes=closes,
             volumes=vols,
             atr_pct=atr_pct,
-            features=feats32,
+            features=feats_stored,
             available_sources=frozenset(avail),
             future_closes=fut_closes,
             future_dates=fut_dates,
@@ -1061,6 +1062,7 @@ def load_dev_panels(
     allow_sealed: bool = False,
     workers: int = 1,
     require_prebuilt_dev: bool = False,
+    feature_dtype: str = "float32",
 ) -> tuple[list[DayPanel], list[str]]:
     """Load strictly causal DayPanels. Dev mode ONLY reads physically truncated dev_data_v2."""
     if split == "dev":
@@ -1182,6 +1184,7 @@ def load_dev_panels(
         "cal_idx_map": {d: i for i, d in enumerate(all_cal_dates)},
         "start_date": start_date,
         "end_date": end_date,
+        "feature_dtype": feature_dtype,
         "max_horizon_days": max_horizon_days,
         "split": split,
         "allow_sealed": allow_sealed,

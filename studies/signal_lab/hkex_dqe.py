@@ -241,10 +241,26 @@ def parse_hkex_dqe_html(
 
         class_contracts[hkats] = (spot, rows)
 
-    # Identify official monthly expiry date per (year, month) as the modal date across classes
+    def _penultimate_weekday(ym_pair: tuple[int, int]) -> date:
+        yr, mo = ym_pair
+        last_day = date(yr + (1 if mo == 12 else 0), 1 if mo == 12 else mo + 1, 1) - timedelta(days=1)
+        wds: list[date] = []
+        cur_d = last_day
+        while len(wds) < 2:
+            if cur_d.weekday() < 5:
+                wds.append(cur_d)
+            cur_d -= timedelta(days=1)
+        return wds[1]
+
+    # Identify official monthly expiry date per (year, month) as the modal month-end date (day >= 25)
+    # so a single weekly contract on partial DQE input can NEVER hijack the monthly expiry classification.
     monthly_expiry_by_ym: dict[tuple[int, int], date] = {}
     for ym, votes in expiry_votes_by_ym.items():
-        monthly_expiry_by_ym[ym] = max(votes.items(), key=lambda kv: kv[1])[0]
+        month_end_votes = {d: cnt for d, cnt in votes.items() if d.day >= 25}
+        if month_end_votes:
+            monthly_expiry_by_ym[ym] = max(month_end_votes.items(), key=lambda kv: (kv[1], kv[0]))[0]
+        else:
+            monthly_expiry_by_ym[ym] = _penultimate_weekday(ym)
 
     # 3. Aggregate per underlying symbol (skipping any symbol with a quarantined class)
     per_symbol: dict[str, dict[str, Any]] = {}
@@ -287,6 +303,10 @@ def parse_hkex_dqe_html(
         rec["tot_oi_p"] += smeta["tot_oi_p"]
 
         if spot <= 0.0:
+            # Missing closing spot prevents contract-level classification: preserve unknown (None -> NaN)
+            # instead of publishing fabricated zeros.
+            rec["has_1dte_all"] = None
+            rec["has_1dte_monthly"] = None
             continue
         fallback_iv = smeta["summary_iv"] if smeta["summary_iv"] > 0 else 35.0
 
@@ -294,10 +314,10 @@ def parse_hkex_dqe_html(
             if exp_dt is None:
                 continue
             ym = (exp_dt.year, exp_dt.month)
-            mon_exp = monthly_expiry_by_ym.get(ym)
-            if not has_day and mon_exp is not None:
+            mon_exp = monthly_expiry_by_ym.get(ym) or _penultimate_weekday(ym)
+            if not has_day:
                 exp_dt = mon_exp
-            is_monthly = (not has_day) or (mon_exp is not None and exp_dt == mon_exp)
+            is_monthly = (not has_day) or (exp_dt == mon_exp)
 
             if next_td is not None:
                 is_1dte = (exp_dt == next_td)

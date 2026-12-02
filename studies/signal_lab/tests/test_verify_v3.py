@@ -7,15 +7,21 @@ import unittest
 
 import numpy as np
 
-from studies.signal_lab.hkex_dqe import build_hkex_option_features_for_symbol
+from studies.signal_lab.hkex_dqe import (
+    build_hkex_option_features_for_symbol,
+    parse_hkex_dqe_html,
+)
 from studies.signal_lab.intraday_features import compute_non_repainting_intraday_features
 from studies.signal_lab.signal_spec import SignalSpec, validate_signal_spec
-from studies.signal_lab.sources import DayPanel
+from studies.signal_lab.sources import DayPanel, SealedTestAccessError, SplitLeakageError
 from studies.signal_lab.verify import spans_for_band
 from studies.signal_lab.verify_v3 import (
     HORIZONS_V3,
     VerifyUniverseV3,
+    _build_perturbed_specs,
     _price_one_barrier,
+    _resolve_t1_iv,
+    _simulate_bs_option_trade,
     band_indices_v3,
     bs_option_price,
     deduplicate_signals_v3,
@@ -319,7 +325,10 @@ class TestVerifyV3(unittest.TestCase):
         )
         # 1. True frequent watch signal -> passes watch_high_freq
         u_w = _build_v3_synthetic_universe(mode="true_watch_high_freq", n_days=40, n_syms=12)
-        r_w = verify_signal_v3(spec, u_w, n_perm=400, min_watch_trades=180, min_watch_days=30)
+        r_w = verify_signal_v3(
+            spec, u_w, n_perm=400, min_watch_trades=180, min_watch_days=30,
+            min_watch_syms=8, min_watch_per_stock_month=1.0,
+        )
         self.assertTrue(r_w["tracks"]["watch_high_freq"]["passed"], r_w["tracks"]["watch_high_freq"])
 
         # 2. True intraday stock signal -> passes intraday_stock
@@ -339,24 +348,145 @@ class TestVerifyV3(unittest.TestCase):
             "signal_id": "sig_a", "direction": "long", "family": "f2", "passed": True,
             "best_track": "sparse_burst", "grade": 4, "strength_score": 80.0,
             "tracks": {"sparse_burst": {"vehicle": "burst:eod_5pct"}},
-            "trigger_sd_keys": [["HK.00700", f"2026-01-{d:02d}"] for d in range(1, 21)],
+            "trigger_sdd_keys": [["HK.00700", f"2026-01-{d:02d}", 1] for d in range(1, 21)],
         }
         c_clone = {
             "signal_id": "sig_b_clone", "direction": "long", "family": "f2", "passed": True,
             "best_track": "sparse_burst", "grade": 3, "strength_score": 68.0,
             "tracks": {"sparse_burst": {"vehicle": "burst:eod_5pct"}},
-            "trigger_sd_keys": [["HK.00700", f"2026-01-{d:02d}"] for d in range(1, 18)],
+            "trigger_sdd_keys": [["HK.00700", f"2026-01-{d:02d}", 1] for d in range(1, 18)],
         }
         c_distinct = {
             "signal_id": "sig_c_distinct", "direction": "long", "family": "f6", "passed": True,
             "best_track": "watch_high_freq", "grade": 3, "strength_score": 62.0,
             "tracks": {"watch_high_freq": {"vehicle": "horizon:30m"}},
-            "trigger_sd_keys": [["HK.09988", f"2026-02-{d:02d}"] for d in range(1, 21)],
+            "trigger_sdd_keys": [["HK.09988", f"2026-02-{d:02d}", 1] for d in range(1, 21)],
         }
         kept, dropped = deduplicate_signals_v3([c_clone, c_strong, c_distinct])
         self.assertEqual([k["signal_id"] for k in kept], ["sig_a", "sig_c_distinct"])
         self.assertEqual([d["signal_id"] for d in dropped], ["sig_b_clone"])
         self.assertEqual(dropped[0]["clone_of"], "sig_a")
+
+    def test_codex_v3_regressions_lock_barrier_ast_iv_expiry_and_dedup(self) -> None:
+        # #1 Unconditional sealed lock & undated future_closes guard
+        tks = _make_day_tks("2026-07-01", 30)
+        arr = np.full(30, 100.0, dtype=np.float64)
+        p_sealed = DayPanel(
+            symbol="HK.00700", date="2026-07-01", time_keys=tks,
+            opens=arr, highs=arr, lows=arr, closes=arr, volumes=np.full(30, 5000.0, dtype=np.float32),
+            atr_pct=0.02, features={}, available_sources=frozenset({"intraday_bars"}),
+            future_closes={}, future_dates={}, scalar_features={},
+        )
+        with self.assertRaises(SealedTestAccessError):
+            VerifyUniverseV3([p_sealed], ["2026-07-01"], split="test", allow_sealed=False)
+
+        p_undated = DayPanel(
+            symbol="HK.00700", date="2026-06-15", time_keys=_make_day_tks("2026-06-15", 30),
+            opens=arr, highs=arr, lows=arr, closes=arr, volumes=np.full(30, 5000.0, dtype=np.float32),
+            atr_pct=0.02, features={}, available_sources=frozenset({"intraday_bars"}),
+            future_closes={1: 105.0}, future_dates={}, scalar_features={},
+        )
+        with self.assertRaises(SplitLeakageError):
+            VerifyUniverseV3([p_undated], ["2026-06-15"], split="dev")
+
+        # #2 Open-first TP cannot be reversed by same-bar low; exact short 3.00 -> 2.97 hits 1% TP;
+        # sparse slots [0, 35] with 30m timeout returns NaN instead of booking slot 0's close
+        slots = np.arange(5, dtype=np.int16)
+        op = np.array([100.0, 100.0, 102.0, 99.0, 99.0], dtype=np.float64)
+        hi = np.array([100.0, 100.2, 102.5, 99.5, 99.5], dtype=np.float64)
+        lo = np.array([100.0, 99.8, 98.0, 98.5, 98.5], dtype=np.float64)
+        cl = np.array([100.0, 100.0, 98.2, 99.0, 99.0], dtype=np.float64)
+        g_open_tp, _, _, out_open_tp = _price_one_barrier(op, hi, lo, cl, slots, 1, 1, 0.01, 0.015, None)
+        self.assertEqual(out_open_tp, 1)
+        self.assertAlmostEqual(g_open_tp, 0.01, places=8)
+
+        op_s = np.full(5, 3.00, dtype=np.float64)
+        hi_s = np.full(5, 3.00, dtype=np.float64)
+        lo_s = np.array([3.00, 3.00, 2.97, 3.00, 3.00], dtype=np.float64)
+        cl_s = np.full(5, 3.00, dtype=np.float64)
+        g_sh, _, _, out_sh = _price_one_barrier(op_s, hi_s, lo_s, cl_s, slots, 1, -1, 0.01, 0.015, None)
+        self.assertEqual(out_sh, 1)
+        self.assertAlmostEqual(g_sh, 0.01, places=8)
+
+        sp_slots = np.array([0, 35], dtype=np.int16)
+        sp_px = np.array([100.0, 100.0], dtype=np.float64)
+        g_miss, _, _, _ = _price_one_barrier(sp_px, sp_px, sp_px, sp_px, sp_slots, 0, 1, 0.02, 0.015, 30)
+        self.assertTrue(math.isnan(g_miss))
+
+        # #6 AST inline numeric literal perturbation prevents bypassing parameter stability!
+        inline_spec = SignalSpec(
+            signal_id="inline_spike", name="Inline", description="Inline",
+            sources=("intraday_bars",), long_expr="m1_vol_ratio_15 >= 2.0",
+            params={}, metadata={"horizon_band": "any", "family": "test"},
+        )
+        self.assertEqual(len(_build_perturbed_specs(inline_spec)), 2)
+        u_spike = _build_v3_synthetic_universe(mode="param_spike_overfit", n_days=40, n_syms=12)
+        r_inline = verify_signal_v3(inline_spec, u_spike, n_perm=300, min_watch_trades=50, min_watch_days=15)
+        self.assertFalse(r_inline["passed"], f"Inline param literal must NOT bypass stability: {r_inline['tracks']}")
+
+        # #7 Partial weekly 06MAR26 contract NOT classified as monthly/quarterly
+        html_weekly = """<html><body><pre>
+<A NAME="SUMMARY">
+STOCK OPTIONS DAILY MARKET REPORT AS AT 05 MAR 2026
+HKATS   UNDERLYING                          SUMMARY TRADING VOLUME             SUMMARY OPEN INTEREST      IV%
+CODE    STOCK                            TOTAL      CALLS       PUTS       TOTAL       CALLS        PUTS    *
+TCH TENCENT                 (00700)         10         10          0          10          10           0   30
+<A NAME="TCH">
+CLASS TCH - TENCENT HOLDINGS LTD                  CLOSING PRICE HK$ 400.000
+06MAR26   420.00 C      1.00      1.50      0.90      1.20      +0.10   30         10          10         +10
+</pre></body></html>"""
+        parsed_w, _ = parse_hkex_dqe_html(html_weekly, "2026-03-05", "2026-03-06")
+        self.assertEqual(parsed_w["HK.00700"]["has_1dte_all"], 1)
+        self.assertEqual(parsed_w["HK.00700"]["has_1dte_monthly"], 0)
+
+        # #9 Production `vol_iv` resolved & unchanged 1%-OTM 0DTE held to expiry settles at -100%
+        iv_val, iv_src = _resolve_t1_iv({"vol_iv": 42.0, "d1_atr_pct": 0.02})
+        self.assertAlmostEqual(iv_val, 0.42, places=6)
+        self.assertEqual(iv_src, "opend_vol_iv")
+        ret_exp_1h = _simulate_bs_option_trade(
+            s0=100.0, s1=100.0, elapsed_mins=60, entry_slot=270, session_end_slot=329,
+            is_call=True, sigma=0.40, dte_days=0.0, otm_pct=0.01, spread_rt=0.06, settle_at_expiry=True,
+        )
+        self.assertAlmostEqual(ret_exp_1h, -1.0, places=6)
+        # In the final minute (slot 329), 1%-OTM 0DTE has negligible BS value -> NaN (never fake -6.78%!)
+        ret_exp_last = _simulate_bs_option_trade(
+            s0=100.0, s1=100.0, elapsed_mins=1, entry_slot=329, session_end_slot=329,
+            is_call=True, sigma=0.40, dte_days=0.0, otm_pct=0.01, spread_rt=0.06, settle_at_expiry=True,
+        )
+        self.assertTrue(math.isnan(ret_exp_last))
+
+        # #10 Signed keys keep opposite realized directions separate & protected baseline blocks passing clone
+        b_long = {
+            "signal_id": "both_1", "direction": "both", "family": "f1", "passed": True,
+            "best_track": "intraday_stock", "grade": 3, "strength_score": 65.0,
+            "tracks": {"intraday_stock": {"vehicle": "horizon:60m"}},
+            "trigger_sdd_keys": [["HK.00700", "2026-01-10", 1], ["HK.00700", "2026-01-11", 1]],
+        }
+        b_short = {
+            "signal_id": "both_2", "direction": "both", "family": "f1", "passed": True,
+            "best_track": "intraday_stock", "grade": 3, "strength_score": 60.0,
+            "tracks": {"intraday_stock": {"vehicle": "horizon:60m"}},
+            "trigger_sdd_keys": [["HK.00700", "2026-01-10", -1], ["HK.00700", "2026-01-11", -1]],
+        }
+        kept_b, dropped_b = deduplicate_signals_v3([b_long, b_short])
+        self.assertEqual(len(kept_b), 2)
+        self.assertEqual(len(dropped_b), 0)
+
+        prot_base = {
+            "signal_id": "base_v2", "direction": "short", "family": "f1", "passed": False,
+            "best_track": None, "grade": 0, "strength_score": 0.0, "tracks": {},
+            "trigger_sdd_keys": [["HK.00700", f"2026-01-{d:02d}", -1] for d in range(1, 15)],
+        }
+        clone_of_base = {
+            "signal_id": "new_clone", "direction": "short", "family": "f1", "passed": True,
+            "best_track": "intraday_stock", "grade": 4, "strength_score": 78.0,
+            "tracks": {"intraday_stock": {"vehicle": "horizon:60m"}},
+            "trigger_sdd_keys": [["HK.00700", f"2026-01-{d:02d}", -1] for d in range(1, 14)],
+        }
+        kept_p, dropped_p = deduplicate_signals_v3([clone_of_base, prot_base], protected_ids={"base_v2"})
+        self.assertEqual([k["signal_id"] for k in kept_p], ["base_v2"])
+        self.assertEqual(dropped_p[0]["signal_id"], "new_clone")
+        self.assertEqual(dropped_p[0]["clone_of"], "base_v2")
 
 
 if __name__ == "__main__":
