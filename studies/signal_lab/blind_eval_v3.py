@@ -80,7 +80,9 @@ EXPECTED_PROTECTED_BASELINES = frozenset({
 })
 EXPECTED_MIN_BLIND_DAYS = 100
 EXPECTED_MIN_MONTHLY_1DTE_PANELS = 50
+EXPECTED_MIN_MONTHLY_1DTE_DATES = 4
 FWER_ALPHA = 0.05
+_BURST_ROUND5_UPPER_EPS = 5e-6  # exact conservative upper bound for 5-decimal rounded burst p-values
 
 _BURST_THRESHOLD_MAP: dict[str, float] = {
     "2pct": 0.02,
@@ -390,7 +392,9 @@ def evaluate_locked_vehicles_v3(
             {burst_thr_val: obs_rate}, fin_mfe, trades, universe,
             window="eod", n_perm=n_perm, seed=seed + 4,
         )
-        p_burst_unrounded = float(p_map[burst_thr_val])
+        p_burst_rounded = float(p_map[burst_thr_val])
+        # verify_v3._perm_pvalue_mfe_burst_v3 rounds to 5 decimals; add +5e-6 upper bound for strict FWER
+        p_burst_unrounded = min(1.0, p_burst_rounded + _BURST_ROUND5_UPPER_EPS)
         pool_r = pool_map[burst_thr_val]
         lift = round(obs_rate / max(1e-4, pool_r), 2)
         burst_pos_edge = bool(lift >= 1.50)
@@ -406,7 +410,8 @@ def evaluate_locked_vehicles_v3(
             "rate": round(obs_rate, 4),
             "pool_rate": pool_r,
             "lift": lift,
-            "p_raw": round(p_burst_unrounded, 5),
+            "p_raw": round(p_burst_rounded, 5),
+            "p_upper_bound": round(p_burst_unrounded, 6),
             "p_sidak_n_cand": round(p_b_sidak, 5),
             "p_bonf_n_cand": round(p_b_bonf, 5),
             "nominal_confirmed": bool(burst_pos_edge and p_burst_unrounded < FWER_ALPHA),
@@ -515,11 +520,8 @@ def run_final_blind_test_v3(
             f"Final blind test v3 ({SEALED_TEST_START}..{SEALED_TEST_END}) is SEALED. "
             "Pass exact --confirm-unseal-2026-07-01 ONLY after freezing & auditing v3 candidates."
         )
-    lock_marker = output_path.with_suffix(output_path.suffix + ".lock")
-    if output_path.is_file() or lock_marker.is_file():
-        raise FileExistsError(
-            f"Refusing repeat unseal: output ({output_path}) or lock ({lock_marker}) already exists."
-        )
+    if strict_official and (expected_lock_sha256 is None or expected_dqe_sha256 is None):
+        raise ValueError("strict_official=True requires non-None expected_lock_sha256 and expected_dqe_sha256.")
 
     t0 = time.perf_counter()
     pinned_lock = expected_lock_sha256 if strict_official else None
@@ -527,6 +529,17 @@ def run_final_blind_test_v3(
         frozen_path, expected_lock_sha256=pinned_lock
     )
     n_cand = len(parsed_candidates)
+
+    # Canonical one-shot lock keyed to (freeze_lock_sha256, blind_window), independent of --out name,
+    # acquired BEFORE touching or hashing ANY sealed file!
+    canonical_lock = (
+        output_path.parent
+        / f".blind_v3_run_{frozen_raw['lock_sha256'][:16]}_{SEALED_TEST_START}_{SEALED_TEST_END}.lock"
+    )
+    if output_path.is_file() or canonical_lock.is_file():
+        raise FileExistsError(
+            f"Refusing repeat unseal: output ({output_path}) or canonical run lock ({canonical_lock}) already exists."
+        )
 
     baseline_specs: list[tuple[dict[str, Any], SignalSpec]] = []
     if baselines_path is not None and baselines_path.is_file():
@@ -548,24 +561,25 @@ def run_final_blind_test_v3(
             f"Required full HKEX dqe dataset not found at {raw_dqe_full}. "
             "Refusing to fall back silently to dev-truncated options cache."
         )
-    dqe_full_sha256 = _sha256_file(raw_dqe_full)
-    if strict_official and expected_dqe_sha256 is not None and dqe_full_sha256 != expected_dqe_sha256:
-        raise ValueError(
-            f"hkex_dqe_raw_full.json.gz SHA-256 mismatch! "
-            f"expected={expected_dqe_sha256}, actual={dqe_full_sha256}"
-        )
 
-    # Acquire durable O_EXCL run lock BEFORE reading a single byte of sealed data!
+    # Acquire durable O_EXCL run lock BEFORE reading or hashing a single byte of sealed data!
     _acquire_run_lock(
-        lock_marker,
+        canonical_lock,
         {
             "run_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "window": f"{SEALED_TEST_START}..{SEALED_TEST_END}",
             "frozen_lock_sha256": frozen_raw["lock_sha256"],
-            "dqe_full_sha256": dqe_full_sha256,
+            "output_path": str(output_path),
             "strict_official": strict_official,
         },
     )
+
+    dqe_full_sha256 = _sha256_file(raw_dqe_full)
+    if strict_official and dqe_full_sha256 != expected_dqe_sha256:
+        raise ValueError(
+            f"hkex_dqe_raw_full.json.gz SHA-256 mismatch! "
+            f"expected={expected_dqe_sha256}, actual={dqe_full_sha256}"
+        )
 
     prev_unlock = os.environ.get(SEALED_UNLOCK_ENV)
     os.environ[SEALED_UNLOCK_ENV] = SEALED_UNLOCK_TOKEN
@@ -592,9 +606,12 @@ def run_final_blind_test_v3(
 
         hkex_panel_count = 0
         monthly_1dte_panel_count = 0
+        panel_dates: set[str] = set()
+        monthly_1dte_dates: set[str] = set()
         for p in panels:
             if p.date < SEALED_TEST_START or p.date > SEALED_TEST_END:
                 raise RuntimeError(f"Panel date out of blind bounds: {p.symbol} {p.date}")
+            panel_dates.add(p.date)
             for hd, fd in p.future_dates.items():
                 if not isinstance(fd, str) or len(fd) != 10 or fd <= p.date or fd > SEALED_TEST_END:
                     raise RuntimeError(
@@ -604,13 +621,23 @@ def run_final_blind_test_v3(
                 hkex_panel_count += 1
             if float(p.scalar_features.get("opt_has_1dte_monthly", 0.0) or 0.0) >= 1.0:
                 monthly_1dte_panel_count += 1
+                monthly_1dte_dates.add(p.date)
 
         if hkex_panel_count == 0:
             raise RuntimeError("Zero blind panels have hkex_options source!")
-        if strict_official and monthly_1dte_panel_count < EXPECTED_MIN_MONTHLY_1DTE_PANELS:
+        if strict_official and len(panel_dates) < EXPECTED_MIN_BLIND_DAYS:
+            raise RuntimeError(
+                f"Incomplete usable panel calendar: got {len(panel_dates)} distinct panel dates "
+                f"< {EXPECTED_MIN_BLIND_DAYS}"
+            )
+        if strict_official and (
+            monthly_1dte_panel_count < EXPECTED_MIN_MONTHLY_1DTE_PANELS
+            or len(monthly_1dte_dates) < EXPECTED_MIN_MONTHLY_1DTE_DATES
+        ):
             raise RuntimeError(
                 f"Incomplete raw T-1 DQE monthly 1DTE coverage: got {monthly_1dte_panel_count} panels "
-                f"< {EXPECTED_MIN_MONTHLY_1DTE_PANELS}"
+                f"across {len(monthly_1dte_dates)} dates (need >= {EXPECTED_MIN_MONTHLY_1DTE_PANELS} panels "
+                f"and >= {EXPECTED_MIN_MONTHLY_1DTE_DATES} distinct dates)"
             )
 
         load_sec = time.perf_counter() - t0

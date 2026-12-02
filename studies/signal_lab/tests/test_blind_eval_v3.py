@@ -61,15 +61,19 @@ class TestBlindEvalV3(unittest.TestCase):
         with self.assertRaises(SealedTestAccessError):
             run_final_blind_test_v3(confirm_unseal=False)
 
+        with self.assertRaises(ValueError):
+            run_final_blind_test_v3(confirm_unseal=True, strict_official=True, expected_dqe_sha256=None)
+
         with tempfile.TemporaryDirectory() as td:
             out_p = Path(td) / "existing_v3.json"
             out_p.write_text("{}\n", encoding="utf-8")
             with self.assertRaises(FileExistsError):
                 run_final_blind_test_v3(confirm_unseal=True, output_path=out_p)
 
-            out_p2 = Path(td) / "locked_v3.json"
-            lock_p2 = out_p2.with_suffix(".json.lock")
-            lock_p2.write_text("{}\n", encoding="utf-8")
+            # Canonical lock marker blocks EVEN a different --out filename!
+            out_p2 = Path(td) / "different_name_v3.json"
+            canon_lock = Path(td) / f".blind_v3_run_{EXPECTED_LOCK_SHA256_V3[:16]}_2026-07-01_2026-11-27.lock"
+            canon_lock.write_text("{}\n", encoding="utf-8")
             with self.assertRaises(FileExistsError):
                 run_final_blind_test_v3(confirm_unseal=True, output_path=out_p2)
 
@@ -246,6 +250,24 @@ class TestBlindEvalV3(unittest.TestCase):
         self.assertEqual(res_b["stock"]["n_valid"], 2)
         self.assertEqual(res_b["primary_endpoint"], "stock:barrier:scalp_tp10_sl08_30m")
         self.assertGreater(res_b["stock"]["mean_tick1_bp"], 50.0)
+
+        # Regression test for Codex Pre-Blind R2 #2: 119 perms & 0 exceedances -> 6 * (1/120) = 0.05 MUST fail FWER!
+        res_sparse_edge = evaluate_locked_vehicles_v3(
+            spec,
+            {
+                "best_track": "sparse_burst",
+                "primary_stock_kind": "horizon",
+                "primary_stock_key": "30m",
+                "primary_burst_threshold": "3pct",
+                "primary_option_sim_preset": "dte0_otm1pct_tp30_sl15",
+            },
+            trades,
+            uni,
+            n_perm=119,
+            n_cand=6,
+            seed=11,
+        )
+        self.assertFalse(res_sparse_edge["locked_track_fwer_confirmed"])
 
 
 if __name__ == "__main__":
