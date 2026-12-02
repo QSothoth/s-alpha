@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>V11/V12 + Colab Autoresearch 架构全景图</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --ink: #0f172a;
+    --muted: #475569;
+    --border: #dbe2ea;
+    --blue: #1d4ed8;
+    --blue-bg: #eff6ff;
+    --blue-bd: #bfdbfe;
+    --teal: #0f766e;
+    --teal-bg: #f0fdfa;
+    --teal-bd: #99f6e4;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --amber-bd: #fde68a;
+    --purple: #6d28d9;
+    --purple-bg: #f5f3ff;
+    --purple-bd: #ddd6fe;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+    --red-bd: #fecaca;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+    padding: 20px 24px 48px;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+
+  /* Header */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    padding-bottom: 16px;
+    border-bottom: 2px solid var(--ink);
+    margin-bottom: 18px;
+  }
+  .title-block h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .title-block p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .kpi-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  .kpi b { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+  .kpi span { color: var(--muted); margin-right: 4px; }
+  .kpi.ok b { color: var(--teal); }
+  .kpi.blue b { color: var(--blue); }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    appearance: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { border-color: var(--ink); color: var(--ink); }
+  .tab-btn.active {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Card & Layout */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .hint {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .svg-box {
+    width: 100%;
+    overflow-x: auto;
+    background: #fcfdff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+  }
+  svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+  .node { cursor: pointer; transition: filter 0.15s ease; }
+  .node:hover rect.box { stroke-width: 2.5; filter: drop-shadow(0 3px 6px rgba(15,23,42,0.12)); }
+  .node.selected rect.box { stroke-width: 3; }
+
+  /* Inspector Drawer */
+  .inspector {
+    margin-top: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--blue);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .inspector h3 { font-size: 14px; margin-bottom: 6px; }
+  .inspector p { font-size: 13px; color: #1e293b; margin-bottom: 8px; }
+  .inspector ul { padding-left: 18px; font-size: 12.5px; color: #334155; }
+  .inspector li { margin-bottom: 4px; }
+  code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: #e2e8f0;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #0f172a;
+  }
+
+  /* Grid & Tables */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 14px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .mini-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    background: var(--surface);
+  }
+  .mini-card h4 { font-size: 13.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .mini-card p, .mini-card li { font-size: 12.5px; color: var(--muted); }
+  .mini-card ul { padding-left: 16px; margin-top: 6px; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-family: var(--mono);
+  }
+  .b-teal { background: var(--teal-bg); color: var(--teal); border: 1px solid var(--teal-bd); }
+  .b-blue { background: var(--blue-bg); color: var(--blue); border: 1px solid var(--blue-bd); }
+  .b-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-bd); }
+  .b-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-bd); }
+  .b-purple { background: var(--purple-bg); color: var(--purple); border: 1px solid var(--purple-bd); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    margin-top: 8px;
+  }
+  th, td {
+    border-bottom: 1px solid var(--border);
+    padding: 8px 10px;
+    text-align: left;
+  }
+  th {
+    background: var(--surface-2);
+    font-weight: 600;
+    color: var(--ink);
+  }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  tr:hover td { background: #f8fafc; }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pill {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+  .redline-box {
+    background: var(--red-bg);
+    border: 1px solid var(--red-bd);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-top: 12px;
+  }
+  .redline-box h4 { color: var(--red); font-size: 13.5px; margin-bottom: 6px; }
+  .redline-box li { font-size: 12.5px; color: #7f1d1d; margin-bottom: 3px; }
+  .redline-box ul { padding-left: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-block">
+      <h1>V11/V12 交易员复刻 × Colab Autoresearch 架构全景</h1>
+      <p>一句话定位：<b>VPS 守门管数据与 Live，Google Drive 存底座与归档，Colab 扛全部 CPU/GPU 重算力，AGY 主控跑防过拟合自动迭代</b></p>
+    </div>
+    <div class="kpi-strip">
+      <div class="kpi ok"><span>VPS 剩余硬盘</span><b>20 GB / 40 GB</b></div>
+      <div class="kpi blue"><span>Colab 余额</span><b>999.97 CU/月</b></div>
+      <div class="kpi"><span>策略包体积</span><b>3.2–3.9 KB</b></div>
+      <div class="kpi ok"><span>沙箱↔引擎误差</span><b>2.66e-15</b></div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="topo">1. 全局双端拓扑（VPS × Drive × Colab）</button>
+    <button class="tab-btn" data-tab="kernel">2. V11/V12 内核数据流（日K → 策略包）</button>
+    <button class="tab-btn" data-tab="loop">3. Autoresearch 双轨闭环与实测指标</button>
+  </nav>
+
+  <!-- ==================== TAB 1: GLOBAL TOPOLOGY ==================== -->
+  <section id="tab-topo" class="panel active">
+    <div class="card">
+      <div class="card-title">
+        <span>三地协同架构图（点击任意模块查看详细职责与路径）</span>
+        <span class="hint">全部离线渲染 · 零外部依赖 · 点击色块切换下方说明</span>
+      </div>
+      <div class="svg-box">
+        <svg viewBox="0 0 1140 500" width="1140" height="500" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#1d4ed8"/>
+            </marker>
+            <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#b45309"/>
+            </marker>
+            <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#0f766e"/>
+            </marker>
+            <marker id="arr-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#475569"/>
+            </marker>
+          </defs>
+
+          <!-- Zone 1: VPS -->
+          <rect x="16" y="18" width="335" height="464" rx="14" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.5"/>
+          <text x="34" y="44" font-size="14" font-weight="700" fill="#0f766e">① 本地 VPS（2核 / 4GB RAM / 20GB 空闲）</text>
+          <text x="34" y="62" font-size="11.5" fill="#475569">7×24 在线守门员：只管数据、凭据、Live 看板与调度</text>
+
+          <g class="node selected" data-key="agy">
+            <rect class="box" x="34" y="80" width="299" height="82" rx="9" fill="#ffffff" stroke="#0f766e" stroke-width="2"/>
+            <text x="48" y="103" font-size="13" font-weight="700" fill="#0f172a">AGY Autoresearch 新主控</text>
+            <text x="48" y="122" font-size="11.5" fill="#475569">读 AUTORESEARCH_PROGRAM.md &amp; results.tsv</text>
+            <text x="48" y="140" font-size="11" font-family="monospace" fill="#0f766e">改代码 → 提交 Colab → 裁判 → keep/revert</text>
+          </g>
+
+          <g class="node" data-key="worktree">
+            <rect class="box" x="34" y="178" width="299" height="86" rx="9" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="48" y="201" font-size="13" font-weight="700" fill="#0f172a">V11/V12 代码底座 + 统一提交器</text>
+            <text x="48" y="220" font-size="11" font-family="monospace" fill="#334155">.claude/worktrees/rep-v10 (V12 Stage0.1)</text>
+            <text x="48" y="238" font-size="11" font-family="monospace" fill="#1d4ed8">scripts/colab_rep.py (rsync + git ls-files)</text>
+            <text x="48" y="254" font-size="10.5" fill="#64748b">默认注入 TRADER_SEALED_HOLDOUT=1</text>
+          </g>
+
+          <g class="node" data-key="live">
+            <rect class="box" x="34" y="280" width="299" height="88" rx="9" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="48" y="303" font-size="13" font-weight="700" fill="#0f172a">Live 实盘边界（绝不上云）</text>
+            <text x="48" y="322" font-size="11.5" fill="#475569">OpenD 抓增量 / trader-live (4.9MB) / benchmarks-live</text>
+            <text x="48" y="340" font-size="11.5" fill="#475569">custody 0DTE 冻结 · watch 盯盘 · WxPusher 推送</text>
+            <text x="48" y="357" font-size="10.5" fill="#0f766e">消费最终 3.5 KB policy.json，峰值内存 &lt; 306 MiB</text>
+          </g>
+
+          <g class="node" data-key="secrets">
+            <rect class="box" x="34" y="384" width="299" height="78" rx="9" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+            <text x="48" y="407" font-size="13" font-weight="700" fill="#b91c1c">本地安全隔离区（0600 · 不进 Git）</text>
+            <text x="48" y="426" font-size="11" font-family="monospace" fill="#7f1d1d">~/.local/share/python_keyring/keyring_pass.cfg</text>
+            <text x="48" y="443" font-size="11" font-family="monospace" fill="#7f1d1d">~/.config/rclone/rclone.conf · .env · Futu 密码</text>
+          </g>
+
+          <!-- Zone 2: Google Drive -->
+          <rect x="396" y="18" width="318" height="464" rx="14" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5"/>
+          <text x="414" y="44" font-size="14" font-weight="700" fill="#b45309">② Google Drive（30 TB · rclone）</text>
+          <text x="414" y="62" font-size="11.5" fill="#475569">不可变冻结数据仓 + 实验产物冷备</text>
+
+          <g class="node" data-key="gdrive_data">
+            <rect class="box" x="414" y="88" width="282" height="118" rx="9" fill="#ffffff" stroke="#d97706" stroke-width="1.8"/>
+            <text x="428" y="111" font-size="13" font-weight="700" fill="#0f172a">gdrive:colab-trader-data/</text>
+            <text x="428" y="131" font-size="11" font-family="monospace" fill="#334155">• trader-data-v1.tar (236 MB) + .sha256</text>
+            <text x="428" y="149" font-size="11" font-family="monospace" fill="#334155">• trader-benchmarks-v1.tar (0.6 MB)</text>
+            <text x="428" y="167" font-size="11" font-family="monospace" fill="#334155">• trader-data-v2.tar (191 MB) + .sha256</text>
+            <text x="428" y="191" font-size="11" font-weight="600" fill="#b45309">单包 tar · Colab 拉取仅需 8.9 秒！</text>
+          </g>
+
+          <g class="node" data-key="gdrive_runs">
+            <rect class="box" x="414" y="226" width="282" height="106" rx="9" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+            <text x="428" y="249" font-size="13" font-weight="700" fill="#0f172a">gdrive:colab-autoresearch/</text>
+            <text x="428" y="269" font-size="11.5" fill="#475569">每轮 Colab 跑完直接 rclone copy 落盘</text>
+            <text x="428" y="287" font-size="11" font-family="monospace" fill="#334155">• &lt;iter_id&gt;/summary.json</text>
+            <text x="428" y="304" font-size="11" font-family="monospace" fill="#334155">• candidate.json / 折叠日志 / 模型权重</text>
+            <text x="428" y="321" font-size="10.5" fill="#64748b">防 Colab 24h 回收丢实验现场</text>
+          </g>
+
+          <g class="node" data-key="gdrive_backup">
+            <rect class="box" x="414" y="352" width="282" height="110" rx="9" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+            <text x="428" y="375" font-size="13" font-weight="700" fill="#0f172a">gdrive:opend-us-options-backup/</text>
+            <text x="428" y="395" font-size="11" font-family="monospace" fill="#334155">• project-backup-20261128/ (6 tar)</text>
+            <text x="428" y="413" font-size="11" font-family="monospace" fill="#334155">• replication-jobs-archive-20261129/</text>
+            <text x="428" y="431" font-size="11" fill="#475569">已 rclone check 0 差异验签</text>
+            <text x="428" y="449" font-size="11" font-weight="600" fill="#0f766e">为 VPS 释放 6.0 GB 本地空间</text>
+          </g>
+
+          <!-- Zone 3: Google Colab -->
+          <rect x="758" y="18" width="366" height="464" rx="14" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+          <text x="776" y="44" font-size="14" font-weight="700" fill="#1d4ed8">③ Google Colab（1,000 CU/月）</text>
+          <text x="776" y="62" font-size="11.5" fill="#475569">按需启停的云端算力机房 · 跑完 --stop 归零扣费</text>
+
+          <g class="node" data-key="colab_cpu">
+            <rect class="box" x="776" y="88" width="330" height="112" rx="9" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+            <text x="790" y="111" font-size="13" font-weight="700" fill="#0f172a">High-RAM CPU 实例（默认主力）</text>
+            <text x="790" y="130" font-size="11.5" font-weight="600" fill="#1d4ed8">8 核 CPU · 50 GB RAM · 242 GB SSD · 0.26 CU/h</text>
+            <text x="790" y="149" font-size="11.5" fill="#475569">• 轨道 A：完整训练折寻优 + 5 顺序配对验证</text>
+            <text x="790" y="167" font-size="11.5" fill="#475569">• martin_luk 实测 7.08s（比 VPS 快 3.7×）</text>
+            <text x="790" y="185" font-size="11" fill="#64748b">• 可同时并发开 2–4 台会话（16–32 核）</text>
+          </g>
+
+          <g class="node" data-key="colab_gpu">
+            <rect class="box" x="776" y="218" width="330" height="116" rx="9" fill="#ffffff" stroke="#6d28d9" stroke-width="2"/>
+            <text x="790" y="241" font-size="13" font-weight="700" fill="#0f172a">Tesla T4 GPU 实例（--gpu T4）</text>
+            <text x="790" y="260" font-size="11.5" font-weight="600" fill="#6d28d9">15 GB VRAM · PyTorch 2.14.1+cu130 · 1.24 CU/h</text>
+            <text x="790" y="279" font-size="11.5" fill="#475569">• 轨道 B：纯日 K 视觉/时序预训练（CNN/TCN/JEPA）</text>
+            <text x="790" y="297" font-size="11.5" fill="#475569">• GPU 加速 MIL-nnPU 与多原型（k=2..4）实验</text>
+            <text x="790" y="315" font-size="11" fill="#64748b">• --gpu auto：45s 探测 L4，503 时自动秒切 T4</text>
+          </g>
+
+          <g class="node" data-key="colab_gate">
+            <rect class="box" x="776" y="352" width="330" height="110" rx="9" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+            <text x="790" y="375" font-size="13" font-weight="700" fill="#0f172a">冻结裁判 + 自动停机安全阀</text>
+            <text x="790" y="395" font-size="11" font-family="monospace" fill="#334155">verify_v10_accounts.py · invariants · lint(24条)</text>
+            <text x="790" y="413" font-size="11.5" fill="#475569">• 逐笔对账误差 ≤ 1e-12 · 零未来函数扰动</text>
+            <text x="790" y="431" font-size="11.5" fill="#475569">• 强制 TRADER_SEALED_HOLDOUT=1（锁 2026）</text>
+            <text x="790" y="449" font-size="11" font-weight="600" fill="#0f766e">• try/finally 必执行 colab stop → 0.00/hr</text>
+          </g>
+
+          <!-- Arrows -->
+          <!-- VPS worktree -> Colab (code rsync over colab ssh) -->
+          <path d="M 333 206 C 370 206, 360 12, 560 12 C 720 12, 735 120, 774 120" fill="none" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arr-blue)"/>
+          <rect x="466" y="2" width="182" height="20" rx="4" fill="#eff6ff" stroke="#bfdbfe"/>
+          <text x="557" y="16" font-size="10.5" font-weight="600" fill="#1d4ed8" text-anchor="middle">rsync 增量代码 + git 索引 (&lt;3s)</text>
+
+          <!-- Drive data -> Colab (rclone 8.9s) -->
+          <path d="M 696 146 L 774 146" fill="none" stroke="#b45309" stroke-width="2.2" marker-end="url(#arr-amber)"/>
+          <text x="735" y="138" font-size="10" font-weight="700" fill="#b45309" text-anchor="middle">rclone</text>
+          <text x="735" y="161" font-size="10" fill="#b45309" text-anchor="middle">8.9s</text>
+
+          <!-- Colab -> Drive runs (rclone archive) -->
+          <path d="M 776 278 L 698 278" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr-amber)"/>
+          <text x="737" y="270" font-size="10" font-weight="600" fill="#b45309" text-anchor="middle">归档结果</text>
+
+          <!-- Colab -> VPS (pull policy.json + summary) -->
+          <path d="M 776 418 C 725 418, 735 492, 555 492 C 380 492, 370 330, 335 330" fill="none" stroke="#0f766e" stroke-width="2" marker-end="url(#arr-teal)"/>
+          <rect x="456" y="478" width="206" height="20" rx="4" fill="#f0fdfa" stroke="#99f6e4"/>
+          <text x="559" y="492" font-size="10.5" font-weight="600" fill="#0f766e" text-anchor="middle">--pull 回传 policy.json (3.5 KB) &amp; 报告</text>
+
+          <!-- VPS -> Drive backup -->
+          <path d="M 333 410 L 412 410" fill="none" stroke="#475569" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arr-slate)"/>
+          <text x="372" y="402" font-size="10" fill="#475569" text-anchor="middle">冷备归档</text>
+        </svg>
+      </div>
+
+      <div id="topo-inspector" class="inspector">
+        <h3>AGY Autoresearch 新主控（点击上方任意模块可切换说明）</h3>
+        <p>独立运行的新会话（<code>V12 Colab Autoresearch 主控</code>），严格遵循 <code>/root/replication-jobs/v12-autoresearch/AUTORESEARCH_PROGRAM.md</code>，把所有重算力通过 <code>colab_rep.py</code> 丢给 Colab，自己留在轻量 VPS 控方向、管假设、写台账、判 keep/revert。</p>
+        <ul>
+          <li>宪章文件：<code>/root/replication-jobs/v12-autoresearch/AUTORESEARCH_PROGRAM.md</code></li>
+          <li>决策台账：<code>/root/replication-jobs/v12-autoresearch/results.tsv</code></li>
+          <li>单轮协议：提单变量假设 → 改代码 → 提交 Colab → 冻结裁判打分 → 写 TSV → keep/revert → 核对 <code>0.00/hr</code></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: V11/V12 KERNEL ==================== -->
+  <section id="tab-kernel" class="panel">
+    <div class="card">
+      <div class="card-title">
+        <span>V11/V12 纯正股复刻内核：从原始日 K 到 3.5 KB 策略包</span>
+        <span class="hint">全链路前复权前硬截断 · 严格日内分阶段因果撮合 · 零交易员特判</span>
+      </div>
+      <div class="svg-box">
+        <svg viewBox="0 0 1140 430" width="1140" height="430" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="k-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,1 L10,5 L0,9 z" fill="#334155"/>
+            </marker>
+          </defs>
+
+          <!-- Stage 0 -->
+          <g class="node" data-kkey="k_data">
+            <rect class="box" x="14" y="34" width="194" height="236" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+            <text x="28" y="60" font-size="12.5" font-weight="700" fill="#b45309">Stage 0 · 截断行情面板</text>
+            <text x="28" y="79" font-size="11" font-family="monospace" fill="#475569">trader_data / panels.py</text>
+            <line x1="28" y1="90" x2="194" y2="90" stroke="#fde68a"/>
+            <text x="28" y="112" font-size="11.5" fill="#1e293b">• 美股 752日 × 3,433只</text>
+            <text x="28" y="131" font-size="11.5" fill="#1e293b">• 港股 735日 × 505只</text>
+            <text x="28" y="150" font-size="11.5" fill="#1e293b">• 10只官方基准 ETF</text>
+            <text x="28" y="169" font-size="11.5" fill="#1e293b">  (QQQ/IWM/SPY/行业)</text>
+            <rect x="26" y="188" width="170" height="68" rx="6" fill="#fef2f2" stroke="#fca5a5"/>
+            <text x="34" y="207" font-size="11" font-weight="700" fill="#b91c1c">前复权前硬截断</text>
+            <text x="34" y="224" font-size="10.5" fill="#7f1d1d">• ≤ 2025-12-31 (或折截止)</text>
+            <text x="34" y="241" font-size="10.5" fill="#7f1d1d">• 2026 封存集全程锁死</text>
+          </g>
+
+          <!-- Stage 1 -->
+          <g class="node" data-kkey="k_retina">
+            <rect class="box" x="242" y="34" width="204" height="236" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+            <text x="256" y="60" font-size="12.5" font-weight="700" fill="#1d4ed8">Stage 1 · 28维看图 Retina</text>
+            <text x="256" y="79" font-size="11" font-family="monospace" fill="#475569">v10_retina.py (SCHEMA=5)</text>
+            <line x1="256" y1="90" x2="432" y2="90" stroke="#bfdbfe"/>
+            <text x="256" y="112" font-size="11.5" fill="#1e293b">d 日行严格只读 d-1 收盘：</text>
+            <text x="256" y="132" font-size="11" fill="#334155">• 5/21/63/126/252日 RS</text>
+            <text x="256" y="150" font-size="11" fill="#334155">• 均线排列 &amp; 距高点/均线</text>
+            <text x="256" y="168" font-size="11" fill="#334155">• 振幅收敛 / 箱体紧度 / 缩量</text>
+            <text x="256" y="186" font-size="11" fill="#334155">• 15日催化记忆 (跳空/守住)</text>
+            <text x="256" y="204" font-size="11" fill="#334155">• 基准超额 / 市场广度交互</text>
+            <rect x="254" y="220" width="180" height="36" rx="6" fill="#dbeafe"/>
+            <text x="264" y="236" font-size="10.5" font-weight="600" fill="#1e40af">每日合格池内中位秩→逆正态</text>
+            <text x="264" y="250" font-size="10" fill="#1e40af">保留首尾极值 · 无 PCA 矩阵</text>
+          </g>
+
+          <!-- Stage 2 -->
+          <g class="node" data-kkey="k_align">
+            <rect class="box" x="480" y="34" width="204" height="236" rx="10" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.8"/>
+            <text x="494" y="60" font-size="12.5" font-weight="700" fill="#6d28d9">Stage 2 · 个人偏好对齐</text>
+            <text x="494" y="79" font-size="11" font-family="monospace" fill="#475569">v10_align.py (MIL-nnPU)</text>
+            <line x1="494" y1="90" x2="670" y2="90" stroke="#ddd6fe"/>
+            <text x="494" y="112" font-size="11.5" fill="#1e293b">输入：本人 trades.csv</text>
+            <text x="494" y="131" font-size="11" fill="#334155">+ SOURCE_DATES 点时过滤</text>
+            <text x="494" y="152" font-size="11" fill="#334155">• 正例按入场日窗口建 Bag</text>
+            <text x="494" y="170" font-size="11" fill="#334155">• 200 步 Adam 求解 nnPU</text>
+            <text x="494" y="188" font-size="11" fill="#334155">• 产出 28 维单位原型 w</text>
+            <rect x="492" y="206" width="180" height="50" rx="6" fill="#ede9fe"/>
+            <text x="500" y="223" font-size="10.5" font-weight="700" fill="#5b21b6">为什么用 MIL-nnPU？</text>
+            <text x="500" y="238" font-size="10" fill="#5b21b6">公开台账≠全部买点(PU设定)</text>
+            <text x="500" y="251" font-size="10" fill="#5b21b6">实测击败全池 DPO 与 MoE</text>
+          </g>
+
+          <!-- Stage 3 -->
+          <g class="node" data-kkey="k_ctrl">
+            <rect class="box" x="718" y="34" width="204" height="236" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+            <text x="732" y="60" font-size="12.5" font-weight="700" fill="#0f766e">Stage 3 · 14维连续控制器</text>
+            <text x="732" y="79" font-size="11" font-family="monospace" fill="#475569">v10_sandbox + train_v10</text>
+            <line x1="732" y1="90" x2="908" y2="90" stroke="#99f6e4"/>
+            <text x="732" y="112" font-size="11.5" fill="#1e293b">Mirrored CMA-ES 统一寻优：</text>
+            <text x="732" y="131" font-size="10.5" font-family="monospace" fill="#334155">选股: tilt_size/adr/thresh</text>
+            <text x="732" y="148" font-size="10.5" font-family="monospace" fill="#334155">触发: trigger / ep_gap</text>
+            <text x="732" y="165" font-size="10.5" font-family="monospace" fill="#334155">仓位: risk/market/short_b</text>
+            <text x="732" y="182" font-size="10.5" font-family="monospace" fill="#334155">管理: stop/add/exit(4维)</text>
+            <rect x="730" y="198" width="180" height="58" rx="6" fill="#ccfbf1"/>
+            <text x="738" y="215" font-size="10.5" font-weight="700" fill="#0f766e">V12 Stage 0.1 已修补丁</text>
+            <text x="738" y="230" font-size="10" fill="#115e59">• WATCHLIST_OVERBOOK=4.0</text>
+            <text x="738" y="244" font-size="10" fill="#115e59">• P0-1/P0-2 + HK ep_min_gap</text>
+          </g>
+
+          <!-- Stage 4 -->
+          <g class="node" data-kkey="k_exec">
+            <rect class="box" x="956" y="34" width="170" height="236" rx="10" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>
+            <text x="970" y="60" font-size="12.5" font-weight="700" fill="#0f172a">Stage 4 · 共享引擎</text>
+            <text x="970" y="79" font-size="11" font-family="monospace" fill="#475569">system.py + 认证</text>
+            <line x1="970" y1="90" x2="1112" y2="90" stroke="#cbd5e1"/>
+            <text x="970" y="112" font-size="11" fill="#1e293b">日内因果四步：</text>
+            <text x="970" y="131" font-size="10.5" font-family="monospace" fill="#0f766e">1. open 优先成交</text>
+            <text x="970" y="148" font-size="10.5" font-family="monospace" fill="#0f766e">2. intraday 触价</text>
+            <text x="970" y="165" font-size="10.5" font-family="monospace" fill="#0f766e">3. 强制当天止损</text>
+            <text x="970" y="182" font-size="10.5" font-family="monospace" fill="#0f766e">4. close → next_open</text>
+            <rect x="968" y="198" width="146" height="58" rx="6" fill="#0f172a"/>
+            <text x="977" y="216" font-size="10.5" font-weight="700" fill="#ffffff">输出 policy.json</text>
+            <text x="977" y="232" font-size="10" font-family="monospace" fill="#5eead4">3.2–3.9 KB (&lt;25KB)</text>
+            <text x="977" y="246" font-size="10" font-family="monospace" fill="#93c5fd">对账误差 2.66e-15</text>
+          </g>
+
+          <!-- Pipeline Arrows -->
+          <path d="M 208 152 L 240 152" stroke="#334155" stroke-width="2" marker-end="url(#k-arr)"/>
+          <path d="M 446 152 L 478 152" stroke="#334155" stroke-width="2" marker-end="url(#k-arr)"/>
+          <path d="M 684 152 L 716 152" stroke="#334155" stroke-width="2" marker-end="url(#k-arr)"/>
+          <path d="M 922 152 L 954 152" stroke="#334155" stroke-width="2" marker-end="url(#k-arr)"/>
+
+          <!-- Bottom Bar: Frozen Gates & Live Consumer -->
+          <rect x="14" y="300" width="1112" height="114" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="30" y="326" font-size="13" font-weight="700" fill="#0f172a">统一硬门禁防线（所有改动上线前机械自动拦截）</text>
+
+          <rect x="30" y="340" width="256" height="58" rx="7" fill="#f1f5f9" stroke="#cbd5e1"/>
+          <text x="42" y="361" font-size="11.5" font-weight="700" fill="#0f172a">lint_trader_base.py (24条)</text>
+          <text x="42" y="379" font-size="10.5" fill="#475569">L1–L3, L5–L27 · 零特判/零硬编码</text>
+
+          <rect x="304" y="340" width="256" height="58" rx="7" fill="#f1f5f9" stroke="#cbd5e1"/>
+          <text x="316" y="361" font-size="11.5" font-weight="700" fill="#0f172a">invariants.py 因果扰动</text>
+          <text x="316" y="379" font-size="10.5" fill="#475569">未来拆股/HLCVT扰动/开盘优先/当天止损</text>
+
+          <rect x="578" y="340" width="256" height="58" rx="7" fill="#f1f5f9" stroke="#cbd5e1"/>
+          <text x="590" y="361" font-size="11.5" font-weight="700" fill="#0f172a">verify_v10_accounts.py</text>
+          <text x="590" y="379" font-size="10.5" fill="#475569">无缓存重算 + 双身份换脑 max_diff==0</text>
+
+          <rect x="852" y="340" width="258" height="58" rx="7" fill="#f0fdfa" stroke="#99f6e4"/>
+          <text x="864" y="361" font-size="11.5" font-weight="700" fill="#0f766e">VPS Live 看板直接消费</text>
+          <text x="864" y="379" font-size="10.5" fill="#115e59">读取 policy.json → 每日/盘中信号</text>
+        </svg>
+      </div>
+
+      <div id="kernel-inspector" class="inspector">
+        <h3>核心设计亮点：为什么 V11/V12 比老 v5 先进一代？</h3>
+        <p>点击上方 5 个阶段方框可查看具体公式与文件。V11/V12 把全部交易员收敛到<b>同一套 28 维 Retina + MIL-nnPU + 14 维连续控制器</b>，彻底消灭手工 if-else 特判，把整个交易员大脑压缩成一份 <b>3.5 KB 的纯 JSON</b>。</p>
+        <div class="pill-row">
+          <span class="pill">无交易员特判</span>
+          <span class="pill">无 11MB 私有 .npz 外挂</span>
+          <span class="pill">单票 ≤30% / 同时持仓受硬顶</span>
+          <span class="pill">双折净空 OOF: 2024-12-06 / 2025-06-06</span>
+          <span class="pill">2026 封存集零触碰</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="mini-card">
+        <h4><span class="badge b-blue">28 维 T1 Retina</span> 看图 Token 组成</h4>
+        <p>定义在 <code>v10_policy.py</code>，流式计算在 <code>v10_retina.py</code>：</p>
+        <ul>
+          <li><b>趋势与相对强弱（9维）</b>：<code>rs_5d/21d/63d/126d/252d</code>、<code>ma_alignment</code>、<code>dist_high_20d/63d/252d</code></li>
+          <li><b>波动收敛与形态紧度（7维）</b>：<code>adr20</code>、<code>contraction_5_20</code>、<code>box_tightness_10d</code>、<code>dist_sma10/21/50_atr</code>、<code>vol_dryup_5_20</code></li>
+          <li><b>15 日催化记忆（4维）</b>：<code>max_gap_15d_atr</code>、<code>max_rvol_15d</code>、<code>days_since_shock_15d</code>、<code>shock_hold_ratio</code></li>
+          <li><b>短线冲击与大盘天气（8维）</b>：<code>rvol_1d</code>、<code>flush_3d/5d_atr</code>、<code>ibs_3d</code>、<code>extension_sma21_atr</code>、<code>bench_excess_21d</code>、<code>bench_rank_21d</code>、<code>breadth_x_rs21</code></li>
+        </ul>
+      </div>
+      <div class="mini-card">
+        <h4><span class="badge b-teal">14 维控制器</span> 连续决策曲面</h4>
+        <p>定义在 <code>v10_sandbox.py</code>，全程在边界 <code>CONTROL_BOUNDS</code> 内连续寻优：</p>
+        <ul>
+          <li><b>选股倾斜与门槛</b>：<code>tilt_size</code>、<code>tilt_adr</code>、<code>threshold</code></li>
+          <li><b>入场触发与多空配比</b>：<code>trigger</code>（突破/回踩偏移）、<code>ep_gap</code>（收敛于 <code>≤ gap_cap</code>）、<code>short_budget</code></li>
+          <li><b>动态仓位与大盘开关</b>：<code>risk</code>（仓位风险倍数）、<code>market</code>（市场广度门控权重）</li>
+          <li><b>止损、加码与离场曲面</b>：<code>stop</code>（止损宽度）、<code>add</code>（加仓门槛）、<code>exit_bias / exit_loss / exit_profit / exit_giveback</code></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: AUTORESEARCH LOOP ==================== -->
+  <section id="tab-loop" class="panel">
+    <div class="card">
+      <div class="card-title">
+        <span>Autoresearch 无人值守迭代闭环（已交给新 AGY 主控运行）</span>
+        <span class="hint">单变量假设 · 冻结裁判 · 强制归档 · 异常必停机</span>
+      </div>
+      <div class="svg-box">
+        <svg viewBox="0 0 1140 210" width="1140" height="210" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="l-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,1 L10,5 L0,9 z" fill="#1d4ed8"/>
+            </marker>
+          </defs>
+          <rect x="16" y="28" width="166" height="92" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+          <text x="99" y="55" font-size="12.5" font-weight="700" fill="#0f766e" text-anchor="middle">1. 读台账立假设</text>
+          <text x="99" y="76" font-size="11" fill="#334155" text-anchor="middle">读 results.tsv + 诊断</text>
+          <text x="99" y="95" font-size="10.5" fill="#64748b" text-anchor="middle">每轮只验 1 个可证伪假设</text>
+
+          <rect x="208" y="28" width="166" height="92" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+          <text x="291" y="55" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="middle">2. 最小改动</text>
+          <text x="291" y="76" font-size="11" fill="#334155" text-anchor="middle">改 rep-v10 或实验脚本</text>
+          <text x="291" y="95" font-size="10.5" fill="#64748b" text-anchor="middle">绝不碰冻结裁判脚本</text>
+
+          <rect x="400" y="28" width="180" height="92" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+          <text x="490" y="55" font-size="12.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">3. 提交 Colab 算力</text>
+          <text x="490" y="76" font-size="11" fill="#334155" text-anchor="middle">colab_rep.py run --stop</text>
+          <text x="490" y="95" font-size="10.5" fill="#1d4ed8" text-anchor="middle">High-RAM CPU / T4 GPU</text>
+
+          <rect x="606" y="28" width="166" height="92" rx="10" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.8"/>
+          <text x="689" y="55" font-size="12.5" font-weight="700" fill="#6d28d9" text-anchor="middle">4. 冻结裁判打分</text>
+          <text x="689" y="76" font-size="11" fill="#334155" text-anchor="middle">OOF 收益/回撤/L6/L3</text>
+          <text x="689" y="95" font-size="10.5" fill="#64748b" text-anchor="middle">5 顺序配对 + 全门禁</text>
+
+          <rect x="798" y="28" width="154" height="92" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+          <text x="875" y="55" font-size="12.5" font-weight="700" fill="#b45309" text-anchor="middle">5. 归档 &amp; 停机</text>
+          <text x="875" y="76" font-size="11" fill="#334155" text-anchor="middle">rclone → gdrive:</text>
+          <text x="875" y="95" font-size="10.5" fill="#0f766e" text-anchor="middle">强制 colab stop (0/hr)</text>
+
+          <rect x="978" y="28" width="146" height="92" rx="10" fill="#0f172a" stroke="#0f172a" stroke-width="1.8"/>
+          <text x="1051" y="55" font-size="12.5" font-weight="700" fill="#ffffff" text-anchor="middle">6. Keep / Revert</text>
+          <text x="1051" y="76" font-size="11" fill="#5eead4" text-anchor="middle">写入 results.tsv</text>
+          <text x="1051" y="95" font-size="10.5" fill="#cbd5e1" text-anchor="middle">里程碑交 Codex 盲审</text>
+
+          <path d="M 182 74 L 206 74" stroke="#1d4ed8" stroke-width="2" marker-end="url(#l-arr)"/>
+          <path d="M 374 74 L 398 74" stroke="#1d4ed8" stroke-width="2" marker-end="url(#l-arr)"/>
+          <path d="M 580 74 L 604 74" stroke="#1d4ed8" stroke-width="2" marker-end="url(#l-arr)"/>
+          <path d="M 772 74 L 796 74" stroke="#1d4ed8" stroke-width="2" marker-end="url(#l-arr)"/>
+          <path d="M 952 74 L 976 74" stroke="#1d4ed8" stroke-width="2" marker-end="url(#l-arr)"/>
+
+          <!-- Return loop -->
+          <path d="M 1051 120 L 1051 174 L 99 174 L 99 122" fill="none" stroke="#1d4ed8" stroke-width="1.8" stroke-dasharray="6,4" marker-end="url(#l-arr)"/>
+          <rect x="440" y="162" width="272" height="24" rx="5" fill="#eff6ff" stroke="#bfdbfe"/>
+          <text x="576" y="178" font-size="11" font-weight="600" fill="#1d4ed8" text-anchor="middle">下一轮迭代（直到达成目标或触发 CU 预算上限）</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="mini-card">
+        <h4><span class="badge b-blue">轨道 A · High-RAM CPU (0.26 CU/h)</span> 治执行转化与滚动折回撤</h4>
+        <ul>
+          <li><b>V11 真短板</b>：为适应 4 GB VPS 压在 25 秒内，被迫用 <code>batch=18, gen=10</code> 与 32/48 日短窗抽样，导致 L3（挂单未成交）高达 <b>62/175</b>，2025H1 OOF 中位跌到 <b>-7.32%</b>、回撤冲到 <b>59%</b>。</li>
+          <li><b>Colab 解法</b>：8 核 50 GB 机器直接解除短窗抽样限制，跑完整训练折 + 多随机种子稳健寻优，同时基于 V12 Stage 1 苗头最好的 <code>proto_b</code>（全段去重 L6 从 7→15，2025 OOF +45.3%）补齐回撤控制与全部可行解。</li>
+        </ul>
+      </div>
+      <div class="mini-card">
+        <h4><span class="badge b-purple">轨道 B · Tesla T4 GPU (1.24 CU/h)</span> AI-Native 纯日 K 表征升级</h4>
+        <ul>
+          <li><b>V11 真短板</b>：手工 28 维 T1 + 单原型（<code>k=1</code>），4 位动量交易员交叉辨识度弱（互相认出对方票）。</li>
+          <li><b>Colab GPU 解法</b>：<b>保留 V11 证明胜出的 MIL-nnPU 目标</b>（不重踩被证伪的全池 DPO），在严格截断的 170 万张无标签日 K 上用 T4 训轻量 <b>2D K 线 CNN / 因果 TCN / 行情条件化 JEPA</b>，叠加多原型（<code>k=2..4</code>），专攻滚动折 @10 召回与个人辨识度。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 14px;">
+      <div class="card-title">
+        <span>当前起跑基线实测对照（均未触碰 2026 封存集）</span>
+        <span class="hint">来源：V11_MOE_POST_TRAINING_CN.md · STAGE1_RESULTS_CN.md · results.tsv</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>版本 / 试验</th>
+            <th>算力环境</th>
+            <th class="num">美股全段中位</th>
+            <th class="num">2025 OOF 中位</th>
+            <th class="num">2025H1 OOF</th>
+            <th class="num">去重 L6</th>
+            <th class="num">选股 @10</th>
+            <th>关键观察</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>V11 (caec9918)</code></td>
+            <td><span class="badge b-amber">VPS 4GB</span></td>
+            <td class="num">+64.1%</td>
+            <td class="num">+10.22%</td>
+            <td class="num">-7.32%</td>
+            <td class="num">11</td>
+            <td class="num">95/175</td>
+            <td>选股提升但 L3=62 严重卡成交，OOF 最大回撤 59.3%</td>
+          </tr>
+          <tr>
+            <td><code>V12 Stage1 base0</code></td>
+            <td><span class="badge b-amber">VPS 4GB</span></td>
+            <td class="num">+54.0%</td>
+            <td class="num">+13.3%</td>
+            <td class="num">-6.5%</td>
+            <td class="num">7</td>
+            <td class="num">95/175</td>
+            <td>5 顺序配对中位数，补齐 P0-1/P0-2/overbook=4.0/HK EP</td>
+          </tr>
+          <tr>
+            <td><code>V12 Stage1 proto_b</code></td>
+            <td><span class="badge b-amber">VPS 4GB</span></td>
+            <td class="num">+56.9%</td>
+            <td class="num"><b>+45.3%</b></td>
+            <td class="num"><b>+4.5%</b></td>
+            <td class="num"><b>15</b></td>
+            <td class="num">95/175</td>
+            <td>Pilot+Core 试仓生命周期：L6 翻倍、OOF 暴涨，待修 1 户缺失与 41.8% 回撤</td>
+          </tr>
+          <tr>
+            <td><code>V12 Colab Smoke</code></td>
+            <td><span class="badge b-blue">Colab 8C/50G + T4</span></td>
+            <td class="num">+128.4% (Martin)</td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            <td class="num">1 (Martin)</td>
+            <td class="num">—</td>
+            <td>rclone 拉数 8.9s · Martin 训练 7.08s · 对账误差 2.66e-15 · T4 CUDA 就绪</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="redline-box">
+        <h4>不可逾越的硬红线（写死在 AUTORESEARCH_PROGRAM.md 与机械门禁里）</h4>
+        <ul>
+          <li><b>封存集隔离</b>：全程 <code>TRADER_SEALED_HOLDOUT=1</code>，严禁任何迭代读取 2026 行情或打开 <code>HOLDOUT_LEDGER.jsonl</code>。</li>
+          <li><b>反过拟合</b>：严禁按交易员名/票名/日期加特判，严禁网格搜索或盯着 F1/F2 滚动折微调超参。</li>
+          <li><b>算力防烧穿</b>：每次任务默认 <code>--stop</code>，每波结束必须核对 <code>colab usage</code> 回到 <code>0.00/hr</code>，日耗超过 30 CU 须先汇报。</li>
+          <li><b>质量收口</b>：任何要正式替换发布策略的里程碑，必须 24 条 lint 零违规 + <code>invariants</code> 全绿 + <b>Codex 独立盲审</b>（最多 2 轮止损）。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function() {
+  // Tab switching
+  const btns = document.querySelectorAll('.tab-btn');
+  const panels = document.querySelectorAll('.panel');
+  btns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      btns.forEach(b => b.classList.remove('active'));
+      panels.forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Tab 1 Topology Inspector data
+  const TOPO_INFO = {
+    agy: {
+      title: 'AGY Autoresearch 新主控（独立会话）',
+      desc: '专门负责持续推进 V12 迭代的独立主控（标题：V12 Colab Autoresearch 主控），只做决策、改代码、调 Colab 跑实验、判 keep/revert，绝不在 4 GB VPS 本地跑重计算。',
+      items: [
+        '宪章：<code>/root/replication-jobs/v12-autoresearch/AUTORESEARCH_PROGRAM.md</code>',
+        '决策台账：<code>/root/replication-jobs/v12-autoresearch/results.tsv</code>',
+        '配合 <code>/goal</code> 可进入无人值守多轮循环，每轮结束自动关机省 CU。'
+      ]
+    },
+    worktree: {
+      title: 'V11/V12 代码底座 + 统一提交器 scripts/colab_rep.py',
+      desc: '基于 <code>feat/v10-clean-rl-base-20261126</code> 的独立 worktree，保留纯净 V11（<code>caec9918</code>）并叠加 V12 阶段 0.1 引擎修复。提交器走 SSH ProxyCommand 增量同步代码，并在远端 0.3 秒重建精确 <code>git ls-files</code> 索引。',
+      items: [
+        '工作区：<code>/opt/opend-us-options/.claude/worktrees/rep-v10</code>',
+        '提交器：<code>/opt/opend-us-options/scripts/colab_rep.py</code>（纯标准库 + 单测 <code>test_colab_rep.py</code>）',
+        '安全：严格排除 <code>.env</code>、密钥、<code>data/</code>、<code>.claude/worktrees/</code>，默认注入 <code>TRADER_SEALED_HOLDOUT=1</code>。'
+      ]
+    },
+    live: {
+      title: 'VPS Live 实盘守门层（绝不迁去 Colab）',
+      desc: '4 GB VPS 瘦身 6.0 GB 后剩余 20 GB 空间，稳稳只干必须 7×24 在线的轻量任务：OpenD 抓盘后增量与盘中快照、custody 0DTE 冻结、watch 盯盘、微信 WxPusher / QQ 频道推送。',
+      items: [
+        '保留数据：<code>trader-data-v1</code>、<code>trader-benchmarks-v1</code>、<code>trader-live</code>、<code>trader-screens</code>、<code>custody-*</code>、<code>trend-scan</code>',
+        'Live 看板直接消费 Colab 产出的 <code>policy.json</code>（3.5 KB），单账户回放峰值内存 &lt; 306 MiB。'
+      ]
+    },
+    secrets: {
+      title: '本地凭据与安全边界（0600 · 严禁进 Git）',
+      desc: '所有敏感凭据只存在 VPS 本地未跟踪路径。Colab 端仅在临时 VM 内存/系统盘里下发只读拉数的 rclone.conf，关机即彻底销毁。',
+      items: [
+        'Colab CLI OAuth 令牌：<code>/root/.local/share/python_keyring/keyring_pass.cfg</code>（chmod 600）',
+        'Google Drive 配置：<code>/root/.config/rclone/rclone.conf</code>',
+        '富途交易密码 / WxPusher SPT 绝不离开 VPS，绝不出现在 Colab 或 Drive。'
+      ]
+    },
+    gdrive_data: {
+      title: 'Google Drive 冻结数据底座（gdrive:colab-trader-data/）',
+      desc: '把几千个小 CSV 打成单包 <code>.tar</code> + <code>.sha256</code> 放进 Ultra 的 30 TB Drive，绕开 Drive 小文件 I/O 慢和 API 限流问题。',
+      items: [
+        '已验签 0 差异文件：<code>trader-data-v1.tar</code> (236 MB)、<code>trader-benchmarks-v1.tar</code> (0.6 MB)、<code>trader-data-v2.tar</code> (191 MB)',
+        '实测性能：Colab 内网 <code>rclone copy</code> 拉 236 MB 仅需 <b>8.9 秒</b>，SHA256 校验通过后 0.3 秒解压到 SSD。'
+      ]
+    },
+    gdrive_runs: {
+      title: '实验产出云端归档（gdrive:colab-autoresearch/）',
+      desc: '因为 Colab 临时盘最多保留 24 小时且关机即清，每轮跑完通过 <code>--push-gdrive</code> 直接由 Colab 把 summary、策略 JSON、日志和模型权重推送到此目录。',
+      items: [
+        '首个已验证归档：<code>gdrive:colab-autoresearch/v12-smoke-verify/</code>',
+        'VPS 本地只拉回几十 KB 的关键指标与入选 <code>policy.json</code>，永远不会撑爆 40 GB 小盘。'
+      ]
+    },
+    gdrive_backup: {
+      title: '历史全量冷备仓库（gdrive:opend-us-options-backup/）',
+      desc: '所有旧研究数据与历史迭代日志均已先做 <code>rclone copy</code> + <code>rclone check</code>（0 差异）+ SHA256 校验后再清理本地。',
+      items: [
+        '<code>project-backup-20261128/</code>：完整 6 分卷 data tar 备份（~4.7 GB）',
+        '<code>replication-jobs-archive-20261129/</code>：<code>v10</code> (853 MB) 与 <code>v11</code> (612 MB) 历史迭代日志归档'
+      ]
+    },
+    colab_cpu: {
+      title: 'Colab High-RAM CPU（实测最稳主力 · 0.26 CU/h）',
+      desc: '账号秒级分配，8 核 CPU + 50 GB 内存 + 242 GB 盘。1,000 CU/月够单机连跑 3,846 小时，甚至可以同时开 2–4 台并发跑多交易员。',
+      items: [
+        '实测命令：<code>python3 scripts/colab_rep.py run --repo .claude/worktrees/rep-v10 --stop -- ...</code>',
+        '实测表现：<code>martin_luk</code> 完整训练 + 对账仅 <b>7.08 秒</b>（VPS 需 26.1 秒），对账误差 <code>2.66e-15</code>。'
+      ]
+    },
+    colab_gpu: {
+      title: 'Colab Tesla T4 GPU（实测可用 GPU · 1.24 CU/h）',
+      desc: '账号秒级分配，15 GB 显存 + 2 核 CPU + 12 GB 内存，预装 <code>PyTorch 2.14.1+cu130</code> 且 <code>CUDA: True</code>。1,000 CU/月够跑约 800 小时。',
+      items: [
+        '实测命令：<code>python3 scripts/colab_rep.py run --gpu T4 --repo .claude/worktrees/rep-v10 --stop -- ...</code>',
+        '注意：L4 / A100 / H100 / TPU 在 11-29 探测返回 HTTP 503；用 <code>--gpu auto</code> 会先探 L4（45s 超时）失败即秒切 T4。'
+      ]
+    },
+    colab_gate: {
+      title: '冻结裁判与 CU 防烧穿安全阀',
+      desc: '每次 Colab 任务前后自动打印 <code>colab usage</code>，并在 Python <code>try/finally</code> 中保证无论成功、报错还是超时都自动 <code>colab stop</code>。',
+      items: [
+        '门禁组合：<code>lint_trader_base.py</code>（24条）+ <code>invariants.py</code> + <code>verify_v10_accounts.py</code>',
+        '远端精确重建 <code>TRACKED_COUNT=2269</code> 的 git 索引，彻底消除 worktree 跨机误报。'
+      ]
+    }
+  };
+
+  const topoInspector = document.getElementById('topo-inspector');
+  document.querySelectorAll('#tab-topo .node').forEach(node => {
+    node.addEventListener('click', () => {
+      document.querySelectorAll('#tab-topo .node').forEach(n => n.classList.remove('selected'));
+      node.classList.add('selected');
+      const d = TOPO_INFO[node.dataset.key];
+      if (!d) return;
+      topoInspector.innerHTML =
+        `<h3>${d.title}</h3><p>${d.desc}</p><ul>${d.items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+    });
+  });
+
+  // Tab 2 Kernel Inspector data
+  const KERNEL_INFO = {
+    k_data: {
+      title: 'Stage 0 · 统一纯正股日 K 底座（前复权前硬截断）',
+      desc: '所有交易员共享同一份冻结行情面板与 10 只官方公共基准 ETF。传入截止日 <code>end</code> 时，在计算前复权因子之前就把未来的 K 线和分红拆股全部切掉，保证未来事件零泄漏。',
+      items: [
+        '美股 3,433 只（752 日），港股 505 只（735 日），公共基准 10 只 ETF。',
+        '<code>TRADER_SEALED_HOLDOUT=1</code> 锁死 2026 封存集，滚动折分别净空截断在 <code>2024-12-06</code> 和 <code>2025-06-06</code>。'
+      ]
+    },
+    k_retina: {
+      title: 'Stage 1 · 28 维因果看图 Retina（v10_retina.py）',
+      desc: '替代老 v5 零散的手工筛选指标，把每只票截到前一日收盘的趋势、收敛、紧度、15日催化记忆和市场广度统一编码成 28 维正态化坐标。',
+      items: [
+        '每日在合格流动池内做中位秩 → 逆正态变换（<code>gauss_rank</code>），保留尾部强票区分度。',
+        '轨道 B 的核心升级点：未来可在 T4 GPU 上用无标签 170 万张日 K 训 2D CNN / TCN / JEPA 补充或升级这一层表征。'
+      ]
+    },
+    k_align: {
+      title: 'Stage 2 · 个人偏好对齐（v10_align.py · MIL-nnPU）',
+      desc: '公开交割单只有十几到几十笔（正例），而未标记池里混着大量交易员实际也会买但没公开的票（典型 PU 问题）。V11 用 200 步 Adam 求解 Bag-max nnPU，把每人的审美压成一个 28 维单位原型 <code>w</code>。',
+      items: [
+        '已实测结论：在 63 次滚动折票据观测上，MIL-nnPU（@10=24）显著优于全池 Plackett-Luce DPO（19）和 Gated-MoE（21）。',
+        '待突破点：当前 12 户全为单原型（<code>k=1</code>），4 位动量交易员交叉辨识度弱，需探索更强表征 + 多原型（<code>k=2..4</code>）。'
+      ]
+    },
+    k_ctrl: {
+      title: 'Stage 3 · 14 维连续控制器（v10_sandbox.py + train_v10.py）',
+      desc: '用一个统一的 14 维连续向量控制选股门槛、触发偏移、EP 跳空、多空配比、动态仓位、大盘开关、止损、加仓和 4 维离场曲面，彻底告别交易员级 if-else 特调。',
+      items: [
+        'V12 Stage 0.1 已落地四项干净修复：P0-1 回踩入场日峰值不偷看、P0-2 缺入场日收盘估值对齐、观察池宽度解耦为共享常量 <code>WATCHLIST_OVERBOOK=4.0</code>、港股 <code>ep_min_gap ≤ gap_cap</code>。',
+        '轨道 A 的核心发力点：在 Colab 8 核 50 GB 上彻底去掉 4 GB VPS 的 32/48 日短窗抽样与小批次限制，并结合 <code>proto_b</code> 解决 L3=62 与滚动折回撤问题。'
+      ]
+    },
+    k_exec: {
+      title: 'Stage 4 · 确定性共享引擎与 3.5 KB 策略包（system.py）',
+      desc: '无论上游怎么用 AI/ML 训练，最终交易执行与风控永远锁死在确定性共享引擎里：严格按 <code>open → intraday → close → next_open</code> 结算，强制买入当天止损，并与快速沙箱逐笔对账。',
+      items: [
+        '实测对账精度：Colab 上 <code>parity_max_abs = 2.66e-15</code>（要求 ≤ 1e-12）。',
+        '产物极度轻量：每户一份 <code>policy.json</code>（3.2–3.9 KB，硬顶 &lt; 25 KB），VPS 跑 live 看板毫无压力。'
+      ]
+    }
+  };
+
+  const kernelInspector = document.getElementById('kernel-inspector');
+  document.querySelectorAll('#tab-kernel .node').forEach(node => {
+    node.addEventListener('click', () => {
+      document.querySelectorAll('#tab-kernel .node').forEach(n => n.classList.remove('selected'));
+      node.classList.add('selected');
+      const d = KERNEL_INFO[node.dataset.kkey];
+      if (!d) return;
+      kernelInspector.innerHTML =
+        `<h3>${d.title}</h3><p>${d.desc}</p><ul>${d.items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+    });
+  });
+})();
+</script>
+</body>
+</html>

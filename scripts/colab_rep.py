@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Offload offline research & trader-replication compute to Google Colab via `colab` + `rclone`.
 
-Enforces single-instance reuse by default: before provisioning a new VM, inspects active server
-assignments (`colab sessions`), reuses any active session matching the requested hardware, and
-refuses to open a second VM of another hardware class unless `--allow-extra` is explicitly passed.
+Manages named Colab sessions (`-s <name>`): reuses an existing session with the exact same name
+when its hardware matches, and opens independent parallel VMs freely whenever a new session name
+is requested (never hijacking another task's session or blocking multi-instance runs).
 
 Supports main checkouts and Git worktrees (`--repo`), stages frozen datasets from
 `gdrive:colab-trader-data/` via `rclone` with SHA256 checks, and supports High-RAM CPU (default)
@@ -153,12 +153,13 @@ def select_session_action(
     *,
     gpu: str = 'none',
     high_mem: bool = True,
-    allow_extra: bool = False,
+    allow_extra: bool = True,
 ) -> tuple[str, bool]:
-    """Decide whether to reuse an active session, create a new one, or block duplicate allocation.
+    """Decide whether to reuse the same-name active session or create a new independent VM.
 
     Returns ``(session_name, should_create)``.
     """
+    _ = allow_extra  # kept for CLI/call-site compatibility; multi-instance is allowed by default
     named = [s for s in active_sessions if s.name != '?']
     by_name = {s.name: s for s in named}
 
@@ -169,22 +170,8 @@ def select_session_action(
         raise RuntimeError(
             f"Session {requested_name!r} is already running as {existing.hardware}/{existing.shape} "
             f"(variant={existing.variant}), which does not match requested gpu={gpu!r}, high_mem={high_mem}. "
-            f"Stop it first (`python3 scripts/colab_rep.py stop -s {requested_name}`) or adjust flags to reuse it."
+            f"Stop it first (`python3 scripts/colab_rep.py stop -s {requested_name}`) or pick a new `-s` name."
         )
-
-    if not allow_extra:
-        for existing in named:
-            if session_matches_request(existing, gpu=gpu, high_mem=high_mem):
-                return existing.name, False
-        if active_sessions:
-            summary = ', '.join(
-                f'{s.name}({s.hardware}/{s.shape})' for s in active_sessions
-            )
-            raise RuntimeError(
-                f'Refusing to open a second Colab VM while active session(s) exist: {summary}. '
-                'Reuse the active session, stop it first (`python3 scripts/colab_rep.py stop -s <name>`), '
-                'or pass `--allow-extra` if parallel VMs are genuinely required.'
-            )
 
     return requested_name, True
 
@@ -253,9 +240,9 @@ def _ensure_session(
     high_mem: bool = True,
     high_mem_gpu: bool = False,
     alloc_timeout: int = 45,
-    allow_extra: bool = False,
+    allow_extra: bool = True,
 ) -> tuple[str, bool]:
-    """Return ``(active_session_name, created)``, reusing any matching active VM by default."""
+    """Return ``(active_session_name, created)``, reusing only an exact same-name active VM."""
     _require_tool('colab')
     active = list_active_sessions()
     target, should_create = select_session_action(
@@ -554,14 +541,8 @@ def cmd_up(args: argparse.Namespace) -> int:
 
 def cmd_sync(args: argparse.Namespace) -> int:
     repo_root = resolve_repo_root(args.repo)
-    active = list_active_sessions()
-    target = args.session
-    named = [s.name for s in active if s.name != '?']
-    if target not in named and len(named) == 1:
-        target = named[0]
-        print(f"[colab-rep] reusing active session '{target}' for sync", flush=True)
-    sync_code(target, repo_root)
-    print(f'[colab-rep] synced code ({repo_root}) -> {target}:{REMOTE_ROOT}', flush=True)
+    sync_code(args.session, repo_root)
+    print(f'[colab-rep] synced code ({repo_root}) -> {args.session}:{REMOTE_ROOT}', flush=True)
     return 0
 
 
@@ -615,13 +596,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 def cmd_pull(args: argparse.Namespace) -> int:
     repo_root = resolve_repo_root(args.repo)
-    active = list_active_sessions()
-    target = args.session
-    named = [s.name for s in active if s.name != '?']
-    if target not in named and len(named) == 1:
-        target = named[0]
-        print(f"[colab-rep] reusing active session '{target}' for pull", flush=True)
-    pull_paths(target, args.paths, repo_root=repo_root)
+    pull_paths(args.session, args.paths, repo_root=repo_root)
     return 0
 
 
@@ -650,8 +625,8 @@ def _add_common_provision_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument('--standard', action='store_true', help='Use standard CPU instead of High-RAM CPU')
     p.add_argument('--high-mem-gpu', action='store_true', help='Pass --high-mem with --gpu (may 503 when scarce)')
     p.add_argument('--alloc-timeout', type=int, default=45, help='Per-accelerator allocation timeout in seconds')
-    p.add_argument('--allow-extra', action='store_true',
-                   help='Allow opening an additional VM even when another Colab session is already active')
+    p.add_argument('--allow-extra', action='store_true', default=True,
+                   help='Deprecated no-op compatibility flag (parallel multi-VM sessions are allowed by default)')
     p.add_argument('--data-source', choices=('rclone', 'release'), default='rclone', help='Dataset staging source')
     p.add_argument('--with-v2', action='store_true', help='Also stage trader-data-v2')
     p.add_argument('--with-live', action='store_true', help='Also sync read-only copy of local live overlays')

@@ -11,7 +11,7 @@
 | [trader-replication](skills/trader-replication/SKILL.md) | 按环节逼近一位公开交易员：选人准入、交易台账、命中率、三层对照、同股票随机入场对照、三市场完整系统 | `studies/trader_replication/`、`studies/martin_luk/` |
 | [trader-screens](skills/trader-screens/SKILL.md) | 交易员看板：假设研究过的交易员此刻在美股 / 港股 / A 股交易，各人今天买了什么、卖了什么、持有什么，以及彼此的交集 | `studies/trader_screens/` |
 | [market-watch](skills/market-watch/SKILL.md) | 港股 / A 股 / 美股盘中只读盯盘与信号解释 | `watch/`；历史研究见归档 |
-| [paseo-notify](skills/paseo-notify/SKILL.md) | 通过本机 Paseo Daemon 向手机 App 发送高辨识度盘中交易提醒 | 无独立代码 |
+| [wxpusher-notify](skills/wxpusher-notify/SKILL.md) | 通过 WxPusher 向手机微信发送高辨识度盘中交易提醒 | [scripts/wxpusher_notify.py](scripts/wxpusher_notify.py) |
 | [near-expiry-session](skills/near-expiry-session/SKILL.md) | 最近到期期权的筛选、许可、mock、持仓跟踪与复盘 | `studies/us_0dte_picks/`、`custody/` |
 
 ## 目录归属
