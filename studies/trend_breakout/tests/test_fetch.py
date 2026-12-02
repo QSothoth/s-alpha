@@ -99,6 +99,91 @@ class LoadingWait(unittest.TestCase):
             src = self.source([['2026-10-15']], '2019-01-02')
             self.assertEqual(len(src.full_kline('HK.1', 'qfq', expect=1)), 1)  # matches the accepted raw history
 
+    def test_bars_skips_unknown_stock_without_failing_batch(self):
+        class FakeSubQuote:
+            def __init__(self):
+                self.subscribed, self.unsubscribed = [], []
+
+            def subscribe(self, batch, subtypes, subscribe_push=False):
+                self.subscribed.append(list(batch))
+                if 'HK.02922' in batch:
+                    return -1, '未知股票 02922'
+                return 0, None
+
+            def unsubscribe(self, batch, subtypes):
+                self.unsubscribed.append(list(batch))
+                return 0, None
+
+        src = sources.OpenDSource.__new__(sources.OpenDSource)
+        src.ft = types.SimpleNamespace(
+            RET_OK=0,
+            SubType=types.SimpleNamespace(K_DAY='K_DAY'),
+            AuType=types.SimpleNamespace(NONE='NONE', QFQ='QFQ'),
+        )
+        src.q = FakeSubQuote()
+        row = types.SimpleNamespace(
+            code='HK.00700', time_key='2026-11-23 00:00:00',
+            open=400.0, high=410.0, low=395.0, close=405.0, volume=1000.0, turnover=405000.0,
+        )
+        class FakeRowsFrame:
+            def __len__(self):
+                return 1
+
+            def itertuples(self):
+                return [row]
+
+        frame = FakeRowsFrame()
+        with mock.patch.object(sources.time, 'sleep'), \
+                mock.patch.object(src, 'full_kline', return_value=frame):
+            got = list(src.bars(['HK.00700', 'HK.02922'], '2026-11-20', '2026-11-24'))
+        self.assertEqual([c for c, _, _ in got], ['HK.00700', 'HK.02922'])
+        self.assertEqual(len(got[0][1]), 1)
+        self.assertIsNone(got[1][1])
+        self.assertIsNone(got[1][2])
+        self.assertEqual(src.q.subscribed, [['HK.00700', 'HK.02922'], ['HK.00700']])
+        self.assertEqual(src.q.unsubscribed, [['HK.00700']])
+
+    def test_bars_still_raises_on_non_unknown_subscribe_error(self):
+        src = sources.OpenDSource.__new__(sources.OpenDSource)
+        src.ft = types.SimpleNamespace(RET_OK=0, SubType=types.SimpleNamespace(K_DAY='K_DAY'))
+        src.q = types.SimpleNamespace(subscribe=lambda *a, **kw: (-1, 'subscription quota exceeded'))
+        with self.assertRaisesRegex(RuntimeError, 'subscription quota exceeded'):
+            list(src.bars(['HK.00700'], '2026-11-20', '2026-11-24'))
+
+    def test_bars_handles_all_unknown_batch_and_propagates_later_error(self):
+        class FakeQuote:
+            def __init__(self, fail_after=False):
+                self.fail_after = fail_after
+                self.unsubscribed = []
+
+            def subscribe(self, batch, subtypes, subscribe_push=False):
+                if 'HK.02922' in batch:
+                    return -1, '未知股票 02922.'
+                if 'HK.02923' in batch:
+                    return -1, '未知股票 02923'
+                if self.fail_after:
+                    return -1, 'subscription quota exceeded'
+                return 0, None
+
+            def unsubscribe(self, batch, subtypes):
+                self.unsubscribed.append(list(batch))
+                return 0, None
+
+        src = sources.OpenDSource.__new__(sources.OpenDSource)
+        src.ft = types.SimpleNamespace(RET_OK=0, SubType=types.SimpleNamespace(K_DAY='K_DAY'))
+        src.q = FakeQuote()
+        with mock.patch.object(sources.time, 'sleep'), \
+                mock.patch.object(src, 'full_kline') as full_kline:
+            got = list(src.bars(['HK.02922', 'HK.02923'], '2026-11-20', '2026-11-24'))
+        self.assertEqual(got, [('HK.02922', None, None), ('HK.02923', None, None)])
+        full_kline.assert_not_called()
+        self.assertEqual(src.q.unsubscribed, [])
+
+        src.q = FakeQuote(fail_after=True)
+        with mock.patch.object(sources.time, 'sleep'), \
+                self.assertRaisesRegex(RuntimeError, 'subscription quota exceeded'):
+            list(src.bars(['HK.00700', 'HK.02922'], '2026-11-20', '2026-11-24'))
+
 
 class Actions(unittest.TestCase):
     def test_factors_apply_actions_to_earlier_days(self):

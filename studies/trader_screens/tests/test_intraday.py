@@ -66,6 +66,26 @@ class Base(unittest.TestCase):
 
 
 class ProvisionalTests(Base):
+    def test_missing_trailing_exit_refuses_to_publish_incomplete_signals(self):
+        quotes = {c: quote(LAST[c] + 1, LAST[c]) for c in CODES}
+
+        def incomplete(*args, **kwargs):
+            result = fake_board([])(*args, **kwargs)
+            result['traders'][0]['holdings'] = [dict(code='US.A', trail_unavailable=True, tradable=True)]
+            return result
+
+        with self.assertRaisesRegex(I.Refused, 'missing historical bars.*US.A'):
+            I.run('us', now=ny(TODAY, 15, 50), provider=Fake(SESS, snap=quotes),
+                  calendar=calendar(), board=incomplete, log=lambda *_: None)
+
+    def test_unverified_quote_after_historical_gap_refuses_affected_trade(self):
+        base = TD.dataset('us', 'live').panel()
+        for key in ('raw_close', 'close', 'volume'):
+            base[key][-1, 0] = np.nan
+        with mock.patch.object(TP, 'build', return_value=base), \
+                self.assertRaisesRegex(I.Refused, 'invalid quotes affect positions or trades.*US.A'):
+            self.run_at(ny(TODAY, 15, 50))
+
     def test_aggregation_replaces_scenario_metrics_with_original_snapshot(self):
         from studies.trader_screens import aggregation, context
         quotes = {c: quote(LAST[c] + 1, LAST[c]) for c in CODES}

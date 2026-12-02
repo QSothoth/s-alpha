@@ -42,11 +42,12 @@ def _peak_mib(who=resource.RUSAGE_SELF):
 ENTRY = 'studies.trader_screens.replay'
 
 
-def replay(system_id, market, mode, days, versions, peaks=None, *, entry=ENTRY):
+def replay(system_id, market, mode, days, versions, peaks=None, *, entry=ENTRY, every=False):
     """runner.run of the board system `system_id` (systems.board(market, versions=versions)) in a fresh process;
     `peaks` (a dict) receives the child's peak RSS in MiB.  `entry` is the child's `-m` module (tests run their
-    stand-in systems through their own entry calling _child)."""
-    request = pickle.dumps(dict(id=system_id, market=market, mode=mode, days=days, versions=versions))
+    stand-in systems through their own entry calling _child).  every=True resolves the id in systems.board_all
+    (admitted and unadmitted systems alike)."""
+    request = pickle.dumps(dict(id=system_id, market=market, mode=mode, days=days, versions=versions, every=every))
     flags = ['-B'] if sys.flags.dont_write_bytecode else []
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(filter(None, (str(ROOT), os.environ.get('PYTHONPATH')))))
     with tempfile.TemporaryDirectory(prefix='trader-screens-replay-') as tmp:
@@ -74,7 +75,9 @@ def _child(out, board=None, run=None):
         warnings.simplefilter('ignore', RuntimeWarning)         # as scan.run sets for its in-process replays
         np.seterr(invalid='ignore', divide='ignore')
         board, run = board or SY.board, run or runner.run
-        x = next((s for s in board(request['market'], versions=request['versions']) if s.id == request['id']), None)
+        found = (SY.board_all(request['market']) if request.get('every')
+                 else board(request['market'], versions=request['versions']))
+        x = next((s for s in found if s.id == request['id']), None)
         if x is None:
             raise RuntimeError(f"{request['id']}: not on the {request['market']} board")
         got = ('ok', run(x, request['market'], request['mode'], request['days']))

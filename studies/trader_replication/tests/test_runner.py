@@ -1,6 +1,8 @@
 """The runner on a synthetic study: the open positions' exit levels it reports are the engine's own (one more day
 through the stop exits there), the session's buys and sells, and the freeze-day split."""
+import json
 import unittest
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
@@ -46,6 +48,29 @@ def system(P, freeze):
 
 
 class RunnerTests(unittest.TestCase):
+    def test_missing_armed_trail_is_explicit_and_json_safe(self):
+        P = panel()
+        for key in ('open', 'high', 'low', 'close'):
+            P[key][:] = 50.
+
+        class TrailToy(Toy):
+            def build(self, A, cfg, trace=None):
+                entries, rules, mask, pool = super().build(A, cfg, trace)
+                return entries, replace(rules, trail='sma10', arm_trail_on_entry=True), mask, pool
+
+            def named(self, A, pool, name):
+                line = A['close'] * .98
+                line[-1, 0] = np.nan
+                return line
+
+        sys = system(P, P['days'][-1])
+        sys.study = TrailToy(P)
+        result = RN.run(sys, 'us')
+        held = next(h for h in result['holdings'] if h['code'] == 'US.T0')
+        self.assertTrue(held['trail_unavailable'])
+        self.assertIsNone(held['trail'])
+        json.dumps(result, allow_nan=False)
+
     def test_buys_wanted_and_holdings(self):
         P = panel()
         r = RN.run(system(P, P['days'][-1]), 'us')

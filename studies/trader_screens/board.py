@@ -88,6 +88,8 @@ def exit_text(h):
         parts = [f"涨破 {px(h['stop'])} 平空"]
         if h.get('trail_name') and h.get('trail') is not None:
             parts.append(f"收盘站上 {line_name(h['trail_name'])} {px(h['trail'])} 平空")
+        elif h.get('trail_unavailable'):
+            parts.append(f"{line_name(h['trail_name'])} 暂不可用，缺少历史行情")
         if h.get('next_trim') is not None:
             parts.append(f"{px(h['next_trim'])} 平空{h['trim_frac']:.0%}")
         if h.get('breakeven') is not None:
@@ -105,6 +107,8 @@ def exit_text(h):
     parts = [f"止损 {px(h['stop'])}"]
     if h.get('trail_name') and h.get('trail') is not None:
         parts.append(f"破 {line_name(h['trail_name'])} {px(h['trail'])}")
+    elif h.get('trail_unavailable'):
+        parts.append(f"{line_name(h['trail_name'])} 暂不可用，缺少历史行情")
     if h.get('next_trim') is not None:
         parts.append(f"{px(h['next_trim'])} 卖{h['trim_frac']:.0%}")
     if h.get('breakeven') is not None:
