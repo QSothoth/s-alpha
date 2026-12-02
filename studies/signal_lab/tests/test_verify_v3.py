@@ -413,10 +413,26 @@ class TestVerifyV3(unittest.TestCase):
         g_miss, _, _, _ = _price_one_barrier(sp_px, sp_px, sp_px, sp_px, sp_slots, 0, 1, 0.02, 0.015, 30)
         self.assertTrue(math.isnan(g_miss))
 
-        # #6 AST inline numeric literal perturbation prevents bypassing parameter stability!
+        # #2b Missing timeout bar [0, 1, 35] with 30m hold -> NaN (never book slot 1's close!)
+        sp3_slots = np.array([0, 1, 35], dtype=np.int16)
+        sp3_px = np.array([100.0, 100.5, 100.0], dtype=np.float64)
+        g_miss3, _, _, _ = _price_one_barrier(sp3_px, sp3_px, sp3_px, sp3_px, sp3_slots, 0, 1, 0.02, 0.015, 30)
+        self.assertTrue(math.isnan(g_miss3))
+
+        # #3b Empty string future_date rejected
+        p_empty_fd = DayPanel(
+            symbol="HK.00700", date="2026-06-15", time_keys=_make_day_tks("2026-06-15", 30),
+            opens=arr, highs=arr, lows=arr, closes=arr, volumes=np.full(30, 5000.0, dtype=np.float32),
+            atr_pct=0.02, features={}, available_sources=frozenset({"intraday_bars"}),
+            future_closes={1: 105.0}, future_dates={1: ""}, scalar_features={},
+        )
+        with self.assertRaises(SplitLeakageError):
+            VerifyUniverseV3([p_empty_fd], ["2026-06-15"], split="dev")
+
+        # #6 AST inline numeric literal perturbation prevents bypassing parameter stability (including reversed!)
         inline_spec = SignalSpec(
             signal_id="inline_spike", name="Inline", description="Inline",
-            sources=("intraday_bars",), long_expr="m1_vol_ratio_15 >= 2.0",
+            sources=("intraday_bars",), long_expr="2.0 <= m1_vol_ratio_15",
             params={}, metadata={"horizon_band": "any", "family": "test"},
         )
         self.assertEqual(len(_build_perturbed_specs(inline_spec)), 2)

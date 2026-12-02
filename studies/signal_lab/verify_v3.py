@@ -329,6 +329,9 @@ def _price_one_barrier(
 
     if not has_window_bars:
         return math.nan, math.nan, 0, 0
+    if max_hold_mins is not None and int(slots[end_idx]) < cutoff_slot:
+        # Missing timeout bar before cutoff -> unavailable timed exit (never book an earlier bar!)
+        return math.nan, math.nan, 0, 0
     end_c = float(closes[end_idx])
     if not math.isfinite(end_c) or end_c <= 0.0:
         return math.nan, math.nan, 0, 0
@@ -382,25 +385,33 @@ def _build_perturbed_specs(spec: SignalSpec) -> list[SignalSpec]:
         if not expr_str or not expr_str.strip():
             continue
         tree = ast.parse(expr_str, mode="eval")
-        targets: list[tuple[int, float]] = []
+        # 2. Inline numeric comparison literals inside long_expr / short_expr (handles left, right & chained compares!)
+        targets: list[tuple[int, str, int, float]] = []
         comp_idx = 0
         for node in ast.walk(tree):
-            if isinstance(node, ast.Compare) and len(node.ops) == 1 and len(node.comparators) == 1:
-                val = _extract_numeric_literal(node.comparators[0])
-                if val is not None and not _is_binary_flag_compare(node.ops[0], val):
-                    targets.append((comp_idx, val))
+            if isinstance(node, ast.Compare):
+                lv = _extract_numeric_literal(node.left)
+                if lv is not None and node.ops and not _is_binary_flag_compare(node.ops[0], lv):
+                    targets.append((comp_idx, "left", 0, lv))
+                for oi, (op, cmp_node) in enumerate(zip(node.ops, node.comparators)):
+                    rv = _extract_numeric_literal(cmp_node)
+                    if rv is not None and not _is_binary_flag_compare(op, rv):
+                        targets.append((comp_idx, "comp", oi, rv))
                 comp_idx += 1
 
-        for target_i, val in targets:
+        for target_i, side, oi, val in targets:
             delta = abs(val) * PARAM_PERTURB_PCT
             for mult in (-1.0, 1.0):
                 new_val = val + mult * delta
                 t_copy = copy.deepcopy(tree)
                 c_i = 0
                 for node in ast.walk(t_copy):
-                    if isinstance(node, ast.Compare) and len(node.ops) == 1 and len(node.comparators) == 1:
+                    if isinstance(node, ast.Compare):
                         if c_i == target_i:
-                            node.comparators[0] = ast.Constant(value=round(new_val, 8))
+                            if side == "left":
+                                node.left = ast.Constant(value=round(new_val, 8))
+                            else:
+                                node.comparators[oi] = ast.Constant(value=round(new_val, 8))
                             break
                         c_i += 1
                 new_expr = ast.unparse(t_copy.body)
@@ -481,13 +492,16 @@ class VerifyUniverseV3:
                 raise SealedTestAccessError(
                     f"Dev panel {p.symbol} {p.date!r} breaches DEV_END ({DEV_END})."
                 )
-            # Every forward daily close MUST carry a validated future_date (zero undated leakage!)
+            # Every forward daily close MUST carry a valid non-empty future_date strictly > p.date!
             for hd in p.future_closes:
-                if hd not in p.future_dates:
+                fdate = p.future_dates.get(hd)
+                if not isinstance(fdate, str) or len(fdate) != 10 or fdate <= p.date:
                     raise SplitLeakageError(
-                        f"Panel {p.symbol} {p.date} has future_closes[{hd}] without validated future_dates[{hd}]."
+                        f"Panel {p.symbol} {p.date} has invalid/missing future_dates[{hd}]={fdate!r}."
                     )
             for _, fdate in p.future_dates.items():
+                if not isinstance(fdate, str) or len(fdate) != 10:
+                    raise SplitLeakageError(f"Panel {p.symbol} {p.date} has invalid future_date {fdate!r}.")
                 guard_label_horizon(
                     p.date, fdate, max_horizon_days=max_horizon_days,
                     split=split, allow_sealed=allow_sealed,
@@ -1026,14 +1040,15 @@ def _perm_pvalue_horizon_v3(
         elig = universe.get_eligible_refs(trades.req_sources, d_str, slot)
         if not elig:
             continue
-        # Condition on finite label availability at target h_idx so unlabelled controls never fabricate losses!
+        # Keep every eligible control with a finite tick cost & at least one finite horizon in band
+        # so ALL horizons in band_lo..band_hi get their own full contributing draws!
         rows = []
         trs = []
         for pi, bi in elig:
             prep = universe.prepared[pi]
             row = prep.gross_ret_0m[bi, band_lo:band_hi + 1].astype(np.float64)
             tr = float(prep.tick_rate_0m[bi])
-            if math.isfinite(row[rel_h]) and math.isfinite(tr):
+            if math.isfinite(tr) and np.any(np.isfinite(row)):
                 rows.append(row)
                 trs.append(tr)
         if len(rows) < len(dir_list):
@@ -1406,11 +1421,13 @@ def verify_signal_v3(
         mt1 = float(np.mean(vt1))
         mdel = float(np.mean(vdel_cons))
         mexc = float(np.mean(vexc)) if len(vexc) > 0 else 0.0
+        band_valid_abs = np.any(np.isfinite(trades.abs_net_tick1[:, lo_h:hi_h + 1]), axis=1)
+        band_valid_exc = np.any(np.isfinite(trades.exc_net_tick1[:, lo_h:hi_h + 1]), axis=1)
         p_abs_fixed, p_abs_wy = _perm_pvalue_horizon_v3(
-            mt1, best_h_idx, lo_h, hi_h, m, trades, universe, excess=False, n_perm=n_perm, seed=seed
+            mt1, best_h_idx, lo_h, hi_h, band_valid_abs, trades, universe, excess=False, n_perm=n_perm, seed=seed
         )
         p_exc_fixed, p_exc_wy = _perm_pvalue_horizon_v3(
-            mexc, best_h_idx, lo_h, hi_h, m_exc, trades, universe, excess=True, n_perm=n_perm, seed=seed + 1
+            mexc, best_h_idx, lo_h, hi_h, band_valid_exc, trades, universe, excess=True, n_perm=n_perm, seed=seed + 1
         )
         ex_sym_ok, ex_sym_m, ex_day_ok, ex_day_m = _leave_one_out_checks(ct1, trades.symbols, trades.dates)
         halves_ok, h1_bp, h2_bp = _both_halves_check(ct1, trades.dates, universe.eval_dates)
