@@ -44,7 +44,7 @@ class Controller:
             self.service.on_frame(job_id, frame, now, quote)
         self.last_dispatch = None
         if self.broker is not None:
-            self.last_dispatch = self.service.dispatch_next(self.broker, clock() if clock else now)
+            self.last_dispatch = self.service.dispatch_next(self.broker, clock() if clock else now, job_id=job_id)
         if failed:
             self.service.flag_attention(job_id, 'RECONCILE_ORDER_STATUS')
         return self.service.get_job(job_id)

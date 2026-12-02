@@ -228,7 +228,8 @@ class FrameSourceTests(unittest.TestCase):
     def job(self, entry_at=None, entry_underlying=None, direction='LONG'):
         item = Registry().get(SID)
         return {'strategy': item, 'request': {'symbol': 'SPY', 'direction': direction}, 'contract': {'strike': 100.0},
-                'entry_at': entry_at, 'entry_underlying': entry_underlying}
+                'entry_at': entry_at, 'entry_underlying': entry_underlying,
+                'closes': T.replace(hour=16, minute=0, second=0).isoformat()}
 
     def test_bar_boundary_floors_to_completed_regular_minutes(self):
         self.assertIsNone(bar_boundary(T.replace(hour=9, minute=30, second=30)))

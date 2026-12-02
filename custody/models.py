@@ -1,10 +1,50 @@
 """Broker-neutral public input and trusted adapter messages. No network clients."""
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time as dtime
 from zoneinfo import ZoneInfo
 import math
+import re
 
 ET = ZoneInfo('America/New_York')
+HKT = ZoneInfo('Asia/Hong_Kong')
+
+
+@dataclass(frozen=True)
+class MarketSpec:
+    """One exchange's option-trading facts; the single place US and HK differ."""
+    code: str
+    prefix: str
+    currency: str
+    tz: ZoneInfo
+    open_time: dtime
+    close_time: dtime
+    early_close: dtime
+    lunch: tuple | None
+
+    def in_lunch_at(self, when):
+        """A live clock or deadline inside the lunch break: 12:00:00 <= t < 13:00:00 HKT (no orders rest or fill)."""
+        t = instant(when).astimezone(self.tz).time()
+        return self.lunch is not None and self.lunch[0] <= t < self.lunch[1]
+
+    def in_lunch_bar(self, when):
+        """A 1m bar close that never exists: 12:01..13:00 HKT (12:00 closes the morning's last bar)."""
+        t = instant(when).astimezone(self.tz).time()
+        return self.lunch is not None and self.lunch[0] < t <= self.lunch[1]
+
+
+MARKETS = {
+    'US': MarketSpec('US', 'US.', 'USD', ET, dtime(9, 30), dtime(16, 0), dtime(13, 0), None),
+    'HK': MarketSpec('HK', 'HK.', 'HKD', HKT, dtime(9, 30), dtime(16, 0), dtime(12, 0), (dtime(12, 0), dtime(13, 0))),
+}
+_HK_SYMBOL = re.compile(r'^[0-9]{5}$')   # HKEX equity / ETF codes; 6-digit Futu index codes are not stocks
+
+
+def market_code(code):
+    return 'HK' if str(code).strip().upper().startswith('HK.') else 'US'
+
+
+def market_spec(code):
+    return MARKETS[market_code(code)]
 
 
 def instant(value):
@@ -23,10 +63,21 @@ def positive(value, name):
 
 def symbol(value):
     if not isinstance(value, str): raise ValueError('symbol must be a string')
+    if value.strip().upper().startswith('HK.'):
+        digits = value.strip().upper()[3:]
+        if not _HK_SYMBOL.match(digits) or not digits.isascii():
+            raise ValueError('invalid underlying symbol')
+        return 'HK.' + digits
     value = value.upper().removeprefix('US.')
     if not value or len(value) > 12 or any(c not in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ.-' for c in value):
         raise ValueError('invalid underlying symbol')
     return value
+
+
+def qualified_symbol(value):
+    """``HK.00700`` / ``US.SPY``: the OpenD code of an underlying."""
+    value = symbol(value)
+    return value if value.startswith('HK.') else 'US.' + value
 
 
 @dataclass(frozen=True)
@@ -62,7 +113,8 @@ class JobRequest:
         if payload['direction'] not in ('LONG', 'SHORT'): raise ValueError('direction must be LONG or SHORT')
         qty = payload.get('max_qty', 1)
         if type(qty) is not int or qty < 1: raise ValueError('max_qty must be a positive integer')
-        day = payload.get('trade_date', instant(now).astimezone(ET).date().isoformat())
+        spec = market_spec(payload['contract'])
+        day = payload.get('trade_date', instant(now).astimezone(spec.tz).date().isoformat())
         if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day: raise ValueError('ISO trade_date required')
         premium = payload.get('max_entry_premium')
         expiry_policy = payload.get('expiry_policy', '0_1dte')
@@ -87,7 +139,7 @@ class JobRequest:
             premium = positive(premium, 'max_entry_premium')
         deadline = payload.get('entry_valid_until')
         if deadline is not None:
-            deadline = instant(deadline).astimezone(ET)
+            deadline = instant(deadline).astimezone(spec.tz)
             if deadline.date().isoformat() != day:
                 raise ValueError('entry deadline must be on trade_date')
             deadline = deadline.isoformat()
@@ -101,7 +153,7 @@ class JobRequest:
                 raise ValueError('a smart order is one side: trade_action buy_only (smart buy) or sell_only (smart sell)')
             if trade_action == 'buy_only' and premium is None:
                 raise ValueError('a smart buy needs max_entry_premium')
-            ticket = parse_ticket(ticket, day, trade_action)
+            ticket = parse_ticket(ticket, day, trade_action, tz=spec.tz)
         elif expiry_policy not in ('0_1dte', 'nearest'):
             raise ValueError('expiry_policy must be 0_1dte or nearest')
         return cls(payload['strategy_id'], symbol(payload['symbol']), payload['direction'], payload['contract'].strip(),
@@ -115,14 +167,14 @@ TICKET_DEFAULTS = {'name': None, 'start_at': None, 'end_at': None, 'playbook': '
                    'chase_step': 0.25, 'reprice_seconds': 30, 'daily_premium_cap_usd': None}
 
 
-def _same_day(value, day, name):
-    value = instant(value).astimezone(ET)
+def _same_day(value, day, name, tz=ET):
+    value = instant(value).astimezone(tz)
     if value.date().isoformat() != day:
         raise ValueError(name + ' must be on trade_date')
     return value.isoformat()
 
 
-def parse_ticket(raw, day, trade_action):
+def parse_ticket(raw, day, trade_action, tz=ET):
     """A smart buy / smart sell: one side, one window, filled once by its end. Prices are per share."""
     if not isinstance(raw, dict):
         raise ValueError('ticket must be an object')
@@ -133,7 +185,7 @@ def parse_ticket(raw, day, trade_action):
         raise ValueError('a smart order needs end_at (the time by which it must be filled)')
     for name in ('start_at', 'end_at'):
         if t[name] is not None:
-            t[name] = _same_day(t[name], day, name)
+            t[name] = _same_day(t[name], day, name, tz)
     if t['start_at'] is not None and instant(t['start_at']) >= instant(t['end_at']):
         raise ValueError('start_at must be before end_at')
     name = t['name']
@@ -168,14 +220,17 @@ class Contract:
     expiry: str
     right: str
     strike: float
-    multiplier: int = 100
+    multiplier: int | float = 100   # HK adjusted options can carry a fractional contract size
     lot_size: int = 1
     currency: str = 'USD'
     tradable: bool = True
+    price_spread: float | None = None   # exchange tick (HK); None = US penny-pilot grid
 
     def validate(self, request, nearest_expiry=None):
         if self.code != request.contract or symbol(self.underlying) != request.symbol:
             raise ValueError('resolved contract does not match request')
+        if market_code(self.code) == 'HK' and request.strategy_id != MANUAL:
+            raise ValueError('HK options support --manual smart orders only; US timing strategies are not validated for HK')
         days = (date.fromisoformat(self.expiry) - date.fromisoformat(request.trade_date)).days
         if request.trade_action == 'sell_only':
             if days < 0:
@@ -190,8 +245,15 @@ class Contract:
             raise ValueError('contract must expire on trade_date or next day (0-1 DTE only)')
         if self.right != ('CALL' if request.direction == 'LONG' else 'PUT'): raise ValueError('contract right/direction mismatch')
         positive(self.strike, 'strike')
-        if self.currency != 'USD' or self.tradable is not True: raise ValueError('contract not tradable USD option')
-        if type(self.multiplier) is not int or self.multiplier <= 0 or type(self.lot_size) is not int or self.lot_size <= 0:
+        spec = market_spec(self.code)
+        if self.currency != spec.currency or self.tradable is not True:
+            raise ValueError('contract not tradable %s option' % spec.currency)
+        if spec.code == 'HK' and self.price_spread is None:
+            raise ValueError('price_spread required for HK contracts')
+        if self.price_spread is not None:
+            positive(self.price_spread, 'price_spread')
+        positive(self.multiplier, 'multiplier')
+        if type(self.lot_size) is not int or self.lot_size <= 0:
             raise ValueError('invalid contract sizing metadata')
         if request.max_qty % self.lot_size: raise ValueError('quantity does not match contract lot size')
 
@@ -203,7 +265,8 @@ class Session:
     closes: datetime
 
     def __post_init__(self):
-        a, b = instant(self.opens).astimezone(ET), instant(self.closes).astimezone(ET)
+        a = instant(self.opens)   # the exchange's own zone (ET or HKT) defines the calendar day
+        b = instant(self.closes).astimezone(a.tzinfo)
         if a.date().isoformat() != self.day or b.date() != a.date() or b <= a:
             raise ValueError('invalid exchange session')
 

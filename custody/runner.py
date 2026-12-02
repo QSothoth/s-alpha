@@ -14,16 +14,19 @@ Offline historical evaluation is ``custody evaluate`` (:mod:`custody.evaluate`).
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
+import sqlite3
 import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
 from .controller import Controller
-from .dataset import parse_option_code
-from .models import ET, MANUAL, Frame, OrderUpdate, instant, symbol as normalize_symbol
+from .dataset import parse_any_option_code
+from .models import (ET, MANUAL, MARKETS, Frame, OrderUpdate, instant, market_code, market_spec, qualified_symbol,
+                     symbol as normalize_symbol)
 from .playbook import PLAYBOOK_ID, decide as playbook_decide, underlying_series as playbook_series
 from .opend import OpenDContractResolver, OpenDMarket, OpenDTradingCalendar
 from .registry import Registry, add_strategy_arguments
@@ -33,13 +36,18 @@ from .strategy import build_strategy, session_minute
 SECURITY_FIRMS = ('FUTUSECURITIES', 'FUTUINC', 'FUTUSG', 'FUTUAU', 'FUTUCA', 'FUTUMY', 'FUTUJP')
 
 
-def bar_boundary(now):
-    """Floor ``now`` to the latest completed regular-session 1m bar close, or None."""
-    now = instant(now).astimezone(ET)
-    minute = now.hour * 60 + now.minute
-    if minute <= 570 or minute > 960:
+def _minute(t):
+    return t.hour * 60 + t.minute
+
+
+def bar_boundary(now, market='US'):
+    """Floor ``now`` to the latest completed regular-session 1m bar close, or None (incl. the HK lunch break)."""
+    spec = MARKETS[market]
+    now = instant(now).astimezone(spec.tz)
+    minute, boundary = _minute(now), now.replace(second=0, microsecond=0)
+    if minute <= _minute(spec.open_time) or minute > _minute(spec.close_time) or spec.in_lunch_bar(boundary):
         return None
-    return now.replace(second=0, microsecond=0)
+    return boundary
 
 
 def _json_logger(event, **fields):
@@ -71,20 +79,22 @@ class SameDayHistorySource:
     def __init__(self, market, calendar, symbol, allow_history=True):
         self.market, self.calendar = market, calendar
         self.allow_history = allow_history
-        self.symbol = symbol if str(symbol).upper().startswith('US.') else 'US.' + str(symbol).upper()
+        self.spec = market_spec(symbol)
+        self.symbol = qualified_symbol(symbol)
         self._day = None
         self._bars = {}
 
     def collect(self, boundary):
         boundary = instant(boundary)
-        day = boundary.astimezone(ET).date().isoformat()
+        day = boundary.astimezone(self.spec.tz).date().isoformat()
         session = self.calendar.session(day)
         if not session.opens < boundary <= session.closes:
             raise ValueError('boundary outside the trading session')
         if self._day != day:
             self._day, self._bars = day, {}
         count = int((boundary - session.opens).total_seconds() // 60)
-        expected = [session.opens + timedelta(minutes=i) for i in range(1, count + 1)]
+        expected = [t for t in (session.opens + timedelta(minutes=i) for i in range(1, count + 1))
+                    if not self.spec.in_lunch_bar(t)]
 
         def accept(rows):
             for bar in rows:
@@ -125,9 +135,10 @@ class StrategyFrameSource:
         self._key = self._frame = None
 
     def frame(self, job, now=None):
-        now = instant(now) if now is not None else datetime.now(ET)
-        boundary = bar_boundary(now)
-        if boundary is None:
+        market = market_code(job['request'].get('contract', ''))
+        now = instant(now) if now is not None else datetime.now(MARKETS[market].tz)
+        boundary = bar_boundary(now, market)
+        if boundary is None or boundary > instant(job['closes']):   # a half day has no afternoon bars
             return None
         key = (boundary.isoformat(), job['entry_at'])
         if key != self._key:
@@ -164,9 +175,10 @@ class PlaybookFrameSource:
         self._key = self._frame = None
 
     def frame(self, job, now=None):
-        now = instant(now) if now is not None else datetime.now(ET)
-        boundary = bar_boundary(now)
-        if boundary is None:
+        market = market_code(job['request'].get('contract', ''))
+        now = instant(now) if now is not None else datetime.now(MARKETS[market].tz)
+        boundary = bar_boundary(now, market)
+        if boundary is None or boundary > instant(job['closes']):   # a half day has no afternoon bars
             return None
         if boundary.isoformat() != self._key:
             session, bars = self.history.collect(boundary)
@@ -181,7 +193,8 @@ class PlaybookFrameSource:
             minute = lambda t: max(0, int((instant(t) - session.opens).total_seconds() // 60))
             sign = 1 if job['contract']['right'] == 'CALL' else -1
             found = playbook_decide(side, playbook_series(bars, session, sign), options, minute(smart['start_at']),
-                                    minute(smart['end_at']), None, smart['zero_dte'], until=len(bars))
+                                    minute(smart['end_at']), None, smart['zero_dte'],
+                                    until=session_minute(session, bars[-1].close_time))  # = len(bars) in US; HK skips lunch
             self._key = boundary.isoformat()
             self._frame = None if found is None else Frame(
                 job['request']['symbol'], PLAYBOOK_ID, bars[-1].close_time, bars[-1].close,
@@ -214,9 +227,10 @@ class Runner:
         self._seen = {}
 
     def tick(self, now=None):
-        clock = (lambda: datetime.now(ET)) if now is None else None
-        now = instant(now) if now is not None else datetime.now(ET)
         job = self.service.get_job(self.job_id)
+        tz = market_spec(job['request']['contract']).tz
+        clock = (lambda: datetime.now(tz)) if now is None else None
+        now = instant(now) if now is not None else datetime.now(tz)
         if job['state'] in ('DONE', 'HELD', 'TRANSFERRED'):
             return job
         contract, underlying = job['request']['contract'], job['request']['symbol']
@@ -261,7 +275,8 @@ class Runner:
             marketable = quote is not None and quote.contract == order['contract'] and order['limit_price'] is not None and (
                 order['limit_price'] >= quote.ask if order['side'] == 'BUY_OPEN' else order['limit_price'] <= quote.bid)
             if (order['kind'] != 'LIMIT' or order['status'] != 'CREATED' or order['limit_price'] is None
-                    or not marketable
+                    or not marketable or market_spec(order['contract']).in_lunch_at(now)
+                    or (market_code(order['contract']) == 'HK' and now >= instant(state['closes']))
                     or (order['side'] == 'BUY_OPEN' and not mark)
                     or not 0 <= (now-instant(order['quote_as_of'])).total_seconds() <= self.service.policy.quote_max_age_seconds):
                 continue
@@ -345,7 +360,8 @@ def build_argument_parser(command):
     parser.add_argument('--entry-valid-until', default=None, help='review expiry; stops new buys, never position management')
     parser.add_argument('--stream-only', action='store_true', help='never request historical-kline quota on a data gap')
     parser.add_argument('--max-entry-premium', type=float, default=None,
-                        help='maximum entry premium in USD for this job, excluding fees; persisted across restarts')
+                        help='maximum entry premium for this job in the contract currency (USD / HKD), excluding fees; '
+                             'persisted across restarts')
     parser.add_argument('--max-loss-usd', type=float, default=None,
                         help='optional round_trip bid-based loss trigger in USD; not a guaranteed loss ceiling')
     parser.add_argument('--estimated-round-trip-fee-per-contract-usd', type=float, default=None,
@@ -363,17 +379,19 @@ def build_argument_parser(command):
     manual.add_argument('--manual', action='store_true', help='place a smart buy / smart sell instead of a strategy job')
     manual.add_argument('--name', default=None,
                         help='ticket name; needed only for a second identical ticket on the same contract and day')
-    manual.add_argument('--start-at', default=None, help='window start, ET (HH:MM or ISO); default: now')
+    manual.add_argument('--start-at', default=None, help='window start, market time ET/HKT (HH:MM or ISO); default: now')
     manual.add_argument('--end-at', default=None,
-                        help='window end, ET (HH:MM or ISO): filled by then; 0DTE at most 15:45, others close-2min')
+                        help='window end, market time ET/HKT (HH:MM or ISO): filled by then; 0DTE at most close-15min, '
+                             'others close-2min')
     manual.add_argument('--playbook', choices=['v2', 'off'], default=None,
                         help='off (default): act at the start; v2: scenario playbook v2 picks the moment '
                              '(failed EXEC8 on seen data, opt-in only)')
     manual.add_argument('--start-price', choices=['bid', 'mid', 'ask'], default=None, help='start of the price chase')
     manual.add_argument('--chase-step', type=float, default=None, help='share of the spread added per reprice (0-1]')
     manual.add_argument('--reprice-seconds', type=float, default=None, help='seconds an order rests before repricing')
-    manual.add_argument('--daily-premium-cap-usd', type=float, default=None,
-                        help='account cap on premium spent or reserved today; required for a smart buy')
+    manual.add_argument('--daily-premium-cap-usd', '--daily-premium-cap', dest='daily_premium_cap_usd', type=float,
+                        default=None, help='account cap on premium spent or reserved today, in the contract currency '
+                                           '(USD / HKD); required for a smart buy')
     return parser
 
 
@@ -381,19 +399,19 @@ TICKET_ARGS = ('name', 'start_at', 'end_at', 'playbook', 'start_price', 'chase_s
                'daily_premium_cap_usd')
 
 
-def _et_time(value, now):
-    """``HH:MM`` means today in ET; anything else must be an ISO timestamp with a zone."""
+def _market_time(value, now, tz=ET):
+    """``HH:MM`` means today in the market's zone; anything else must be an ISO timestamp with a zone."""
     if value is None or 'T' in value or '+' in value:
         return value
     hour, minute = (int(x) for x in value.split(':'))
-    return instant(now).astimezone(ET).replace(hour=hour, minute=minute, second=0, microsecond=0).isoformat()
+    return instant(now).astimezone(tz).replace(hour=hour, minute=minute, second=0, microsecond=0).isoformat()
 
 
-def ticket_from_args(args, now):
+def ticket_from_args(args, now, tz=ET):
     ticket = {name: getattr(args, name) for name in TICKET_ARGS if getattr(args, name) is not None}
     for name in ('start_at', 'end_at'):
         if name in ticket:
-            ticket[name] = _et_time(ticket[name], now)
+            ticket[name] = _market_time(ticket[name], now, tz)
     return ticket
 
 
@@ -411,7 +429,8 @@ def _operate(command, args):
         raise SystemExit('job not found: %s' % args.job)
     if command == 'stop':
         job_id, service = jobs[0]
-        print(json.dumps(_summary(service.stop_job(job_id, datetime.now(ET))), ensure_ascii=False))
+        tz = market_spec(service.get_job(job_id)['request']['contract']).tz
+        print(json.dumps(_summary(service.stop_job(job_id, datetime.now(tz))), ensure_ascii=False))
     elif args.job:
         print(json.dumps(jobs[0][1].get_job(args.job), indent=2, ensure_ascii=False))
     else:
@@ -420,15 +439,31 @@ def _operate(command, args):
     return 0
 
 
+def _persisted_symbol(db_path, account, contract, day):
+    """The underlying of an existing job for this contract today, read-only; None without one."""
+    if not os.path.isfile(db_path):
+        return None
+    with contextlib.closing(sqlite3.connect('file:%s?mode=ro' % urllib.parse.quote(os.path.abspath(db_path)),
+                                            uri=True)) as db:
+        rows = db.execute('SELECT body FROM jobs WHERE account=? AND contract=? AND day=?',
+                          (account, contract, day)).fetchall()
+    return next((json.loads(body)['request']['symbol'] for body, in rows), None)
+
+
 def main(command, argv=None):
     parser = build_argument_parser(command)
     args = parser.parse_args(argv)
     if command in ('status', 'stop'):
         return _operate(command, args)
     registry = Registry()
+    spec = market_spec(args.contract)
     if args.manual:
-        underlying, _, right, _ = parse_option_code(args.contract)
-        args.symbol = args.symbol or underlying
+        try:
+            _, root, _, right, _ = parse_any_option_code(args.contract)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if spec.code == 'US':
+            args.symbol = args.symbol or root
         args.direction = args.direction or ('LONG' if right == 'CALL' else 'SHORT')
         args.expiry_policy, strategy_id = 'any', MANUAL
     else:
@@ -440,24 +475,40 @@ def main(command, argv=None):
             strategy_id = registry.resolve_id(args.strategy, args.strategy_version, args.strategy_mode)
         except ValueError as exc:
             parser.error(str(exc))
+    if spec.code == 'HK' and not args.manual:   # refuse before any trade context is opened or unlocked
+        parser.error('HK options support --manual smart orders only; US timing strategies are not validated for HK')
     mode = args.mode if command == 'run' else 'dryrun'
     if mode == 'live' and args.trade_action == 'sell_only' and not args.manual:
         raise SystemExit('sell_only position_pnl_v1 has no independent validation; use dryrun/paper')
     if mode == 'live' and args.max_loss_usd is not None:
         raise SystemExit('max_loss_usd guard has no independent validation; use dryrun/paper')
     market = OpenDMarket(host=args.host, port=args.port)
+    resolver = OpenDContractResolver(market)
     broker, subscribed = None, False
     try:
-        calendar = OpenDTradingCalendar(market)
+        if args.manual and spec.code == 'HK':
+            # Validate before any trade context opens (index options, sizes); the code root (TCH) is an option
+            # class and OpenD names the stock. A restart during a quote outage resumes from its persisted job.
+            try:
+                underlying = resolver.resolve(args.contract).underlying
+            except (RuntimeError, OSError):
+                underlying = _persisted_symbol(args.db or 'custody-%s.sqlite' % mode,
+                                               str(args.acc_id) if command == 'run' else args.account,
+                                               args.contract.strip(), datetime.now(spec.tz).date().isoformat())
+                if underlying is None:
+                    raise
+                underlying = normalize_symbol(underlying)
+            args.symbol = args.symbol or underlying
+        calendar = OpenDTradingCalendar(market, market_code=spec.code)
         if command == 'run':
             from .broker import OpenDBroker, trade_password_present
             if mode == 'live' and not trade_password_present():
                 raise SystemExit(
                     'live mode requires FUTU_TRADE_PASSWORD or FUTU_TRADE_PASSWORD_MD5 in the environment; '
                     'do not strip them with env -u — GUI unlock expires and place_order then fails silently')
-            broker = OpenDBroker.connect(market, mode, args.acc_id, args.security_firm)
+            broker = OpenDBroker.connect(market, mode, args.acc_id, args.security_firm, trd_market=spec.code)
         service = CustodyService(args.db or 'custody-%s.sqlite' % mode, broker.account if broker else args.account,
-                                 OpenDContractResolver(market), calendar, registry=registry, mode=mode,
+                                 resolver, calendar, registry=registry, mode=mode,
                                  policy=ExecutionPolicy(frame_max_age_seconds=60, max_spread_fraction=.10)
                                  if args.entry_valid_until else None)
         payload = {'strategy_id': strategy_id, 'symbol': args.symbol,
@@ -469,16 +520,23 @@ def main(command, argv=None):
                                   'trade_action': args.trade_action,
                                   'entry_valid_until': args.entry_valid_until}
         if args.manual:
-            payload['ticket'] = ticket_from_args(args, datetime.now(ET))
+            payload['ticket'] = ticket_from_args(args, datetime.now(spec.tz), spec.tz)
         position = None
         if args.trade_action == 'sell_only' and broker is not None:
             # Called only when a new job is created; existing jobs resume from their own durable fills.
-            position = lambda: broker.position_snapshot(args.contract, datetime.now(ET))
-        job = service.create_job(payload, datetime.now(ET), position=position)
-        underlying = 'US.' + normalize_symbol(args.symbol)
+            position = lambda: broker.position_snapshot(args.contract, datetime.now(spec.tz))
+        job = service.create_job(payload, datetime.now(spec.tz), position=position,
+                                 clock=lambda: datetime.now(spec.tz))
+        underlying = qualified_symbol(args.symbol)
         if not args.no_subscribe:
             try:
-                market.subscribe([underlying, args.contract])
+                if spec.code == 'HK':   # HK quotes come from the order book (see OpenDMarket.quote)
+                    from .opend import _futu
+                    sub = _futu().SubType
+                    market.subscribe([underlying], [sub.QUOTE, sub.K_1M])
+                    market.subscribe([args.contract], [sub.QUOTE, sub.K_1M, sub.ORDER_BOOK])
+                else:
+                    market.subscribe([underlying, args.contract])
                 subscribed = True
             except Exception as exc:  # noqa: BLE001 - polling still works
                 _json_logger('subscribe_error', error=repr(exc))
@@ -497,6 +555,7 @@ def main(command, argv=None):
                      ticket=job['request'].get('ticket'),
                      strategy_id=job['strategy']['strategy_id'], strategy_status=job['strategy']['status'],
                      symbol=underlying, direction=args.direction, contract=args.contract, state=job['state'],
+                     currency=job['contract']['currency'],
                      flatten_at=job['flatten_at'], orders_to=broker.env if broker else None)
         runner.run(ticks=1 if args.once else args.ticks)
         return 0

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 import math
 
-from .models import ET, instant
+from .models import ET, instant, market_spec
 
 __all__ = ['Bar', 'normalize_bar_rows', 'normalize_daily_rows']
 
@@ -30,18 +30,23 @@ def _num(value):
 
 
 def _et(value):
-    """Parse an OpenD market-local timestamp into an aware ET datetime."""
+    """Parse an OpenD US market-local timestamp into an aware ET datetime."""
+    return _local_time(value, ET)
+
+
+def _local_time(value, tz=ET):
+    """Parse an OpenD market-local timestamp into an aware datetime in ``tz``."""
     if value is None:
         return None
     if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=ET)
+        return value if value.tzinfo else value.replace(tzinfo=tz)
     text = str(value).strip()
     if not text or text.upper().startswith('NAT'):
         return None
     text = text.replace('T', ' ')
     for fmt in ('%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M', '%Y-%m-%d'):
         try:
-            return datetime.strptime(text[: len(fmt) + 2], fmt).replace(tzinfo=ET)
+            return datetime.strptime(text[: len(fmt) + 2], fmt).replace(tzinfo=tz)
         except ValueError:
             continue
     return None
@@ -84,19 +89,20 @@ class Bar:
             raise ValueError('invalid bar OHLC range')
 
 
-def normalize_bar_rows(rows, code, interval='1m', boundary=None, source='opend_kline'):
+def normalize_bar_rows(rows, code, interval='1m', boundary=None, source='opend_kline', tz=None):
     """Normalize raw OpenD kline rows into deduped, ordered :class:`Bar` objects.
 
     Rows with missing/non-finite values, a malformed timestamp or an impossible
     OHLC range are dropped; ``boundary`` drops anything after that bar close.
     """
     code = str(code).upper()
+    tz = market_spec(code).tz if tz is None else tz
     limit = instant(boundary) if boundary is not None else None
     out = []
     for row in rows:
         if not hasattr(row, 'get'):
             continue
-        when = _et(row.get('time_key'))
+        when = _local_time(row.get('time_key'), tz)
         if when is None or (limit is not None and when > limit):
             continue
         values = {key: _num(row.get(key)) for key in ('open', 'high', 'low', 'close', 'volume')}
