@@ -15,9 +15,10 @@ from datetime import date, datetime, time as dtime, timedelta
 import os
 from pathlib import Path
 
-from .dataset import parse_option_code
-from .marketdata import Bar, _day, _et, _num, normalize_bar_rows
-from .models import Contract, Quote, Session, ET
+from .dataset import parse_any_option_code, parse_option_code
+from .marketdata import Bar, _day, _local_time, _num, normalize_bar_rows
+from .models import (MARKETS, Contract, Quote, Session, market_code, market_spec, qualified_symbol,
+                     symbol as normalize_symbol)
 
 __all__ = ['DEFAULT_HOST', 'DEFAULT_PORT', 'OpenDMarket', 'OpenDContractResolver',
            'OpenDTradingCalendar', 'FORBIDDEN_TRADE_NAMES']
@@ -65,6 +66,7 @@ class OpenDMarket:
         self.port = int(port or os.environ.get('FUTU_PORT', DEFAULT_PORT))
         self._ctx = quote_context
         self._owns_ctx = quote_context is None
+        self._owners = {}
 
     @property
     def context(self):
@@ -99,28 +101,67 @@ class OpenDMarket:
         return {str(row.get('code', '')).upper(): row for row in _records(data)}
 
     def quote(self, contract, now=None):
-        """Return a provider-timestamped ``Quote``; unknown time is unavailable."""
+        """Return a provider-timestamped ``Quote``; unknown time is unavailable.
+
+        HK: the snapshot ``update_time`` moves only on trades (often minutes stale), so the order book's
+        per-side receive times come first; the older side dates the quote and ``now`` is never used as a time.
+        """
         contract = str(contract).upper()
+        spec = market_spec(contract)
+        if spec.code == 'HK' and hasattr(self.context, 'get_order_book'):
+            found = self._book_quote(contract, spec)
+            if found is not None:
+                return found
         row = self.snapshot([contract]).get(contract)
         if row is None:
             raise KeyError('contract not present in OpenD snapshot: ' + contract)
         bid, ask = _num(row.get('bid_price')), _num(row.get('ask_price'))
         if bid is None or ask is None or bid <= 0 or ask <= 0 or ask < bid:
             return None
-        as_of = _et(row.get('update_time'))
+        as_of = _local_time(row.get('update_time'), spec.tz)
         if as_of is None:
             return None
         return Quote(contract, bid, ask, as_of)
 
+    def _book_quote(self, contract, spec):
+        try:
+            ret, book = self.context.get_order_book(contract, num=1)
+        except Exception:  # noqa: BLE001 - the snapshot below is an independent source
+            return None
+        if ret != 0 or not hasattr(book, 'get'):
+            return None
+        bids, asks = book.get('Bid') or [], book.get('Ask') or []
+        if not bids or not asks:
+            return None
+        bid, ask = _num(bids[0][0]), _num(asks[0][0])
+        if bid is None or ask is None or bid <= 0 or ask < bid:
+            return None
+        t_bid, t_ask = (_local_time(book.get(k), spec.tz) for k in ('svr_recv_time_bid', 'svr_recv_time_ask'))
+        if t_bid is None or t_ask is None:   # an undated side may be arbitrarily old
+            return None
+        return Quote(contract, bid, ask, min(t_bid, t_ask))
+
+    def underlying_code(self, contract):
+        """OpenD code of an option's underlying: US from the code, HK from the snapshot's ``stock_owner``."""
+        contract = str(contract).strip().upper()
+        if market_code(contract) == 'US':
+            return 'US.' + parse_option_code(contract)[0]
+        if contract not in self._owners:
+            row = self.snapshot([contract]).get(contract) or {}
+            owner = str(row.get('stock_owner') or '').strip().upper()
+            if not owner.startswith('HK.'):
+                raise ValueError('OpenD has no HK stock_owner for ' + contract)
+            self._owners[contract] = normalize_symbol(owner)
+        return self._owners[contract]
+
     def underlying_mark(self, symbol, now=None):
         """Return the underlying last price or ``None`` when unavailable."""
-        code = str(symbol).upper()
-        if not code.startswith('US.'):
-            code = 'US.' + code
+        code = qualified_symbol(str(symbol))
         row = self.snapshot([code]).get(code)
         if row is None:
             return None
-        return _num(row.get('last_price'))
+        price = _num(row.get('last_price'))
+        return price if price is not None and price > 0 else None
 
     def subscribe(self, codes, subtypes=None):
         """Subscribe for streaming quotes; returns the OpenD message."""
@@ -209,17 +250,24 @@ class OpenDContractResolver:
 
     def __init__(self, market):
         self.market = market
+        self._cache = {}
 
     def nearest_expiry(self, underlying, day):
-        ret, data = self.market.context.get_option_expiration_date('US.' + underlying.removeprefix('US.'))
+        ret, data = self.market.context.get_option_expiration_date(qualified_symbol(underlying))
         if ret != 0:
             raise RuntimeError('get_option_expiration_date failed: ' + str(data))
         dates = sorted({_day(row.get('strike_time')) for row in _records(data)} - {None, ''})
         return next((expiry for expiry in dates if expiry >= day), None)
 
     def resolve(self, code):
-        underlying, expiry, right_from_code, strike_from_code = parse_option_code(code)
         code = str(code).strip().upper()
+        if code not in self._cache:
+            self._cache[code] = self._resolve(code)
+        return self._cache[code]
+
+    def _resolve(self, code):
+        market, underlying, expiry, right_from_code, strike_from_code = parse_any_option_code(code)
+        spec = market_spec(code)
         row = self.market.snapshot([code]).get(code)
         if row is None:
             raise ValueError('contract not found in OpenD: ' + code)
@@ -229,18 +277,43 @@ class OpenDContractResolver:
         strike = _num(row.get('option_strike_price'))
         if strike is None:
             strike = strike_from_code
-        multiplier = int(_num(row.get('option_contract_multiplier')) or 100)
         status = str(row.get('sec_status', 'NORMAL')).strip().upper()
         tradable = bool(row.get('option_valid')) and status in ('', 'NORMAL')
         # ``lot_size`` in the snapshot is the contract size (100 shares), not the
-        # orderable lot; US options are orderable in single-contract units.
-        return Contract(code, underlying, expiry, right, strike, multiplier, 1, 'USD', tradable)
+        # orderable lot; options are orderable in single-contract units.
+        if market == 'US':
+            multiplier = int(_num(row.get('option_contract_multiplier')) or 100)
+            return Contract(code, underlying, expiry, right, strike, multiplier, 1, 'USD', tradable)
+        # HK: the code root (TCH) is an option class; the underlying and the contract size (20 to 2500
+        # shares) come only from OpenD - a wrong multiplier would misstate every premium cap.
+        # Index options (HSI, HHI) clear as futures, not through the securities account.
+        if str(row.get('index_option_type') or 'N/A').strip().upper() not in ('', 'N/A', 'NONE'):
+            raise ValueError('HK index options are not supported; stock options only: ' + code)
+        owner = str(row.get('stock_owner') or '').strip().upper()
+        if not owner.startswith('HK.'):
+            raise ValueError('OpenD snapshot has no HK stock_owner for ' + code)
+        owner = normalize_symbol(owner)
+        size = _num(row.get('option_contract_multiplier'))
+        if size is None:
+            size = _num(row.get('option_contract_size'))
+        if size is None or size <= 0:
+            raise ValueError('OpenD snapshot has no valid HK contract multiplier for ' + code)
+        size = int(size) if size == int(size) else float(size)   # corporate-action adjusted sizes are fractional
+        spread = _num(row.get('price_spread'))
+        if spread is None or spread <= 0:
+            raise ValueError('OpenD snapshot has no valid price_spread for ' + code)
+        owners = getattr(self.market, '_owners', None)
+        if isinstance(owners, dict):   # later fills need no extra snapshot to find the underlying
+            owners[code] = owner
+        return Contract(code, owner, expiry, right, strike, size, 1, spec.currency, tradable, spread)
 
 
 class OpenDTradingCalendar:
-    """Real OpenD trading calendar. Any day OpenD does not mark WHOLE closes at 13:00 ET."""
+    """Real OpenD trading calendar. A day OpenD does not mark WHOLE closes early (US 13:00 ET, HK 12:00 HKT)."""
 
     def __init__(self, market, market_code='US'):
+        if market_code not in MARKETS:
+            raise ValueError('unknown market: %r' % (market_code,))
         self.market = market
         self.market_code = market_code
         self._cache = {}
@@ -255,6 +328,6 @@ class OpenDTradingCalendar:
         if row is None:
             raise ValueError('not a %s trading day per OpenD: %s' % (self.market_code, day))
         early = str(row.get('trade_date_type', 'WHOLE')).strip().upper() != 'WHOLE'
-        d = date.fromisoformat(day)
-        return Session(day, datetime.combine(d, dtime(9, 30), tzinfo=ET),
-                       datetime.combine(d, dtime(13, 0) if early else dtime(16, 0), tzinfo=ET))
+        d, spec = date.fromisoformat(day), MARKETS[self.market_code]
+        return Session(day, datetime.combine(d, spec.open_time, tzinfo=spec.tz),
+                       datetime.combine(d, spec.early_close if early else spec.close_time, tzinfo=spec.tz))

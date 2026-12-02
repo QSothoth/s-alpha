@@ -1,0 +1,108 @@
+{
+  "hk_swing": {
+    "spec": {
+      "label": "港股短波段 (15m->3d)",
+      "market": "HK",
+      "decision_tf": 15,
+      "primary_horizon": "ret_3d",
+      "default_max_levels": 3
+    },
+    "splits": {
+      "train": [
+        "2025-06-02",
+        "2026-04-30"
+      ],
+      "val": [
+        "2026-05-01",
+        "2026-07-31"
+      ],
+      "blind": [
+        "2026-08-01",
+        "2026-09-23"
+      ],
+      "warmup_start": "2025-02-01"
+    },
+    "winner": {
+      "name": "HK_SWING_WINNER",
+      "market": "HK",
+      "decision_tf": 15,
+      "max_levels": 3,
+      "weights": {
+        "hk_cap_flow_z": 2,
+        "hk_liquidity_tpb": 1,
+        "hk_opt_iv_hv": -1,
+        "hk_opt_pc_z": 1,
+        "hk_otm_iv_skew_chg": 1,
+        "squeeze_release": -2
+      },
+      "thresholds": [
+        15.0,
+        32.0,
+        52.0
+      ],
+      "short_thresh_mult": 0.85,
+      "min_agree_factors": 2,
+      "d1_filter": "strict",
+      "skip_open_bars": 1,
+      "skip_close_bars": 1,
+      "cooldown_bars": 2,
+      "allow_long": true,
+      "allow_short": true,
+      "include_featured": true
+    },
+    "kline_ablation": {
+      "name": "HK_SWING_KLINE_ABL",
+      "market": "HK",
+      "decision_tf": 15,
+      "max_levels": 2,
+      "weights": {
+        "atr_compression": -2,
+        "bos_breakout": -2,
+        "d1_trend": 1,
+        "mid_ext_atr": -1,
+        "mtf_align": 1,
+        "rs_intraday_rank": -2
+      },
+      "thresholds": [
+        30.0,
+        60.0
+      ],
+      "short_thresh_mult": 0.85,
+      "min_agree_factors": 1,
+      "d1_filter": "strict",
+      "skip_open_bars": 1,
+      "skip_close_bars": 1,
+      "cooldown_bars": 2,
+      "allow_long": true,
+      "allow_short": true,
+      "include_featured": false
+    },
+    "alt_level_ablation": {
+      "name": "HK_SWING_L2_ABL",
+      "market": "HK",
+      "decision_tf": 15,
+      "max_levels": 2,
+      "weights": {
+        "atr_compression": -2,
+        "bos_breakout": -2,
+        "d1_trend": 1,
+        "mid_ext_atr": -1,
+        "mtf_align": 1,
+        "rs_intraday_rank": -2
+      },
+      "thresholds": [
+        30.0,
+        60.0
+      ],
+      "short_thresh_mult": 0.85,
+      "min_agree_factors": 1,
+      "d1_filter": "strict",
+      "skip_open_bars": 1,
+      "skip_close_bars": 1,
+      "cooldown_bars": 2,
+      "allow_long": true,
+      "allow_short": true,
+      "include_featured": false
+    }
+  }
+}

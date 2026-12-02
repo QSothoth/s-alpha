@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import time
 from abc import ABC, abstractmethod
+from concurrent.futures import ThreadPoolExecutor
 from datetime import time as clock
 
 OPEN = {'us': ('America/New_York', clock(9, 30)), 'hk': ('Asia/Hong_Kong', clock(9, 0)),
@@ -78,17 +79,35 @@ class OpenDProvider(Provider):
         return opend_calendar(self.market, start, end)
 
     def snapshot(self, codes):
+        from studies.trend_breakout.sources import is_unknown_stock_error, unknown_stock_codes
         out = {}
-        for k in range(0, len(codes), self.BATCH):
-            ret, df = self.q.get_market_snapshot(list(codes[k:k + self.BATCH]))
+        queue = [list(codes[k:k + self.BATCH]) for k in range(0, len(codes), self.BATCH)]
+        while queue:
+            batch = queue.pop(0)
+            if not batch:
+                continue
+            ret, df = self.q.get_market_snapshot(batch)
+            time.sleep(.6)                                  # 60 snapshot calls / 30 s
             if ret != self.ft.RET_OK:
+                bad = unknown_stock_codes(batch, df)
+                if bad:
+                    bad_set = set(bad)
+                    rest = [c for c in batch if c not in bad_set]
+                    if rest:
+                        queue.insert(0, rest)
+                    continue
+                if is_unknown_stock_error(df):
+                    if len(batch) > 1:
+                        mid = len(batch) // 2
+                        queue.insert(0, batch[mid:])
+                        queue.insert(0, batch[:mid])
+                    continue
                 raise RuntimeError(f'get_market_snapshot: {df}')
             for r in df.itertuples():
                 out[r.code] = dict(open=number(r.open_price), high=number(r.high_price), low=number(r.low_price),
                                    close=number(r.last_price), volume=number(r.volume), turnover=number(r.turnover),
                                    prev_close=number(r.prev_close_price), time=str(getattr(r, 'update_time', '')),
                                    trading=not bool(getattr(r, 'suspension', False)) and number(r.volume) != 0)
-            time.sleep(.6)                                  # 60 snapshot calls / 30 s
         return out
 
     def history(self, codes, start, end):
@@ -114,21 +133,29 @@ class SinaProvider(Provider):
     def snapshot(self, codes):
         from studies.trend_breakout.sources import CnHttpSource
         want, out, page = set(codes), {}, 1
-        while True:                                         # a dropped connection is retried (4 tries, backoff)
-            part = json.loads(CnHttpSource.get(self.URL.format(page=page), self.REFERER).decode('gbk', 'replace'))
-            if not part:
-                break
-            for r in part:
-                code = r['symbol'][:2].upper() + '.' + r['symbol'][2:]
-                if code in want:
-                    vol = number(r.get('volume', 0))
-                    out[code] = dict(open=number(r.get('open')), high=number(r.get('high')), low=number(r.get('low')),
-                                     close=number(r.get('trade')), volume=vol, turnover=number(r.get('amount', 0)),
-                                     prev_close=number(r.get('settlement')), time=str(r.get('ticktime', '')),
-                                     trading=vol != 0)
-            page += 1
-            time.sleep(1.0)
-        return out
+
+        def fetch(n):
+            return json.loads(CnHttpSource.get(self.URL.format(page=n), self.REFERER).decode('gbk', 'replace'))
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            while True:
+                pending = []
+                for _ in range(3):
+                    pending.append(pool.submit(fetch, page))
+                    page += 1
+                    time.sleep(1.0)                         # at most one new page request per second
+                for future in pending:
+                    part = future.result()
+                    if not part:
+                        return out
+                    for r in part:
+                        code = r['symbol'][:2].upper() + '.' + r['symbol'][2:]
+                        if code in want:
+                            vol = number(r.get('volume', 0))
+                            out[code] = dict(open=number(r.get('open')), high=number(r.get('high')), low=number(r.get('low')),
+                                             close=number(r.get('trade')), volume=vol, turnover=number(r.get('amount', 0)),
+                                             prev_close=number(r.get('settlement')), time=str(r.get('ticktime', '')),
+                                             trading=vol != 0)
 
     def history(self, codes, start, end):
         from studies.trend_breakout import sources

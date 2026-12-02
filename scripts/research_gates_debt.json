@@ -1,0 +1,15 @@
+{
+  "note": "Historical G1-G5 research-gate debt baseline on main (2026-12-01). Shrink-only: never add new entries.",
+  "keys": [
+    "G2:studies/martin_luk/m1_research.py:perturb_panel",
+    "G2:studies/martin_luk/tests/test_ie47_e14.py:test_all_replacements_past_arrays_entries_and_retries_survive_future_perturbation",
+    "G2:studies/martin_luk/tests/test_r14_stage.py:test_peer_stage_excludes_entry_day_and_future_bars",
+    "G2:studies/martin_luk/tests/test_r32_stops.py:test_future_bars_do_not_change_prior_executions",
+    "G3b:studies/alfredo_holguin/replicate.py:his_names_mask",
+    "G3b:studies/alfredo_holguin/replicate.py:his_trades",
+    "G3b:studies/david_trullas/replicate.py:ledger_rows",
+    "G3b:studies/karl_domm/replicate.py:his_trades",
+    "G3b:studies/martin_luk/flow/rounds/CP1/report.py:read",
+    "G3b:studies/martin_luk/h1_report.py:render"
+  ]
+}

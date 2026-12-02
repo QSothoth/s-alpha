@@ -37,6 +37,8 @@ regexes = [
   '''(?i)case_keys_sha256"\s*:\s*"[a-f0-9]{64}"''',
   # Data-file fingerprints: tickers such as KEY / KEYS trip the keyword.
   '''\.csv"\s*:\s*"[a-f0-9]{64}"''',
+  # Signal Lab v3 public preset enum identifiers (not credentials).
+  '''key"\s*:\s*"(?:dte0_otm1pct_tp30_sl15|dte0_otm1pct_hold_eod|near_15dte_atm_tp30_sl15|scalp_tp10_sl08_30m|scalp_tp15_sl10_60m|intra_tp20_sl15_eod|intra_tp30_sl15_eod)"''',
 ]
 
 [[rules]]

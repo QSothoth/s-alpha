@@ -695,7 +695,8 @@ STYLE = {'martin_luk': '动量波段', 'martin_luk_r74': '动量波段',
          'oliver_kell': '动量波段', 'marios_stamatoudis': '动量波段', 'dan_zanger': '动量波段',
          'oliver_kell_r6': '动量波段', 'clement_ang_r15': '动量波段', 'marios_stamatoudis_r1': '动量波段',
          'mark_minervini': '成长股趋势', 'mark_minervini_r0b': '成长股趋势',
-         'dan_zanger_r13': '动量波段', 'evan_medeiros': '均值回归', 'evan_medeiros_err6': '均值回归'}
+         'dan_zanger_r13': '动量波段', 'evan_medeiros': '均值回归', 'evan_medeiros_err6': '均值回归',
+         'sean_ryan': '动量波段', 'emanuela_elias': '趋势回踩'}
 
 
 STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, 仓位与市况); hand-written from each configuration
@@ -856,4 +857,58 @@ STRATEGY = {        # (source label, 选股与形态, 入场与止损, 离场, �
                       '次日限价前收 −1%（开盘已低于限价按开盘成交），20% 灾难止损',
                       '收盘站上 5 日线卖，最多持有 10 天',
                       '每只 15%，最多 15 只、总敞口 150%；池等权指数在 200 日线上方才开多'),
+    # not admitted (UNADMITTED below): shown on the board beside the admitted versions, never registered by this
+    'sean_ryan': ('v5 causal pivot audit（研究版，未登记）',
+                  '成交额 ≥ 2000 万、价格 ≥ 5 的池里，40 日内涨过 50% 的强势股，等第二浪整理或洗盘形态；RS 前 20%',
+                  '前一晚按形态定好触发价与止损，次日盘中触价或开盘成交；止损宽 3%–6%，每天最多 3 笔',
+                  '+2R 卖三分之二，余下跟踪离场或反转信号离场；1R 后止损提到保本',
+                  '每笔风险 1%，单只 ≤ 50%，总敞口 ≤ 1.0x；信号再现时加三分之一'),
+    'emanuela_elias': ('v5 SWING stock proxy（研究版，未登记）',
+                       '价格 ≥ 10、成交额 ≥ 2 亿的池里，站上 200 / 250 日线的趋势股，回踩 50 日突破位或 10 天内的窄幅底部',
+                       '回踩止跌反弹时买，止损至少 2%',
+                       '+2R、+4R 各卖一半，余下收盘跌破 20 EMA 离场',
+                       '每笔风险 2%，单只 ≤ 25%，最多 6 只，总敞口 ≤ 1.5x；只做多'),
 }
+
+
+# Runnable research versions that are not admitted to the board (systems.board): the board may show them beside
+# the admitted ones, marked as such.  Listing a trader here admits nothing: board(), the lint and the
+# replicability gates read only the registrations above.  (module, study module); 2026-11-24, user: "render every
+# trader's results, including the ones that did not pass".  Not runnable on the shared stock engine, so absent:
+# alfredo_holguin (option system), ark_invest / sam_miesse / karl_domm / david_trullas (no v5 daily model).
+UNADMITTED = {'sean_ryan': 'replicate', 'emanuela_elias': 'swing'}
+ALL_MARKETS = ('us', 'hk', 'cn')
+
+
+def unadmitted_systems():
+    out = []
+    for trader, study in UNADMITTED.items():
+        spec = json.loads((Path(__file__).resolve().parents[1] / trader / 'reports/v5_chosen.json').read_text(encoding='utf-8'))
+        out.append(System(trader, spec['version'], 'research', _twin(trader, study=study),
+                          freeze=spec['selection'][-1],                 # rules fixed after the selection window
+                          markets=ALL_MARKETS, wrap=bool(spec.get('wrap', True)), replicability_tier=''))
+    return out
+
+
+def board_all(market=None):
+    """Every runnable trader on every market: the admitted board systems first (board(), unchanged), then the same
+    systems on the markets they are not admitted to, then the unadmitted research versions.  Use admitted() to tell
+    them apart; only board() is the admission."""
+    from dataclasses import replace
+    first = {x.id for x in board(market)} if market else set()
+    out = [replace(x, markets=ALL_MARKETS) for x in board() + unadmitted_systems()]
+    return sorted(out, key=lambda x: x.id not in first)
+
+
+def admitted(system_id, market):
+    """Whether board(market) runs this system: the board's admission."""
+    return any(x.id == system_id for x in board(market))
+
+
+def admission_note(system_id, market):
+    """Why a system is not admitted on a market, in a few words; '' when it is."""
+    if admitted(system_id, market):
+        return ''
+    if system_id in UNADMITTED:
+        return '研究版未登记'
+    return {'cn': 'A 股未含 T+1 与涨停撮合', 'hk': '港股未验证'}.get(market, '未登记该市场')

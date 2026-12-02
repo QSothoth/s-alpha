@@ -1,0 +1,2052 @@
+[
+  {
+    "status": "approved",
+    "signal_id": "w2_f1_deep_call_pm_exhaust_sw",
+    "name": "Deep OTM Call Mania + Afternoon Exhaustion (Swing Short)",
+    "direction": "short",
+    "horizon_band": "swing",
+    "grade_label": "final_grade",
+    "best_grade": 5,
+    "best_board": "excess",
+    "plateau_window": "4d..10d",
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked_window": {
+      "absolute": {
+        "locked_window": "7d..10d",
+        "n_trades": 145,
+        "n_trades_with_label": 142,
+        "active_days": 59,
+        "mean_0m_bp": 237.55,
+        "mean_2m_bp": 232.57,
+        "delay_retention": 0.979,
+        "profit_factor": 2.12,
+        "win_rate": 0.5704,
+        "p_raw": 0.0008,
+        "p_adj_8": 0.00638
+      },
+      "excess": {
+        "locked_window": "5d..10d",
+        "n_trades": 145,
+        "n_trades_with_label": 143,
+        "active_days": 59,
+        "mean_0m_bp": 172.9,
+        "mean_2m_bp": 170.94,
+        "delay_retention": 0.9887,
+        "profit_factor": 2.218,
+        "win_rate": 0.5804,
+        "p_raw": 0.0001,
+        "p_adj_8": 0.0008
+      }
+    },
+    "absolute": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": "4d..10d",
+      "n_trades": 145,
+      "active_days": 59,
+      "mean_0m_bp": 212.54,
+      "mean_2m_bp": 212.29,
+      "delay_retention": 0.9989,
+      "profit_factor": 2.262,
+      "win_rate": 0.5664,
+      "cscv_pos_share": 0.5675,
+      "param_survival": 1.0,
+      "p_raw": 0.0008,
+      "p_adj": 0.00638,
+      "fail_reasons": [
+        "cscv<65% (56.7%)"
+      ]
+    },
+    "excess": {
+      "grade": 5,
+      "rank_score": 88.87,
+      "plateau_window": "4d..10d",
+      "n_trades": 145,
+      "active_days": 59,
+      "mean_0m_bp": 168.89,
+      "mean_2m_bp": 168.51,
+      "delay_retention": 0.9978,
+      "profit_factor": 2.294,
+      "win_rate": 0.6014,
+      "cscv_pos_share": 0.9762,
+      "param_survival": 1.0,
+      "p_raw": 0.0003,
+      "p_adj": 0.0024,
+      "fail_reasons": []
+    },
+    "intraday_mfe": {
+      "mfe_ge_2pct": 0.0828,
+      "lift_ge_2pct": 1.61,
+      "mfe_ge_3pct": 0.0345,
+      "lift_ge_3pct": 1.91,
+      "mfe_p50_bp": 63.6,
+      "mae_p50_bp": 72.8,
+      "barrier_tp2_sl15_bp": -30.09,
+      "barrier_tp3_sl15_bp": -31.55
+    },
+    "spec": {
+      "signal_id": "w2_f1_deep_call_pm_exhaust_sw",
+      "name": "Deep OTM Call Mania + Afternoon Exhaustion (Swing Short)",
+      "description": "Re-banded Wave 1 hidden gem (+231bp ABS / +154bp EXC in 5d..10d) into its true swing horizon",
+      "sources": [
+        "hkex_options",
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "",
+      "short_expr": "opt_deep_otm_share >= min_deep_sh and opt_call_share >= min_c_sh and d1_ret_5d >= min_r5 and intra_min_of_day >= 155 and intra_min_of_day <= max_min and intra_pm_open_ret <= -min_pm and intra_vwap_dev < 0",
+      "params": {
+        "max_min": 270.0,
+        "min_c_sh": 0.65,
+        "min_deep_sh": 0.35,
+        "min_pm": 0.005,
+        "min_r5": 0.04
+      },
+      "metadata": {
+        "horizon_band": "swing",
+        "family": "f1_call_mania_short",
+        "wave": 2
+      },
+      "expr_hash": "0acb1be13fa1bccf"
+    },
+    "eval_wave": "v2",
+    "verify_v3_dual_payoff": {
+      "schema": "verify_v3",
+      "grade": 5,
+      "best_track": "intraday_stock",
+      "passed_tracks": [
+        "intraday_stock"
+      ],
+      "frequency": {
+        "n_triggers": 152,
+        "n_trades": 145,
+        "active_days": 59,
+        "active_day_pct": 0.5619,
+        "unique_symbols": 69,
+        "unfillable_rate": 0.0461,
+        "avg_trades_per_day": 1.38,
+        "avg_trades_per_week": 6.9,
+        "avg_per_active_stock_per_month": 0.42,
+        "median_1tick_bp": 8.28,
+        "frequency_tier": "regular"
+      },
+      "stock_primary": {
+        "kind": "horizon",
+        "key": "10d",
+        "mean_tick1_bp": 267.76,
+        "mean_tick2_bp": 257.45,
+        "mean_delay_bp": 260.18,
+        "exc_tick1_bp": 181.76,
+        "pf_tick1": 2.056,
+        "win_rate_tick1": 0.5461,
+        "p_stock_qual": 0.001
+      },
+      "option_burst": {
+        "eod_mfe_ge_2pct": 0.0828,
+        "eod_lift_2pct": 1.6,
+        "eod_mfe_ge_3pct": 0.0345,
+        "eod_lift_3pct": 1.91,
+        "eod_p_3pct_adj2": 0.22698,
+        "eod_mfe_ge_5pct": 0.0138,
+        "eod_lift_5pct": 2.87,
+        "eod_p_5pct_adj2": 0.29618,
+        "mfe_p50_bp": 63.6,
+        "mfe_p90_bp": 180.6,
+        "mae_p50_bp": 72.8,
+        "mfe_mae_p50_ratio": 0.87,
+        "option_sim_disclaimer": "model_estimate_from_stock_1m_and_t1_iv_not_option_tape",
+        "near_15dte_atm_tp30_sl15": {
+          "n": 145,
+          "est_mean_pct": -6.63,
+          "est_median_pct": -7.79,
+          "est_pf": 0.161,
+          "est_win_rate": 0.1931,
+          "est_ge_50pct": 0.0,
+          "est_ge_100pct": 0.0
+        },
+        "dte0_otm1pct_tp30_sl15": {
+          "n": 145,
+          "est_mean_pct": -84.97,
+          "est_median_pct": -100.0,
+          "est_pf": 0.048,
+          "est_win_rate": 0.0414,
+          "est_ge_50pct": 0.0345,
+          "est_ge_100pct": 0.0276
+        },
+        "dte0_otm1pct_hold_eod": {
+          "n": 145,
+          "est_mean_pct": -88.86,
+          "est_median_pct": -100.0,
+          "est_pf": 0.048,
+          "est_win_rate": 0.0345,
+          "est_ge_50pct": 0.0207,
+          "est_ge_100pct": 0.0138
+        }
+      }
+    },
+    "frequency_tier": "regular",
+    "approval_policy": "frequency_is_reference_only_never_a_gate"
+  },
+  {
+    "status": "approved",
+    "signal_id": "w2_f6_oversold_pm_accel_dd_in",
+    "name": "Deep Oversold + 3d Drop + PM AM-High Vol Surge (Intraday Long)",
+    "direction": "long",
+    "horizon_band": "intraday",
+    "grade_label": "final_grade",
+    "best_grade": 4,
+    "best_board": "absolute",
+    "plateau_window": "90m..120m",
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked_window": {
+      "absolute": {
+        "locked_window": "90m..120m",
+        "n_trades": 311,
+        "n_trades_with_label": 308,
+        "active_days": 64,
+        "mean_0m_bp": 84.02,
+        "mean_2m_bp": 71.11,
+        "delay_retention": 0.8464,
+        "profit_factor": 2.773,
+        "win_rate": 0.5649,
+        "p_raw": 0.0001,
+        "p_adj_8": 0.0008
+      },
+      "excess": {
+        "locked_window": "90m..120m",
+        "n_trades": 311,
+        "n_trades_with_label": 308,
+        "active_days": 64,
+        "mean_0m_bp": 47.19,
+        "mean_2m_bp": 37.65,
+        "delay_retention": 0.7979,
+        "profit_factor": 1.969,
+        "win_rate": 0.474,
+        "p_raw": 0.0001,
+        "p_adj_8": 0.0008
+      }
+    },
+    "absolute": {
+      "grade": 4,
+      "rank_score": 88.55,
+      "plateau_window": "90m..120m",
+      "n_trades": 311,
+      "active_days": 64,
+      "mean_0m_bp": 84.02,
+      "mean_2m_bp": 71.11,
+      "delay_retention": 0.8464,
+      "profit_factor": 2.773,
+      "win_rate": 0.5649,
+      "cscv_pos_share": 0.881,
+      "param_survival": 1.0,
+      "p_raw": 0.0001,
+      "p_adj": 0.0008,
+      "fail_reasons": []
+    },
+    "excess": {
+      "grade": 2,
+      "rank_score": 70.97,
+      "plateau_window": "90m..120m",
+      "n_trades": 311,
+      "active_days": 64,
+      "mean_0m_bp": 47.19,
+      "mean_2m_bp": 37.65,
+      "delay_retention": 0.7979,
+      "profit_factor": 1.969,
+      "win_rate": 0.474,
+      "cscv_pos_share": 0.7222,
+      "param_survival": 1.0,
+      "p_raw": 0.0001,
+      "p_adj": 0.0008,
+      "fail_reasons": []
+    },
+    "intraday_mfe": {
+      "mfe_ge_2pct": 0.3891,
+      "lift_ge_2pct": 2.53,
+      "mfe_ge_3pct": 0.2444,
+      "lift_ge_3pct": 3.22,
+      "mfe_p50_bp": 154.4,
+      "mae_p50_bp": 80.0,
+      "barrier_tp2_sl15_bp": 39.63,
+      "barrier_tp3_sl15_bp": 50.56
+    },
+    "spec": {
+      "signal_id": "w2_f6_oversold_pm_accel_dd_in",
+      "name": "Deep Oversold + 3d Drop + PM AM-High Vol Surge (Intraday Long)",
+      "description": "Higher-conviction intraday PM breakout on deeply oversold stocks with 3d pullback",
+      "sources": [
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "d1_drawdown_20d <= -min_dd and d1_ret_3d <= -min_r3 and intra_am_high_break >= 1 and intra_pm_vol_accel >= min_pva and intra_rel_hsi >= min_irel and intra_vwap_dev > 0 and intra_min_of_day <= max_min",
+      "short_expr": "",
+      "params": {
+        "max_min": 240.0,
+        "min_dd": 0.14,
+        "min_irel": 0.01,
+        "min_pva": 1.5,
+        "min_r3": 0.02
+      },
+      "metadata": {
+        "horizon_band": "intraday",
+        "family": "f6_daily_intraday_no_opt",
+        "wave": 2
+      },
+      "expr_hash": "fc4a4ac77ab1ea69"
+    },
+    "eval_wave": "v2",
+    "verify_v3_dual_payoff": {
+      "schema": "verify_v3",
+      "grade": 5,
+      "best_track": "sparse_burst",
+      "passed_tracks": [
+        "sparse_burst"
+      ],
+      "frequency": {
+        "n_triggers": 312,
+        "n_trades": 311,
+        "active_days": 64,
+        "active_day_pct": 0.6095,
+        "unique_symbols": 91,
+        "unfillable_rate": 0.0032,
+        "avg_trades_per_day": 2.96,
+        "avg_trades_per_week": 14.8,
+        "avg_per_active_stock_per_month": 0.68,
+        "median_1tick_bp": 6.99,
+        "frequency_tier": "regular"
+      },
+      "stock_primary": {
+        "kind": "horizon",
+        "key": "close",
+        "mean_tick1_bp": 83.62,
+        "mean_tick2_bp": 74.6,
+        "mean_delay_bp": 75.24,
+        "exc_tick1_bp": 40.43,
+        "pf_tick1": 2.756,
+        "win_rate_tick1": 0.582,
+        "p_stock_qual": 0.0002
+      },
+      "option_burst": {
+        "eod_mfe_ge_2pct": 0.3891,
+        "eod_lift_2pct": 2.53,
+        "eod_mfe_ge_3pct": 0.2444,
+        "eod_lift_3pct": 3.22,
+        "eod_p_3pct_adj2": 0.0002,
+        "eod_mfe_ge_5pct": 0.1318,
+        "eod_lift_5pct": 4.85,
+        "eod_p_5pct_adj2": 0.0002,
+        "mfe_p50_bp": 154.4,
+        "mfe_p90_bp": 566.8,
+        "mae_p50_bp": 80.0,
+        "mfe_mae_p50_ratio": 1.93,
+        "option_sim_disclaimer": "model_estimate_from_stock_1m_and_t1_iv_not_option_tape",
+        "near_15dte_atm_tp30_sl15": {
+          "n": 311,
+          "est_mean_pct": 0.78,
+          "est_median_pct": -1.14,
+          "est_pf": 1.147,
+          "est_win_rate": 0.4727,
+          "est_ge_50pct": 0.0,
+          "est_ge_100pct": 0.0
+        },
+        "dte0_otm1pct_tp30_sl15": {
+          "n": 311,
+          "est_mean_pct": -5.4,
+          "est_median_pct": -76.79,
+          "est_pf": 0.907,
+          "est_win_rate": 0.299,
+          "est_ge_50pct": 0.2637,
+          "est_ge_100pct": 0.209
+        },
+        "dte0_otm1pct_hold_eod": {
+          "n": 311,
+          "est_mean_pct": 17.95,
+          "est_median_pct": -100.0,
+          "est_pf": 1.274,
+          "est_win_rate": 0.2765,
+          "est_ge_50pct": 0.2251,
+          "est_ge_100pct": 0.1929
+        }
+      }
+    },
+    "frequency_tier": "regular",
+    "approval_policy": "frequency_is_reference_only_never_a_gate"
+  },
+  {
+    "status": "approved",
+    "eval_wave": "v3",
+    "signal_id": "w2_s5_vol_thrust_d2_fade_short",
+    "name": "T-1 Daily Volume Climax + Day-2 AM Chase Fade (Intraday Short)",
+    "direction": "short",
+    "horizon_band": "intraday",
+    "family": "s5_daily_leader_fade",
+    "grade_label": "final_grade",
+    "best_grade": 5,
+    "best_track": "sparse_burst",
+    "best_board": "sparse_burst",
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked": {
+      "locked_best_track": "sparse_burst",
+      "primary_endpoint": "option_burst:5pct",
+      "primary_p_raw": 0.00011,
+      "primary_p_bonf_n_cand": 0.00063,
+      "locked_track_nominal_confirmed": true,
+      "locked_track_fwer_confirmed": true,
+      "stock": {
+        "kind": "horizon",
+        "key": "180m",
+        "n_valid": 119,
+        "mean_tick1_bp": 79.31,
+        "mean_tick2_bp": 72.32,
+        "mean_delay_bp": 70.86,
+        "exc_tick1_bp": 65.02,
+        "pf_tick1": 2.238,
+        "p_raw": 0.0001,
+        "p_bonf_n_cand": 0.0006
+      },
+      "option_burst": {
+        "threshold": "5pct",
+        "rate": 0.1429,
+        "lift": 4.56,
+        "p_raw": 0.0001,
+        "p_bonf_n_cand": 0.00063
+      }
+    },
+    "verify_v3_dual_payoff": {
+      "schema": "verify_v3",
+      "grade": 5,
+      "best_track": "sparse_burst",
+      "passed_tracks": [
+        "intraday_stock",
+        "sparse_burst"
+      ],
+      "frequency": {
+        "n_triggers": 121,
+        "n_trades": 119,
+        "active_days": 53,
+        "active_day_pct": 0.5048,
+        "unique_symbols": 71,
+        "unfillable_rate": 0.0165,
+        "avg_trades_per_day": 1.13,
+        "avg_trades_per_week": 5.7,
+        "avg_per_active_stock_per_month": 0.34,
+        "median_1tick_bp": 6.99,
+        "frequency_tier": "regular"
+      },
+      "stock_primary": {
+        "kind": "horizon",
+        "key": "close",
+        "mean_tick1_bp": 106.29,
+        "mean_tick2_bp": 99.31,
+        "mean_delay_bp": 97.85,
+        "exc_tick1_bp": 99.47,
+        "pf_tick1": 2.983,
+        "win_rate_tick1": 0.6555,
+        "p_stock_qual": 0.0002
+      },
+      "option_burst": {
+        "eod_mfe_ge_2pct": 0.4454,
+        "eod_lift_2pct": 1.92,
+        "eod_mfe_ge_3pct": 0.2857,
+        "eod_lift_3pct": 2.5,
+        "eod_p_3pct_adj2": 0.0002,
+        "eod_mfe_ge_5pct": 0.1429,
+        "eod_lift_5pct": 4.56,
+        "eod_p_5pct_adj2": 0.0002,
+        "mfe_p50_bp": 182.0,
+        "mfe_p90_bp": 579.4,
+        "mae_p50_bp": 80.5,
+        "mfe_mae_p50_ratio": 2.26,
+        "option_sim_disclaimer": "model_estimate_from_stock_1m_and_t1_iv_not_option_tape",
+        "near_15dte_atm_tp30_sl15": {
+          "n": 119,
+          "est_mean_pct": -0.04,
+          "est_median_pct": -0.3,
+          "est_pf": 0.995,
+          "est_win_rate": 0.4874,
+          "est_ge_50pct": 0.0,
+          "est_ge_100pct": 0.0
+        },
+        "dte0_otm1pct_tp30_sl15": {
+          "n": 119,
+          "est_mean_pct": -11.66,
+          "est_median_pct": -56.3,
+          "est_pf": 0.782,
+          "est_win_rate": 0.3109,
+          "est_ge_50pct": 0.2941,
+          "est_ge_100pct": 0.1933
+        },
+        "dte0_otm1pct_hold_eod": {
+          "n": 119,
+          "est_mean_pct": 8.99,
+          "est_median_pct": -100.0,
+          "est_pf": 1.143,
+          "est_win_rate": 0.3277,
+          "est_ge_50pct": 0.2605,
+          "est_ge_100pct": 0.2185
+        }
+      }
+    },
+    "multiple_testing": {
+      "n_frozen_candidates": 6,
+      "fwer_alpha": 0.05,
+      "method_a_primary_endpoint": "option_burst:5pct",
+      "method_a_p_raw": 0.00011,
+      "method_a_p_bonf_n_cand": 0.00063,
+      "method_a_p_sidak_n_cand": 0.00063,
+      "method_b_p_source": "sparse_burst:eod_p_5pct_adj2",
+      "method_b_p_within_track_adj": 0.0002,
+      "method_b_p_sidak_n_cand": 0.0012,
+      "method_b_p_bonf_n_cand": 0.0012
+    },
+    "fail_reasons_by_track": {
+      "watch_high_freq": [
+        "qual_trades<200 (119)",
+        "per_sym_month<1.0 (0.34)"
+      ],
+      "intraday_stock": [],
+      "sparse_burst": []
+    },
+    "spec": {
+      "signal_id": "w2_s5_vol_thrust_d2_fade_short",
+      "name": "T-1 Daily Volume Climax + Day-2 AM Chase Fade (Intraday Short)",
+      "description": "Day-1 high-volume bullish thrust followed by Day-2 AM ORB15 chase reversing intraday",
+      "sources": [
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "",
+      "short_expr": "d1_prev_close >= min_px and d1_vol_ratio_15d >= min_dvr and d1_ret_1d >= min_r1 and d1_close_pos >= 0.70 and intra_orb15_break >= 1 and intra_vwap_dev > 0 and intra_rel_hsi >= min_irel and intra_min_of_day <= max_min",
+      "params": {
+        "max_min": 150.0,
+        "min_dvr": 1.8,
+        "min_irel": 0.006,
+        "min_px": 10.0,
+        "min_r1": 0.03
+      },
+      "metadata": {
+        "horizon_band": "intraday",
+        "family": "s5_daily_leader_fade",
+        "wave": 2,
+        "seed_group": "seed5_daily_1m"
+      },
+      "expr_hash": "92761fa875bb6009"
+    },
+    "frequency_tier": "regular",
+    "approval_policy": "frequency_is_reference_only_never_a_gate"
+  },
+  {
+    "status": "approved",
+    "eval_wave": "v3",
+    "signal_id": "w1_s1m_call_otm5_orb_long",
+    "name": "Monthly 1DTE OTM5 Call Surge + ORB15 Breakout (Intraday Long)",
+    "direction": "long",
+    "horizon_band": "intraday",
+    "family": "s1_1dte_monthly",
+    "grade_label": "final_grade",
+    "best_grade": 5,
+    "best_track": "intraday_stock",
+    "best_board": "intraday_stock",
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked": {
+      "locked_best_track": "sparse_burst",
+      "primary_endpoint": "option_burst:3pct",
+      "primary_p_raw": 0.06039,
+      "primary_p_bonf_n_cand": 0.36237,
+      "locked_track_nominal_confirmed": false,
+      "locked_track_fwer_confirmed": false,
+      "stock": {
+        "kind": "horizon",
+        "key": "120m",
+        "n_valid": 11,
+        "mean_tick1_bp": 235.04,
+        "mean_tick2_bp": 226.33,
+        "mean_delay_bp": 220.87,
+        "exc_tick1_bp": 174.64,
+        "pf_tick1": 4.254,
+        "p_raw": 0.0024,
+        "p_bonf_n_cand": 0.0144
+      },
+      "option_burst": {
+        "threshold": "3pct",
+        "rate": 0.3636,
+        "lift": 2.13,
+        "p_raw": 0.06039,
+        "p_bonf_n_cand": 0.36237
+      }
+    },
+    "verify_v3_dual_payoff": {
+      "schema": "verify_v3",
+      "grade": 0,
+      "best_track": null,
+      "passed_tracks": [],
+      "frequency": {
+        "n_triggers": 11,
+        "n_trades": 11,
+        "active_days": 4,
+        "active_day_pct": 0.0381,
+        "unique_symbols": 10,
+        "unfillable_rate": 0.0,
+        "avg_trades_per_day": 0.1,
+        "avg_trades_per_week": 0.5,
+        "avg_per_active_stock_per_month": 0.22,
+        "median_1tick_bp": 7.58,
+        "frequency_tier": "low_freq_event"
+      },
+      "stock_primary": {
+        "kind": "horizon",
+        "key": "180m",
+        "mean_tick1_bp": 450.63,
+        "mean_tick2_bp": 441.75,
+        "mean_delay_bp": 462.3,
+        "exc_tick1_bp": 360.66,
+        "pf_tick1": 8.249,
+        "win_rate_tick1": 0.6667,
+        "p_stock_qual": 0.0022
+      },
+      "option_burst": {
+        "eod_mfe_ge_2pct": 0.4545,
+        "eod_lift_2pct": 1.69,
+        "eod_mfe_ge_3pct": 0.3636,
+        "eod_lift_3pct": 2.13,
+        "eod_p_3pct_adj2": 0.12038,
+        "eod_mfe_ge_5pct": 0.2727,
+        "eod_lift_5pct": 3.83,
+        "eod_p_5pct_adj2": 0.0444,
+        "mfe_p50_bp": 114.1,
+        "mfe_p90_bp": 1828.9,
+        "mae_p50_bp": 106.3,
+        "mfe_mae_p50_ratio": 1.07,
+        "option_sim_disclaimer": "model_estimate_from_stock_1m_and_t1_iv_not_option_tape",
+        "near_15dte_atm_tp30_sl15": {
+          "n": 11,
+          "est_mean_pct": -2.23,
+          "est_median_pct": -3.03,
+          "est_pf": 0.665,
+          "est_win_rate": 0.3636,
+          "est_ge_50pct": 0.0,
+          "est_ge_100pct": 0.0
+        },
+        "dte0_otm1pct_tp30_sl15": {
+          "n": 11,
+          "est_mean_pct": -42.59,
+          "est_median_pct": -52.86,
+          "est_pf": 0.261,
+          "est_win_rate": 0.1818,
+          "est_ge_50pct": 0.0909,
+          "est_ge_100pct": 0.0909
+        },
+        "dte0_otm1pct_hold_eod": {
+          "n": 11,
+          "est_mean_pct": 46.28,
+          "est_median_pct": -100.0,
+          "est_pf": 1.676,
+          "est_win_rate": 0.2727,
+          "est_ge_50pct": 0.2727,
+          "est_ge_100pct": 0.2727
+        }
+      }
+    },
+    "multiple_testing": {
+      "n_frozen_candidates": 6,
+      "fwer_alpha": 0.05,
+      "method_a_primary_endpoint": "option_burst:3pct",
+      "method_a_p_raw": 0.06039,
+      "method_a_p_bonf_n_cand": 0.36237,
+      "method_a_p_sidak_n_cand": 0.31187,
+      "method_b_p_source": "watch_high_freq:p_qual",
+      "method_b_p_within_track_adj": 0.0022,
+      "method_b_p_sidak_n_cand": 0.01313,
+      "method_b_p_bonf_n_cand": 0.0132
+    },
+    "fail_reasons_by_track": {
+      "watch_high_freq": [
+        "qual_trades<200 (9)",
+        "qual_days<50 (4)",
+        "qual_syms<10 (8)",
+        "per_sym_month<1.0 (0.23)",
+        "half_split_fail (-81.46/876.3bp)",
+        "excl_top_day<=0 (-61.61bp)"
+      ],
+      "intraday_stock": [
+        "qual_trades<25 (9)",
+        "qual_days<10 (4)"
+      ],
+      "sparse_burst": [
+        "qual_trades<12 (11)",
+        "burst_lift_or_p_fail (3%=2.13x/p2=0.12038, 5%=3.83x/p2=0.0444)",
+        "mfe_mae_ratio<1.25 (1.07)",
+        "no_full_coverage_intraday_directional_vehicle"
+      ]
+    },
+    "spec": {
+      "signal_id": "w1_s1m_call_otm5_orb_long",
+      "name": "Monthly 1DTE OTM5 Call Surge + ORB15 Breakout (Intraday Long)",
+      "description": "Monthly expiry-1 OTM5 call surge + ORB15 breakout above VWAP & strong vs HSI",
+      "sources": [
+        "hkex_options",
+        "intraday_bars"
+      ],
+      "long_expr": "opt_has_1dte_monthly >= 1 and opt_dte1_mon_otm5_cv_ratio >= min_cvr and opt_dte1_mon_otm5_call_share >= min_cs and intra_orb15_break >= 1 and intra_vwap_dev > 0 and intra_rel_hsi >= min_rel and intra_min_of_day <= max_min",
+      "short_expr": "",
+      "params": {
+        "max_min": 210.0,
+        "min_cs": 0.65,
+        "min_cvr": 0.8,
+        "min_rel": 0.005
+      },
+      "metadata": {
+        "horizon_band": "intraday",
+        "family": "s1_1dte_monthly",
+        "wave": 1,
+        "seed_group": "seed1_monthly"
+      },
+      "expr_hash": "6c24c9c7444d6ed6"
+    },
+    "frequency_tier": "low_freq_event",
+    "approval_policy": "frequency_is_reference_only_never_a_gate",
+    "approval_note": "Passed every intraday_stock quality & statistical gate on 105d sealed test (pre-locked 120m +235.04bp PF 4.25 p_bonf_6=0.0144; close +311.46bp WR 72.7% PF 7.79; 180m +450.63bp PF 8.25 p_qual=0.0022 excl_top_sym=+270.74bp; 60m >=3% burst 8.93x p=0.0006; 0DTE OTM1% EOD BS est +46.28%; DEV param survival 8/8). Previously blocked solely by removed frequency floors (min_intraday_days=10 on a 5-expiry window / min_sparse_trades=12 vs 11).",
+    "execution_note": "Monthly 1DTE low-frequency sniper: avoid tight 1.5% stop-loss (first 30m shakeout); hold 120m..close."
+  },
+  {
+    "status": "blind_failed",
+    "eval_wave": "v3",
+    "signal_id": "w2_s5_laggard_deep_flush_long",
+    "name": "Deep 5d Laggard Morning Capitulation Reversal (Intraday Long)",
+    "direction": "long",
+    "horizon_band": "intraday",
+    "family": "s5_daily_laggard_rev",
+    "grade_label": "final_grade",
+    "best_grade": 0,
+    "best_track": null,
+    "best_board": "none",
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked": {
+      "locked_best_track": "intraday_stock",
+      "primary_endpoint": "stock:horizon:close",
+      "primary_p_raw": 0.19558,
+      "primary_p_bonf_n_cand": 1.0,
+      "locked_track_nominal_confirmed": false,
+      "locked_track_fwer_confirmed": false,
+      "stock": {
+        "kind": "horizon",
+        "key": "close",
+        "n_valid": 293,
+        "mean_tick1_bp": 5.58,
+        "mean_tick2_bp": -1.34,
+        "mean_delay_bp": -1.35,
+        "exc_tick1_bp": -11.39,
+        "pf_tick1": 1.037,
+        "p_raw": 0.19558,
+        "p_bonf_n_cand": 1.0
+      },
+      "option_burst": {
+        "threshold": "5pct",
+        "rate": 0.198,
+        "lift": 3.77,
+        "p_raw": 0.0001,
+        "p_bonf_n_cand": 0.00063
+      }
+    },
+    "verify_v3_dual_payoff": {
+      "schema": "verify_v3",
+      "grade": 0,
+      "best_track": null,
+      "passed_tracks": [],
+      "frequency": {
+        "n_triggers": 295,
+        "n_trades": 293,
+        "active_days": 72,
+        "active_day_pct": 0.6857,
+        "unique_symbols": 63,
+        "unfillable_rate": 0.0068,
+        "avg_trades_per_day": 2.79,
+        "avg_trades_per_week": 14.0,
+        "avg_per_active_stock_per_month": 0.93,
+        "median_1tick_bp": 6.69,
+        "frequency_tier": "regular"
+      },
+      "stock_primary": {
+        "kind": "none",
+        "key": "",
+        "mean_tick1_bp": null,
+        "mean_tick2_bp": null,
+        "mean_delay_bp": null,
+        "exc_tick1_bp": null,
+        "pf_tick1": null,
+        "win_rate_tick1": null,
+        "p_stock_qual": 1.0
+      },
+      "option_burst": {
+        "eod_mfe_ge_2pct": 0.529,
+        "eod_lift_2pct": 2.21,
+        "eod_mfe_ge_3pct": 0.3549,
+        "eod_lift_3pct": 2.64,
+        "eod_p_3pct_adj2": 0.0002,
+        "eod_mfe_ge_5pct": 0.198,
+        "eod_lift_5pct": 3.77,
+        "eod_p_5pct_adj2": 0.0002,
+        "mfe_p50_bp": 216.7,
+        "mfe_p90_bp": 722.5,
+        "mae_p50_bp": 200.4,
+        "mfe_mae_p50_ratio": 1.08,
+        "option_sim_disclaimer": "model_estimate_from_stock_1m_and_t1_iv_not_option_tape",
+        "near_15dte_atm_tp30_sl15": {
+          "n": 293,
+          "est_mean_pct": -2.76,
+          "est_median_pct": -8.65,
+          "est_pf": 0.654,
+          "est_win_rate": 0.3413,
+          "est_ge_50pct": 0.0,
+          "est_ge_100pct": 0.0
+        },
+        "dte0_otm1pct_tp30_sl15": {
+          "n": 293,
+          "est_mean_pct": -14.76,
+          "est_median_pct": -38.87,
+          "est_pf": 0.659,
+          "est_win_rate": 0.2799,
+          "est_ge_50pct": 0.198,
+          "est_ge_100pct": 0.1092
+        },
+        "dte0_otm1pct_hold_eod": {
+          "n": 293,
+          "est_mean_pct": -13.61,
+          "est_median_pct": -100.0,
+          "est_pf": 0.812,
+          "est_win_rate": 0.2287,
+          "est_ge_50pct": 0.1911,
+          "est_ge_100pct": 0.1672
+        }
+      }
+    },
+    "multiple_testing": {
+      "n_frozen_candidates": 6,
+      "fwer_alpha": 0.05,
+      "method_a_primary_endpoint": "stock:horizon:close",
+      "method_a_p_raw": 0.19558,
+      "method_a_p_bonf_n_cand": 1.0,
+      "method_a_p_sidak_n_cand": 0.72905,
+      "method_b_p_source": "sparse_burst:eod_p_5pct_adj2",
+      "method_b_p_within_track_adj": 0.0002,
+      "method_b_p_sidak_n_cand": 0.0012,
+      "method_b_p_bonf_n_cand": 0.0012
+    },
+    "fail_reasons_by_track": {
+      "watch_high_freq": [
+        "no_positive_tick1_stock_edge"
+      ],
+      "intraday_stock": [
+        "no_positive_tick1_stock_edge"
+      ],
+      "sparse_burst": [
+        "mfe_mae_ratio<1.25 (1.08)"
+      ]
+    },
+    "spec": {
+      "signal_id": "w2_s5_laggard_deep_flush_long",
+      "name": "Deep 5d Laggard Morning Capitulation Reversal (Intraday Long)",
+      "description": "Severely beaten 5d laggard (<= -6% rel HSI) capitulating below ORB15 & VWAP in AM",
+      "sources": [
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "d1_prev_close >= min_px and d1_rel_hsi_5d <= -min_rel5 and d1_close_pos <= 0.25 and intra_orb15_break <= -1 and intra_vwap_dev <= -min_vdev and intra_rel_hsi <= -min_irel and intra_min_of_day <= max_min",
+      "short_expr": "",
+      "params": {
+        "max_min": 150.0,
+        "min_irel": 0.01,
+        "min_px": 15.0,
+        "min_rel5": 0.06,
+        "min_vdev": 0.006
+      },
+      "metadata": {
+        "horizon_band": "intraday",
+        "family": "s5_daily_laggard_rev",
+        "wave": 2,
+        "seed_group": "seed5_daily_1m"
+      },
+      "expr_hash": "acbd676f265987c5"
+    },
+    "frequency_tier": "regular"
+  },
+  {
+    "status": "blind_failed",
+    "eval_wave": "v3",
+    "signal_id": "w2_s5_daily_dn_sweep_sqz_hf_long",
+    "name": "Liquid Daily Pullback + 1m Sweep-Low Bounce (Watch HF Long)",
+    "direction": "long",
+    "horizon_band": "intraday",
+    "family": "s5_daily_laggard_rev",
+    "grade_label": "final_grade",
+    "best_grade": 0,
+    "best_track": null,
+    "best_board": "none",
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked": {
+      "locked_best_track": "intraday_stock",
+      "primary_endpoint": "stock:horizon:close",
+      "primary_p_raw": 0.0001,
+      "primary_p_bonf_n_cand": 0.0006,
+      "locked_track_nominal_confirmed": true,
+      "locked_track_fwer_confirmed": true,
+      "stock": {
+        "kind": "horizon",
+        "key": "close",
+        "n_valid": 764,
+        "mean_tick1_bp": 21.35,
+        "mean_tick2_bp": 14.11,
+        "mean_delay_bp": 21.29,
+        "exc_tick1_bp": 10.87,
+        "pf_tick1": 1.158,
+        "p_raw": 0.0001,
+        "p_bonf_n_cand": 0.0006
+      },
+      "option_burst": {
+        "threshold": "3pct",
+        "rate": 0.3207,
+        "lift": 2.79,
+        "p_raw": 0.0001,
+        "p_bonf_n_cand": 0.00063
+      }
+    },
+    "verify_v3_dual_payoff": {
+      "schema": "verify_v3",
+      "grade": 0,
+      "best_track": null,
+      "passed_tracks": [],
+      "frequency": {
+        "n_triggers": 765,
+        "n_trades": 764,
+        "active_days": 97,
+        "active_day_pct": 0.9238,
+        "unique_symbols": 97,
+        "unfillable_rate": 0.0013,
+        "avg_trades_per_day": 7.28,
+        "avg_trades_per_week": 36.4,
+        "avg_per_active_stock_per_month": 1.58,
+        "median_1tick_bp": 6.78,
+        "frequency_tier": "high_freq_watch"
+      },
+      "stock_primary": {
+        "kind": "horizon",
+        "key": "180m",
+        "mean_tick1_bp": 31.04,
+        "mean_tick2_bp": 23.81,
+        "mean_delay_bp": 29.95,
+        "exc_tick1_bp": 25.65,
+        "pf_tick1": 1.247,
+        "win_rate_tick1": 0.4552,
+        "p_stock_qual": 0.0002
+      },
+      "option_burst": {
+        "eod_mfe_ge_2pct": 0.4529,
+        "eod_lift_2pct": 2.21,
+        "eod_mfe_ge_3pct": 0.3207,
+        "eod_lift_3pct": 2.79,
+        "eod_p_3pct_adj2": 0.0002,
+        "eod_mfe_ge_5pct": 0.1754,
+        "eod_lift_5pct": 3.79,
+        "eod_p_5pct_adj2": 0.0002,
+        "mfe_p50_bp": 163.0,
+        "mfe_p90_bp": 696.6,
+        "mae_p50_bp": 185.8,
+        "mfe_mae_p50_ratio": 0.88,
+        "option_sim_disclaimer": "model_estimate_from_stock_1m_and_t1_iv_not_option_tape",
+        "near_15dte_atm_tp30_sl15": {
+          "n": 764,
+          "est_mean_pct": -4.1,
+          "est_median_pct": -9.24,
+          "est_pf": 0.528,
+          "est_win_rate": 0.3325,
+          "est_ge_50pct": 0.0,
+          "est_ge_100pct": 0.0
+        },
+        "dte0_otm1pct_tp30_sl15": {
+          "n": 764,
+          "est_mean_pct": -24.05,
+          "est_median_pct": -45.7,
+          "est_pf": 0.495,
+          "est_win_rate": 0.2552,
+          "est_ge_50pct": 0.1832,
+          "est_ge_100pct": 0.0877
+        },
+        "dte0_otm1pct_hold_eod": {
+          "n": 764,
+          "est_mean_pct": -15.56,
+          "est_median_pct": -100.0,
+          "est_pf": 0.783,
+          "est_win_rate": 0.2382,
+          "est_ge_50pct": 0.1911,
+          "est_ge_100pct": 0.1479
+        }
+      }
+    },
+    "multiple_testing": {
+      "n_frozen_candidates": 6,
+      "fwer_alpha": 0.05,
+      "method_a_primary_endpoint": "stock:horizon:close",
+      "method_a_p_raw": 0.0001,
+      "method_a_p_bonf_n_cand": 0.0006,
+      "method_a_p_sidak_n_cand": 0.0006,
+      "method_b_p_source": "watch_high_freq:p_qual",
+      "method_b_p_within_track_adj": 0.0002,
+      "method_b_p_sidak_n_cand": 0.0012,
+      "method_b_p_bonf_n_cand": 0.0012
+    },
+    "fail_reasons_by_track": {
+      "watch_high_freq": [
+        "half_split_fail (-41.12/78.55bp)"
+      ],
+      "intraday_stock": [
+        "pf<1.35 (1.247)",
+        "pos_day_share<45% (41.5%)"
+      ],
+      "sparse_burst": [
+        "mfe_mae_ratio<1.25 (0.88)"
+      ]
+    },
+    "spec": {
+      "signal_id": "w2_s5_daily_dn_sweep_sqz_hf_long",
+      "name": "Liquid Daily Pullback + 1m Sweep-Low Bounce (Watch HF Long)",
+      "description": "Liquid stock below MA20 after 3d dip catching 1m sweep-low reversal below VWAP",
+      "sources": [
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "m1_turnover_hkd >= min_turn and d1_dist_ma20 <= -min_ma and d1_ret_3d <= -min_r3 and intra_vwap_dev <= -min_vdev and m1_sweep_lo_15 >= 1 and m1_close_pos >= min_cp and intra_min_of_day >= 15 and intra_min_of_day <= max_min",
+      "short_expr": "",
+      "params": {
+        "max_min": 180.0,
+        "min_cp": 0.65,
+        "min_ma": 0.03,
+        "min_r3": 0.03,
+        "min_turn": 2000000.0,
+        "min_vdev": 0.008
+      },
+      "metadata": {
+        "horizon_band": "intraday",
+        "family": "s5_daily_laggard_rev",
+        "wave": 2,
+        "seed_group": "seed5_daily_1m"
+      },
+      "expr_hash": "c0a916466b2db77d"
+    },
+    "frequency_tier": "high_freq_watch"
+  },
+  {
+    "status": "blind_failed",
+    "eval_wave": "v3",
+    "signal_id": "w2_s2_flush_bounce_liq_hf_long",
+    "name": "Liquid Watch Panic Flush Rebound (Watch HF Long)",
+    "direction": "long",
+    "horizon_band": "intraday",
+    "family": "s2_watch_flush_rev",
+    "grade_label": "final_grade",
+    "best_grade": 0,
+    "best_track": null,
+    "best_board": "none",
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked": {
+      "locked_best_track": "watch_high_freq",
+      "primary_endpoint": "stock:horizon:close",
+      "primary_p_raw": 0.9998,
+      "primary_p_bonf_n_cand": 1.0,
+      "locked_track_nominal_confirmed": false,
+      "locked_track_fwer_confirmed": false,
+      "stock": {
+        "kind": "horizon",
+        "key": "close",
+        "n_valid": 813,
+        "mean_tick1_bp": -45.05,
+        "mean_tick2_bp": -52.36,
+        "mean_delay_bp": -42.64,
+        "exc_tick1_bp": -43.63,
+        "pf_tick1": 0.719,
+        "p_raw": 0.9998,
+        "p_bonf_n_cand": 1.0
+      },
+      "option_burst": {
+        "threshold": "5pct",
+        "rate": 0.1353,
+        "lift": 4.7,
+        "p_raw": 0.0001,
+        "p_bonf_n_cand": 0.00063
+      }
+    },
+    "verify_v3_dual_payoff": {
+      "schema": "verify_v3",
+      "grade": 0,
+      "best_track": null,
+      "passed_tracks": [],
+      "frequency": {
+        "n_triggers": 813,
+        "n_trades": 813,
+        "active_days": 101,
+        "active_day_pct": 0.9619,
+        "unique_symbols": 97,
+        "unfillable_rate": 0.0,
+        "avg_trades_per_day": 7.74,
+        "avg_trades_per_week": 38.7,
+        "avg_per_active_stock_per_month": 1.68,
+        "median_1tick_bp": 6.86,
+        "frequency_tier": "high_freq_watch"
+      },
+      "stock_primary": {
+        "kind": "none",
+        "key": "",
+        "mean_tick1_bp": null,
+        "mean_tick2_bp": null,
+        "mean_delay_bp": null,
+        "exc_tick1_bp": null,
+        "pf_tick1": null,
+        "win_rate_tick1": null,
+        "p_stock_qual": 1.0
+      },
+      "option_burst": {
+        "eod_mfe_ge_2pct": 0.4108,
+        "eod_lift_2pct": 2.73,
+        "eod_mfe_ge_3pct": 0.2755,
+        "eod_lift_3pct": 3.58,
+        "eod_p_3pct_adj2": 0.0002,
+        "eod_mfe_ge_5pct": 0.1353,
+        "eod_lift_5pct": 4.7,
+        "eod_p_5pct_adj2": 0.0002,
+        "mfe_p50_bp": 157.4,
+        "mfe_p90_bp": 605.6,
+        "mae_p50_bp": 231.0,
+        "mfe_mae_p50_ratio": 0.68,
+        "option_sim_disclaimer": "model_estimate_from_stock_1m_and_t1_iv_not_option_tape",
+        "near_15dte_atm_tp30_sl15": {
+          "n": 813,
+          "est_mean_pct": -5.36,
+          "est_median_pct": -10.31,
+          "est_pf": 0.392,
+          "est_win_rate": 0.2903,
+          "est_ge_50pct": 0.0,
+          "est_ge_100pct": 0.0
+        },
+        "dte0_otm1pct_tp30_sl15": {
+          "n": 813,
+          "est_mean_pct": -29.18,
+          "est_median_pct": -49.87,
+          "est_pf": 0.407,
+          "est_win_rate": 0.2017,
+          "est_ge_50pct": 0.1365,
+          "est_ge_100pct": 0.0677
+        },
+        "dte0_otm1pct_hold_eod": {
+          "n": 813,
+          "est_mean_pct": -35.76,
+          "est_median_pct": -100.0,
+          "est_pf": 0.527,
+          "est_win_rate": 0.1845,
+          "est_ge_50pct": 0.1415,
+          "est_ge_100pct": 0.107
+        }
+      }
+    },
+    "multiple_testing": {
+      "n_frozen_candidates": 6,
+      "fwer_alpha": 0.05,
+      "method_a_primary_endpoint": "stock:horizon:close",
+      "method_a_p_raw": 0.9998,
+      "method_a_p_bonf_n_cand": 1.0,
+      "method_a_p_sidak_n_cand": 1.0,
+      "method_b_p_source": "sparse_burst:eod_p_5pct_adj2",
+      "method_b_p_within_track_adj": 0.0002,
+      "method_b_p_sidak_n_cand": 0.0012,
+      "method_b_p_bonf_n_cand": 0.0012
+    },
+    "fail_reasons_by_track": {
+      "watch_high_freq": [
+        "no_positive_tick1_stock_edge"
+      ],
+      "intraday_stock": [
+        "no_positive_tick1_stock_edge"
+      ],
+      "sparse_burst": [
+        "mfe_mae_ratio<1.25 (0.68)",
+        "best_fullcov_intraday_tick1<0 (-29.02bp via scalp_tp10_sl08_30m)",
+        "best_fullcov_intraday_delay<-5bp (-25.34bp via scalp_tp10_sl08_30m)"
+      ]
+    },
+    "spec": {
+      "signal_id": "w2_s2_flush_bounce_liq_hf_long",
+      "name": "Liquid Watch Panic Flush Rebound (Watch HF Long)",
+      "description": "Ultra-liquid watch stocks (>=2M HKD/1m) experiencing sharp 5m flush below VWAP & bullish 1m reclaim",
+      "sources": [
+        "intraday_bars"
+      ],
+      "long_expr": "m1_turnover_hkd >= min_turn and intra_vwap_dev <= -min_vdev and m1_ret_5 <= -min_r5 and m1_body_ratio >= min_body and m1_vol_ratio_15 >= min_vr and intra_min_of_day >= 15 and intra_min_of_day <= max_min",
+      "short_expr": "",
+      "params": {
+        "max_min": 240.0,
+        "min_body": 0.35,
+        "min_r5": 0.007,
+        "min_turn": 2000000.0,
+        "min_vdev": 0.012,
+        "min_vr": 1.5
+      },
+      "metadata": {
+        "horizon_band": "intraday",
+        "family": "s2_watch_flush_rev",
+        "wave": 2,
+        "seed_group": "seed2_watch"
+      },
+      "expr_hash": "8b35a6c74973e103"
+    },
+    "frequency_tier": "high_freq_watch"
+  },
+  {
+    "status": "blind_failed",
+    "eval_wave": "v3",
+    "signal_id": "w2_s2_pm_amlo_trap_rev_hf_long",
+    "name": "Liquid PM AM-Low Bear-Trap Reversal (Watch HF Long)",
+    "direction": "long",
+    "horizon_band": "intraday",
+    "family": "s2_watch_orb_rev",
+    "grade_label": "final_grade",
+    "best_grade": 0,
+    "best_track": null,
+    "best_board": "none",
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked": {
+      "locked_best_track": "sparse_burst",
+      "primary_endpoint": "option_burst:3pct",
+      "primary_p_raw": 0.00021,
+      "primary_p_bonf_n_cand": 0.00123,
+      "locked_track_nominal_confirmed": false,
+      "locked_track_fwer_confirmed": false,
+      "stock": {
+        "kind": "barrier",
+        "key": "intra_tp30_sl15_eod",
+        "n_valid": 765,
+        "mean_tick1_bp": -17.38,
+        "mean_tick2_bp": -25.89,
+        "mean_delay_bp": -22.96,
+        "exc_tick1_bp": 0.19,
+        "pf_tick1": 0.704,
+        "p_raw": 0.47145,
+        "p_bonf_n_cand": 1.0
+      },
+      "option_burst": {
+        "threshold": "3pct",
+        "rate": 0.0471,
+        "lift": 1.93,
+        "p_raw": 0.0002,
+        "p_bonf_n_cand": 0.00123
+      }
+    },
+    "verify_v3_dual_payoff": {
+      "schema": "verify_v3",
+      "grade": 0,
+      "best_track": null,
+      "passed_tracks": [],
+      "frequency": {
+        "n_triggers": 775,
+        "n_trades": 765,
+        "active_days": 100,
+        "active_day_pct": 0.9524,
+        "unique_symbols": 142,
+        "unfillable_rate": 0.0129,
+        "avg_trades_per_day": 7.29,
+        "avg_trades_per_week": 36.4,
+        "avg_per_active_stock_per_month": 1.08,
+        "median_1tick_bp": 7.33,
+        "frequency_tier": "high_freq_watch"
+      },
+      "stock_primary": {
+        "kind": "none",
+        "key": "",
+        "mean_tick1_bp": null,
+        "mean_tick2_bp": null,
+        "mean_delay_bp": null,
+        "exc_tick1_bp": null,
+        "pf_tick1": null,
+        "win_rate_tick1": null,
+        "p_stock_qual": 1.0
+      },
+      "option_burst": {
+        "eod_mfe_ge_2pct": 0.1281,
+        "eod_lift_2pct": 1.95,
+        "eod_mfe_ge_3pct": 0.0471,
+        "eod_lift_3pct": 1.93,
+        "eod_p_3pct_adj2": 0.0006,
+        "eod_mfe_ge_5pct": 0.0065,
+        "eod_lift_5pct": 1.11,
+        "eod_p_5pct_adj2": 0.9673,
+        "mfe_p50_bp": 74.0,
+        "mfe_p90_bp": 229.7,
+        "mae_p50_bp": 76.2,
+        "mfe_mae_p50_ratio": 0.97,
+        "option_sim_disclaimer": "model_estimate_from_stock_1m_and_t1_iv_not_option_tape",
+        "near_15dte_atm_tp30_sl15": {
+          "n": 765,
+          "est_mean_pct": -4.31,
+          "est_median_pct": -4.64,
+          "est_pf": 0.397,
+          "est_win_rate": 0.3503,
+          "est_ge_50pct": 0.0,
+          "est_ge_100pct": 0.0
+        },
+        "dte0_otm1pct_tp30_sl15": {
+          "n": 764,
+          "est_mean_pct": -65.01,
+          "est_median_pct": -100.0,
+          "est_pf": 0.177,
+          "est_win_rate": 0.1086,
+          "est_ge_50pct": 0.0772,
+          "est_ge_100pct": 0.0458
+        },
+        "dte0_otm1pct_hold_eod": {
+          "n": 764,
+          "est_mean_pct": -68.43,
+          "est_median_pct": -100.0,
+          "est_pf": 0.189,
+          "est_win_rate": 0.1008,
+          "est_ge_50pct": 0.0668,
+          "est_ge_100pct": 0.0445
+        }
+      }
+    },
+    "multiple_testing": {
+      "n_frozen_candidates": 6,
+      "fwer_alpha": 0.05,
+      "method_a_primary_endpoint": "option_burst:3pct",
+      "method_a_p_raw": 0.00021,
+      "method_a_p_bonf_n_cand": 0.00123,
+      "method_a_p_sidak_n_cand": 0.00123,
+      "method_b_p_source": "sparse_burst:eod_p_3pct_adj2",
+      "method_b_p_within_track_adj": 0.0006,
+      "method_b_p_sidak_n_cand": 0.00359,
+      "method_b_p_bonf_n_cand": 0.0036
+    },
+    "fail_reasons_by_track": {
+      "watch_high_freq": [
+        "no_positive_tick1_stock_edge"
+      ],
+      "intraday_stock": [
+        "no_positive_tick1_stock_edge"
+      ],
+      "sparse_burst": [
+        "mfe_mae_ratio<1.25 (0.97)",
+        "best_fullcov_intraday_tick1<0 (-12.1bp via close)",
+        "best_fullcov_intraday_delay<-5bp (-14.66bp via close)"
+      ]
+    },
+    "spec": {
+      "signal_id": "w2_s2_pm_amlo_trap_rev_hf_long",
+      "name": "Liquid PM AM-Low Bear-Trap Reversal (Watch HF Long)",
+      "description": "Ultra-liquid stock flushing below AM low in PM with vol spike trapping late shorts",
+      "sources": [
+        "intraday_bars"
+      ],
+      "long_expr": "m1_turnover_hkd >= min_turn and intra_am_high_break <= -1 and intra_vwap_dev <= -min_vdev and intra_rel_hsi <= -min_rel and intra_pm_vol_accel >= min_pva and intra_min_of_day <= max_min",
+      "short_expr": "",
+      "params": {
+        "max_min": 250.0,
+        "min_pva": 1.5,
+        "min_rel": 0.012,
+        "min_turn": 2500000.0,
+        "min_vdev": 0.01
+      },
+      "metadata": {
+        "horizon_band": "intraday",
+        "family": "s2_watch_orb_rev",
+        "wave": 2,
+        "seed_group": "seed2_watch"
+      },
+      "expr_hash": "815449a12de0f73b"
+    },
+    "frequency_tier": "high_freq_watch"
+  },
+  {
+    "status": "blind_failed",
+    "signal_id": "w2_f6_pullback_uptrend_vwap_sw",
+    "name": "Uptrend Pullback + VWAP Reclaim + Rel Strength (Swing Long)",
+    "direction": "long",
+    "horizon_band": "swing",
+    "grade_label": "final_grade",
+    "best_grade": 0,
+    "best_board": "absolute",
+    "plateau_window": null,
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked_window": {
+      "absolute": {
+        "locked_window": "7d..10d",
+        "n_trades": 152,
+        "n_trades_with_label": 149,
+        "active_days": 57,
+        "mean_0m_bp": -730.68,
+        "mean_2m_bp": -724.84,
+        "delay_retention": 0.0,
+        "profit_factor": 0.21,
+        "win_rate": 0.2886,
+        "p_raw": 1.0,
+        "p_adj_8": 1.0
+      },
+      "excess": {
+        "locked_window": "7d..10d",
+        "n_trades": 152,
+        "n_trades_with_label": 149,
+        "active_days": 57,
+        "mean_0m_bp": -609.37,
+        "mean_2m_bp": -603.55,
+        "delay_retention": 0.0,
+        "profit_factor": 0.249,
+        "win_rate": 0.3423,
+        "p_raw": 1.0,
+        "p_adj_8": 1.0
+      }
+    },
+    "absolute": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": null,
+      "n_trades": 152,
+      "active_days": 57,
+      "mean_0m_bp": null,
+      "mean_2m_bp": null,
+      "delay_retention": 0.0,
+      "profit_factor": 0.0,
+      "win_rate": 0.0,
+      "cscv_pos_share": 0.0,
+      "param_survival": 0.0,
+      "p_raw": 1.0,
+      "p_adj": 1.0,
+      "fail_reasons": [
+        "no_contiguous_positive_plateau_len>=2(band=swing)"
+      ]
+    },
+    "excess": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": null,
+      "n_trades": 152,
+      "active_days": 57,
+      "mean_0m_bp": null,
+      "mean_2m_bp": null,
+      "delay_retention": 0.0,
+      "profit_factor": 0.0,
+      "win_rate": 0.0,
+      "cscv_pos_share": 0.0,
+      "param_survival": 0.0,
+      "p_raw": 1.0,
+      "p_adj": 1.0,
+      "fail_reasons": [
+        "no_contiguous_positive_plateau_len>=2(band=swing)"
+      ]
+    },
+    "intraday_mfe": {
+      "mfe_ge_2pct": 0.3355,
+      "lift_ge_2pct": 1.54,
+      "mfe_ge_3pct": 0.2237,
+      "lift_ge_3pct": 2.03,
+      "mfe_p50_bp": 139.9,
+      "mae_p50_bp": 145.1,
+      "barrier_tp2_sl15_bp": -11.39,
+      "barrier_tp3_sl15_bp": -15.97
+    },
+    "spec": {
+      "signal_id": "w2_f6_pullback_uptrend_vwap_sw",
+      "name": "Uptrend Pullback + VWAP Reclaim + Rel Strength (Swing Long)",
+      "description": "Re-banded Wave 1 superstar (+380..+535bp ABS / +320..+485bp EXC, n=443, all stocks) into true swing band",
+      "sources": [
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "d1_dist_ma60 >= min_ma60 and d1_ret_3d <= -min_r3 and intra_vwap_reclaim >= 1 and intra_rel_hsi >= min_irel and intra_min_of_day >= 15 and intra_min_of_day <= max_min",
+      "short_expr": "",
+      "params": {
+        "max_min": 210.0,
+        "min_irel": 0.005,
+        "min_ma60": 0.05,
+        "min_r3": 0.03
+      },
+      "metadata": {
+        "horizon_band": "swing",
+        "family": "f6_daily_intraday_no_opt",
+        "wave": 2
+      },
+      "expr_hash": "a18ea01d1888b1ab"
+    },
+    "eval_wave": "v2"
+  },
+  {
+    "status": "blind_failed",
+    "signal_id": "w2_f6_trend_leader_orb15_sw",
+    "name": "Daily Trend Leader + Rel Strength + ORB15 Vol Break (Swing Long)",
+    "direction": "long",
+    "horizon_band": "swing",
+    "grade_label": "final_grade",
+    "best_grade": 0,
+    "best_board": "absolute",
+    "plateau_window": null,
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked_window": {
+      "absolute": {
+        "locked_window": "7d..10d",
+        "n_trades": 365,
+        "n_trades_with_label": 354,
+        "active_days": 91,
+        "mean_0m_bp": -334.85,
+        "mean_2m_bp": -326.54,
+        "delay_retention": 0.0,
+        "profit_factor": 0.322,
+        "win_rate": 0.3192,
+        "p_raw": 1.0,
+        "p_adj_8": 1.0
+      },
+      "excess": {
+        "locked_window": "7d..10d",
+        "n_trades": 365,
+        "n_trades_with_label": 354,
+        "active_days": 91,
+        "mean_0m_bp": -165.75,
+        "mean_2m_bp": -159.59,
+        "delay_retention": 0.0,
+        "profit_factor": 0.561,
+        "win_rate": 0.4209,
+        "p_raw": 0.9999,
+        "p_adj_8": 1.0
+      }
+    },
+    "absolute": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": null,
+      "n_trades": 365,
+      "active_days": 91,
+      "mean_0m_bp": null,
+      "mean_2m_bp": null,
+      "delay_retention": 0.0,
+      "profit_factor": 0.0,
+      "win_rate": 0.0,
+      "cscv_pos_share": 0.0,
+      "param_survival": 0.0,
+      "p_raw": 1.0,
+      "p_adj": 1.0,
+      "fail_reasons": [
+        "no_contiguous_positive_plateau_len>=2(band=swing)"
+      ]
+    },
+    "excess": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": null,
+      "n_trades": 365,
+      "active_days": 91,
+      "mean_0m_bp": null,
+      "mean_2m_bp": null,
+      "delay_retention": 0.0,
+      "profit_factor": 0.0,
+      "win_rate": 0.0,
+      "cscv_pos_share": 0.0,
+      "param_survival": 0.0,
+      "p_raw": 1.0,
+      "p_adj": 1.0,
+      "fail_reasons": [
+        "no_contiguous_positive_plateau_len>=2(band=swing)"
+      ]
+    },
+    "intraday_mfe": {
+      "mfe_ge_2pct": 0.2329,
+      "lift_ge_2pct": 1.34,
+      "mfe_ge_3pct": 0.1178,
+      "lift_ge_3pct": 1.32,
+      "mfe_p50_bp": 92.0,
+      "mae_p50_bp": 136.8,
+      "barrier_tp2_sl15_bp": -38.34,
+      "barrier_tp3_sl15_bp": -41.92
+    },
+    "spec": {
+      "signal_id": "w2_f6_trend_leader_orb15_sw",
+      "name": "Daily Trend Leader + Rel Strength + ORB15 Vol Break (Swing Long)",
+      "description": "Re-banded Wave 1 giant (+208..+329bp ABS, +175..+280bp EXC) with tighter leadership filter",
+      "sources": [
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "d1_dist_ma20 >= min_ma20 and d1_rel_hsi_5d >= min_drel and intra_orb15_break >= 1 and intra_vol_ratio_5m >= min_vr5 and intra_rel_hsi >= min_irel and intra_vwap_dev > 0 and intra_min_of_day <= max_min",
+      "short_expr": "",
+      "params": {
+        "max_min": 140.0,
+        "min_drel": 0.04,
+        "min_irel": 0.01,
+        "min_ma20": 0.04,
+        "min_vr5": 1.5
+      },
+      "metadata": {
+        "horizon_band": "swing",
+        "family": "f6_daily_intraday_no_opt",
+        "wave": 2
+      },
+      "expr_hash": "33d31d6731725cd7"
+    },
+    "eval_wave": "v2"
+  },
+  {
+    "status": "blind_failed",
+    "signal_id": "w1_f1_deep_call_overheat_gapfade_sw",
+    "name": "Deep OTM Call Mania + 5d Overheat + Gap Fade (Swing)",
+    "direction": "short",
+    "horizon_band": "swing",
+    "grade_label": "final_grade",
+    "best_grade": 0,
+    "best_board": "absolute",
+    "plateau_window": "5d..10d",
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked_window": {
+      "absolute": {
+        "locked_window": "7d..10d",
+        "n_trades": 88,
+        "n_trades_with_label": 86,
+        "active_days": 52,
+        "mean_0m_bp": 289.75,
+        "mean_2m_bp": 293.25,
+        "delay_retention": 1.0121,
+        "profit_factor": 2.4,
+        "win_rate": 0.5698,
+        "p_raw": 0.0136,
+        "p_adj_8": 0.10375
+      },
+      "excess": {
+        "locked_window": "7d..10d",
+        "n_trades": 88,
+        "n_trades_with_label": 86,
+        "active_days": 52,
+        "mean_0m_bp": 148.0,
+        "mean_2m_bp": 153.52,
+        "delay_retention": 1.0373,
+        "profit_factor": 1.717,
+        "win_rate": 0.593,
+        "p_raw": 0.0142,
+        "p_adj_8": 0.1081
+      }
+    },
+    "absolute": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": "5d..10d",
+      "n_trades": 88,
+      "active_days": 52,
+      "mean_0m_bp": 301.34,
+      "mean_2m_bp": 303.1,
+      "delay_retention": 1.0059,
+      "profit_factor": 2.74,
+      "win_rate": 0.5632,
+      "cscv_pos_share": 0.5159,
+      "param_survival": 1.0,
+      "p_raw": 0.0126,
+      "p_adj": 0.09646,
+      "fail_reasons": [
+        "cscv<65% (51.6%)"
+      ]
+    },
+    "excess": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": "4d..10d",
+      "n_trades": 88,
+      "active_days": 52,
+      "mean_0m_bp": 152.27,
+      "mean_2m_bp": 155.81,
+      "delay_retention": 1.0232,
+      "profit_factor": 1.912,
+      "win_rate": 0.6092,
+      "cscv_pos_share": 0.7063,
+      "param_survival": 1.0,
+      "p_raw": 0.0143,
+      "p_adj": 0.10882,
+      "fail_reasons": [
+        "p_adj>0.10 (0.1088, raw=0.0143, n_eff=8)"
+      ]
+    },
+    "intraday_mfe": {
+      "mfe_ge_2pct": 0.3068,
+      "lift_ge_2pct": 1.35,
+      "mfe_ge_3pct": 0.1932,
+      "lift_ge_3pct": 1.7,
+      "mfe_p50_bp": 104.6,
+      "mae_p50_bp": 115.4,
+      "barrier_tp2_sl15_bp": -15.0,
+      "barrier_tp3_sl15_bp": -8.06
+    },
+    "spec": {
+      "signal_id": "w1_f1_deep_call_overheat_gapfade_sw",
+      "name": "Deep OTM Call Mania + 5d Overheat + Gap Fade (Swing)",
+      "description": "High deep-OTM share & OTM10 call skew after 5d run-up, next-day gap-up fails below open & VWAP",
+      "sources": [
+        "hkex_options",
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "",
+      "short_expr": "opt_deep_otm_share >= min_deep_sh and opt_otm10_call_share >= min_c_sh and d1_ret_5d >= min_r5 and intra_gap_pct > 0 and intra_ret_open <= -min_fade and intra_vwap_dev < 0 and intra_min_of_day >= 15 and intra_min_of_day <= max_min",
+      "params": {
+        "max_min": 140.0,
+        "min_c_sh": 0.7,
+        "min_deep_sh": 0.35,
+        "min_fade": 0.005,
+        "min_r5": 0.04
+      },
+      "metadata": {
+        "horizon_band": "swing",
+        "family": "f1_call_mania_short",
+        "wave": 1
+      },
+      "expr_hash": "61036051f869f3ab"
+    },
+    "eval_wave": "v2"
+  },
+  {
+    "status": "blind_failed",
+    "signal_id": "w3_f5_iv_rich_flow_gapfade_sw",
+    "name": "Rich IV-HV + Main Outflow + Gap-Up Fade (Swing Short)",
+    "direction": "short",
+    "horizon_band": "swing",
+    "grade_label": "final_grade",
+    "best_grade": 0,
+    "best_board": "absolute",
+    "plateau_window": null,
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked_window": {
+      "absolute": {
+        "locked_window": "5d..10d",
+        "n_trades": 62,
+        "n_trades_with_label": 62,
+        "active_days": 36,
+        "mean_0m_bp": 17.52,
+        "mean_2m_bp": 23.37,
+        "delay_retention": 1.3334,
+        "profit_factor": 1.074,
+        "win_rate": 0.5484,
+        "p_raw": 0.66673,
+        "p_adj_8": 0.99985
+      },
+      "excess": {
+        "locked_window": "7d..10d",
+        "n_trades": 62,
+        "n_trades_with_label": 62,
+        "active_days": 36,
+        "mean_0m_bp": -40.3,
+        "mean_2m_bp": -28.79,
+        "delay_retention": 0.0,
+        "profit_factor": 0.872,
+        "win_rate": 0.4839,
+        "p_raw": 0.61144,
+        "p_adj_8": 0.99948
+      }
+    },
+    "absolute": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": null,
+      "n_trades": 62,
+      "active_days": 36,
+      "mean_0m_bp": null,
+      "mean_2m_bp": null,
+      "delay_retention": 0.0,
+      "profit_factor": 0.0,
+      "win_rate": 0.0,
+      "cscv_pos_share": 0.0,
+      "param_survival": 0.0,
+      "p_raw": 1.0,
+      "p_adj": 1.0,
+      "fail_reasons": [
+        "no_contiguous_positive_plateau_len>=2(band=swing)"
+      ]
+    },
+    "excess": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": null,
+      "n_trades": 62,
+      "active_days": 36,
+      "mean_0m_bp": null,
+      "mean_2m_bp": null,
+      "delay_retention": 0.0,
+      "profit_factor": 0.0,
+      "win_rate": 0.0,
+      "cscv_pos_share": 0.0,
+      "param_survival": 0.0,
+      "p_raw": 1.0,
+      "p_adj": 1.0,
+      "fail_reasons": [
+        "no_contiguous_positive_plateau_len>=2(band=swing)"
+      ]
+    },
+    "intraday_mfe": {
+      "mfe_ge_2pct": 0.1774,
+      "lift_ge_2pct": 0.73,
+      "mfe_ge_3pct": 0.0806,
+      "lift_ge_3pct": 0.64,
+      "mfe_p50_bp": 114.0,
+      "mae_p50_bp": 90.5,
+      "barrier_tp2_sl15_bp": -5.93,
+      "barrier_tp3_sl15_bp": -10.6
+    },
+    "spec": {
+      "signal_id": "w3_f5_iv_rich_flow_gapfade_sw",
+      "name": "Rich IV-HV + Main Outflow + Gap-Up Fade (Swing Short)",
+      "description": "Expensive IV + institutional outflow divergence with next-day gap-up failure",
+      "sources": [
+        "opend_flow",
+        "opend_vol",
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "",
+      "short_expr": "vol_iv_hv_diff >= min_ivhv and vol_iv_rank_20d >= min_ivr and flow_divergence <= -min_fdiv and d1_dist_ma20 >= min_ma20 and intra_gap_pct > 0 and intra_ret_open <= -min_fade and intra_vwap_dev < 0 and intra_min_of_day >= 15 and intra_min_of_day <= max_min",
+      "params": {
+        "max_min": 210.0,
+        "min_fade": 0.004,
+        "min_fdiv": 0.04,
+        "min_ivhv": 4.0,
+        "min_ivr": 0.65,
+        "min_ma20": 0.03
+      },
+      "metadata": {
+        "horizon_band": "swing",
+        "family": "f5_unpin_flow_vol",
+        "wave": 3
+      },
+      "expr_hash": "abb12988ff851c9e"
+    },
+    "eval_wave": "v2"
+  },
+  {
+    "status": "blind_failed",
+    "signal_id": "w2_f2_mon1dte_strict_orb15_in",
+    "name": "Strict Monthly 1DTE + ORB15 + MA20 Trend (Intraday Long)",
+    "direction": "long",
+    "horizon_band": "intraday",
+    "grade_label": "final_grade",
+    "best_grade": 0,
+    "best_board": "absolute",
+    "plateau_window": null,
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked_window": {
+      "absolute": {
+        "locked_window": "180m..close",
+        "n_trades": 67,
+        "n_trades_with_label": 67,
+        "active_days": 5,
+        "mean_0m_bp": -52.15,
+        "mean_2m_bp": -42.42,
+        "delay_retention": 0.0,
+        "profit_factor": 0.39,
+        "win_rate": 0.3134,
+        "p_raw": 0.92201,
+        "p_adj_8": 1.0
+      },
+      "excess": {
+        "locked_window": "120m..close",
+        "n_trades": 67,
+        "n_trades_with_label": 67,
+        "active_days": 5,
+        "mean_0m_bp": -32.89,
+        "mean_2m_bp": -26.68,
+        "delay_retention": 0.0,
+        "profit_factor": 0.459,
+        "win_rate": 0.3881,
+        "p_raw": 0.90511,
+        "p_adj_8": 1.0
+      }
+    },
+    "absolute": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": null,
+      "n_trades": 67,
+      "active_days": 5,
+      "mean_0m_bp": null,
+      "mean_2m_bp": null,
+      "delay_retention": 0.0,
+      "profit_factor": 0.0,
+      "win_rate": 0.0,
+      "cscv_pos_share": 0.0,
+      "param_survival": 0.0,
+      "p_raw": 1.0,
+      "p_adj": 1.0,
+      "fail_reasons": [
+        "active_days<8 (5)",
+        "no_contiguous_positive_plateau_len>=2(band=intraday)"
+      ]
+    },
+    "excess": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": null,
+      "n_trades": 67,
+      "active_days": 5,
+      "mean_0m_bp": null,
+      "mean_2m_bp": null,
+      "delay_retention": 0.0,
+      "profit_factor": 0.0,
+      "win_rate": 0.0,
+      "cscv_pos_share": 0.0,
+      "param_survival": 0.0,
+      "p_raw": 1.0,
+      "p_adj": 1.0,
+      "fail_reasons": [
+        "active_days<8 (5)",
+        "no_contiguous_positive_plateau_len>=2(band=intraday)"
+      ]
+    },
+    "intraday_mfe": {
+      "mfe_ge_2pct": 0.209,
+      "lift_ge_2pct": 1.6,
+      "mfe_ge_3pct": 0.0746,
+      "lift_ge_3pct": 1.31,
+      "mfe_p50_bp": 74.6,
+      "mae_p50_bp": 116.3,
+      "barrier_tp2_sl15_bp": -10.59,
+      "barrier_tp3_sl15_bp": -20.77
+    },
+    "spec": {
+      "signal_id": "w2_f2_mon1dte_strict_orb15_in",
+      "name": "Strict Monthly 1DTE + ORB15 + MA20 Trend (Intraday Long)",
+      "description": "Pure monthly expiry day (excludes weeklies) scoped to true intraday 15m..close band (6 monthly dates)",
+      "sources": [
+        "hkex_options",
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "opt_has_1dte_monthly >= 1 and opt_dte1_mon_call_share >= min_cs and d1_dist_ma20 >= min_ma20 and intra_orb15_break >= 1 and intra_vwap_dev > 0 and intra_min_of_day <= max_min",
+      "short_expr": "",
+      "params": {
+        "max_min": 140.0,
+        "min_cs": 0.55,
+        "min_ma20": -0.02
+      },
+      "metadata": {
+        "horizon_band": "intraday",
+        "family": "f2_monthly_1dte_pulse",
+        "wave": 2
+      },
+      "expr_hash": "24b0a9bbb4c078a5"
+    },
+    "eval_wave": "v2"
+  },
+  {
+    "status": "blind_failed",
+    "signal_id": "w2_f5_iv_rich_overheat_rel_sh",
+    "name": "Rich IV-HV + Main Outflow + ORB15 Dn + Rel Weak (Short)",
+    "direction": "short",
+    "horizon_band": "short",
+    "grade_label": "final_grade",
+    "best_grade": 0,
+    "best_board": "absolute",
+    "plateau_window": "2d..3d",
+    "blind_window": "2026-07-02..2026-11-27",
+    "method_a_locked_window": {
+      "absolute": {
+        "locked_window": "2d..3d",
+        "n_trades": 140,
+        "n_trades_with_label": 140,
+        "active_days": 59,
+        "mean_0m_bp": 11.99,
+        "mean_2m_bp": 11.54,
+        "delay_retention": 0.9625,
+        "profit_factor": 1.082,
+        "win_rate": 0.5571,
+        "p_raw": 0.47105,
+        "p_adj_8": 0.99387
+      },
+      "excess": {
+        "locked_window": "2d..3d",
+        "n_trades": 140,
+        "n_trades_with_label": 140,
+        "active_days": 59,
+        "mean_0m_bp": -10.43,
+        "mean_2m_bp": -9.96,
+        "delay_retention": 0.0,
+        "profit_factor": 0.933,
+        "win_rate": 0.5,
+        "p_raw": 0.48145,
+        "p_adj_8": 0.99477
+      }
+    },
+    "absolute": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": "2d..3d",
+      "n_trades": 140,
+      "active_days": 59,
+      "mean_0m_bp": 11.99,
+      "mean_2m_bp": 11.54,
+      "delay_retention": 0.9625,
+      "profit_factor": 1.082,
+      "win_rate": 0.5571,
+      "cscv_pos_share": 0.2222,
+      "param_survival": 0.4,
+      "p_raw": 0.58774,
+      "p_adj": 0.99917,
+      "fail_reasons": [
+        "excl_top_day<=0 (-10.1bp)",
+        "cscv<65% (22.2%)",
+        "param_survival<70% (40.0%)",
+        "p_adj>0.10 (0.9992, raw=0.5877, n_eff=8)",
+        "pf<1.15 (1.08)"
+      ]
+    },
+    "excess": {
+      "grade": 0,
+      "rank_score": 0.0,
+      "plateau_window": null,
+      "n_trades": 140,
+      "active_days": 59,
+      "mean_0m_bp": null,
+      "mean_2m_bp": null,
+      "delay_retention": 0.0,
+      "profit_factor": 0.0,
+      "win_rate": 0.0,
+      "cscv_pos_share": 0.0,
+      "param_survival": 0.0,
+      "p_raw": 1.0,
+      "p_adj": 1.0,
+      "fail_reasons": [
+        "no_contiguous_positive_plateau_len>=2(band=short)"
+      ]
+    },
+    "intraday_mfe": {
+      "mfe_ge_2pct": 0.2357,
+      "lift_ge_2pct": 1.1,
+      "mfe_ge_3pct": 0.0929,
+      "lift_ge_3pct": 0.85,
+      "mfe_p50_bp": 80.3,
+      "mae_p50_bp": 103.3,
+      "barrier_tp2_sl15_bp": -16.99,
+      "barrier_tp3_sl15_bp": -15.84
+    },
+    "spec": {
+      "signal_id": "w2_f5_iv_rich_overheat_rel_sh",
+      "name": "Rich IV-HV + Main Outflow + ORB15 Dn + Rel Weak (Short)",
+      "description": "Upgrade of Wave 1 all-regime short (EXC CS=1.00) with relative weakness vs HSI",
+      "sources": [
+        "opend_flow",
+        "opend_vol",
+        "daily_bars",
+        "intraday_bars"
+      ],
+      "long_expr": "",
+      "short_expr": "vol_iv_hv_diff >= min_ivhv and vol_iv_rank_20d >= min_ivr and d1_ret_5d >= min_r5 and flow_divergence < 0 and intra_orb15_break <= -1 and intra_vwap_dev < 0 and intra_rel_hsi <= -min_rel and intra_min_of_day <= max_min",
+      "params": {
+        "max_min": 180.0,
+        "min_ivhv": 4.5,
+        "min_ivr": 0.65,
+        "min_r5": 0.03,
+        "min_rel": 0.005
+      },
+      "metadata": {
+        "horizon_band": "short",
+        "family": "f5_unpin_flow_vol",
+        "wave": 2
+      },
+      "expr_hash": "8adcdb30eb71672d"
+    },
+    "eval_wave": "v2"
+  }
+]

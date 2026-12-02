@@ -257,13 +257,15 @@ def _run_impl(system, market, mode=None, days=1, A=None, *, execution_audit=None
         if sd > 0 and isinstance(rules, Y.AccountRules) and (rules.close_trail or rules.close_trail_wide):
             shown = trail_name = now.get('close_line') or rules.close_trail
         line = ema.get(trail_name) if trail_name else None
+        trail_active = bool(trail_name and (shown or s['armed'] or st.trail_always_active))
+        trail_missing = trail_active and (line is None or not np.isfinite(line[T, j]))
         R = abs(t['fill'] - t['stop'])
         holdings.append(dict(code=t['code'], entry_day=t['entry'], setup=t['kind'], side=sd, fill=t['fill'],
                              close=close, close_day=str(dates[seen[-1]]) if len(seen) else t['entry'],
                              tradable=bool(np.isfinite(A['close'][T, j])), ret=sd * (close / t['fill'] - 1),
                              r_now=sd * (close - t['fill']) / R if R else None,
-                             stop=s['stop'], trail=float(line[T, j]) if line is not None and
-                             (shown or s['armed'] or st.trail_always_active) else None,
+                             stop=s['stop'], trail=float(line[T, j]) if trail_active and not trail_missing else None,
+                             trail_unavailable=trail_missing,
                              trail_name=trail_name, next_trim=s['next_trim'], trim_frac=s['trim_frac'],
                              next_add=s['next_add'], day_trim_pending=s['day_trim_pending'] and sd > 0,
                              trim_day=s['trim_day'], trim_day_frac=s['trim_day_frac'],

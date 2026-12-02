@@ -441,6 +441,28 @@ cd data/watch-mtf-pack-20261122 && sha256sum -c PACK_CHECKSUMS.sha256
 python3 -m zipfile -e train-watch-mtf-v1.zip .. && python3 -m zipfile -e test-watch-mtf-v1.zip ..
 ```
 
+### 港股全市场期权标的 1 年对齐数据集 `hk-options-universe-v1`（2026-11-28）
+
+2026-11-28 经用户批准方案 B 后一次性前台采集并发布至 [hk-options-universe-v1](https://github.com/QSothoth/s-alpha/releases/tag/hk-options-universe-v1)（锚定远端既有提交 `1b6f66cbc3fb074a53f8dee261a644670a94b602`），已从 GitHub 回下载核验 ZIP、`hk-options-universe-v1.zip.sha256` 及解压后全部 507 个文件的 `CHECKSUMS.sha256` 全部一致；不含源码，通过 `scripts/secret_guard.py directory` 扫描。本机保留解压目录 `data/hk-options-universe-v1/`，不保留 zip。
+
+- **内容**：港交所全部 `166` 只活跃期权标的（159 只正股 + 7 只 ETF）+ `2` 只恒生指数（`HK.800000`、`HK.800700`），5 层严格对齐原始数据：
+  - `bars_1m/<CODE>.csv.gz`（QFQ 1m，`2025-11-03 → 2026-11-27`，265 个交易日，1,416 万行）
+  - `daily/<CODE>.csv.gz`（QFQ 日 K，`2024-01-02 → 2026-11-27`，中位 716 个交易日）
+  - `index/HK.{800000,800700}_{1m,daily}.csv.gz`（恒指与恒生科技原生 1m 265 日 + 日 K 716 日）
+  - `hkex_otm_daily_all.json.gz`（HKEX `dqe` 日报全链明细，`2025-11-25 → 2026-11-27`，249 个交易日，172 代码含 6 只 Q1 退市类，21 字段含净增仓与全链 OI，与交易所 SUMMARY 0 偏差）
+  - `features/<CODE>_daily.json`（OpenD 资金流 `2025-12-01 → 2026-11-27` 245 日；期权统计与 IV/HV `2025-05-02 → 2026-11-27` 391 日；缺失键省略不填 0）
+- **对齐评测窗口**：4 层核心交集 `2025-11-25 → 2026-11-27`（249 日）；5 层全交集（含资金流）`2025-12-01 → 2026-11-27`（245 日）。
+- **来源与额度**：HKEX 官网免费直连 + 复用本地既有 140 股 1m（09-23 前）+ OpenD `request_history_kline` 补齐 166 股 + 2 指数（历史额度前后 `13/287 → 177/123`）；日 K、资金流与期权统计 0 额外额度；不接入 `custody check` / `evaluate`。
+- **校验哈希**：
+  - `hk-options-universe-v1.zip`（120,076,890 字节，508 成员）SHA256：`bf62ad7cd4ff7713a9ad0a2be10dec2e66fd344adc8e212df08555dbd66f0736`
+  - `CHECKSUMS.sha256` SHA256：`adba9d55e154068eb144da1eab54a151c8fa413a566ecd1c1e02f12b458ba8c6`
+
+```bash
+gh release download hk-options-universe-v1 --repo QSothoth/s-alpha --dir data
+(cd data && sha256sum -c hk-options-universe-v1.zip.sha256 && python3 -m zipfile -e hk-options-universe-v1.zip .)
+(cd data/hk-options-universe-v1 && sha256sum -c CHECKSUMS.sha256)
+```
+
 
 ## 附录：开盘方向预判研究数据（非 custody Release）
 

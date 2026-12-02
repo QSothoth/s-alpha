@@ -1,4 +1,4 @@
-"""Unit tests for scripts/colab_rep.py (offline Colab compute bridge & single-instance reuse)."""
+"""Unit tests for scripts/colab_rep.py (offline Colab compute bridge & parallel named sessions)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -52,25 +52,23 @@ class ColabRepTests(unittest.TestCase):
         self.assertEqual(parsed[1], C.ActiveSession('gpu-box', 'gpu-t4-s-usw4b1-xyz', 'T4', 'Standard', 'GPU'))
         self.assertEqual(parsed[2].name, '?')
 
-    def test_select_session_action_reuses_matching_active_session_under_different_name(self):
+    def test_select_session_action_reuses_exact_same_name_and_allows_parallel_names(self):
         active = [C.ActiveSession('trader-rep', 'm-hm-1', 'CPU', 'High-RAM', 'DEFAULT')]
-        name, should_create = C.select_session_action('exp-2', active, gpu='none', high_mem=True)
+        # Exact same session name with matching hardware reuses it.
+        name, should_create = C.select_session_action('trader-rep', active, gpu='none', high_mem=True)
         self.assertEqual((name, should_create), ('trader-rep', False))
 
-        gpu_active = [C.ActiveSession('rep-gpu', 'gpu-t4-1', 'T4', 'Standard', 'GPU')]
-        name, should_create = C.select_session_action('another-gpu', gpu_active, gpu='auto')
-        self.assertEqual((name, should_create), ('rep-gpu', False))
+        # Different session name opens a new independent VM (never hijacks another task's VM).
+        name, should_create = C.select_session_action('exp-2', active, gpu='none', high_mem=True)
+        self.assertEqual((name, should_create), ('exp-2', True))
 
-    def test_select_session_action_blocks_second_vm_of_different_hardware_by_default(self):
-        active = [C.ActiveSession('trader-rep', 'm-hm-1', 'CPU', 'High-RAM', 'DEFAULT')]
-        with self.assertRaises(RuntimeError) as ctx:
-            C.select_session_action('rep-gpu', active, gpu='T4')
-        self.assertIn('Refusing to open a second Colab VM', str(ctx.exception))
-        self.assertIn('--allow-extra', str(ctx.exception))
-
-        # Explicit override permits opening a second VM.
-        name, should_create = C.select_session_action('rep-gpu', active, gpu='T4', allow_extra=True)
+        # Different hardware class under a new name is allowed by default without --allow-extra.
+        name, should_create = C.select_session_action('rep-gpu', active, gpu='T4')
         self.assertEqual((name, should_create), ('rep-gpu', True))
+
+        gpu_active = [C.ActiveSession('rep-gpu', 'gpu-t4-1', 'T4', 'Standard', 'GPU')]
+        name, should_create = C.select_session_action('rep-gpu', gpu_active, gpu='auto')
+        self.assertEqual((name, should_create), ('rep-gpu', False))
 
     def test_select_session_action_rejects_same_name_hardware_mismatch(self):
         active = [C.ActiveSession('trader-rep', 'm-hm-1', 'CPU', 'High-RAM', 'DEFAULT')]

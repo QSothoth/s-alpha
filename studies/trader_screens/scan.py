@@ -94,12 +94,15 @@ def overlaps(traders, inds):
                 in_cash=[t['name'] for t in traders if not t['holdings']])
 
 
-def run(market, mode='live', days=1, only=None, panel=None, seconds=None, peaks=None):
+def run(market, mode='live', days=1, only=None, panel=None, seconds=None, peaks=None, include_unadmitted=False):
     """The board of one market: every registered system through the runner on the given data mode; `panel` (the
     provisional panel of intraday.py) is used instead of the dataset's and shared by every system; `seconds`
     (a dict) receives each system's run time.  Without `panel` each system runs in its own short-lived process
     (replay.py; `peaks`, a dict, receives its peak RSS in MiB), so one market's board never holds two traders'
-    replays at once."""
+    replays at once.  include_unadmitted=True also runs every system not admitted to this market
+    (systems.board_all: the board's systems on their other markets and the unadmitted research versions), after the
+    admitted ones; each trader row carries `admitted` and `admission_note`, and an unadmitted system that fails is
+    listed as unavailable instead of stopping the board."""
     from studies import trader_data as TD
     from studies.trader_replication import runner, systems as SY
     from . import replay
@@ -126,23 +129,27 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None, peaks=
     release_memory()
     traders, unavailable = [], []
     with intraday.shared(panel, market) if panel is not None else nullcontext():
-        for x in SY.board(market, versions=bool(only)):
+        systems = SY.board_all(market) if include_unadmitted else SY.board(market, versions=bool(only))
+        for x in systems:
             if (only and x.id not in only) or (panel is not None and getattr(x, 'skip_provisional', False)):
                 continue
+            admitted = SY.admitted(x.id, market)
+            trial = include_unadmitted and not admitted     # only these are tolerated and labelled
             t0 = time.perf_counter()
             try:
-                t = (replay.replay(x.id, market, mode, days, bool(only), peaks) if separate
+                t = (replay.replay(x.id, market, mode, days, bool(only), peaks,
+                                   **({'every': True} if include_unadmitted else {})) if separate
                      else runner.run(x, market, mode, days))
                 if t['last_day'] != last:
                     raise RuntimeError(f"{x.id}: replay ends {t['last_day']}, data {last}")
-            except (RuntimeError, FileNotFoundError) as exc:
+            except Exception as exc:                    # noqa: BLE001 -- re-raised below unless it is tolerated
                 # one trader's missing inputs (stale benchmark ETFs, no prebuilt cache) must not take the board
                 # down: the others still run and the board names him as unavailable; an explicit --traders
-                # request still stops on the error
-                if only:
+                # request still stops on the error.  An unadmitted system never stops the board.
+                if not trial and (only or not isinstance(exc, (RuntimeError, FileNotFoundError))):
                     raise
                 unavailable.append(dict(id=x.id, name=x.id.replace('_', ' ').title(), label=x.label,
-                                        error=f'{type(exc).__name__}: {exc}'))
+                                        admitted=admitted, error=f'{type(exc).__name__}: {exc}'))
                 continue
             finally:
                 if seconds is not None:
@@ -151,6 +158,9 @@ def run(market, mode='live', days=1, only=None, panel=None, seconds=None, peaks=
                     release_memory()
             t['wanted_n'] = len(t['wanted'])
             t['wanted'] = t['wanted'][:WANTED_N]
+            t['admitted'], t['admission_note'] = admitted, SY.admission_note(x.id, market)
+            if trial:
+                t['label'] = f"{t.get('label') or x.label}｜未准入：{t['admission_note']}"
             traders.append(t)
     inds = data.industries(codes, market)
     signal_codes = set()
@@ -262,6 +272,9 @@ def main(argv=None):
                              'release only')
     parser.add_argument('--days', type=int, default=1, help='trades of the last N sessions (5 = the week)')
     parser.add_argument('--traders', help='comma-separated ids (default: every registered trader)')
+    parser.add_argument('--admitted-only', action='store_true',
+                        help='run: only the systems admitted to this market (systems.board); by default a live board also '
+                             'runs and marks every unadmitted system (systems.board_all)')
     args = parser.parse_args(argv)
     if args.provisional and (args.action != 'run' or args.mode != 'live' or args.days != 1):
         parser.error('--provisional requires run, --mode live and --days 1')
@@ -307,14 +320,21 @@ def main(argv=None):
         got = data.industries([str(c) for c in p['codes']], args.market, fetch=True)
         print(f"{data.NAMES[args.market]}：{sum(bool(v) for v in got.values())}/{len(got)} 只有行业")
         return
-    r = run(args.market, args.mode, args.days, only)
+    # the live daily board also runs and marks the unadmitted systems; frozen runs (checked against the research
+    # records) and explicit --traders requests keep the admitted board
+    include = args.mode == 'live' and not (args.admitted_only or only)
+    r = run(args.market, args.mode, args.days, only, include_unadmitted=include)
     if freshness is not None:
         if r['last_day'] != freshness['expected_last_day']:
             raise RuntimeError(f"{args.market}: replay ends {r['last_day']}, expected {freshness['expected_last_day']}")
         r['freshness'] = freshness
         rejected = {x['code'] for x in freshness.get('rejected_bars', [])}
-        affected = sorted({x['code'] for t in r.get('traders', [])
-                           for key in ('buys', 'sells', 'holdings') for x in t[key]} & rejected)
+        touched = lambda t: {x['code'] for key in ('buys', 'sells', 'holdings') for x in t[key]} & rejected
+        for t in [t for t in r.get('traders', []) if include and not t.get('admitted', True) and touched(t)]:
+            r['traders'].remove(t)           # an unadmitted system on invalid prices is dropped, not the board
+            r.setdefault('unavailable', []).append(dict(id=t['id'], name=t['name'], label=t.get('label'), admitted=False,
+                                                        error=f'invalid prices: {sorted(touched(t))}'))
+        affected = sorted({c for t in r.get('traders', []) for c in touched(t)})
         if affected:
             raise RuntimeError(f'{args.market}: invalid prices affect positions or trades: {affected}')
     out = data.SCANS / 'out'
@@ -408,6 +428,7 @@ def diff_cli(market, day, at=None):
         raise SystemExit(f'缺少 {market} {day} 的盘中临时结果或收盘后的正式结果（先 run --provisional，收盘后 run）')
     prov = json.loads(provs[-1].read_text(encoding='utf-8'))
     off = json.loads(official.read_text(encoding='utf-8'))
+    off['traders'] = [t for t in off['traders'] if t.get('admitted', True)]   # the provisional board runs admitted ones
     d = intraday.diff(prov, off)
     text = intraday.diff_text(d, prov, off)
     stem = provs[-1].stem.replace('_provisional_', '_diff_')

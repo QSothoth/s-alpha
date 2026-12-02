@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>交易员复刻方案图解（V11 / V12）</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --sub: #475569;
+    --line: #dbe3ec;
+    --blue: #1d4ed8;   --blue-l: #eff6ff;   --blue-b: #93c5fd;
+    --teal: #0f766e;   --teal-l: #f0fdfa;   --teal-b: #5eead4;
+    --purple: #6d28d9; --purple-l: #f5f3ff; --purple-b: #c4b5fd;
+    --amber: #b45309;  --amber-l: #fffbeb;  --amber-b: #fcd34d;
+    --red: #b91c1c;    --red-l: #fef2f2;    --red-b: #fca5a5;
+    --slate: #334155;  --slate-l: #f1f5f9;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--ink);
+    padding: 0 20px 64px;
+  }
+  /* Sticky Top Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(245, 247, 250, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    margin: 0 -20px 24px;
+    padding: 12px 24px;
+  }
+  .topbar-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+  .brand span {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: var(--ink);
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 5px;
+  }
+  .nav { display: flex; flex-wrap: wrap; gap: 6px; }
+  .nav a {
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sub);
+    background: var(--card);
+    border: 1px solid var(--line);
+    padding: 5px 10px;
+    border-radius: 7px;
+    transition: all .15s;
+  }
+  .nav a:hover { border-color: var(--ink); color: var(--ink); }
+
+  .wrap { max-width: 1200px; margin: 0 auto; }
+
+  /* Legend Strip */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .leg {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--card);
+    border: 1px solid var(--line);
+    padding: 5px 11px;
+    border-radius: 999px;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  /* Section Card */
+  section.fig {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px 20px;
+    margin-bottom: 22px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    scroll-margin-top: 68px;
+  }
+  .fig-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .fig-head h2 { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .num-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: var(--ink);
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 5px;
+  }
+  .one-liner { font-size: 12.5px; color: var(--sub); font-weight: 500; }
+
+  .canvas {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #e6ecf3;
+    border-radius: 10px;
+    background: #fcfdff;
+    padding: 10px;
+  }
+  svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .chip {
+    font-size: 11.5px;
+    font-family: var(--mono);
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--slate-l);
+    color: var(--slate);
+  }
+  .chip.blue { background: var(--blue-l); border-color: var(--blue-b); color: var(--blue); }
+  .chip.teal { background: var(--teal-l); border-color: var(--teal-b); color: var(--teal); }
+  .chip.purple { background: var(--purple-l); border-color: var(--purple-b); color: var(--purple); }
+  .chip.amber { background: var(--amber-l); border-color: var(--amber-b); color: var(--amber); }
+  .chip.red { background: var(--red-l); border-color: var(--red-b); color: var(--red); }
+
+  /* Interactive hover highlight */
+  .hover-box { transition: transform .15s ease, filter .15s ease; }
+  .hover-box:hover { filter: drop-shadow(0 4px 8px rgba(15,23,42,0.12)); }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+    gap: 16px;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <h1>交易员复刻架构图解</h1>
+      <span>V11 / V12 · Pure Daily-K</span>
+    </div>
+    <nav class="nav">
+      <a href="#f1">① 总流水线</a>
+      <a href="#f2">② 防泄漏时间轴</a>
+      <a href="#f3">③ 28维看图Retina</a>
+      <a href="#f4">④ MIL-nnPU审美对齐</a>
+      <a href="#f5">⑤ 14维控盘&amp;日内撮合</a>
+      <a href="#f6">⑥ 漏斗诊断&amp;云边算力</a>
+    </nav>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="legend">
+    <span class="leg"><i class="dot" style="background:#d97706"></i>原始数据 / 截断边界</span>
+    <span class="leg"><i class="dot" style="background:#1d4ed8"></i>固定特征 / 表征层</span>
+    <span class="leg"><i class="dot" style="background:#6d28d9"></i>机器学习拟合（每户独立）</span>
+    <span class="leg"><i class="dot" style="background:#0f766e"></i>确定性引擎 / 实盘执行</span>
+    <span class="leg"><i class="dot" style="background:#b91c1c"></i>不可突破红线</span>
+  </div>
+
+  <!-- ==================== FIG 1: END-TO-END OVERVIEW ==================== -->
+  <section id="f1" class="fig">
+    <div class="fig-head">
+      <h2><span class="num-tag">图 1</span> 端到端全链路：一只股票从原始日 K 到实盘信号的 6 步</h2>
+      <span class="one-liner">同一套共享引擎，用 3.5 KB 纯 JSON 表达一位交易员</span>
+    </div>
+    <div class="canvas">
+      <svg viewBox="0 0 1140 245" width="1140" height="245" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L10,5 L0,9 z" fill="#334155"/>
+          </marker>
+        </defs>
+
+        <!-- Layer bands -->
+        <rect x="8" y="8" width="180" height="226" rx="12" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5"/>
+        <text x="98" y="30" font-size="11" font-weight="700" fill="#b45309" text-anchor="middle">INPUT · 冻结底座</text>
+
+        <rect x="206" y="8" width="176" height="226" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+        <text x="294" y="30" font-size="11" font-weight="700" fill="#1d4ed8" text-anchor="middle">EYES · 看图编码</text>
+
+        <rect x="400" y="8" width="368" height="226" rx="12" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.5"/>
+        <text x="584" y="30" font-size="11" font-weight="700" fill="#6d28d9" text-anchor="middle">BRAIN · 机器学习训练（Colab CPU/GPU）</text>
+
+        <rect x="786" y="8" width="178" height="226" rx="12" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.5"/>
+        <text x="875" y="30" font-size="11" font-weight="700" fill="#0f766e" text-anchor="middle">HANDS · 铁壳执行</text>
+
+        <rect x="982" y="8" width="150" height="226" rx="12" fill="#0f172a" stroke="#0f172a" stroke-width="1.5"/>
+        <text x="1057" y="30" font-size="11" font-weight="700" fill="#5eead4" text-anchor="middle">OUTPUT · 投产</text>
+
+        <!-- Box 1 -->
+        <g class="hover-box">
+          <rect x="22" y="48" width="152" height="118" rx="9" fill="#ffffff" stroke="#d97706" stroke-width="1.8"/>
+          <text x="98" y="74" font-size="13" font-weight="800" fill="#0f172a" text-anchor="middle">原始日 K + ETF</text>
+          <text x="98" y="96" font-size="11" fill="#475569" text-anchor="middle">美股 3,433 / 港股 505</text>
+          <text x="98" y="114" font-size="11" fill="#475569" text-anchor="middle">10 只基准 ETF</text>
+          <rect x="34" y="128" width="128" height="26" rx="5" fill="#fef2f2" stroke="#fca5a5"/>
+          <text x="98" y="145" font-size="10.5" font-weight="700" fill="#b91c1c" text-anchor="middle">前复权前硬截断</text>
+        </g>
+        <text x="98" y="205" font-size="10.5" font-family="monospace" fill="#92400e" text-anchor="middle">trader_data / panels</text>
+
+        <!-- Box 2 -->
+        <g class="hover-box">
+          <rect x="220" y="48" width="148" height="118" rx="9" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.8"/>
+          <text x="294" y="74" font-size="13" font-weight="800" fill="#0f172a" text-anchor="middle">28 维 Retina</text>
+          <text x="294" y="96" font-size="11" fill="#475569" text-anchor="middle">只读 d-1 收盘</text>
+          <text x="294" y="114" font-size="11" fill="#475569" text-anchor="middle">趋势·紧度·催化·广度</text>
+          <rect x="232" y="128" width="124" height="26" rx="5" fill="#dbeafe"/>
+          <text x="294" y="145" font-size="10.5" font-weight="700" fill="#1e40af" text-anchor="middle">每日池内逆正态秩</text>
+        </g>
+        <text x="294" y="205" font-size="10.5" font-family="monospace" fill="#1e40af" text-anchor="middle">v10_retina.py</text>
+
+        <!-- Box 3 -->
+        <g class="hover-box">
+          <rect x="414" y="48" width="160" height="118" rx="9" fill="#ffffff" stroke="#6d28d9" stroke-width="1.8"/>
+          <text x="494" y="74" font-size="13" font-weight="800" fill="#0f172a" text-anchor="middle">审美原型 w (28维)</text>
+          <text x="494" y="96" font-size="11" fill="#475569" text-anchor="middle">输入：本人台账 Bag</text>
+          <text x="494" y="114" font-size="11" fill="#475569" text-anchor="middle">200 步 Adam 求解</text>
+          <rect x="426" y="128" width="136" height="26" rx="5" fill="#ede9fe"/>
+          <text x="494" y="145" font-size="10.5" font-weight="700" fill="#5b21b6" text-anchor="middle">MIL-nnPU (非 DPO)</text>
+        </g>
+        <text x="494" y="205" font-size="10.5" font-family="monospace" fill="#5b21b6" text-anchor="middle">v10_align.py</text>
+
+        <!-- Box 4 -->
+        <g class="hover-box">
+          <rect x="594" y="48" width="160" height="118" rx="9" fill="#ffffff" stroke="#6d28d9" stroke-width="1.8"/>
+          <text x="674" y="74" font-size="13" font-weight="800" fill="#0f172a" text-anchor="middle">14 维连续控制器</text>
+          <text x="674" y="96" font-size="11" fill="#475569" text-anchor="middle">Mirrored CMA-ES</text>
+          <text x="674" y="114" font-size="11" fill="#475569" text-anchor="middle">触发·仓位·止损·离场</text>
+          <rect x="606" y="128" width="136" height="26" rx="5" fill="#ede9fe"/>
+          <text x="674" y="145" font-size="10.5" font-weight="700" fill="#5b21b6" text-anchor="middle">统一曲面 · 零特判</text>
+        </g>
+        <text x="674" y="205" font-size="10.5" font-family="monospace" fill="#5b21b6" text-anchor="middle">train_v10 + sandbox</text>
+
+        <!-- Box 5 -->
+        <g class="hover-box">
+          <rect x="800" y="48" width="150" height="118" rx="9" fill="#ffffff" stroke="#0f766e" stroke-width="1.8"/>
+          <text x="875" y="74" font-size="13" font-weight="800" fill="#0f172a" text-anchor="middle">确定性共享引擎</text>
+          <text x="875" y="96" font-size="11" fill="#475569" text-anchor="middle">open→intraday→close</text>
+          <text x="875" y="114" font-size="11" fill="#475569" text-anchor="middle">强制当天止损</text>
+          <rect x="812" y="128" width="126" height="26" rx="5" fill="#ccfbf1"/>
+          <text x="875" y="145" font-size="10.5" font-weight="700" fill="#0f766e" text-anchor="middle">逐笔对账 ≤ 1e-12</text>
+        </g>
+        <text x="875" y="205" font-size="10.5" font-family="monospace" fill="#0f766e" text-anchor="middle">system.py + invariants</text>
+
+        <!-- Box 6 -->
+        <g class="hover-box">
+          <rect x="996" y="48" width="122" height="118" rx="9" fill="#1e293b" stroke="#5eead4" stroke-width="1.6"/>
+          <text x="1057" y="76" font-size="13" font-weight="800" fill="#ffffff" text-anchor="middle">policy.json</text>
+          <text x="1057" y="99" font-size="12" font-family="monospace" font-weight="700" fill="#5eead4" text-anchor="middle">3.5 KB</text>
+          <text x="1057" y="120" font-size="10.5" fill="#cbd5e1" text-anchor="middle">24条 Lint 全绿</text>
+          <rect x="1008" y="132" width="98" height="24" rx="5" fill="#0f766e"/>
+          <text x="1057" y="148" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">VPS Live 看板</text>
+        </g>
+        <text x="1057" y="205" font-size="10.5" font-family="monospace" fill="#94a3b8" text-anchor="middle">内存 &lt; 306 MiB</text>
+
+        <!-- Arrows -->
+        <path d="M 174 107 L 218 107" stroke="#334155" stroke-width="2.2" marker-end="url(#a1)"/>
+        <path d="M 368 107 L 412 107" stroke="#334155" stroke-width="2.2" marker-end="url(#a1)"/>
+        <path d="M 574 107 L 592 107" stroke="#334155" stroke-width="2.2" marker-end="url(#a1)"/>
+        <path d="M 754 107 L 798 107" stroke="#334155" stroke-width="2.2" marker-end="url(#a1)"/>
+        <path d="M 950 107 L 994 107" stroke="#334155" stroke-width="2.2" marker-end="url(#a1)"/>
+      </svg>
+    </div>
+    <div class="chips">
+      <span class="chip amber">无未来函数</span>
+      <span class="chip blue">纯日 K 底座（美/港/未来A股统一）</span>
+      <span class="chip purple">所有交易员 0 个特判分支</span>
+      <span class="chip teal">实测对账误差 2.66e-15</span>
+    </div>
+  </section>
+
+  <!-- ==================== FIG 2: TIME & CAUSALITY ==================== -->
+  <section id="f2" class="fig">
+    <div class="fig-head">
+      <h2><span class="num-tag">图 2</span> 防泄漏时间轴：前复权前截断 + 双折净空验证 + 2026 封存红线</h2>
+      <span class="one-liner">为什么拆股、分红和未来日期绝不可能漏进训练</span>
+    </div>
+    <div class="canvas">
+      <svg viewBox="0 0 1140 285" width="1140" height="285" xmlns="http://www.w3.org/2000/svg">
+        <!-- Axis Header -->
+        <text x="150" y="24" font-size="11" font-family="monospace" fill="#64748b">2023-07</text>
+        <text x="275" y="24" font-size="11" font-family="monospace" fill="#64748b">2024-01</text>
+        <text x="530" y="24" font-size="11" font-family="monospace" fill="#64748b">2024-12</text>
+        <text x="680" y="24" font-size="11" font-family="monospace" fill="#64748b">2025-06</text>
+        <text x="835" y="24" font-size="11" font-family="monospace" font-weight="700" fill="#b91c1c">2025-12-31</text>
+        <text x="990" y="24" font-size="11" font-family="monospace" font-weight="700" fill="#b91c1c">2026 封存期</text>
+
+        <!-- Vertical Grid Lines -->
+        <line x1="160" y1="32" x2="160" y2="215" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+        <line x1="285" y1="32" x2="285" y2="215" stroke="#cbd5e1"/>
+        <line x1="540" y1="32" x2="540" y2="215" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+        <line x1="690" y1="32" x2="690" y2="215" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+        <!-- Hard Sealed Wall -->
+        <line x1="850" y1="28" x2="850" y2="275" stroke="#b91c1c" stroke-width="3"/>
+        <rect x="858" y="36" width="266" height="176" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.8" stroke-dasharray="6,4"/>
+        <text x="991" y="96" font-size="28" text-anchor="middle">🔒</text>
+        <text x="991" y="126" font-size="14" font-weight="800" fill="#b91c1c" text-anchor="middle">2026 绝对封存集</text>
+        <text x="991" y="148" font-size="11" font-family="monospace" fill="#991b1b" text-anchor="middle">TRADER_SEALED_HOLDOUT=1</text>
+        <text x="991" y="170" font-size="11" fill="#7f1d1d" text-anchor="middle">训练 / Autoresearch 永不读取</text>
+        <text x="991" y="188" font-size="10.5" fill="#7f1d1d" text-anchor="middle">代码层抛错硬拦截</text>
+
+        <!-- Row 1: Full Certification -->
+        <text x="16" y="68" font-size="12" font-weight="700" fill="#0f172a">全段认证</text>
+        <rect x="160" y="48" width="125" height="30" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/>
+        <text x="222" y="67" font-size="10.5" fill="#64748b" text-anchor="middle">指标暖机</text>
+        <rect x="285" y="48" width="565" height="30" rx="5" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+        <text x="567" y="67" font-size="11.5" font-weight="700" fill="#1e40af" text-anchor="middle">2024–2025 样本内拟合 + 12 账户认证（美股 9 + 港股 3）</text>
+
+        <!-- Row 2: Fold 1 (F1) -->
+        <text x="16" y="120" font-size="12" font-weight="700" fill="#0f172a">滚动折 F1</text>
+        <rect x="160" y="100" width="125" height="30" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/>
+        <rect x="285" y="100" width="235" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+        <text x="402" y="119" font-size="11" font-weight="700" fill="#5b21b6" text-anchor="middle">训练 ≤ 2024-12-06</text>
+        <rect x="520" y="100" width="26" height="30" rx="3" fill="#fef3c7" stroke="#d97706"/>
+        <text x="533" y="119" font-size="9.5" font-weight="700" fill="#b45309" text-anchor="middle">净空</text>
+        <rect x="546" y="100" width="304" height="30" rx="5" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+        <text x="698" y="119" font-size="11" font-weight="700" fill="#0f766e" text-anchor="middle">冻结验 2025 全年 &amp; 2025H1（OOF）</text>
+
+        <!-- Row 3: Fold 2 (F2) -->
+        <text x="16" y="172" font-size="12" font-weight="700" fill="#0f172a">滚动折 F2</text>
+        <rect x="160" y="152" width="125" height="30" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/>
+        <rect x="285" y="152" width="380" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+        <text x="475" y="171" font-size="11" font-weight="700" fill="#5b21b6" text-anchor="middle">训练 ≤ 2025-06-06（含点时公开台账过滤）</text>
+        <rect x="665" y="152" width="26" height="30" rx="3" fill="#fef3c7" stroke="#d97706"/>
+        <text x="678" y="171" font-size="9.5" font-weight="700" fill="#b45309" text-anchor="middle">净空</text>
+        <rect x="691" y="152" width="159" height="30" rx="5" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+        <text x="770" y="171" font-size="11" font-weight="700" fill="#0f766e" text-anchor="middle">冻结验 2025H2</text>
+
+        <!-- Bottom strip: Pre-adjustment truncation diagram -->
+        <rect x="16" y="224" width="818" height="48" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+        <text x="32" y="245" font-size="11.5" font-weight="700" fill="#0f172a">前复权前硬截断原则：</text>
+        <text x="172" y="245" font-size="11.5" fill="#334155">① 先按截点切掉未来 raw OHLCV 和未来拆股/分红 → ② 再算前复权 → ③ 截点后任何公司行动</text>
+        <text x="172" y="263" font-size="11.5" font-weight="700" fill="#0f766e">对历史特征的改变严格 = 0（invariants.py 注入虚拟未来拆股强制验证）</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ==================== FIG 3: 28-DIM RETINA ==================== -->
+  <section id="f3" class="fig">
+    <div class="fig-head">
+      <h2><span class="num-tag">图 3</span> 28 维看图 Retina：怎么把一张 K 线图翻译成“机器能看懂的几何坐标”</h2>
+      <span class="one-liner">左图是人眼扫的 4 类视觉线索，右图是流式归一化流水线（d 日严格只看 d-1）</span>
+    </div>
+    <div class="canvas">
+      <svg viewBox="0 0 1140 310" width="1140" height="310" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L10,5 L0,9 z" fill="#1d4ed8"/>
+          </marker>
+        </defs>
+
+        <!-- Left: Stylized K-line Chart with Visual Annotations -->
+        <rect x="14" y="14" width="540" height="282" rx="12" fill="#0f172a"/>
+        <text x="32" y="38" font-size="12" font-weight="700" fill="#e2e8f0">个股 60 日 K 线视觉解剖（T-1 收盘已知）</text>
+        <text x="430" y="38" font-size="10.5" font-family="monospace" fill="#5eead4">v10_retina.py</text>
+
+        <!-- Grid inside chart -->
+        <line x1="34" y1="80" x2="534" y2="80" stroke="#1e293b"/>
+        <line x1="34" y1="130" x2="534" y2="130" stroke="#1e293b"/>
+        <line x1="34" y1="180" x2="534" y2="180" stroke="#1e293b"/>
+        <line x1="34" y1="225" x2="534" y2="225" stroke="#334155"/>
+
+        <!-- EMA Curves (50, 21, 10) -->
+        <path d="M 45 205 Q 180 185, 310 155 T 520 128" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4,3"/>
+        <path d="M 45 196 Q 170 165, 300 132 T 520 102" fill="none" stroke="#38bdf8" stroke-width="2"/>
+        <path d="M 45 190 Q 160 150, 290 112 T 520 88" fill="none" stroke="#fbbf24" stroke-width="2"/>
+
+        <!-- Shock Gap (15d catalyst) -->
+        <rect x="180" y="96" width="56" height="62" rx="6" fill="rgba(251,191,36,0.14)" stroke="#fbbf24" stroke-dasharray="3,2"/>
+        <text x="208" y="88" font-size="10" font-weight="700" fill="#fbbf24" text-anchor="middle">15日催化跳空</text>
+        <!-- Candles before gap -->
+        <rect x="65" y="178" width="9" height="18" fill="#10b981"/>
+        <rect x="92" y="168" width="9" height="20" fill="#ef4444"/>
+        <rect x="119" y="162" width="9" height="16" fill="#10b981"/>
+        <rect x="146" y="154" width="9" height="14" fill="#10b981"/>
+        <!-- Gap up bar -->
+        <line x1="204" y1="102" x2="204" y2="138" stroke="#10b981" stroke-width="1.8"/>
+        <rect x="199" y="106" width="11" height="28" fill="#10b981"/>
+        <!-- Follow through -->
+        <rect x="245" y="94" width="10" height="18" fill="#10b981"/>
+        <rect x="272" y="96" width="10" height="16" fill="#ef4444"/>
+
+        <!-- Tight Box / VCP contraction -->
+        <rect x="305" y="78" width="142" height="44" rx="6" fill="rgba(94,234,212,0.13)" stroke="#5eead4" stroke-width="1.5" stroke-dasharray="4,2"/>
+        <text x="376" y="70" font-size="10.5" font-weight="700" fill="#5eead4" text-anchor="middle">振幅收敛 + 箱体紧度 + 缩量</text>
+        <rect x="320" y="90" width="9" height="22" fill="#ef4444"/>
+        <rect x="346" y="92" width="9" height="16" fill="#10b981"/>
+        <rect x="372" y="95" width="9" height="12" fill="#ef4444"/>
+        <rect x="398" y="94" width="9" height="9" fill="#10b981"/>
+        <rect x="424" y="93" width="9" height="8" fill="#10b981"/>
+
+        <!-- Pivot / Breakout Bar T-1 -->
+        <line x1="468" y1="68" x2="468" y2="98" stroke="#5eead4" stroke-width="2"/>
+        <rect x="462" y="72" width="12" height="22" fill="#10b981" stroke="#ffffff" stroke-width="1"/>
+        <text x="498" y="78" font-size="10.5" font-weight="700" fill="#ffffff">T-1</text>
+
+        <!-- Volume bars -->
+        <rect x="65" y="252" width="9" height="26" fill="#334155"/>
+        <rect x="92" y="256" width="9" height="22" fill="#334155"/>
+        <rect x="119" y="254" width="9" height="24" fill="#334155"/>
+        <rect x="146" y="258" width="9" height="20" fill="#334155"/>
+        <rect x="199" y="232" width="11" height="46" fill="#fbbf24"/>
+        <rect x="245" y="246" width="10" height="32" fill="#475569"/>
+        <rect x="272" y="252" width="10" height="26" fill="#475569"/>
+        <!-- Dryup volume -->
+        <rect x="320" y="256" width="9" height="22" fill="#0f766e"/>
+        <rect x="346" y="260" width="9" height="18" fill="#0f766e"/>
+        <rect x="372" y="264" width="9" height="14" fill="#0f766e"/>
+        <rect x="398" y="267" width="9" height="11" fill="#0f766e"/>
+        <rect x="424" y="269" width="9" height="9" fill="#0f766e"/>
+        <rect x="462" y="242" width="12" height="36" fill="#10b981"/>
+        <text x="380" y="290" font-size="10" fill="#94a3b8" text-anchor="middle">量能枯竭 (vol_dryup_5_20) → 放量启动 (rvol_1d)</text>
+
+        <!-- Arrow Chart -> 4 Groups -->
+        <path d="M 556 154 L 586 154" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#a3)"/>
+
+        <!-- Middle: 4 Feature Blocks (28 dims) -->
+        <rect x="594" y="18" width="268" height="60" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+        <text x="608" y="40" font-size="12" font-weight="800" fill="#1d4ed8">① 趋势与相对强弱（9 维）</text>
+        <text x="608" y="61" font-size="10.5" font-family="monospace" fill="#334155">RS(5/21/63/126/252) · 均线排列 · 距高点</text>
+
+        <rect x="594" y="88" width="268" height="60" rx="8" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.5"/>
+        <text x="608" y="110" font-size="12" font-weight="800" fill="#0f766e">② 收敛与形态紧度（7 维）</text>
+        <text x="608" y="131" font-size="10.5" font-family="monospace" fill="#334155">ADR20 · 5/20收敛 · 10日箱体 · 缩量 · 贴均线</text>
+
+        <rect x="594" y="158" width="268" height="60" rx="8" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5"/>
+        <text x="608" y="180" font-size="12" font-weight="800" fill="#b45309">③ 15 日催化记忆（4 维）</text>
+        <text x="608" y="201" font-size="10.5" font-family="monospace" fill="#334155">最大跳空 · 最大量比 · 距催化天数 · 守住比例</text>
+
+        <rect x="594" y="228" width="268" height="60" rx="8" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.5"/>
+        <text x="608" y="250" font-size="12" font-weight="800" fill="#6d28d9">④ 短线冲击 + 大盘天气（8 维）</text>
+        <text x="608" y="271" font-size="10.5" font-family="monospace" fill="#334155">rvol · 3/5日回撤 · IBS · 10 ETF超额 · 广度交互</text>
+
+        <!-- Arrow -> Gauss Rank -->
+        <path d="M 864 154 L 896 154" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#a3)"/>
+
+        <!-- Right: Cross-sectional Gauss Rank Bell Curve -->
+        <rect x="904" y="34" width="222" height="242" rx="12" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.8"/>
+        <text x="1015" y="60" font-size="12.5" font-weight="800" fill="#0f172a" text-anchor="middle">按日合格池逆正态化</text>
+        <text x="1015" y="78" font-size="10.5" font-family="monospace" fill="#1d4ed8" text-anchor="middle">Gauss Rank (SCHEMA=5)</text>
+        <!-- Bell Curve -->
+        <path d="M 926 196 C 955 196, 975 104, 1015 104 C 1055 104, 1075 196, 1104 196" fill="rgba(29,78,216,0.12)" stroke="#1d4ed8" stroke-width="2.5"/>
+        <line x1="922" y1="196" x2="1108" y2="196" stroke="#94a3b8"/>
+        <line x1="1015" y1="100" x2="1015" y2="202" stroke="#94a3b8" stroke-dasharray="3,2"/>
+        <!-- Highlight tails -->
+        <circle cx="1078" cy="176" r="5" fill="#0f766e"/>
+        <text x="1084" y="165" font-size="10" font-weight="700" fill="#0f766e">保留极值</text>
+        <text x="1015" y="224" font-size="11" fill="#334155" text-anchor="middle">消除量纲与年份漂移</text>
+        <text x="1015" y="242" font-size="11" fill="#334155" text-anchor="middle">流式分块计算 · 零 PCA 矩阵</text>
+        <text x="1015" y="261" font-size="10.5" font-weight="700" fill="#6d28d9" text-anchor="middle">→ 输出 z ∈ ℝ²⁸</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ==================== FIG 4: MIL-nnPU vs DPO ==================== -->
+  <section id="f4" class="fig">
+    <div class="fig-head">
+      <h2><span class="num-tag">图 4</span> 审美对齐核心：为什么 MIL-nnPU 赢过全池 DPO / MoE？</h2>
+      <span class="one-liner">交易员公开的 12–54 笔只是冰山一角，把未公开池硬当“负例”会把边界扯歪</span>
+    </div>
+    <div class="canvas">
+      <svg viewBox="0 0 1140 285" width="1140" height="285" xmlns="http://www.w3.org/2000/svg">
+        <!-- Left Panel: Why DPO failed -->
+        <rect x="16" y="14" width="536" height="256" rx="12" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+        <text x="36" y="42" font-size="13.5" font-weight="800" fill="#b91c1c">✗ 淘汰方案：全池 Plackett-Luce DPO / Gated-MoE</text>
+        <text x="36" y="61" font-size="11.5" fill="#7f1d1d">滚动折 @10 = 19 / 21（低于基线）</text>
+
+        <rect x="36" y="76" width="496" height="176" rx="9" fill="#ffffff" stroke="#fecaca"/>
+        <!-- Negatives -->
+        <circle cx="95" cy="185" r="5" fill="#94a3b8"/><circle cx="130" cy="215" r="5" fill="#94a3b8"/>
+        <circle cx="170" cy="195" r="5" fill="#94a3b8"/><circle cx="120" cy="150" r="5" fill="#94a3b8"/>
+        <circle cx="215" cy="220" r="5" fill="#94a3b8"/><circle cx="260" cy="200" r="5" fill="#94a3b8"/>
+        <!-- Hidden true positives mislabeled as negatives -->
+        <circle cx="330" cy="130" r="7" fill="#fff7ed" stroke="#f97316" stroke-width="2" stroke-dasharray="3,2"/>
+        <circle cx="365" cy="155" r="7" fill="#fff7ed" stroke="#f97316" stroke-width="2" stroke-dasharray="3,2"/>
+        <circle cx="395" cy="122" r="7" fill="#fff7ed" stroke="#f97316" stroke-width="2" stroke-dasharray="3,2"/>
+        <!-- Public positives -->
+        <circle cx="430" cy="115" r="7" fill="#10b981"/>
+        <circle cx="465" cy="138" r="7" fill="#10b981"/>
+        <circle cx="450" cy="102" r="7" fill="#10b981"/>
+        <!-- Distorted boundary -->
+        <path d="M 380 86 Q 405 148, 395 242" fill="none" stroke="#b91c1c" stroke-width="2.5" stroke-dasharray="6,3"/>
+        <text x="235" y="114" font-size="11" font-weight="700" fill="#ea580c">未公开的真买点</text>
+        <text x="235" y="130" font-size="10.5" fill="#9a3412">被 DPO 硬当负例狠推</text>
+        <text x="412" y="232" font-size="11" font-weight="700" fill="#b91c1c">过拟合边界歪斜</text>
+        <text x="64" y="236" font-size="10.5" fill="#64748b">● 真负例   ◌ 未公开真买点   ● 公开正例</text>
+
+        <!-- Right Panel: MIL-nnPU Winner -->
+        <rect x="588" y="14" width="536" height="256" rx="12" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.8"/>
+        <text x="608" y="42" font-size="13.5" font-weight="800" fill="#0f766e">✓ 胜出方案：Bag-max MIL-nnPU（200 步 Adam）</text>
+        <text x="608" y="61" font-size="11.5" fill="#115e59">全段 @10 升至 95/175 · 滚动折 @10 = 24（提前窗 22）</text>
+
+        <rect x="608" y="76" width="496" height="176" rx="9" fill="#ffffff" stroke="#99f6e4"/>
+        <!-- Unlabeled pool cloud -->
+        <circle cx="670" cy="195" r="5" fill="#94a3b8"/><circle cx="705" cy="215" r="5" fill="#94a3b8"/>
+        <circle cx="745" cy="190" r="5" fill="#94a3b8"/><circle cx="695" cy="155" r="5" fill="#94a3b8"/>
+        <circle cx="785" cy="218" r="5" fill="#94a3b8"/><circle cx="825" cy="195" r="5" fill="#94a3b8"/>
+        <!-- Hidden true positives embraced cleanly -->
+        <circle cx="910" cy="135" r="7" fill="#fff7ed" stroke="#f97316" stroke-width="2" stroke-dasharray="3,2"/>
+        <circle cx="940" cy="160" r="7" fill="#fff7ed" stroke="#f97316" stroke-width="2" stroke-dasharray="3,2"/>
+        <circle cx="965" cy="122" r="7" fill="#fff7ed" stroke="#f97316" stroke-width="2" stroke-dasharray="3,2"/>
+
+        <!-- MIL Bag oval around entry window -->
+        <ellipse cx="1025" cy="125" rx="46" ry="30" fill="rgba(16,185,129,0.12)" stroke="#0f766e" stroke-width="1.8" stroke-dasharray="4,2"/>
+        <circle cx="1002" cy="132" r="5" fill="#86efac"/>
+        <circle cx="1024" cy="116" r="8" fill="#10b981" stroke="#065f46" stroke-width="2"/>
+        <circle cx="1048" cy="130" r="5" fill="#86efac"/>
+        <text x="1025" y="89" font-size="10.5" font-weight="700" fill="#0f766e" text-anchor="middle">MIL Bag (允许差1-2天)</text>
+        <text x="1025" y="168" font-size="10" fill="#0f766e" text-anchor="middle">只拉包内最高分</text>
+
+        <!-- Clean linear boundary + prototype vector w -->
+        <line x1="875" y1="84" x2="835" y2="242" stroke="#0f766e" stroke-width="2.5"/>
+        <path d="M 858 158 L 965 130" stroke="#6d28d9" stroke-width="3" marker-end="url(#a1)"/>
+        <text x="920" y="114" font-size="12" font-weight="800" fill="#6d28d9">原型 w ∈ ℝ²⁸</text>
+        <text x="632" y="236" font-size="10.5" fill="#0f766e">nnPU 非负风险修正：承认未标记池含正例 → 边界干净泛化稳</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ==================== FIG 5: 14-DIM CONTROLLER & INTRADAY EXECUTION ==================== -->
+  <section id="f5" class="fig">
+    <div class="fig-head">
+      <h2><span class="num-tag">图 5</span> 14 维连续控制器 &amp; 日内因果四步撮合（含 V12 Proto B 试仓生命周期）</h2>
+      <span class="one-liner">机器学习负责调 14 个连续旋钮，交易纪律由确定性铁壳写死</span>
+    </div>
+    <div class="canvas">
+      <svg viewBox="0 0 1140 405" width="1140" height="405" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L10,5 L0,9 z" fill="#0f766e"/>
+          </marker>
+          <marker id="a5p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L10,5 L0,9 z" fill="#6d28d9"/>
+          </marker>
+        </defs>
+
+        <!-- TOP: Intraday 4-Phase Causal Clock -->
+        <text x="18" y="26" font-size="13" font-weight="800" fill="#0f172a">A. 日内严格因果结算顺序（system.py &amp; v10_sandbox.py 误差 ≤ 2.66e-15）</text>
+
+        <rect x="18" y="40" width="246" height="106" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+        <text x="34" y="64" font-size="12.5" font-weight="800" fill="#1d4ed8">① T-1 盘后武装</text>
+        <text x="34" y="84" font-size="11" fill="#334155">• Retina × w → Top-30 候选</text>
+        <text x="34" y="102" font-size="11" fill="#334155">• 共享观察池 4× 超额预留</text>
+        <text x="34" y="120" font-size="10.5" font-family="monospace" fill="#1e40af">WATCHLIST_OVERBOOK = 4.0</text>
+        <text x="34" y="136" font-size="10.5" fill="#64748b">算出次日挂单触发价与风险股数</text>
+
+        <rect x="296" y="40" width="246" height="106" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+        <text x="312" y="64" font-size="12.5" font-weight="800" fill="#0f766e">② T 日开盘 Open 优先</text>
+        <text x="312" y="84" font-size="11" fill="#334155">• 先执行 T-1 收盘决定的加/平仓</text>
+        <text x="312" y="102" font-size="11" fill="#334155">• 开盘已越过触发价单最先成交</text>
+        <text x="312" y="120" font-size="11" fill="#334155">• EP 跳空 ≥ ep_min_gap (≤gap_cap)</text>
+        <text x="312" y="136" font-size="10.5" font-weight="700" fill="#0f766e">禁止后发生事件挤占开盘名额</text>
+
+        <rect x="574" y="40" width="260" height="106" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+        <text x="590" y="64" font-size="12.5" font-weight="800" fill="#b45309">③ 盘中 Intraday + 强制当天止损</text>
+        <text x="590" y="84" font-size="11" fill="#334155">• 盘中触及突破/回踩价按顺序补位</text>
+        <text x="590" y="102" font-size="11" fill="#b91c1c" font-weight="700">• 强制 entry_day_stop=True</text>
+        <text x="590" y="120" font-size="11" fill="#334155">• 同日触买+触止损按保守止损计</text>
+        <text x="590" y="136" font-size="10.5" fill="#92400e">P0-1: 回踩当天高点不偷看盘前峰</text>
+
+        <rect x="866" y="40" width="256" height="106" rx="10" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.8"/>
+        <text x="882" y="64" font-size="12.5" font-weight="800" fill="#6d28d9">④ 收盘 Close → T+1 Open</text>
+        <text x="882" y="84" font-size="11" fill="#334155">• 算离场曲面 exit_surface(浮盈/回吐)</text>
+        <text x="882" y="102" font-size="11" fill="#334155">• 达标赢家安排次日开盘加仓</text>
+        <text x="882" y="120" font-size="11" fill="#334155">• P0-2: 缺入场日收盘按成交价估值</text>
+        <text x="882" y="136" font-size="10.5" fill="#5b21b6">逐笔校验单票 ≤30% · 总杠杆 ≤上限</text>
+
+        <path d="M 264 93 L 294 93" stroke="#0f766e" stroke-width="2.2" marker-end="url(#a5)"/>
+        <path d="M 542 93 L 572 93" stroke="#0f766e" stroke-width="2.2" marker-end="url(#a5)"/>
+        <path d="M 834 93 L 864 93" stroke="#0f766e" stroke-width="2.2" marker-end="url(#a5)"/>
+
+        <!-- BOTTOM LEFT: 14-Dim Control Knobs Visual Map -->
+        <text x="18" y="182" font-size="13" font-weight="800" fill="#0f172a">B. 14 个连续旋钮分组（CMA-ES 在边界内寻优）</text>
+        <rect x="18" y="196" width="538" height="192" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+        <rect x="34" y="212" width="246" height="72" rx="8" fill="#eff6ff" stroke="#93c5fd"/>
+        <text x="46" y="233" font-size="11.5" font-weight="800" fill="#1d4ed8">选股排序倾斜（3 维）</text>
+        <text x="46" y="253" font-size="10.5" font-family="monospace" fill="#1e293b">c[0] tilt_size · c[1] tilt_adr</text>
+        <text x="46" y="271" font-size="10.5" font-family="monospace" fill="#1e293b">c[2] threshold (最低偏好分)</text>
+
+        <rect x="294" y="212" width="246" height="72" rx="8" fill="#fffbeb" stroke="#fcd34d"/>
+        <text x="306" y="233" font-size="11.5" font-weight="800" fill="#b45309">入场触发与多空（3 维）</text>
+        <text x="306" y="253" font-size="10.5" font-family="monospace" fill="#1e293b">c[3] trigger (突破/回踩偏移)</text>
+        <text x="306" y="271" font-size="10.5" font-family="monospace" fill="#1e293b">c[4] ep_gap · c[5] short_budget</text>
+
+        <rect x="34" y="298" width="246" height="74" rx="8" fill="#f0fdfa" stroke="#5eead4"/>
+        <text x="46" y="319" font-size="11.5" font-weight="800" fill="#0f766e">仓位与大盘天气（2 维）</text>
+        <text x="46" y="339" font-size="10.5" font-family="monospace" fill="#1e293b">c[6] risk (每笔风险倍率)</text>
+        <text x="46" y="357" font-size="10.5" font-family="monospace" fill="#1e293b">c[7] market (大盘广度门控)</text>
+
+        <rect x="294" y="298" width="246" height="74" rx="8" fill="#f5f3ff" stroke="#c4b5fd"/>
+        <text x="306" y="319" font-size="11.5" font-weight="800" fill="#6d28d9">止损、加码与离场曲面（6 维）</text>
+        <text x="306" y="339" font-size="10.5" font-family="monospace" fill="#1e293b">c[8] stop · c[9] add</text>
+        <text x="306" y="357" font-size="10.5" font-family="monospace" fill="#1e293b">c[10..13] bias/loss/profit/giveback</text>
+
+        <!-- BOTTOM RIGHT: V12 Proto B State Machine -->
+        <text x="582" y="182" font-size="13" font-weight="800" fill="#0f172a">C. V12 轨道 A 胜出机制（Proto B 试仓生命周期）</text>
+        <rect x="582" y="196" width="540" height="192" rx="12" fill="#f8fafc" stroke="#0f766e" stroke-width="1.8"/>
+
+        <!-- State 1: Pilot -->
+        <rect x="606" y="226" width="166" height="90" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+        <text x="689" y="251" font-size="13" font-weight="800" fill="#b45309" text-anchor="middle">Pilot 试仓区</text>
+        <text x="689" y="271" font-size="11" fill="#334155" text-anchor="middle">权重 ≤ 8% · 未达 +1R</text>
+        <text x="689" y="290" font-size="10.5" fill="#92400e" text-anchor="middle">晋升前禁止加仓</text>
+        <text x="689" y="306" font-size="10" font-family="monospace" fill="#b45309" text-anchor="middle">P_cap = min(6, S//2)</text>
+
+        <!-- State 2: Core -->
+        <rect x="928" y="226" width="170" height="90" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+        <text x="1013" y="251" font-size="13" font-weight="800" fill="#0f766e" text-anchor="middle">Core 核心仓</text>
+        <text x="1013" y="271" font-size="11" fill="#334155" text-anchor="middle">已证实赢家 · 解锁加仓</text>
+        <text x="1013" y="290" font-size="10.5" fill="#115e59" text-anchor="middle">拿住主升浪推至 ≤30%</text>
+        <text x="1013" y="306" font-size="10" font-family="monospace" fill="#0f766e" text-anchor="middle">受硬顶 S / S_phys≤20</text>
+
+        <!-- Promote Arrow -->
+        <path d="M 772 260 L 926 260" stroke="#0f766e" stroke-width="2.5" marker-end="url(#a5)"/>
+        <rect x="794" y="238" width="110" height="20" rx="4" fill="#ccfbf1"/>
+        <text x="849" y="252" font-size="10.5" font-weight="700" fill="#0f766e" text-anchor="middle">收盘 ≥ +1.0R 晋升</text>
+
+        <!-- Preempt Loop -->
+        <rect x="606" y="334" width="492" height="38" rx="8" fill="#fef2f2" stroke="#fca5a5"/>
+        <text x="852" y="357" font-size="11.5" font-weight="700" fill="#b91c1c" text-anchor="middle">满槽 + 前5高优新信号到来 → 开盘前按最差 R 淘汰最多 2 只满 2 日浮亏试仓（治 L3 饥饿）</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ==================== FIG 6: FUNNEL & COLAB SPLIT ==================== -->
+  <section id="f6" class="fig">
+    <div class="fig-head">
+      <h2><span class="num-tag">图 6</span> 为什么上 Colab &amp; 真票漏斗突破（含第 1 轮最新实测）</h2>
+      <span class="one-liner">左图看卡点怎么打通，右图看 VPS / Drive / Colab 怎么分工</span>
+    </div>
+    <div class="canvas">
+      <svg viewBox="0 0 1140 315" width="1140" height="315" xmlns="http://www.w3.org/2000/svg">
+        <!-- LEFT: Real Ticket Funnel Bars -->
+        <text x="20" y="26" font-size="13" font-weight="800" fill="#0f172a">A. V11 175 张美股真票转化漏斗 → Colab 第 1 轮突破</text>
+
+        <!-- Funnel Bars -->
+        <text x="20" y="64" font-size="11.5" font-weight="600" fill="#334155">全部真票</text>
+        <rect x="112" y="46" width="400" height="26" rx="5" fill="#e2e8f0"/>
+        <text x="520" y="64" font-size="12" font-family="monospace" font-weight="700" fill="#0f172a">175</text>
+
+        <text x="20" y="102" font-size="11.5" font-weight="600" fill="#1d4ed8">进前 30 名</text>
+        <rect x="112" y="84" width="258" height="26" rx="5" fill="#93c5fd"/>
+        <text x="378" y="102" font-size="12" font-family="monospace" font-weight="700" fill="#1d4ed8">113 (65%)</text>
+
+        <text x="20" y="140" font-size="11.5" font-weight="600" fill="#6d28d9">进前 10 名</text>
+        <rect x="112" y="122" width="217" height="26" rx="5" fill="#c4b5fd"/>
+        <text x="337" y="140" font-size="12" font-family="monospace" font-weight="700" fill="#6d28d9">95 (V10.1仅79)</text>
+
+        <text x="20" y="178" font-size="11.5" font-weight="700" fill="#b91c1c">L3 挂单未成交</text>
+        <rect x="112" y="160" width="142" height="26" rx="5" fill="#fca5a5"/>
+        <text x="262" y="178" font-size="12" font-family="monospace" font-weight="700" fill="#b91c1c">62 ← 最大卡点！</text>
+
+        <text x="20" y="216" font-size="11.5" font-weight="600" fill="#0f766e">实际同向买到</text>
+        <rect x="112" y="198" width="75" height="26" rx="5" fill="#5eead4"/>
+        <text x="195" y="216" font-size="12" font-family="monospace" font-weight="700" fill="#0f766e">33 (早买持峰 L6=11)</text>
+
+        <!-- Round 1 Breakthrough Callout -->
+        <rect x="18" y="242" width="532" height="58" rx="9" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.6"/>
+        <text x="32" y="264" font-size="12" font-weight="800" fill="#0f766e">✓ Colab 第 1 轮最新实测（proto_b + 完整折 CMA-ES）：</text>
+        <text x="32" y="286" font-size="11.5" fill="#115e59">美股 9/9 + 港股 3/3 全通过 · 2025 OOF +32.6% · 2025H2 去重 L6 暴增 5× (1→5)</text>
+
+        <!-- Divider -->
+        <line x1="576" y1="18" x2="576" y2="300" stroke="#e2e8f0" stroke-width="1.5"/>
+
+        <!-- RIGHT: 3-Node Resource Split -->
+        <text x="600" y="26" font-size="13" font-weight="800" fill="#0f172a">B. 云边算力分工（共花 0.47 CU 跑完 7 组大实验）</text>
+
+        <!-- VPS -->
+        <rect x="600" y="46" width="522" height="70" rx="10" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.6"/>
+        <text x="616" y="70" font-size="12.5" font-weight="800" fill="#0f766e">VPS（2核 / 4GB / 剩余 20GB）— 守门 &amp; Live</text>
+        <text x="616" y="92" font-size="11.5" fill="#334155">OpenD 抓增量 · custody 冻结 · Live 看板消费 3.5KB policy.json · 推送</text>
+
+        <!-- Drive -->
+        <rect x="600" y="130" width="522" height="70" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.6"/>
+        <text x="616" y="154" font-size="12.5" font-weight="800" fill="#b45309">Google Drive（30TB · rclone）— 底座 &amp; 归档</text>
+        <text x="616" y="176" font-size="11.5" fill="#334155">colab-trader-data 单包 8.9秒拉取验签 · colab-autoresearch 永存实验</text>
+
+        <!-- Colab -->
+        <rect x="600" y="214" width="522" height="86" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+        <text x="616" y="238" font-size="12.5" font-weight="800" fill="#1d4ed8">Google Colab（余额 999.50 CU/月）— 双轨算力</text>
+        <rect x="616" y="250" width="236" height="36" rx="6" fill="#ffffff" stroke="#93c5fd"/>
+        <text x="628" y="272" font-size="11" font-weight="700" fill="#1d4ed8">CPU 8核/50G · 0.26 CU/h（轨道A）</text>
+        <rect x="866" y="250" width="240" height="36" rx="6" fill="#ffffff" stroke="#c4b5fd"/>
+        <text x="878" y="272" font-size="11" font-weight="700" fill="#6d28d9">T4 15G显存 · 1.24 CU/h（轨道B）</text>
+      </svg>
+    </div>
+    <div class="chips">
+      <span class="chip teal">轨道 B 下一轮：T4 GPU 视觉/TCN 表征 + 28维长周期 RS 融合</span>
+      <span class="chip blue">跑完自动 colab stop → 0.00/hr</span>
+      <span class="chip red">全程零触碰 2026 封存集</span>
+    </div>
+  </section>
+</div>
+</body>
+</html>

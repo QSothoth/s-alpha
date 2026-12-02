@@ -5,7 +5,7 @@ The only module that uses the OpenD trade API. It implements :class:`custody.por
 * every order carries the service's client order id in the OpenD ``remark``. Ids are
   deterministic per account/contract/day, so an order is found again after a timeout or a
   restart - even with a lost or different database - and is never placed twice;
-* US limit orders only (``NORMAL``, DAY, regular hours); BUY opens, SELL only closes what
+* US / HK limit orders only (``NORMAL``, DAY, regular hours); BUY opens, SELL only closes what
   the account holds (checked right before sending);
 * a failed ``place_order`` that OpenD answered with an error, and whose id is not in the
   order list, raises :class:`HardSubmitError` so the service can mint a new client order id;
@@ -21,7 +21,7 @@ import re
 
 from .dataset import parse_option_code
 from .marketdata import _num
-from .models import HardSubmitError, OrderUpdate, PositionSnapshot, UnlockRequiredError, instant, positive
+from .models import MARKETS, HardSubmitError, market_code, OrderUpdate, PositionSnapshot, UnlockRequiredError, instant, positive
 from .opend import _futu, _records
 
 MODES = {'paper': 'SIMULATE', 'live': 'REAL'}
@@ -77,21 +77,34 @@ def _rows(result, what):
 
 def inspect_us_accounts(market, security_firm='FUTUSECURITIES'):
     """Read real US account funds, positions and orders without unlocking or submitting."""
+    return inspect_accounts(market, 'US', security_firm)
+
+
+def inspect_hk_accounts(market, security_firm='FUTUSECURITIES'):
+    """Read real HK account funds (HKD), positions and orders without unlocking or submitting."""
+    return inspect_accounts(market, 'HK', security_firm)
+
+
+def inspect_accounts(market, trd_market='US', security_firm='FUTUSECURITIES'):
+    """Read one market's real account funds, positions and orders without unlocking or submitting."""
+    if trd_market not in MARKETS:
+        raise ValueError('unknown trade market: %r' % (trd_market,))
     futu = _futu()
-    context = futu.OpenSecTradeContext(filter_trdmarket=futu.TrdMarket.US, host=market.host, port=market.port,
-                                      security_firm=security_firm)
+    context = futu.OpenSecTradeContext(filter_trdmarket=getattr(futu.TrdMarket, trd_market), host=market.host,
+                                       port=market.port, security_firm=security_firm)
     try:
         result = []
         for account in _rows(context.get_acc_list(), 'get_acc_list'):
             if account.get('trd_env') != 'REAL':
                 continue
             auth = account.get('trdmarket_auth')
-            if auth is not None and 'US' not in auth:
+            if auth is not None and trd_market not in auth:
                 continue
             params = {'trd_env': 'REAL', 'acc_id': int(account['acc_id']), 'refresh_cache': True}
             result.append({
                 'account': account,
-                'funds': _rows(context.accinfo_query(currency='USD', **params), 'accinfo_query'),
+                'funds': _rows(context.accinfo_query(currency=MARKETS[trd_market].currency, **params),
+                               'accinfo_query'),
                 'positions': _rows(context.position_list_query(**params), 'position_list_query'),
                 'orders': _rows(context.order_list_query(**params), 'order_list_query'),
             })
@@ -120,25 +133,30 @@ def order_update(client_order_id, row, now, underlying_mark=None):
 
 
 class OpenDBroker:
-    """:class:`custody.ports.Broker` over one OpenD US securities account."""
+    """:class:`custody.ports.Broker` over one OpenD US or HK securities account."""
 
-    def __init__(self, context, market, mode, acc_id):
+    def __init__(self, context, market, mode, acc_id, trd_market='US'):
         if mode not in MODES:
             raise ValueError('broker mode must be paper or live')
-        self.ctx, self.market, self.mode = context, market, mode
+        if trd_market not in MARKETS:
+            raise ValueError('unknown trade market: %r' % (trd_market,))
+        self.ctx, self.market, self.mode, self.trd_market = context, market, mode, trd_market
         self.env, self.acc_id, self.account = MODES[mode], int(acc_id), str(acc_id)
         accounts = _rows(context.get_acc_list(), 'get_acc_list')
-        if not any(int(a['acc_id']) == self.acc_id and a['trd_env'] == self.env for a in accounts):
+        if not any(int(a['acc_id']) == self.acc_id and a['trd_env'] == self.env
+                   and (a.get('trdmarket_auth') is None or trd_market in a['trdmarket_auth']) for a in accounts):
             raise ValueError('acc_id %s is not an OpenD %s account; available: %s' % (
                 acc_id, self.env, [(a['acc_id'], a['trd_env'], a.get('acc_type')) for a in accounts]))
 
     @classmethod
-    def connect(cls, market, mode, acc_id, security_firm='FUTUSECURITIES'):
+    def connect(cls, market, mode, acc_id, security_firm='FUTUSECURITIES', trd_market='US'):
+        if trd_market not in MARKETS:
+            raise ValueError('unknown trade market: %r' % (trd_market,))
         futu = _futu()
-        context = futu.OpenSecTradeContext(filter_trdmarket=futu.TrdMarket.US, host=market.host, port=market.port,
-                                           security_firm=security_firm)
+        context = futu.OpenSecTradeContext(filter_trdmarket=getattr(futu.TrdMarket, trd_market), host=market.host,
+                                           port=market.port, security_firm=security_firm)
         try:
-            broker = cls(context, market, mode, acc_id)
+            broker = cls(context, market, mode, acc_id, trd_market)
             if mode == 'live':
                 if not trade_password_present():
                     raise ValueError(
@@ -165,6 +183,8 @@ class OpenDBroker:
 
     def submit(self, intent, now):
         cid, code, qty = intent['client_order_id'], intent['contract'], intent['quantity']
+        if market_code(code) != self.trd_market:   # one shared account/database serves both markets
+            raise ValueError('broker market mismatch: %s order on a %s trade context' % (market_code(code), self.trd_market))
         side = SIDES[intent['side']]
         existing = self._find(cid)
         if existing is not None:  # already at OpenD, e.g. restarted on a lost or different database
@@ -226,9 +246,11 @@ class OpenDBroker:
         return None if row is None else self._update(cid, row, now)
 
     def _place(self, intent, side, code, qty, cid, now):
-        rows = _rows(self.ctx.place_order(price=intent['limit_price'], qty=qty, code=code, trd_side=side,
-                                          order_type='NORMAL', trd_env=self.env, acc_id=self.acc_id, remark=cid,
-                                          time_in_force='DAY', fill_outside_rth=False), 'place_order')
+        order = dict(price=intent['limit_price'], qty=qty, code=code, trd_side=side, order_type='NORMAL',
+                     trd_env=self.env, acc_id=self.acc_id, remark=cid, time_in_force='DAY')
+        if self.trd_market == 'US':   # HK has no extended-hours flag for options
+            order['fill_outside_rth'] = False
+        rows = _rows(self.ctx.place_order(**order), 'place_order')
         return self._update(cid, rows[0], now)
 
     def _find(self, client_order_id, refresh=False):
@@ -260,11 +282,17 @@ class OpenDBroker:
         qty = _num(longs[0].get('can_sell_qty'))
         if qty is None or qty <= 0 or qty != int(qty):
             raise ValueError('positive integer sellable position required')
-        cost = positive(_num(longs[0].get('average_cost')), 'broker average_cost')
+        raw_cost = _num(longs[0].get('average_cost'))
+        cost = raw_cost if raw_cost is not None and raw_cost > 0 else None
         return PositionSnapshot(self.account, self.mode, code, int(qty), instant(now), cost)
 
     def _update(self, cid, row, now):
         mark = None
         if row.get('trd_side') == 'BUY' and _num(row.get('dealt_qty')):
-            mark = self.market.underlying_mark(parse_option_code(row['code'])[0])
+            try:   # a quote outage must never drop a confirmed broker fill
+                underlying = (self.market.underlying_code(row['code']) if hasattr(self.market, 'underlying_code')
+                              else parse_option_code(row['code'])[0])
+                mark = self.market.underlying_mark(underlying)
+            except Exception:  # noqa: BLE001
+                mark = None
         return order_update(cid, row, now, mark)

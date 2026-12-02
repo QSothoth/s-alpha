@@ -59,6 +59,25 @@ def parse_option_code(code):
     return underlying, expiry, 'CALL' if cp == 'C' else 'PUT', int(strike) / 1000
 
 
+HK_OPTION_CODE = re.compile(r'^HK\.([A-Z0-9]+?)(\d{6})([CP])(\d{3,})$')
+
+
+def parse_any_option_code(code):
+    """Return (market, root, expiry, right, strike) for a US or HK option code.
+
+    The HK root (e.g. ``TCH``) is an option class, not the underlying; OpenD's ``stock_owner`` is authoritative.
+    """
+    text = str(code).strip().upper()
+    if not text.startswith('HK.'):
+        return ('US',) + parse_option_code(text)
+    match = HK_OPTION_CODE.match(text)
+    if not match:
+        raise DatasetError('not a HK option contract code: %r' % (code,))
+    root, yymmdd, cp, strike = match.groups()
+    expiry = date(2000 + int(yymmdd[:2]), int(yymmdd[2:4]), int(yymmdd[4:])).isoformat()
+    return 'HK', root, expiry, 'CALL' if cp == 'C' else 'PUT', int(strike) / 1000
+
+
 def sha256_file(path):
     digest = hashlib.sha256()
     with Path(path).open('rb') as fh:

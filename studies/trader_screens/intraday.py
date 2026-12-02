@@ -232,7 +232,7 @@ def at_limit_up(code, name, price, prev_close, day=None):
     return price_cents >= limit_cents
 
 
-def run(market, now=None, provider=None, calendar=None, board=None, only=None, log=print):
+def run(market, now=None, provider=None, calendar=None, board=None, only=None, log=print, *, include_unadmitted=False):
     """The provisional board of one market (see the module docstring); returns the scan.run result with
     'provisional' (snapshot, checks, stage seconds)."""
     from studies import trader_data as TD
@@ -286,14 +286,18 @@ def run(market, now=None, provider=None, calendar=None, board=None, only=None, l
         def snapshot(_):
             return snap
     try:
-        rows, acts, chk = LiveDataset.from_snapshot(Once, codes, sess['day'], last_raw)
+        rows, acts, chk = LiveDataset.from_snapshot(Once, codes, sess['day'], last_raw, previous_day=last)
     except RuntimeError as e:
         raise Refused(f'{market}: {e}') from e
+    rejected += [r['code'] for r in chk['rejected_bars']]
     p = with_today(base, sess['day'], rows, acts)
     del base
     stage('provisional panel')
     seconds = {}
-    r = (board or scan.run)(market, 'live', 1, only, panel=p, seconds=seconds)
+    kw = dict(panel=p, seconds=seconds)
+    if include_unadmitted:
+        kw['include_unadmitted'] = True
+    r = (board or scan.run)(market, 'live', 1, only, **kw)
     stage('systems')
     finished = market_now(market, now)
     if finished.date().isoformat() != sess['day'] or finished.time() >= clock.fromisoformat(sess['close_at']):
@@ -308,6 +312,10 @@ def run(market, now=None, provider=None, calendar=None, board=None, only=None, l
     affected = {x['code'] for t in r['traders'] for key in ('buys', 'sells', 'holdings') for x in t[key]} & set(rejected)
     if affected:
         raise Refused(f'{market}: invalid quotes affect positions or trades: {sorted(affected)}')
+    unavailable = sorted((t['id'], h['code']) for t in r['traders'] for h in t['holdings']
+                         if h.get('trail_unavailable') and h.get('tradable'))
+    if unavailable:
+        raise Refused(f'{market}: missing historical bars prevent trailing-exit checks: {unavailable}')
     if market == 'cn':
         for t in r['traders']:
             for b in t['buys']:

@@ -161,19 +161,128 @@ class PanelTests(Base):
 class ProviderTests(unittest.TestCase):
     def test_snapshot_recovers_from_a_transient_page_timeout(self):
         from studies.trend_breakout import sources
+        from urllib.parse import parse_qs, urlparse
         payload = json.dumps([dict(symbol='sh600000', open='10', high='10.4', low='9.9', trade='10.2',
                                    volume='1000', amount='10200', settlement='10')]).encode()
-        response = mock.Mock(read=mock.Mock(return_value=payload))
-        end = mock.Mock(read=mock.Mock(return_value=b'[]'))
-        with mock.patch.object(sources.urllib.request, 'urlopen', side_effect=[TimeoutError(), response, end]) as fetch, \
+        calls = []
+
+        def fetch(req, timeout):
+            page = int(parse_qs(urlparse(req.full_url).query)['page'][0])
+            calls.append(page)
+            if page == 1 and calls.count(1) == 1:
+                raise TimeoutError()
+            return mock.Mock(read=mock.Mock(return_value=payload if page == 1 else b'[]'))
+
+        with mock.patch.object(sources.urllib.request, 'urlopen', side_effect=fetch), \
                 mock.patch.object(sources.time, 'sleep'):
             snap = PV.SinaProvider().snapshot(['SH.600000'])
         self.assertEqual(snap['SH.600000']['close'], 10.2)
         self.assertTrue(snap['SH.600000']['trading'])
-        self.assertEqual(fetch.call_count, 3)
+        self.assertEqual(calls.count(1), 2)
+
+    def test_opend_snapshot_isolates_unknown_stock_without_swallowing_other_errors(self):
+        import types
+
+        def fake_row(code):
+            return types.SimpleNamespace(
+                code=code, open_price=10.0, high_price=11.0, low_price=9.5, last_price=10.5,
+                volume=1000.0, turnover=10500.0, prev_close_price=10.0,
+                update_time='2026-11-24 16:00:00', suspension=False,
+            )
+
+        calls = []
+
+        def fake_snapshot(batch):
+            calls.append(list(batch))
+            if 'HK.02922' in batch:
+                return -1, '未知股票 02922'
+            if 'HK.09999' in batch:
+                return -1, 'unknown stock in request'
+            return 0, types.SimpleNamespace(itertuples=lambda: [fake_row(c) for c in batch])
+
+        prov = PV.OpenDProvider.__new__(PV.OpenDProvider)
+        prov.market = 'hk'
+        prov.ft = types.SimpleNamespace(RET_OK=0)
+        prov.q = types.SimpleNamespace(get_market_snapshot=fake_snapshot)
+        with mock.patch.object(PV.time, 'sleep'):
+            out = prov.snapshot(['HK.00700', 'HK.02922', 'HK.09999', 'HK.00005'])
+        self.assertEqual(sorted(out), ['HK.00005', 'HK.00700'])
+        self.assertEqual(calls[0], ['HK.00700', 'HK.02922', 'HK.09999', 'HK.00005'])
+        self.assertEqual(calls[1], ['HK.00700', 'HK.09999', 'HK.00005'])
+
+        prov.q = types.SimpleNamespace(get_market_snapshot=lambda batch: (-1, 'rate limit exceeded'))
+        with mock.patch.object(PV.time, 'sleep'), self.assertRaisesRegex(RuntimeError, 'rate limit exceeded'):
+            prov.snapshot(['HK.00700'])
 
 
 class LiveTests(Base):
+    def test_cn_snapshot_gap_is_filled_from_verified_history(self):
+        codes = tuple(f'US.T{i:02}' for i in range(20))
+        last = {c: 13.0 + j for j, c in enumerate(codes)}
+        price = last[codes[-1]] + 1
+        fake = Fake(SESS, snap={c: snap(last[c] + 1, last[c]) for c in codes[:-1]},
+                    hist={codes[-1]: [(codes[-1], '2026-10-19', price, price, price, price, 1000., price * 1000)]})
+        with mock.patch(__name__ + '.CODES', codes):
+            ds = self.live(fake, market='cn')
+        report = ds.update(datetime.fromisoformat('2026-10-19T17:00:00+08:00'))
+        self.assertEqual(report['history_recovered'], [codes[-1]])
+        self.assertEqual(report['session_coverage'], {'2026-10-19': [20, 20]})
+        self.assertEqual(float(ds.panel()['raw_close'][-1, -1]), price)
+        self.assertEqual(fake.calls, ['snapshot', 'history'])
+
+    def test_cn_unverifiable_snapshot_gap_is_not_committed(self):
+        codes = tuple(f'US.T{i:02}' for i in range(20))
+        last = {c: 13.0 + j for j, c in enumerate(codes)}
+        fake = Fake(SESS, snap={c: snap(last[c] + 1, last[c]) for c in codes[:-1]})
+        with mock.patch(__name__ + '.CODES', codes):
+            ds = self.live(fake, market='cn')
+        with self.assertRaisesRegex(RuntimeError, 'history disagrees with stored bar'):
+            ds.update(datetime.fromisoformat('2026-10-19T17:00:00+08:00'))
+        self.assertFalse(ds.dir.exists())
+
+    def test_cn_invalid_snapshot_is_replaced_without_its_false_action(self):
+        codes = tuple(f'US.T{i:02}' for i in range(20))
+        last = {c: 13.0 + j for j, c in enumerate(codes)}
+        quotes = {c: snap(last[c] + 1, last[c]) for c in codes}
+        quotes[codes[0]].update(low=100., prev_close=6.5)
+        price = last[codes[0]] + 1
+        fake = Fake(SESS, snap=quotes,
+                    hist={codes[0]: [(codes[0], '2026-10-19', price, price, price, price, 1000., price * 1000)]})
+        with mock.patch(__name__ + '.CODES', codes):
+            ds = self.live(fake, market='cn')
+        report = ds.update(datetime.fromisoformat('2026-10-19T17:00:00+08:00'))
+        self.assertEqual(report['history_recovered'], [codes[0]])
+        self.assertEqual(report['rejected_bars'], [])
+        self.assertEqual(report['actions'], 0)
+        self.assertEqual(float(ds.panel()['raw_close'][-1, 0]), price)
+
+    def test_cn_suspension_verified_from_history_stays_missing(self):
+        codes = tuple(f'US.T{i:02}' for i in range(20))
+        last = {c: 13.0 + j for j, c in enumerate(codes)}
+        c, price = codes[-1], last[codes[-1]]
+        fake = Fake(SESS, snap={c: snap(last[c] + 1, last[c]) for c in codes[:-1]},
+                    hist={c: [(c, '2026-10-16', price, price, price, price, 1000., price * 1000)]})
+        with mock.patch(__name__ + '.CODES', codes):
+            ds = self.live(fake, market='cn')
+        report = ds.update(datetime.fromisoformat('2026-10-19T17:00:00+08:00'))
+        self.assertEqual(report['history_no_bar'], [c])
+        self.assertEqual(report['session_coverage'], {'2026-10-19': [19, 20]})
+        self.assertTrue(np.isnan(ds.panel()['raw_close'][-1, -1]))
+
+    def test_action_retraction_preserves_original_and_invalidates_panel_cache(self):
+        ds = self.live(Fake(SESS))
+        ds.dir.mkdir(parents=True)
+        path = ds.dir / 'actions.csv.gz'
+        LV.append(path, [('US.A', '2026-10-15', .5, 0.)], LV.ACTION_COLUMNS)
+        original, before = path.read_bytes(), ds.digest()
+        p = ds.panel()
+        self.assertAlmostEqual(float(p['close'][0, 0]), 5.)
+        record = dict(code='US.A', ex_date='2026-10-15', factor_a=.5, factor_b=0., reason='verified error')
+        (ds.dir / 'retracted_actions.jsonl').write_text(json.dumps(record) + '\n')
+        self.assertNotEqual(ds.digest(), before)
+        self.assertEqual(path.read_bytes(), original)
+        self.assertAlmostEqual(float(ds.panel()['close'][0, 0]), 10.)
+
     def test_one_missing_session_comes_from_one_snapshot(self):
         last = {c: 10.0 + j + 3 for j, c in enumerate(CODES)}
         fake = Fake(SESS, snap={c: snap(last[c] + 1, last[c]) for c in CODES})
@@ -410,6 +519,18 @@ class ReviewBoundaryTests(unittest.TestCase):
                                                       {'US.A': ('2026-10-16', 10), 'US.B': ('2026-10-16', 11)})
         self.assertEqual([r[0] for r in rows], ['US.B'])
         self.assertEqual(check['rejected_bars'][0]['reason'], 'quote dated 2026-10-15')
+
+    def test_previous_close_after_gap_cannot_be_fabricated_as_a_split(self):
+        class Snap:
+            @staticmethod
+            def snapshot(codes):
+                return {'US.A': snap(12., 11.), 'US.B': snap(10., 10.)}
+        rows, actions, check = LV.LiveDataset.from_snapshot(
+            Snap, ['US.A', 'US.B'], '2026-10-20',
+            {'US.A': ('2026-10-16', 10.), 'US.B': ('2026-10-19', 10.)}, previous_day='2026-10-19')
+        self.assertEqual([r[0] for r in rows], ['US.B'])
+        self.assertEqual(actions, [])
+        self.assertEqual(check['rejected_bars'][0]['code'], 'US.A')
 
     def test_history_without_the_anchor_day_is_refused(self):
         class NoOverlap:

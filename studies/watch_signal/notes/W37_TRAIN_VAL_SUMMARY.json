@@ -1,0 +1,3309 @@
+{
+  "hk_swing": {
+    "track": "hk_swing",
+    "spec": {
+      "label": "港股短波段 (15m->3d)",
+      "market": "HK",
+      "decision_tf": 15,
+      "primary_horizon": "ret_3d",
+      "default_max_levels": 3
+    },
+    "baseline_train": {
+      "name": "MTF_RADAR_BASELINE",
+      "verdict": "REJECT",
+      "meta": {
+        "standard_version": "signal-eval-v1",
+        "market": "HK",
+        "input_tf": "15m",
+        "decision_tf": 15,
+        "primary_horizon": "ret_3d",
+        "max_levels": 3,
+        "cooldown_bars": 4,
+        "base_cost_bp": 10.0,
+        "coarse_slippage_bp": 2.0,
+        "total_cost_bp": 12.0,
+        "is_discounted_cost": false,
+        "start_date": "2025-06-02",
+        "end_date": "2026-04-30",
+        "is_oos": false,
+        "symbol_count": 40,
+        "eval_days_count": 226,
+        "stock_days": 8652,
+        "n_emitted": 10696,
+        "events_per_stock_day": 1.2362,
+        "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+      },
+      "gates": {
+        "S-G1_causality": {
+          "status": "PASS",
+          "detail": "Prefix invariance verified across 3 symbols / 16 checkpoints (1853 comparisons)"
+        },
+        "S-G2_weighted_accuracy": {
+          "status": "PASS",
+          "detail": "acc_w=0.5163 (NW-t=2.402), acc_raw=0.5336"
+        },
+        "S-G3_level_monotonicity": {
+          "status": "FAIL",
+          "detail": "lift=-0.0174, levels=[L1:0.5631(n=7686), L2:0.4514(n=2634), L3:0.4884(n=215)], max_adj_drop=0.1117"
+        },
+        "S-G4_net_excess": {
+          "status": "FAIL",
+          "detail": "net_excess_w=-4.79bp (NW-t=-0.764), L3=15.41bp"
+        },
+        "S-G5_sufficiency": {
+          "status": "PASS",
+          "detail": "rate=1.2362459546925566/sd (req [0.05, 3.0]), n=10535 (req>=60), L3_n=215 (req>=20), active_days=222 (req>=20), sync_syms=40 (req>=5)"
+        },
+        "S-G6_robustness": {
+          "status": "FAIL",
+          "detail": "H1=(0.5087,-3.95bp), H2=(0.524,-5.66bp), -HK.01024=(0.5154,-6.54bp)"
+        }
+      },
+      "scorecard": {
+        "n": 10535,
+        "days": 222,
+        "events_per_stock_day": 1.2362,
+        "acc_raw": 0.5336,
+        "acc_weighted": 0.5163,
+        "acc_nw_t": 2.402,
+        "weight_lift": -0.0174,
+        "net_excess_bp_raw": -6.24,
+        "net_excess_bp_weighted": -4.79,
+        "net_excess_nw_t": -0.764,
+        "raw_dir_acc": 0.4897,
+        "net_cost_acc": 0.521,
+        "rank_ic_directional": 0.0048,
+        "rank_ic_strength": -0.071,
+        "primary_benchmark": "cross_section_pool",
+        "by_side": {
+          "LONG": {
+            "n": 2436,
+            "acc_raw": 0.4421,
+            "acc_weighted": 0.4441,
+            "net_excess_bp_weighted": 7.96
+          },
+          "SHORT": {
+            "n": 8099,
+            "acc_raw": 0.5612,
+            "acc_weighted": 0.5594,
+            "net_excess_bp_weighted": -12.42
+          }
+        },
+        "by_level": {
+          "L1": {
+            "n": 7686,
+            "acc_raw": 0.5631,
+            "net_excess_bp_raw": -8.2
+          },
+          "L2": {
+            "n": 2634,
+            "acc_raw": 0.4514,
+            "net_excess_bp_raw": -2.29
+          },
+          "L3": {
+            "n": 215,
+            "acc_raw": 0.4884,
+            "net_excess_bp_raw": 15.41
+          }
+        }
+      },
+      "horizons": {
+        "ret_close": {
+          "n": 9901,
+          "acc_raw": 0.4847,
+          "acc_weighted": 0.4829,
+          "net_excess_bp_weighted": -12.28
+        },
+        "ret_1d": {
+          "n": 10633,
+          "acc_raw": 0.5156,
+          "acc_weighted": 0.5059,
+          "net_excess_bp_weighted": -9.32
+        },
+        "ret_3d": {
+          "n": 10535,
+          "acc_raw": 0.5336,
+          "acc_weighted": 0.5163,
+          "net_excess_bp_weighted": -4.79
+        },
+        "ret_5d": {
+          "n": 10427,
+          "acc_raw": 0.5474,
+          "acc_weighted": 0.5271,
+          "net_excess_bp_weighted": -0.19
+        }
+      },
+      "robustness": {
+        "locked_horizon": "ret_3d",
+        "split_half": {
+          "status": "OK",
+          "first_half": {
+            "n": 5186,
+            "acc_weighted": 0.5087,
+            "net_excess_bp_weighted": -3.95
+          },
+          "second_half": {
+            "n": 5349,
+            "acc_weighted": 0.524,
+            "net_excess_bp_weighted": -5.66
+          }
+        },
+        "leave_best_symbol_out": {
+          "removed_symbol": "HK.01024",
+          "remaining_n": 10266,
+          "acc_weighted": 0.5154,
+          "net_excess_bp_weighted": -6.54
+        }
+      },
+      "config": null
+    },
+    "baseline_val": {
+      "name": "MTF_RADAR_BASELINE",
+      "verdict": "REJECT",
+      "meta": {
+        "standard_version": "signal-eval-v1",
+        "market": "HK",
+        "input_tf": "15m",
+        "decision_tf": 15,
+        "primary_horizon": "ret_3d",
+        "max_levels": 3,
+        "cooldown_bars": 4,
+        "base_cost_bp": 10.0,
+        "coarse_slippage_bp": 2.0,
+        "total_cost_bp": 12.0,
+        "is_discounted_cost": false,
+        "start_date": "2026-05-01",
+        "end_date": "2026-07-31",
+        "is_oos": false,
+        "symbol_count": 40,
+        "eval_days_count": 62,
+        "stock_days": 2480,
+        "n_emitted": 3138,
+        "events_per_stock_day": 1.2653,
+        "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+      },
+      "gates": {
+        "S-G1_causality": {
+          "status": "PASS",
+          "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (618 comparisons)"
+        },
+        "S-G2_weighted_accuracy": {
+          "status": "FAIL",
+          "detail": "acc_w=0.523 (NW-t=1.426), acc_raw=0.5297"
+        },
+        "S-G3_level_monotonicity": {
+          "status": "FAIL",
+          "detail": "lift=-0.0067, levels=[L1:0.5369(n=2397), L2:0.5117(n=555), L3:0.4098(n=61)], max_adj_drop=0.1019"
+        },
+        "S-G4_net_excess": {
+          "status": "FAIL",
+          "detail": "net_excess_w=-0.84bp (NW-t=-0.05), L3=-139.77bp"
+        },
+        "S-G5_sufficiency": {
+          "status": "PASS",
+          "detail": "rate=1.2653225806451613/sd (req [0.05, 3.0]), n=3013 (req>=60), L3_n=61 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+        },
+        "S-G6_robustness": {
+          "status": "FAIL",
+          "detail": "H1=(0.5351,5.72bp), H2=(0.5095,-8.18bp), -HK.01347=(0.5234,-12.49bp)"
+        }
+      },
+      "scorecard": {
+        "n": 3013,
+        "days": 59,
+        "events_per_stock_day": 1.2653,
+        "acc_raw": 0.5297,
+        "acc_weighted": 0.523,
+        "acc_nw_t": 1.426,
+        "weight_lift": -0.0067,
+        "net_excess_bp_raw": 4.14,
+        "net_excess_bp_weighted": -0.84,
+        "net_excess_nw_t": -0.05,
+        "raw_dir_acc": 0.5496,
+        "net_cost_acc": 0.5207,
+        "rank_ic_directional": 0.0103,
+        "rank_ic_strength": -0.0454,
+        "primary_benchmark": "cross_section_pool",
+        "by_side": {
+          "LONG": {
+            "n": 530,
+            "acc_raw": 0.5,
+            "acc_weighted": 0.4951,
+            "net_excess_bp_weighted": -14.27
+          },
+          "SHORT": {
+            "n": 2483,
+            "acc_raw": 0.536,
+            "acc_weighted": 0.5352,
+            "net_excess_bp_weighted": 5.02
+          }
+        },
+        "by_level": {
+          "L1": {
+            "n": 2397,
+            "acc_raw": 0.5369,
+            "net_excess_bp_raw": 8.15
+          },
+          "L2": {
+            "n": 555,
+            "acc_raw": 0.5117,
+            "net_excess_bp_raw": 2.65
+          },
+          "L3": {
+            "n": 61,
+            "acc_raw": 0.4098,
+            "net_excess_bp_raw": -139.77
+          }
+        }
+      },
+      "horizons": {
+        "ret_close": {
+          "n": 2927,
+          "acc_raw": 0.478,
+          "acc_weighted": 0.4792,
+          "net_excess_bp_weighted": -16.31
+        },
+        "ret_1d": {
+          "n": 3091,
+          "acc_raw": 0.5031,
+          "acc_weighted": 0.4876,
+          "net_excess_bp_weighted": -30.67
+        },
+        "ret_3d": {
+          "n": 3013,
+          "acc_raw": 0.5297,
+          "acc_weighted": 0.523,
+          "net_excess_bp_weighted": -0.84
+        },
+        "ret_5d": {
+          "n": 2914,
+          "acc_raw": 0.5271,
+          "acc_weighted": 0.524,
+          "net_excess_bp_weighted": 3.77
+        }
+      },
+      "robustness": {
+        "locked_horizon": "ret_3d",
+        "split_half": {
+          "status": "OK",
+          "first_half": {
+            "n": 1614,
+            "acc_weighted": 0.5351,
+            "net_excess_bp_weighted": 5.72
+          },
+          "second_half": {
+            "n": 1399,
+            "acc_weighted": 0.5095,
+            "net_excess_bp_weighted": -8.18
+          }
+        },
+        "leave_best_symbol_out": {
+          "removed_symbol": "HK.01347",
+          "remaining_n": 2934,
+          "acc_weighted": 0.5234,
+          "net_excess_bp_weighted": -12.49
+        }
+      },
+      "config": null
+    },
+    "winner": {
+      "config": {
+        "name": "HK_SWING_WINNER",
+        "market": "HK",
+        "decision_tf": 15,
+        "max_levels": 3,
+        "weights": {
+          "hk_cap_flow_z": 2,
+          "hk_liquidity_tpb": 1,
+          "hk_opt_iv_hv": -1,
+          "hk_opt_pc_z": 1,
+          "hk_otm_iv_skew_chg": 1,
+          "squeeze_release": -2
+        },
+        "thresholds": [
+          15.0,
+          32.0,
+          52.0
+        ],
+        "short_thresh_mult": 0.85,
+        "min_agree_factors": 2,
+        "d1_filter": "strict",
+        "skip_open_bars": 1,
+        "skip_close_bars": 1,
+        "cooldown_bars": 2,
+        "allow_long": true,
+        "allow_short": true,
+        "include_featured": true
+      },
+      "train_fast": {
+        "n": 12565,
+        "rate": 1.4523,
+        "n_long": 6238,
+        "n_short": 6327,
+        "acc_raw": 0.5734182252288101,
+        "acc_w": 0.5800485575549843,
+        "acc_t": 3.9612164582733755,
+        "lift": 0.00663033232617416,
+        "net_bp_w": 80.62701460648121,
+        "net_t": 2.9605263721667927,
+        "h1_acc_w": 0.5720512122037592,
+        "h2_acc_w": 0.5828897706377625,
+        "h1_net_bp": 64.55617477476811,
+        "h2_net_bp": 86.3364942370065,
+        "by_level": {
+          "1": {
+            "n": 11161,
+            "acc": 0.5653615267449154,
+            "net_bp": 52.49651865189398
+          },
+          "2": {
+            "n": 1369,
+            "acc": 0.6369612856099343,
+            "net_bp": 193.2055966391184
+          },
+          "3": {
+            "n": 35,
+            "acc": 0.6571428571428571,
+            "net_bp": 135.1442312139735
+          }
+        },
+        "train_score": 19.920520203631277,
+        "feasible": true
+      },
+      "train_full": {
+        "name": "HK_SWING_WINNER",
+        "verdict": "PROVISIONAL",
+        "meta": {
+          "standard_version": "signal-eval-v1",
+          "market": "HK",
+          "input_tf": "15m",
+          "decision_tf": 15,
+          "primary_horizon": "ret_3d",
+          "max_levels": 3,
+          "cooldown_bars": 2,
+          "base_cost_bp": 10.0,
+          "coarse_slippage_bp": 2.0,
+          "total_cost_bp": 12.0,
+          "is_discounted_cost": false,
+          "start_date": "2025-06-02",
+          "end_date": "2026-04-30",
+          "is_oos": false,
+          "symbol_count": 40,
+          "eval_days_count": 226,
+          "stock_days": 8652,
+          "n_emitted": 12934,
+          "events_per_stock_day": 1.4949,
+          "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+        },
+        "gates": {
+          "S-G1_causality": {
+            "status": "PASS",
+            "detail": "Prefix invariance verified across 2 symbols / 10 checkpoints (925 comparisons)"
+          },
+          "S-G2_weighted_accuracy": {
+            "status": "PASS",
+            "detail": "acc_w=0.58 (NW-t=3.961), acc_raw=0.5734"
+          },
+          "S-G3_level_monotonicity": {
+            "status": "PASS",
+            "detail": "lift=0.0066, levels=[L1:0.5654(n=11161), L2:0.637(n=1369), L3:0.6571(n=35)], max_adj_drop=0.0000"
+          },
+          "S-G4_net_excess": {
+            "status": "PASS",
+            "detail": "net_excess_w=80.63bp (NW-t=2.961), L3=135.14bp"
+          },
+          "S-G5_sufficiency": {
+            "status": "PASS",
+            "detail": "rate=1.494914470642626/sd (req [0.05, 3.0]), n=12565 (req>=60), L3_n=35 (req>=20), active_days=223 (req>=20), sync_syms=40 (req>=5)"
+          },
+          "S-G6_robustness": {
+            "status": "PASS",
+            "detail": "H1=(0.5721,64.56bp), H2=(0.5829,86.34bp), -HK.06869=(0.5688,67.33bp)"
+          }
+        },
+        "scorecard": {
+          "n": 12565,
+          "days": 223,
+          "events_per_stock_day": 1.4949,
+          "acc_raw": 0.5734,
+          "acc_weighted": 0.58,
+          "acc_nw_t": 3.961,
+          "weight_lift": 0.0066,
+          "net_excess_bp_raw": 68.06,
+          "net_excess_bp_weighted": 80.63,
+          "net_excess_nw_t": 2.961,
+          "raw_dir_acc": 0.5199,
+          "net_cost_acc": 0.5612,
+          "rank_ic_directional": 0.1195,
+          "rank_ic_strength": 0.0136,
+          "primary_benchmark": "cross_section_pool",
+          "by_side": {
+            "LONG": {
+              "n": 6238,
+              "acc_raw": 0.5046,
+              "acc_weighted": 0.5045,
+              "net_excess_bp_weighted": 70.3
+            },
+            "SHORT": {
+              "n": 6327,
+              "acc_raw": 0.6412,
+              "acc_weighted": 0.6525,
+              "net_excess_bp_weighted": 90.54
+            }
+          },
+          "by_level": {
+            "L1": {
+              "n": 11161,
+              "acc_raw": 0.5654,
+              "net_excess_bp_raw": 52.5
+            },
+            "L2": {
+              "n": 1369,
+              "acc_raw": 0.637,
+              "net_excess_bp_raw": 193.21
+            },
+            "L3": {
+              "n": 35,
+              "acc_raw": 0.6571,
+              "net_excess_bp_raw": 135.14
+            }
+          }
+        },
+        "horizons": {
+          "ret_close": {
+            "n": 12167,
+            "acc_raw": 0.5021,
+            "acc_weighted": 0.5036,
+            "net_excess_bp_weighted": -12.15
+          },
+          "ret_1d": {
+            "n": 12809,
+            "acc_raw": 0.5396,
+            "acc_weighted": 0.5407,
+            "net_excess_bp_weighted": 18.89
+          },
+          "ret_3d": {
+            "n": 12565,
+            "acc_raw": 0.5734,
+            "acc_weighted": 0.58,
+            "net_excess_bp_weighted": 80.63
+          },
+          "ret_5d": {
+            "n": 12464,
+            "acc_raw": 0.5586,
+            "acc_weighted": 0.5632,
+            "net_excess_bp_weighted": 127.61
+          }
+        },
+        "robustness": {
+          "locked_horizon": "ret_3d",
+          "split_half": {
+            "status": "OK",
+            "first_half": {
+              "n": 3574,
+              "acc_weighted": 0.5721,
+              "net_excess_bp_weighted": 64.56
+            },
+            "second_half": {
+              "n": 8991,
+              "acc_weighted": 0.5829,
+              "net_excess_bp_weighted": 86.34
+            }
+          },
+          "leave_best_symbol_out": {
+            "removed_symbol": "HK.06869",
+            "remaining_n": 12302,
+            "acc_weighted": 0.5688,
+            "net_excess_bp_weighted": 67.33
+          }
+        },
+        "config": {
+          "name": "HK_15M_FEAT_L3_RP1",
+          "market": "HK",
+          "decision_tf": 15,
+          "max_levels": 3,
+          "weights": {
+            "hk_cap_flow_z": 2,
+            "hk_liquidity_tpb": 1,
+            "hk_opt_iv_hv": -1,
+            "hk_opt_pc_z": 1,
+            "hk_otm_iv_skew_chg": 1,
+            "squeeze_release": -2
+          },
+          "thresholds": [
+            15.0,
+            32.0,
+            52.0
+          ],
+          "short_thresh_mult": 0.85,
+          "min_agree_factors": 2,
+          "d1_filter": "strict",
+          "skip_open_bars": 1,
+          "skip_close_bars": 1,
+          "cooldown_bars": 2,
+          "allow_long": true,
+          "allow_short": true,
+          "include_featured": true
+        }
+      },
+      "val": {
+        "name": "HK_SWING_WINNER",
+        "verdict": "REJECT",
+        "meta": {
+          "standard_version": "signal-eval-v1",
+          "market": "HK",
+          "input_tf": "15m",
+          "decision_tf": 15,
+          "primary_horizon": "ret_3d",
+          "max_levels": 3,
+          "cooldown_bars": 2,
+          "base_cost_bp": 10.0,
+          "coarse_slippage_bp": 2.0,
+          "total_cost_bp": 12.0,
+          "is_discounted_cost": false,
+          "start_date": "2026-05-01",
+          "end_date": "2026-07-31",
+          "is_oos": false,
+          "symbol_count": 40,
+          "eval_days_count": 62,
+          "stock_days": 2480,
+          "n_emitted": 5563,
+          "events_per_stock_day": 2.2431,
+          "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+        },
+        "gates": {
+          "S-G1_causality": {
+            "status": "PASS",
+            "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (1001 comparisons)"
+          },
+          "S-G2_weighted_accuracy": {
+            "status": "FAIL",
+            "detail": "acc_w=0.5201 (NW-t=0.649), acc_raw=0.5196"
+          },
+          "S-G3_level_monotonicity": {
+            "status": "PASS",
+            "detail": "lift=0.0005, levels=[L1:0.52(n=4433), L2:0.5133(n=937), L3:0.6923(n=26)], max_adj_drop=0.0066"
+          },
+          "S-G4_net_excess": {
+            "status": "FAIL",
+            "detail": "net_excess_w=8.51bp (NW-t=0.145), L3=762.96bp"
+          },
+          "S-G5_sufficiency": {
+            "status": "PASS",
+            "detail": "rate=2.2431451612903226/sd (req [0.05, 3.0]), n=5396 (req>=60), L3_n=26 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+          },
+          "S-G6_robustness": {
+            "status": "FAIL",
+            "detail": "H1=(0.5482,106.94bp), H2=(0.4877,-105.02bp), -HK.02513=(0.5133,-18.37bp)"
+          }
+        },
+        "scorecard": {
+          "n": 5396,
+          "days": 59,
+          "events_per_stock_day": 2.2431,
+          "acc_raw": 0.5196,
+          "acc_weighted": 0.5201,
+          "acc_nw_t": 0.649,
+          "weight_lift": 0.0005,
+          "net_excess_bp_raw": 6.13,
+          "net_excess_bp_weighted": 8.51,
+          "net_excess_nw_t": 0.145,
+          "raw_dir_acc": 0.5057,
+          "net_cost_acc": 0.5111,
+          "rank_ic_directional": -0.0118,
+          "rank_ic_strength": -0.0437,
+          "primary_benchmark": "cross_section_pool",
+          "by_side": {
+            "LONG": {
+              "n": 2346,
+              "acc_raw": 0.5183,
+              "acc_weighted": 0.5263,
+              "net_excess_bp_weighted": 64.29
+            },
+            "SHORT": {
+              "n": 3050,
+              "acc_raw": 0.5207,
+              "acc_weighted": 0.5155,
+              "net_excess_bp_weighted": -32.86
+            }
+          },
+          "by_level": {
+            "L1": {
+              "n": 4433,
+              "acc_raw": 0.52,
+              "net_excess_bp_raw": 7.14
+            },
+            "L2": {
+              "n": 937,
+              "acc_raw": 0.5133,
+              "net_excess_bp_raw": -19.65
+            },
+            "L3": {
+              "n": 26,
+              "acc_raw": 0.6923,
+              "net_excess_bp_raw": 762.96
+            }
+          }
+        },
+        "horizons": {
+          "ret_close": {
+            "n": 5218,
+            "acc_raw": 0.4691,
+            "acc_weighted": 0.4572,
+            "net_excess_bp_weighted": -29.84
+          },
+          "ret_1d": {
+            "n": 5498,
+            "acc_raw": 0.5153,
+            "acc_weighted": 0.5207,
+            "net_excess_bp_weighted": -29.74
+          },
+          "ret_3d": {
+            "n": 5396,
+            "acc_raw": 0.5196,
+            "acc_weighted": 0.5201,
+            "net_excess_bp_weighted": 8.51
+          },
+          "ret_5d": {
+            "n": 5290,
+            "acc_raw": 0.5053,
+            "acc_weighted": 0.5022,
+            "net_excess_bp_weighted": -13.43
+          }
+        },
+        "robustness": {
+          "locked_horizon": "ret_3d",
+          "split_half": {
+            "status": "OK",
+            "first_half": {
+              "n": 2862,
+              "acc_weighted": 0.5482,
+              "net_excess_bp_weighted": 106.94
+            },
+            "second_half": {
+              "n": 2534,
+              "acc_weighted": 0.4877,
+              "net_excess_bp_weighted": -105.02
+            }
+          },
+          "leave_best_symbol_out": {
+            "removed_symbol": "HK.02513",
+            "remaining_n": 5295,
+            "acc_weighted": 0.5133,
+            "net_excess_bp_weighted": -18.37
+          }
+        },
+        "config": {
+          "name": "HK_15M_FEAT_L3_RP1",
+          "market": "HK",
+          "decision_tf": 15,
+          "max_levels": 3,
+          "weights": {
+            "hk_cap_flow_z": 2,
+            "hk_liquidity_tpb": 1,
+            "hk_opt_iv_hv": -1,
+            "hk_opt_pc_z": 1,
+            "hk_otm_iv_skew_chg": 1,
+            "squeeze_release": -2
+          },
+          "thresholds": [
+            15.0,
+            32.0,
+            52.0
+          ],
+          "short_thresh_mult": 0.85,
+          "min_agree_factors": 2,
+          "d1_filter": "strict",
+          "skip_open_bars": 1,
+          "skip_close_bars": 1,
+          "cooldown_bars": 2,
+          "allow_long": true,
+          "allow_short": true,
+          "include_featured": true
+        }
+      }
+    },
+    "kline_ablation": {
+      "config": {
+        "name": "HK_SWING_KLINE_ABL",
+        "market": "HK",
+        "decision_tf": 15,
+        "max_levels": 2,
+        "weights": {
+          "atr_compression": -2,
+          "bos_breakout": -2,
+          "d1_trend": 1,
+          "mid_ext_atr": -1,
+          "mtf_align": 1,
+          "rs_intraday_rank": -2
+        },
+        "thresholds": [
+          30.0,
+          60.0
+        ],
+        "short_thresh_mult": 0.85,
+        "min_agree_factors": 1,
+        "d1_filter": "strict",
+        "skip_open_bars": 1,
+        "skip_close_bars": 1,
+        "cooldown_bars": 2,
+        "allow_long": true,
+        "allow_short": true,
+        "include_featured": false
+      },
+      "train_fast": {
+        "n": 6755,
+        "rate": 0.7807,
+        "n_long": 3988,
+        "n_short": 2767,
+        "acc_raw": 0.5313101406365655,
+        "acc_w": 0.5323001158748552,
+        "acc_t": 2.315776324251287,
+        "lift": 0.0009899752382896976,
+        "net_bp_w": 71.56164024809918,
+        "net_t": 2.9046031158464363,
+        "h1_acc_w": 0.5254287403903016,
+        "h2_acc_w": 0.5388983532084043,
+        "h1_net_bp": 51.92323758413044,
+        "h2_net_bp": 90.41941361821337,
+        "by_level": {
+          "1": {
+            "n": 6606,
+            "acc": 0.5302755071147441,
+            "net_bp": 69.79789915230526
+          },
+          "2": {
+            "n": 149,
+            "acc": 0.5771812080536913,
+            "net_bp": 110.65987406962459
+          }
+        },
+        "train_score": 11.118782917127076,
+        "feasible": true
+      },
+      "val": {
+        "name": "HK_SWING_KLINE_ABL",
+        "verdict": "REJECT",
+        "meta": {
+          "standard_version": "signal-eval-v1",
+          "market": "HK",
+          "input_tf": "15m",
+          "decision_tf": 15,
+          "primary_horizon": "ret_3d",
+          "max_levels": 2,
+          "cooldown_bars": 2,
+          "base_cost_bp": 10.0,
+          "coarse_slippage_bp": 2.0,
+          "total_cost_bp": 12.0,
+          "is_discounted_cost": false,
+          "start_date": "2026-05-01",
+          "end_date": "2026-07-31",
+          "is_oos": false,
+          "symbol_count": 40,
+          "eval_days_count": 62,
+          "stock_days": 2480,
+          "n_emitted": 2246,
+          "events_per_stock_day": 0.9056,
+          "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+        },
+        "gates": {
+          "S-G1_causality": {
+            "status": "PASS",
+            "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (562 comparisons)"
+          },
+          "S-G2_weighted_accuracy": {
+            "status": "FAIL",
+            "detail": "acc_w=0.486 (NW-t=-0.619), acc_raw=0.4842"
+          },
+          "S-G3_level_monotonicity": {
+            "status": "PASS",
+            "detail": "lift=0.0017, levels=[L1:0.4823(n=2096), L2:0.5269(n=93)], max_adj_drop=0.0000"
+          },
+          "S-G4_net_excess": {
+            "status": "FAIL",
+            "detail": "net_excess_w=7.3bp (NW-t=0.166), L2=111.75bp"
+          },
+          "S-G5_sufficiency": {
+            "status": "PASS",
+            "detail": "rate=0.9056451612903226/sd (req [0.05, 3.0]), n=2189 (req>=60), L2_n=93 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+          },
+          "S-G6_robustness": {
+            "status": "FAIL",
+            "detail": "H1=(0.4924,-19.56bp), H2=(0.4797,33.42bp), -HK.00100=(0.4845,-7.25bp)"
+          }
+        },
+        "scorecard": {
+          "n": 2189,
+          "days": 59,
+          "events_per_stock_day": 0.9056,
+          "acc_raw": 0.4842,
+          "acc_weighted": 0.486,
+          "acc_nw_t": -0.619,
+          "weight_lift": 0.0017,
+          "net_excess_bp_raw": 2.86,
+          "net_excess_bp_weighted": 7.3,
+          "net_excess_nw_t": 0.166,
+          "raw_dir_acc": 0.4993,
+          "net_cost_acc": 0.4774,
+          "rank_ic_directional": 0.0077,
+          "rank_ic_strength": 0.0397,
+          "primary_benchmark": "cross_section_pool",
+          "by_side": {
+            "LONG": {
+              "n": 704,
+              "acc_raw": 0.4503,
+              "acc_weighted": 0.449,
+              "net_excess_bp_weighted": 4.19
+            },
+            "SHORT": {
+              "n": 1485,
+              "acc_raw": 0.5003,
+              "acc_weighted": 0.5025,
+              "net_excess_bp_weighted": 8.7
+            }
+          },
+          "by_level": {
+            "L1": {
+              "n": 2096,
+              "acc_raw": 0.4823,
+              "net_excess_bp_raw": -1.97
+            },
+            "L2": {
+              "n": 93,
+              "acc_raw": 0.5269,
+              "net_excess_bp_raw": 111.75
+            }
+          }
+        },
+        "horizons": {
+          "ret_close": {
+            "n": 2136,
+            "acc_raw": 0.5407,
+            "acc_weighted": 0.5418,
+            "net_excess_bp_weighted": -19.53
+          },
+          "ret_1d": {
+            "n": 2224,
+            "acc_raw": 0.5238,
+            "acc_weighted": 0.528,
+            "net_excess_bp_weighted": -5.54
+          },
+          "ret_3d": {
+            "n": 2189,
+            "acc_raw": 0.4842,
+            "acc_weighted": 0.486,
+            "net_excess_bp_weighted": 7.3
+          },
+          "ret_5d": {
+            "n": 2132,
+            "acc_raw": 0.5075,
+            "acc_weighted": 0.5099,
+            "net_excess_bp_weighted": 28.03
+          }
+        },
+        "robustness": {
+          "locked_horizon": "ret_3d",
+          "split_half": {
+            "status": "OK",
+            "first_half": {
+              "n": 1084,
+              "acc_weighted": 0.4924,
+              "net_excess_bp_weighted": -19.56
+            },
+            "second_half": {
+              "n": 1105,
+              "acc_weighted": 0.4797,
+              "net_excess_bp_weighted": 33.42
+            }
+          },
+          "leave_best_symbol_out": {
+            "removed_symbol": "HK.00100",
+            "remaining_n": 2056,
+            "acc_weighted": 0.4845,
+            "net_excess_bp_weighted": -7.25
+          }
+        },
+        "config": {
+          "name": "HK_15M_KLINE_L2_RP1",
+          "market": "HK",
+          "decision_tf": 15,
+          "max_levels": 2,
+          "weights": {
+            "atr_compression": -2,
+            "bos_breakout": -2,
+            "d1_trend": 1,
+            "mid_ext_atr": -1,
+            "mtf_align": 1,
+            "rs_intraday_rank": -2
+          },
+          "thresholds": [
+            30.0,
+            60.0
+          ],
+          "short_thresh_mult": 0.85,
+          "min_agree_factors": 1,
+          "d1_filter": "strict",
+          "skip_open_bars": 1,
+          "skip_close_bars": 1,
+          "cooldown_bars": 2,
+          "allow_long": true,
+          "allow_short": true,
+          "include_featured": false
+        }
+      }
+    },
+    "alt_level_ablation": {
+      "config": {
+        "name": "HK_SWING_L2_ABL",
+        "market": "HK",
+        "decision_tf": 15,
+        "max_levels": 2,
+        "weights": {
+          "atr_compression": -2,
+          "bos_breakout": -2,
+          "d1_trend": 1,
+          "mid_ext_atr": -1,
+          "mtf_align": 1,
+          "rs_intraday_rank": -2
+        },
+        "thresholds": [
+          30.0,
+          60.0
+        ],
+        "short_thresh_mult": 0.85,
+        "min_agree_factors": 1,
+        "d1_filter": "strict",
+        "skip_open_bars": 1,
+        "skip_close_bars": 1,
+        "cooldown_bars": 2,
+        "allow_long": true,
+        "allow_short": true,
+        "include_featured": false
+      },
+      "train_fast": {
+        "n": 6755,
+        "rate": 0.7807,
+        "n_long": 3988,
+        "n_short": 2767,
+        "acc_raw": 0.5313101406365655,
+        "acc_w": 0.5323001158748552,
+        "acc_t": 2.315776324251287,
+        "lift": 0.0009899752382896976,
+        "net_bp_w": 71.56164024809918,
+        "net_t": 2.9046031158464363,
+        "h1_acc_w": 0.5254287403903016,
+        "h2_acc_w": 0.5388983532084043,
+        "h1_net_bp": 51.92323758413044,
+        "h2_net_bp": 90.41941361821337,
+        "by_level": {
+          "1": {
+            "n": 6606,
+            "acc": 0.5302755071147441,
+            "net_bp": 69.79789915230526
+          },
+          "2": {
+            "n": 149,
+            "acc": 0.5771812080536913,
+            "net_bp": 110.65987406962459
+          }
+        },
+        "train_score": 11.118782917127076,
+        "feasible": true
+      },
+      "val": {
+        "name": "HK_SWING_L2_ABL",
+        "verdict": "REJECT",
+        "meta": {
+          "standard_version": "signal-eval-v1",
+          "market": "HK",
+          "input_tf": "15m",
+          "decision_tf": 15,
+          "primary_horizon": "ret_3d",
+          "max_levels": 2,
+          "cooldown_bars": 2,
+          "base_cost_bp": 10.0,
+          "coarse_slippage_bp": 2.0,
+          "total_cost_bp": 12.0,
+          "is_discounted_cost": false,
+          "start_date": "2026-05-01",
+          "end_date": "2026-07-31",
+          "is_oos": false,
+          "symbol_count": 40,
+          "eval_days_count": 62,
+          "stock_days": 2480,
+          "n_emitted": 2246,
+          "events_per_stock_day": 0.9056,
+          "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+        },
+        "gates": {
+          "S-G1_causality": {
+            "status": "PASS",
+            "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (562 comparisons)"
+          },
+          "S-G2_weighted_accuracy": {
+            "status": "FAIL",
+            "detail": "acc_w=0.486 (NW-t=-0.619), acc_raw=0.4842"
+          },
+          "S-G3_level_monotonicity": {
+            "status": "PASS",
+            "detail": "lift=0.0017, levels=[L1:0.4823(n=2096), L2:0.5269(n=93)], max_adj_drop=0.0000"
+          },
+          "S-G4_net_excess": {
+            "status": "FAIL",
+            "detail": "net_excess_w=7.3bp (NW-t=0.166), L2=111.75bp"
+          },
+          "S-G5_sufficiency": {
+            "status": "PASS",
+            "detail": "rate=0.9056451612903226/sd (req [0.05, 3.0]), n=2189 (req>=60), L2_n=93 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+          },
+          "S-G6_robustness": {
+            "status": "FAIL",
+            "detail": "H1=(0.4924,-19.56bp), H2=(0.4797,33.42bp), -HK.00100=(0.4845,-7.25bp)"
+          }
+        },
+        "scorecard": {
+          "n": 2189,
+          "days": 59,
+          "events_per_stock_day": 0.9056,
+          "acc_raw": 0.4842,
+          "acc_weighted": 0.486,
+          "acc_nw_t": -0.619,
+          "weight_lift": 0.0017,
+          "net_excess_bp_raw": 2.86,
+          "net_excess_bp_weighted": 7.3,
+          "net_excess_nw_t": 0.166,
+          "raw_dir_acc": 0.4993,
+          "net_cost_acc": 0.4774,
+          "rank_ic_directional": 0.0077,
+          "rank_ic_strength": 0.0397,
+          "primary_benchmark": "cross_section_pool",
+          "by_side": {
+            "LONG": {
+              "n": 704,
+              "acc_raw": 0.4503,
+              "acc_weighted": 0.449,
+              "net_excess_bp_weighted": 4.19
+            },
+            "SHORT": {
+              "n": 1485,
+              "acc_raw": 0.5003,
+              "acc_weighted": 0.5025,
+              "net_excess_bp_weighted": 8.7
+            }
+          },
+          "by_level": {
+            "L1": {
+              "n": 2096,
+              "acc_raw": 0.4823,
+              "net_excess_bp_raw": -1.97
+            },
+            "L2": {
+              "n": 93,
+              "acc_raw": 0.5269,
+              "net_excess_bp_raw": 111.75
+            }
+          }
+        },
+        "horizons": {
+          "ret_close": {
+            "n": 2136,
+            "acc_raw": 0.5407,
+            "acc_weighted": 0.5418,
+            "net_excess_bp_weighted": -19.53
+          },
+          "ret_1d": {
+            "n": 2224,
+            "acc_raw": 0.5238,
+            "acc_weighted": 0.528,
+            "net_excess_bp_weighted": -5.54
+          },
+          "ret_3d": {
+            "n": 2189,
+            "acc_raw": 0.4842,
+            "acc_weighted": 0.486,
+            "net_excess_bp_weighted": 7.3
+          },
+          "ret_5d": {
+            "n": 2132,
+            "acc_raw": 0.5075,
+            "acc_weighted": 0.5099,
+            "net_excess_bp_weighted": 28.03
+          }
+        },
+        "robustness": {
+          "locked_horizon": "ret_3d",
+          "split_half": {
+            "status": "OK",
+            "first_half": {
+              "n": 1084,
+              "acc_weighted": 0.4924,
+              "net_excess_bp_weighted": -19.56
+            },
+            "second_half": {
+              "n": 1105,
+              "acc_weighted": 0.4797,
+              "net_excess_bp_weighted": 33.42
+            }
+          },
+          "leave_best_symbol_out": {
+            "removed_symbol": "HK.00100",
+            "remaining_n": 2056,
+            "acc_weighted": 0.4845,
+            "net_excess_bp_weighted": -7.25
+          }
+        },
+        "config": {
+          "name": "HK_15M_KLINE_L2_RP1",
+          "market": "HK",
+          "decision_tf": 15,
+          "max_levels": 2,
+          "weights": {
+            "atr_compression": -2,
+            "bos_breakout": -2,
+            "d1_trend": 1,
+            "mid_ext_atr": -1,
+            "mtf_align": 1,
+            "rs_intraday_rank": -2
+          },
+          "thresholds": [
+            30.0,
+            60.0
+          ],
+          "short_thresh_mult": 0.85,
+          "min_agree_factors": 1,
+          "d1_filter": "strict",
+          "skip_open_bars": 1,
+          "skip_close_bars": 1,
+          "cooldown_bars": 2,
+          "allow_long": true,
+          "allow_short": true,
+          "include_featured": false
+        }
+      }
+    },
+    "all_val_candidates": [
+      {
+        "name": "HK_15M_FEAT_L3_RP1",
+        "train_fast_acc_w": 0.58,
+        "val": {
+          "name": "HK_15M_FEAT_L3_RP1",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 3,
+            "cooldown_bars": 2,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 5563,
+            "events_per_stock_day": 2.2431,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (1001 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.5201 (NW-t=0.649), acc_raw=0.5196"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "PASS",
+              "detail": "lift=0.0005, levels=[L1:0.52(n=4433), L2:0.5133(n=937), L3:0.6923(n=26)], max_adj_drop=0.0066"
+            },
+            "S-G4_net_excess": {
+              "status": "FAIL",
+              "detail": "net_excess_w=8.51bp (NW-t=0.145), L3=762.96bp"
+            },
+            "S-G5_sufficiency": {
+              "status": "PASS",
+              "detail": "rate=2.2431451612903226/sd (req [0.05, 3.0]), n=5396 (req>=60), L3_n=26 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.5482,106.94bp), H2=(0.4877,-105.02bp), -HK.02513=(0.5133,-18.37bp)"
+            }
+          },
+          "scorecard": {
+            "n": 5396,
+            "days": 59,
+            "events_per_stock_day": 2.2431,
+            "acc_raw": 0.5196,
+            "acc_weighted": 0.5201,
+            "acc_nw_t": 0.649,
+            "weight_lift": 0.0005,
+            "net_excess_bp_raw": 6.13,
+            "net_excess_bp_weighted": 8.51,
+            "net_excess_nw_t": 0.145,
+            "raw_dir_acc": 0.5057,
+            "net_cost_acc": 0.5111,
+            "rank_ic_directional": -0.0118,
+            "rank_ic_strength": -0.0437,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 2346,
+                "acc_raw": 0.5183,
+                "acc_weighted": 0.5263,
+                "net_excess_bp_weighted": 64.29
+              },
+              "SHORT": {
+                "n": 3050,
+                "acc_raw": 0.5207,
+                "acc_weighted": 0.5155,
+                "net_excess_bp_weighted": -32.86
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 4433,
+                "acc_raw": 0.52,
+                "net_excess_bp_raw": 7.14
+              },
+              "L2": {
+                "n": 937,
+                "acc_raw": 0.5133,
+                "net_excess_bp_raw": -19.65
+              },
+              "L3": {
+                "n": 26,
+                "acc_raw": 0.6923,
+                "net_excess_bp_raw": 762.96
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 5218,
+              "acc_raw": 0.4691,
+              "acc_weighted": 0.4572,
+              "net_excess_bp_weighted": -29.84
+            },
+            "ret_1d": {
+              "n": 5498,
+              "acc_raw": 0.5153,
+              "acc_weighted": 0.5207,
+              "net_excess_bp_weighted": -29.74
+            },
+            "ret_3d": {
+              "n": 5396,
+              "acc_raw": 0.5196,
+              "acc_weighted": 0.5201,
+              "net_excess_bp_weighted": 8.51
+            },
+            "ret_5d": {
+              "n": 5290,
+              "acc_raw": 0.5053,
+              "acc_weighted": 0.5022,
+              "net_excess_bp_weighted": -13.43
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 2862,
+                "acc_weighted": 0.5482,
+                "net_excess_bp_weighted": 106.94
+              },
+              "second_half": {
+                "n": 2534,
+                "acc_weighted": 0.4877,
+                "net_excess_bp_weighted": -105.02
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.02513",
+              "remaining_n": 5295,
+              "acc_weighted": 0.5133,
+              "net_excess_bp_weighted": -18.37
+            }
+          },
+          "config": {
+            "name": "HK_15M_FEAT_L3_RP1",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 3,
+            "weights": {
+              "hk_cap_flow_z": 2,
+              "hk_liquidity_tpb": 1,
+              "hk_opt_iv_hv": -1,
+              "hk_opt_pc_z": 1,
+              "hk_otm_iv_skew_chg": 1,
+              "squeeze_release": -2
+            },
+            "thresholds": [
+              15.0,
+              32.0,
+              52.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 2,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 1,
+            "cooldown_bars": 2,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": true
+          }
+        }
+      },
+      {
+        "name": "HK_15M_KLINE_L2_RP1",
+        "train_fast_acc_w": 0.5323,
+        "val": {
+          "name": "HK_15M_KLINE_L2_RP1",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 2,
+            "cooldown_bars": 2,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 2246,
+            "events_per_stock_day": 0.9056,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (562 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.486 (NW-t=-0.619), acc_raw=0.4842"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "PASS",
+              "detail": "lift=0.0017, levels=[L1:0.4823(n=2096), L2:0.5269(n=93)], max_adj_drop=0.0000"
+            },
+            "S-G4_net_excess": {
+              "status": "FAIL",
+              "detail": "net_excess_w=7.3bp (NW-t=0.166), L2=111.75bp"
+            },
+            "S-G5_sufficiency": {
+              "status": "PASS",
+              "detail": "rate=0.9056451612903226/sd (req [0.05, 3.0]), n=2189 (req>=60), L2_n=93 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.4924,-19.56bp), H2=(0.4797,33.42bp), -HK.00100=(0.4845,-7.25bp)"
+            }
+          },
+          "scorecard": {
+            "n": 2189,
+            "days": 59,
+            "events_per_stock_day": 0.9056,
+            "acc_raw": 0.4842,
+            "acc_weighted": 0.486,
+            "acc_nw_t": -0.619,
+            "weight_lift": 0.0017,
+            "net_excess_bp_raw": 2.86,
+            "net_excess_bp_weighted": 7.3,
+            "net_excess_nw_t": 0.166,
+            "raw_dir_acc": 0.4993,
+            "net_cost_acc": 0.4774,
+            "rank_ic_directional": 0.0077,
+            "rank_ic_strength": 0.0397,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 704,
+                "acc_raw": 0.4503,
+                "acc_weighted": 0.449,
+                "net_excess_bp_weighted": 4.19
+              },
+              "SHORT": {
+                "n": 1485,
+                "acc_raw": 0.5003,
+                "acc_weighted": 0.5025,
+                "net_excess_bp_weighted": 8.7
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 2096,
+                "acc_raw": 0.4823,
+                "net_excess_bp_raw": -1.97
+              },
+              "L2": {
+                "n": 93,
+                "acc_raw": 0.5269,
+                "net_excess_bp_raw": 111.75
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 2136,
+              "acc_raw": 0.5407,
+              "acc_weighted": 0.5418,
+              "net_excess_bp_weighted": -19.53
+            },
+            "ret_1d": {
+              "n": 2224,
+              "acc_raw": 0.5238,
+              "acc_weighted": 0.528,
+              "net_excess_bp_weighted": -5.54
+            },
+            "ret_3d": {
+              "n": 2189,
+              "acc_raw": 0.4842,
+              "acc_weighted": 0.486,
+              "net_excess_bp_weighted": 7.3
+            },
+            "ret_5d": {
+              "n": 2132,
+              "acc_raw": 0.5075,
+              "acc_weighted": 0.5099,
+              "net_excess_bp_weighted": 28.03
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 1084,
+                "acc_weighted": 0.4924,
+                "net_excess_bp_weighted": -19.56
+              },
+              "second_half": {
+                "n": 1105,
+                "acc_weighted": 0.4797,
+                "net_excess_bp_weighted": 33.42
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.00100",
+              "remaining_n": 2056,
+              "acc_weighted": 0.4845,
+              "net_excess_bp_weighted": -7.25
+            }
+          },
+          "config": {
+            "name": "HK_15M_KLINE_L2_RP1",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 2,
+            "weights": {
+              "atr_compression": -2,
+              "bos_breakout": -2,
+              "d1_trend": 1,
+              "mid_ext_atr": -1,
+              "mtf_align": 1,
+              "rs_intraday_rank": -2
+            },
+            "thresholds": [
+              30.0,
+              60.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 1,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 1,
+            "cooldown_bars": 2,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": false
+          }
+        }
+      },
+      {
+        "name": "HK_15M_FEAT_L3_S1",
+        "train_fast_acc_w": 0.5867,
+        "val": {
+          "name": "HK_15M_FEAT_L3_S1",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 3,
+            "cooldown_bars": 6,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 1540,
+            "events_per_stock_day": 0.621,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (231 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.5276 (NW-t=0.901), acc_raw=0.5296"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "FAIL",
+              "detail": "lift=-0.002, levels=[L1:0.534(n=1148), L2:0.5094(n=320), L3:0.6(n=20)], max_adj_drop=0.0246"
+            },
+            "S-G4_net_excess": {
+              "status": "FAIL",
+              "detail": "net_excess_w=-33.0bp (NW-t=-0.72), L3=-116.95bp"
+            },
+            "S-G5_sufficiency": {
+              "status": "PASS",
+              "detail": "rate=0.6209677419354839/sd (req [0.05, 3.0]), n=1488 (req>=60), L3_n=20 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.5457,25.65bp), H2=(0.5064,-101.42bp), -HK.01378=(0.5171,-41.25bp)"
+            }
+          },
+          "scorecard": {
+            "n": 1488,
+            "days": 59,
+            "events_per_stock_day": 0.621,
+            "acc_raw": 0.5296,
+            "acc_weighted": 0.5276,
+            "acc_nw_t": 0.901,
+            "weight_lift": -0.002,
+            "net_excess_bp_raw": -17.69,
+            "net_excess_bp_weighted": -33.0,
+            "net_excess_nw_t": -0.72,
+            "raw_dir_acc": 0.4966,
+            "net_cost_acc": 0.5148,
+            "rank_ic_directional": -0.0143,
+            "rank_ic_strength": -0.0255,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 686,
+                "acc_raw": 0.5233,
+                "acc_weighted": 0.5319,
+                "net_excess_bp_weighted": 30.1
+              },
+              "SHORT": {
+                "n": 802,
+                "acc_raw": 0.5349,
+                "acc_weighted": 0.5243,
+                "net_excess_bp_weighted": -81.07
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 1148,
+                "acc_raw": 0.534,
+                "net_excess_bp_raw": 5.23
+              },
+              "L2": {
+                "n": 320,
+                "acc_raw": 0.5094,
+                "net_excess_bp_raw": -93.72
+              },
+              "L3": {
+                "n": 20,
+                "acc_raw": 0.6,
+                "net_excess_bp_raw": -116.95
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 1206,
+              "acc_raw": 0.5124,
+              "acc_weighted": 0.5177,
+              "net_excess_bp_weighted": -1.98
+            },
+            "ret_1d": {
+              "n": 1525,
+              "acc_raw": 0.5207,
+              "acc_weighted": 0.5182,
+              "net_excess_bp_weighted": -12.32
+            },
+            "ret_3d": {
+              "n": 1488,
+              "acc_raw": 0.5296,
+              "acc_weighted": 0.5276,
+              "net_excess_bp_weighted": -33.0
+            },
+            "ret_5d": {
+              "n": 1443,
+              "acc_raw": 0.5128,
+              "acc_weighted": 0.5164,
+              "net_excess_bp_weighted": -19.05
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 793,
+                "acc_weighted": 0.5457,
+                "net_excess_bp_weighted": 25.65
+              },
+              "second_half": {
+                "n": 695,
+                "acc_weighted": 0.5064,
+                "net_excess_bp_weighted": -101.42
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.01378",
+              "remaining_n": 1432,
+              "acc_weighted": 0.5171,
+              "net_excess_bp_weighted": -41.25
+            }
+          },
+          "config": {
+            "name": "HK_15M_FEAT_L3_S1",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 3,
+            "weights": {
+              "d1_trend": -1,
+              "hk_cap_flow_z": -1,
+              "hk_opt_iv_hv": -1,
+              "hk_opt_pc_z": 1,
+              "hk_otm_iv_skew_chg": 2,
+              "hk_otm_vol_surge": -2
+            },
+            "thresholds": [
+              12.0,
+              26.0,
+              44.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 1,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 0,
+            "cooldown_bars": 6,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": true
+          }
+        }
+      },
+      {
+        "name": "HK_15M_FEAT_L2_RP0",
+        "train_fast_acc_w": 0.6209,
+        "val": {
+          "name": "HK_15M_FEAT_L2_RP0",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 2,
+            "cooldown_bars": 2,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 1840,
+            "events_per_stock_day": 0.7419,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 2 symbols / 10 checkpoints (245 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.4997 (NW-t=-0.008), acc_raw=0.5017"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "FAIL",
+              "detail": "lift=-0.0019, levels=[L1:0.5037(n=1765), L2:0.3871(n=31)], max_adj_drop=0.1166"
+            },
+            "S-G4_net_excess": {
+              "status": "FAIL",
+              "detail": "net_excess_w=-46.15bp (NW-t=-0.71), L2=-50.25bp"
+            },
+            "S-G5_sufficiency": {
+              "status": "PASS",
+              "detail": "rate=0.7419354838709677/sd (req [0.05, 3.0]), n=1796 (req>=60), L2_n=31 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.5334,56.74bp), H2=(0.4544,-184.56bp), -HK.00992=(0.4917,-85.49bp)"
+            }
+          },
+          "scorecard": {
+            "n": 1796,
+            "days": 59,
+            "events_per_stock_day": 0.7419,
+            "acc_raw": 0.5017,
+            "acc_weighted": 0.4997,
+            "acc_nw_t": -0.008,
+            "weight_lift": -0.0019,
+            "net_excess_bp_raw": -46.08,
+            "net_excess_bp_weighted": -46.15,
+            "net_excess_nw_t": -0.71,
+            "raw_dir_acc": 0.4727,
+            "net_cost_acc": 0.4994,
+            "rank_ic_directional": 0.0098,
+            "rank_ic_strength": 0.0621,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 546,
+                "acc_raw": 0.533,
+                "acc_weighted": 0.531,
+                "net_excess_bp_weighted": 101.64
+              },
+              "SHORT": {
+                "n": 1250,
+                "acc_raw": 0.488,
+                "acc_weighted": 0.4863,
+                "net_excess_bp_weighted": -109.47
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 1765,
+                "acc_raw": 0.5037,
+                "net_excess_bp_raw": -46.0
+              },
+              "L2": {
+                "n": 31,
+                "acc_raw": 0.3871,
+                "net_excess_bp_raw": -50.25
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 1665,
+              "acc_raw": 0.4865,
+              "acc_weighted": 0.4867,
+              "net_excess_bp_weighted": -15.12
+            },
+            "ret_1d": {
+              "n": 1827,
+              "acc_raw": 0.48,
+              "acc_weighted": 0.4844,
+              "net_excess_bp_weighted": -31.87
+            },
+            "ret_3d": {
+              "n": 1796,
+              "acc_raw": 0.5017,
+              "acc_weighted": 0.4997,
+              "net_excess_bp_weighted": -46.15
+            },
+            "ret_5d": {
+              "n": 1756,
+              "acc_raw": 0.471,
+              "acc_weighted": 0.4729,
+              "net_excess_bp_weighted": -19.06
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 1020,
+                "acc_weighted": 0.5334,
+                "net_excess_bp_weighted": 56.74
+              },
+              "second_half": {
+                "n": 776,
+                "acc_weighted": 0.4544,
+                "net_excess_bp_weighted": -184.56
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.00992",
+              "remaining_n": 1663,
+              "acc_weighted": 0.4917,
+              "net_excess_bp_weighted": -85.49
+            }
+          },
+          "config": {
+            "name": "HK_15M_FEAT_L2_RP0",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 2,
+            "weights": {
+              "clv_absorption": 1,
+              "hk_liquidity_tpb": 1,
+              "hk_opt_iv_hv": -2,
+              "hk_opt_pc_z": 1,
+              "hk_otm_cp_z": 2,
+              "hk_otm_iv_skew_chg": 2
+            },
+            "thresholds": [
+              30.0,
+              60.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 1,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 0,
+            "cooldown_bars": 2,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": true
+          }
+        }
+      },
+      {
+        "name": "HK_15M_KLINE_L2_S2",
+        "train_fast_acc_w": 0.5313,
+        "val": {
+          "name": "HK_15M_KLINE_L2_S2",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 2,
+            "cooldown_bars": 2,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 2435,
+            "events_per_stock_day": 0.9819,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (511 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.4948 (NW-t=-0.196), acc_raw=0.4966"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "FAIL",
+              "detail": "lift=-0.0018, levels=[L1:0.4987(n=2240), L2:0.4638(n=138)], max_adj_drop=0.0349"
+            },
+            "S-G4_net_excess": {
+              "status": "FAIL",
+              "detail": "net_excess_w=9.44bp (NW-t=0.247), L2=-22.57bp"
+            },
+            "S-G5_sufficiency": {
+              "status": "PASS",
+              "detail": "rate=0.9818548387096774/sd (req [0.05, 3.0]), n=2378 (req>=60), L2_n=138 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.5121,24.05bp), H2=(0.4768,-5.81bp), -HK.00992=(0.4828,-22.22bp)"
+            }
+          },
+          "scorecard": {
+            "n": 2378,
+            "days": 59,
+            "events_per_stock_day": 0.9819,
+            "acc_raw": 0.4966,
+            "acc_weighted": 0.4948,
+            "acc_nw_t": -0.196,
+            "weight_lift": -0.0018,
+            "net_excess_bp_raw": 11.3,
+            "net_excess_bp_weighted": 9.44,
+            "net_excess_nw_t": 0.247,
+            "raw_dir_acc": 0.5156,
+            "net_cost_acc": 0.4891,
+            "rank_ic_directional": 0.013,
+            "rank_ic_strength": 0.0139,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 739,
+                "acc_raw": 0.4777,
+                "acc_weighted": 0.4778,
+                "net_excess_bp_weighted": 82.64
+              },
+              "SHORT": {
+                "n": 1639,
+                "acc_raw": 0.5052,
+                "acc_weighted": 0.502,
+                "net_excess_bp_weighted": -21.24
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 2240,
+                "acc_raw": 0.4987,
+                "net_excess_bp_raw": 13.38
+              },
+              "L2": {
+                "n": 138,
+                "acc_raw": 0.4638,
+                "net_excess_bp_raw": -22.57
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 2335,
+              "acc_raw": 0.5049,
+              "acc_weighted": 0.5036,
+              "net_excess_bp_weighted": -25.92
+            },
+            "ret_1d": {
+              "n": 2422,
+              "acc_raw": 0.526,
+              "acc_weighted": 0.5262,
+              "net_excess_bp_weighted": -11.26
+            },
+            "ret_3d": {
+              "n": 2378,
+              "acc_raw": 0.4966,
+              "acc_weighted": 0.4948,
+              "net_excess_bp_weighted": 9.44
+            },
+            "ret_5d": {
+              "n": 2324,
+              "acc_raw": 0.4991,
+              "acc_weighted": 0.502,
+              "net_excess_bp_weighted": 16.9
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 1210,
+                "acc_weighted": 0.5121,
+                "net_excess_bp_weighted": 24.05
+              },
+              "second_half": {
+                "n": 1168,
+                "acc_weighted": 0.4768,
+                "net_excess_bp_weighted": -5.81
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.00992",
+              "remaining_n": 2298,
+              "acc_weighted": 0.4828,
+              "net_excess_bp_weighted": -22.22
+            }
+          },
+          "config": {
+            "name": "HK_15M_KLINE_L2_S2",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 2,
+            "weights": {
+              "bos_breakout": -2,
+              "cmf_mfi_flow": 1,
+              "d1_trend": 1,
+              "pullback_reclaim": 1,
+              "squeeze_release": 1,
+              "vwap_zscore": -1
+            },
+            "thresholds": [
+              22.0,
+              48.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 1,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 1,
+            "cooldown_bars": 2,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": false
+          }
+        }
+      },
+      {
+        "name": "HK_15M_KLINE_L3_S0",
+        "train_fast_acc_w": 0.5268,
+        "val": {
+          "name": "HK_15M_KLINE_L3_S0",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 3,
+            "cooldown_bars": 4,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 2867,
+            "events_per_stock_day": 1.156,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (604 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.4878 (NW-t=-0.49), acc_raw=0.4842"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "FAIL",
+              "detail": "lift=0.0036, levels=[L1:0.4792(n=2041), L2:0.4965(n=572), L3:0.503(n=165)], max_adj_drop=0.0000"
+            },
+            "S-G4_net_excess": {
+              "status": "FAIL",
+              "detail": "net_excess_w=13.8bp (NW-t=0.399), L3=83.48bp"
+            },
+            "S-G5_sufficiency": {
+              "status": "PASS",
+              "detail": "rate=1.1560483870967742/sd (req [0.05, 3.0]), n=2778 (req>=60), L3_n=165 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.5195,21.88bp), H2=(0.4559,5.7bp), -HK.00100=(0.49,5.84bp)"
+            }
+          },
+          "scorecard": {
+            "n": 2778,
+            "days": 59,
+            "events_per_stock_day": 1.156,
+            "acc_raw": 0.4842,
+            "acc_weighted": 0.4878,
+            "acc_nw_t": -0.49,
+            "weight_lift": 0.0036,
+            "net_excess_bp_raw": 4.62,
+            "net_excess_bp_weighted": 13.8,
+            "net_excess_nw_t": 0.399,
+            "raw_dir_acc": 0.495,
+            "net_cost_acc": 0.4762,
+            "rank_ic_directional": -0.0204,
+            "rank_ic_strength": -0.0123,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 1009,
+                "acc_raw": 0.4658,
+                "acc_weighted": 0.4727,
+                "net_excess_bp_weighted": 26.14
+              },
+              "SHORT": {
+                "n": 1769,
+                "acc_raw": 0.4946,
+                "acc_weighted": 0.4953,
+                "net_excess_bp_weighted": 7.63
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 2041,
+                "acc_raw": 0.4792,
+                "net_excess_bp_raw": -5.56
+              },
+              "L2": {
+                "n": 572,
+                "acc_raw": 0.4965,
+                "net_excess_bp_raw": 18.2
+              },
+              "L3": {
+                "n": 165,
+                "acc_raw": 0.503,
+                "net_excess_bp_raw": 83.48
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 2757,
+              "acc_raw": 0.5252,
+              "acc_weighted": 0.5245,
+              "net_excess_bp_weighted": -22.82
+            },
+            "ret_1d": {
+              "n": 2828,
+              "acc_raw": 0.5297,
+              "acc_weighted": 0.5352,
+              "net_excess_bp_weighted": -7.6
+            },
+            "ret_3d": {
+              "n": 2778,
+              "acc_raw": 0.4842,
+              "acc_weighted": 0.4878,
+              "net_excess_bp_weighted": 13.8
+            },
+            "ret_5d": {
+              "n": 2703,
+              "acc_raw": 0.4991,
+              "acc_weighted": 0.5099,
+              "net_excess_bp_weighted": 28.35
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 1398,
+                "acc_weighted": 0.5195,
+                "net_excess_bp_weighted": 21.88
+              },
+              "second_half": {
+                "n": 1380,
+                "acc_weighted": 0.4559,
+                "net_excess_bp_weighted": 5.7
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.00100",
+              "remaining_n": 2663,
+              "acc_weighted": 0.49,
+              "net_excess_bp_weighted": 5.84
+            }
+          },
+          "config": {
+            "name": "HK_15M_KLINE_L3_S0",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 3,
+            "weights": {
+              "bos_breakout": -2,
+              "d1_trend": 1,
+              "mid_ext_atr": -1,
+              "pullback_reclaim": 1,
+              "rs_intraday_rank": -2,
+              "squeeze_release": -1
+            },
+            "thresholds": [
+              25.0,
+              45.0,
+              65.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 3,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 1,
+            "cooldown_bars": 4,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": false
+          }
+        }
+      },
+      {
+        "name": "HK_15M_KLINE_L3_RP1",
+        "train_fast_acc_w": 0.5285,
+        "val": {
+          "name": "HK_15M_KLINE_L3_RP1",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 3,
+            "cooldown_bars": 6,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 2704,
+            "events_per_stock_day": 1.0903,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (521 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.4787 (NW-t=-0.954), acc_raw=0.4785"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "FAIL",
+              "detail": "lift=0.0002, levels=[L1:0.4863(n=1822), L2:0.43(n=600), L3:0.5598(n=184)], max_adj_drop=0.0563"
+            },
+            "S-G4_net_excess": {
+              "status": "FAIL",
+              "detail": "net_excess_w=2.49bp (NW-t=0.07), L3=104.65bp"
+            },
+            "S-G5_sufficiency": {
+              "status": "PASS",
+              "detail": "rate=1.0903225806451613/sd (req [0.05, 3.0]), n=2606 (req>=60), L3_n=184 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.5014,8.21bp), H2=(0.4561,-3.23bp), -HK.00100=(0.4824,-5.48bp)"
+            }
+          },
+          "scorecard": {
+            "n": 2606,
+            "days": 59,
+            "events_per_stock_day": 1.0903,
+            "acc_raw": 0.4785,
+            "acc_weighted": 0.4787,
+            "acc_nw_t": -0.954,
+            "weight_lift": 0.0002,
+            "net_excess_bp_raw": -0.87,
+            "net_excess_bp_weighted": 2.49,
+            "net_excess_nw_t": 0.07,
+            "raw_dir_acc": 0.4893,
+            "net_cost_acc": 0.4685,
+            "rank_ic_directional": -0.0225,
+            "rank_ic_strength": -0.0125,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 1001,
+                "acc_raw": 0.4765,
+                "acc_weighted": 0.4744,
+                "net_excess_bp_weighted": 13.95
+              },
+              "SHORT": {
+                "n": 1605,
+                "acc_raw": 0.4798,
+                "acc_weighted": 0.4811,
+                "net_excess_bp_weighted": -3.68
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 1822,
+                "acc_raw": 0.4863,
+                "net_excess_bp_raw": 3.2
+              },
+              "L2": {
+                "n": 600,
+                "acc_raw": 0.43,
+                "net_excess_bp_raw": -45.6
+              },
+              "L3": {
+                "n": 184,
+                "acc_raw": 0.5598,
+                "net_excess_bp_raw": 104.65
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 2623,
+              "acc_raw": 0.5227,
+              "acc_weighted": 0.5231,
+              "net_excess_bp_weighted": -18.71
+            },
+            "ret_1d": {
+              "n": 2661,
+              "acc_raw": 0.525,
+              "acc_weighted": 0.5278,
+              "net_excess_bp_weighted": -11.02
+            },
+            "ret_3d": {
+              "n": 2606,
+              "acc_raw": 0.4785,
+              "acc_weighted": 0.4787,
+              "net_excess_bp_weighted": 2.49
+            },
+            "ret_5d": {
+              "n": 2531,
+              "acc_raw": 0.4959,
+              "acc_weighted": 0.503,
+              "net_excess_bp_weighted": 10.04
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 1319,
+                "acc_weighted": 0.5014,
+                "net_excess_bp_weighted": 8.21
+              },
+              "second_half": {
+                "n": 1287,
+                "acc_weighted": 0.4561,
+                "net_excess_bp_weighted": -3.23
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.00100",
+              "remaining_n": 2529,
+              "acc_weighted": 0.4824,
+              "net_excess_bp_weighted": -5.48
+            }
+          },
+          "config": {
+            "name": "HK_15M_KLINE_L3_RP1",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 3,
+            "weights": {
+              "bos_breakout": -2,
+              "mid_ext_atr": -2,
+              "mid_trend": -1,
+              "mtf_align": 1,
+              "rs_intraday_rank": -2,
+              "squeeze_release": 1
+            },
+            "thresholds": [
+              25.0,
+              45.0,
+              65.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 3,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 1,
+            "cooldown_bars": 6,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": false
+          }
+        }
+      },
+      {
+        "name": "HK_15M_KLINE_L3_S1",
+        "train_fast_acc_w": 0.5298,
+        "val": {
+          "name": "HK_15M_KLINE_L3_S1",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 3,
+            "cooldown_bars": 6,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 2831,
+            "events_per_stock_day": 1.1415,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (542 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.4703 (NW-t=-1.298), acc_raw=0.468"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "FAIL",
+              "detail": "lift=0.0024, levels=[L1:0.4662(n=2029), L2:0.4653(n=606), L3:0.5135(n=111)], max_adj_drop=0.0009"
+            },
+            "S-G4_net_excess": {
+              "status": "FAIL",
+              "detail": "net_excess_w=-0.32bp (NW-t=-0.011), L3=33.83bp"
+            },
+            "S-G5_sufficiency": {
+              "status": "PASS",
+              "detail": "rate=1.1415322580645162/sd (req [0.05, 3.0]), n=2746 (req>=60), L3_n=111 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.504,14.75bp), H2=(0.4374,-15.08bp), -HK.00100=(0.4798,-4.82bp)"
+            }
+          },
+          "scorecard": {
+            "n": 2746,
+            "days": 59,
+            "events_per_stock_day": 1.1415,
+            "acc_raw": 0.468,
+            "acc_weighted": 0.4703,
+            "acc_nw_t": -1.298,
+            "weight_lift": 0.0024,
+            "net_excess_bp_raw": -8.11,
+            "net_excess_bp_weighted": -0.32,
+            "net_excess_nw_t": -0.011,
+            "raw_dir_acc": 0.4825,
+            "net_cost_acc": 0.4588,
+            "rank_ic_directional": -0.0255,
+            "rank_ic_strength": 0.0037,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 1039,
+                "acc_raw": 0.4726,
+                "acc_weighted": 0.4724,
+                "net_excess_bp_weighted": 24.42
+              },
+              "SHORT": {
+                "n": 1707,
+                "acc_raw": 0.4651,
+                "acc_weighted": 0.4692,
+                "net_excess_bp_weighted": -13.92
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 2029,
+                "acc_raw": 0.4662,
+                "net_excess_bp_raw": -19.55
+              },
+              "L2": {
+                "n": 606,
+                "acc_raw": 0.4653,
+                "net_excess_bp_raw": 22.48
+              },
+              "L3": {
+                "n": 111,
+                "acc_raw": 0.5135,
+                "net_excess_bp_raw": 33.83
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 2723,
+              "acc_raw": 0.5266,
+              "acc_weighted": 0.5268,
+              "net_excess_bp_weighted": -17.71
+            },
+            "ret_1d": {
+              "n": 2793,
+              "acc_raw": 0.5245,
+              "acc_weighted": 0.5316,
+              "net_excess_bp_weighted": -5.57
+            },
+            "ret_3d": {
+              "n": 2746,
+              "acc_raw": 0.468,
+              "acc_weighted": 0.4703,
+              "net_excess_bp_weighted": -0.32
+            },
+            "ret_5d": {
+              "n": 2666,
+              "acc_raw": 0.4869,
+              "acc_weighted": 0.497,
+              "net_excess_bp_weighted": 4.63
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 1367,
+                "acc_weighted": 0.504,
+                "net_excess_bp_weighted": 14.75
+              },
+              "second_half": {
+                "n": 1379,
+                "acc_weighted": 0.4374,
+                "net_excess_bp_weighted": -15.08
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.00100",
+              "remaining_n": 2674,
+              "acc_weighted": 0.4798,
+              "net_excess_bp_weighted": -4.82
+            }
+          },
+          "config": {
+            "name": "HK_15M_KLINE_L3_S1",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 3,
+            "weights": {
+              "bos_breakout": -2,
+              "clv_absorption": -1,
+              "cmf_mfi_flow": -1,
+              "d1_trend": 1,
+              "mid_trend": -2,
+              "squeeze_release": 2
+            },
+            "thresholds": [
+              25.0,
+              45.0,
+              65.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 1,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 1,
+            "cooldown_bars": 6,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": false
+          }
+        }
+      },
+      {
+        "name": "HK_15M_FEAT_L2_S1",
+        "train_fast_acc_w": 0.6484,
+        "val": {
+          "name": "HK_15M_FEAT_L2_S1",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 2,
+            "cooldown_bars": 2,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 1330,
+            "events_per_stock_day": 0.5363,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 2 symbols / 10 checkpoints (248 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.4499 (NW-t=-1.061), acc_raw=0.4578"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "FAIL",
+              "detail": "lift=-0.0079, levels=[L1:0.4662(n=1244), L2:0.234(n=47)], max_adj_drop=0.2322"
+            },
+            "S-G4_net_excess": {
+              "status": "FAIL",
+              "detail": "net_excess_w=-121.38bp (NW-t=-2.106), L2=-333.22bp"
+            },
+            "S-G5_sufficiency": {
+              "status": "PASS",
+              "detail": "rate=0.5362903225806451/sd (req [0.05, 3.0]), n=1291 (req>=60), L2_n=47 (req>=20), active_days=57 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.4494,-61.06bp), H2=(0.4504,-178.71bp), -HK.00857=(0.4406,-145.31bp)"
+            }
+          },
+          "scorecard": {
+            "n": 1291,
+            "days": 57,
+            "events_per_stock_day": 0.5363,
+            "acc_raw": 0.4578,
+            "acc_weighted": 0.4499,
+            "acc_nw_t": -1.061,
+            "weight_lift": -0.0079,
+            "net_excess_bp_raw": -113.67,
+            "net_excess_bp_weighted": -121.38,
+            "net_excess_nw_t": -2.106,
+            "raw_dir_acc": 0.4353,
+            "net_cost_acc": 0.45,
+            "rank_ic_directional": -0.1824,
+            "rank_ic_strength": -0.0898,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 622,
+                "acc_raw": 0.4952,
+                "acc_weighted": 0.4866,
+                "net_excess_bp_weighted": -59.62
+              },
+              "SHORT": {
+                "n": 669,
+                "acc_raw": 0.423,
+                "acc_weighted": 0.417,
+                "net_excess_bp_weighted": -176.82
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 1244,
+                "acc_raw": 0.4662,
+                "net_excess_bp_raw": -105.37
+              },
+              "L2": {
+                "n": 47,
+                "acc_raw": 0.234,
+                "net_excess_bp_raw": -333.22
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 1239,
+              "acc_raw": 0.5044,
+              "acc_weighted": 0.5023,
+              "net_excess_bp_weighted": -6.34
+            },
+            "ret_1d": {
+              "n": 1319,
+              "acc_raw": 0.461,
+              "acc_weighted": 0.4663,
+              "net_excess_bp_weighted": -55.87
+            },
+            "ret_3d": {
+              "n": 1291,
+              "acc_raw": 0.4578,
+              "acc_weighted": 0.4499,
+              "net_excess_bp_weighted": -121.38
+            },
+            "ret_5d": {
+              "n": 1254,
+              "acc_raw": 0.4817,
+              "acc_weighted": 0.4727,
+              "net_excess_bp_weighted": -83.69
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 617,
+                "acc_weighted": 0.4494,
+                "net_excess_bp_weighted": -61.06
+              },
+              "second_half": {
+                "n": 674,
+                "acc_weighted": 0.4504,
+                "net_excess_bp_weighted": -178.71
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.00857",
+              "remaining_n": 1190,
+              "acc_weighted": 0.4406,
+              "net_excess_bp_weighted": -145.31
+            }
+          },
+          "config": {
+            "name": "HK_15M_FEAT_L2_S1",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 2,
+            "weights": {
+              "d1_trend": -2,
+              "hk_liquidity_tpb": 1,
+              "hk_opt_iv_hv": -1,
+              "hk_otm_cp_z": 1,
+              "hk_otm_iv_skew_chg": 2,
+              "hk_otm_vol_surge": 2
+            },
+            "thresholds": [
+              18.0,
+              42.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 1,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 1,
+            "cooldown_bars": 2,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": true
+          }
+        }
+      },
+      {
+        "name": "HK_15M_KLINE_L2_RP0",
+        "train_fast_acc_w": 0.54,
+        "val": {
+          "name": "HK_15M_KLINE_L2_RP0",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 2,
+            "cooldown_bars": 4,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 1075,
+            "events_per_stock_day": 0.4335,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (238 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.5116 (NW-t=0.827), acc_raw=0.5117"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "FAIL",
+              "detail": "lift=-0.0, levels=[L1:0.5117(n=1026), L2:0.5(n=4)], max_adj_drop=0.0117"
+            },
+            "S-G4_net_excess": {
+              "status": "FAIL",
+              "detail": "net_excess_w=25.02bp (NW-t=0.822), L2=82.39bp"
+            },
+            "S-G5_sufficiency": {
+              "status": "INSUFFICIENT",
+              "detail": "rate=0.4334677419354839/sd (req [0.05, 3.0]), n=1030 (req>=60), L2_n=4 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.5056,-1.94bp), H2=(0.5181,54.26bp), -HK.00992=(0.499,3.23bp)"
+            }
+          },
+          "scorecard": {
+            "n": 1030,
+            "days": 59,
+            "events_per_stock_day": 0.4335,
+            "acc_raw": 0.5117,
+            "acc_weighted": 0.5116,
+            "acc_nw_t": 0.827,
+            "weight_lift": -0.0,
+            "net_excess_bp_raw": 24.79,
+            "net_excess_bp_weighted": 25.02,
+            "net_excess_nw_t": 0.822,
+            "raw_dir_acc": 0.5369,
+            "net_cost_acc": 0.5049,
+            "rank_ic_directional": 0.0665,
+            "rank_ic_strength": 0.0714,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 323,
+                "acc_raw": 0.4954,
+                "acc_weighted": 0.4938,
+                "net_excess_bp_weighted": 92.29
+              },
+              "SHORT": {
+                "n": 707,
+                "acc_raw": 0.5191,
+                "acc_weighted": 0.5197,
+                "net_excess_bp_weighted": -5.68
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 1026,
+                "acc_raw": 0.5117,
+                "net_excess_bp_raw": 24.57
+              },
+              "L2": {
+                "n": 4,
+                "acc_raw": 0.5,
+                "net_excess_bp_raw": 82.39
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 1030,
+              "acc_raw": 0.5204,
+              "acc_weighted": 0.5202,
+              "net_excess_bp_weighted": -22.44
+            },
+            "ret_1d": {
+              "n": 1067,
+              "acc_raw": 0.5201,
+              "acc_weighted": 0.5219,
+              "net_excess_bp_weighted": -0.0
+            },
+            "ret_3d": {
+              "n": 1030,
+              "acc_raw": 0.5117,
+              "acc_weighted": 0.5116,
+              "net_excess_bp_weighted": 25.02
+            },
+            "ret_5d": {
+              "n": 996,
+              "acc_raw": 0.5141,
+              "acc_weighted": 0.514,
+              "net_excess_bp_weighted": 14.73
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 537,
+                "acc_weighted": 0.5056,
+                "net_excess_bp_weighted": -1.94
+              },
+              "second_half": {
+                "n": 493,
+                "acc_weighted": 0.5181,
+                "net_excess_bp_weighted": 54.26
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.00992",
+              "remaining_n": 1010,
+              "acc_weighted": 0.499,
+              "net_excess_bp_weighted": 3.23
+            }
+          },
+          "config": {
+            "name": "HK_15M_KLINE_L2_RP0",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 2,
+            "weights": {
+              "bos_breakout": -1,
+              "mom_divergence": -2,
+              "rs_intraday_rank": -1,
+              "squeeze_release": 1
+            },
+            "thresholds": [
+              22.0,
+              48.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 2,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 1,
+            "cooldown_bars": 4,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": false
+          }
+        }
+      },
+      {
+        "name": "HK_15M_FEAT_L2_RP1",
+        "train_fast_acc_w": 0.624,
+        "val": {
+          "name": "HK_15M_FEAT_L2_RP1",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 2,
+            "cooldown_bars": 2,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 1522,
+            "events_per_stock_day": 0.6137,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 3 symbols / 15 checkpoints (365 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.4939 (NW-t=-0.241), acc_raw=0.4959"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "FAIL",
+              "detail": "lift=-0.002, levels=[L1:0.4979(n=1442), L2:0.3125(n=16)], max_adj_drop=0.1854"
+            },
+            "S-G4_net_excess": {
+              "status": "FAIL",
+              "detail": "net_excess_w=-55.76bp (NW-t=-1.203), L2=-139.93bp"
+            },
+            "S-G5_sufficiency": {
+              "status": "INSUFFICIENT",
+              "detail": "rate=0.6137096774193549/sd (req [0.05, 3.0]), n=1458 (req>=60), L2_n=16 (req>=20), active_days=59 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.519,8.06bp), H2=(0.4669,-124.26bp), -HK.02513=(0.4788,-81.47bp)"
+            }
+          },
+          "scorecard": {
+            "n": 1458,
+            "days": 59,
+            "events_per_stock_day": 0.6137,
+            "acc_raw": 0.4959,
+            "acc_weighted": 0.4939,
+            "acc_nw_t": -0.241,
+            "weight_lift": -0.002,
+            "net_excess_bp_raw": -54.84,
+            "net_excess_bp_weighted": -55.76,
+            "net_excess_nw_t": -1.203,
+            "raw_dir_acc": 0.5,
+            "net_cost_acc": 0.4877,
+            "rank_ic_directional": -0.0707,
+            "rank_ic_strength": -0.0389,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 505,
+                "acc_raw": 0.6238,
+                "acc_weighted": 0.624,
+                "net_excess_bp_weighted": 78.64
+              },
+              "SHORT": {
+                "n": 953,
+                "acc_raw": 0.4281,
+                "acc_weighted": 0.4255,
+                "net_excess_bp_weighted": -126.44
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 1442,
+                "acc_raw": 0.4979,
+                "net_excess_bp_raw": -53.9
+              },
+              "L2": {
+                "n": 16,
+                "acc_raw": 0.3125,
+                "net_excess_bp_raw": -139.93
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 1399,
+              "acc_raw": 0.4582,
+              "acc_weighted": 0.4576,
+              "net_excess_bp_weighted": -23.81
+            },
+            "ret_1d": {
+              "n": 1512,
+              "acc_raw": 0.5192,
+              "acc_weighted": 0.5177,
+              "net_excess_bp_weighted": -45.15
+            },
+            "ret_3d": {
+              "n": 1458,
+              "acc_raw": 0.4959,
+              "acc_weighted": 0.4939,
+              "net_excess_bp_weighted": -55.76
+            },
+            "ret_5d": {
+              "n": 1413,
+              "acc_raw": 0.5188,
+              "acc_weighted": 0.5192,
+              "net_excess_bp_weighted": 3.2
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 754,
+                "acc_weighted": 0.519,
+                "net_excess_bp_weighted": 8.06
+              },
+              "second_half": {
+                "n": 704,
+                "acc_weighted": 0.4669,
+                "net_excess_bp_weighted": -124.26
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.02513",
+              "remaining_n": 1446,
+              "acc_weighted": 0.4788,
+              "net_excess_bp_weighted": -81.47
+            }
+          },
+          "config": {
+            "name": "HK_15M_FEAT_L2_RP1",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 2,
+            "weights": {
+              "d1_trend": -1,
+              "hk_cap_flow_z": 2,
+              "hk_opt_iv_hv": -1,
+              "hk_opt_pc_z": 1,
+              "hk_otm_iv_skew_chg": 1,
+              "squeeze_release": -2
+            },
+            "thresholds": [
+              22.0,
+              48.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 2,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 1,
+            "cooldown_bars": 2,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": true
+          }
+        }
+      },
+      {
+        "name": "HK_15M_FEAT_L3_RP0",
+        "train_fast_acc_w": 0.5957,
+        "val": {
+          "name": "HK_15M_FEAT_L3_RP0",
+          "verdict": "REJECT",
+          "meta": {
+            "standard_version": "signal-eval-v1",
+            "market": "HK",
+            "input_tf": "15m",
+            "decision_tf": 15,
+            "primary_horizon": "ret_3d",
+            "max_levels": 3,
+            "cooldown_bars": 2,
+            "base_cost_bp": 10.0,
+            "coarse_slippage_bp": 2.0,
+            "total_cost_bp": 12.0,
+            "is_discounted_cost": false,
+            "start_date": "2026-05-01",
+            "end_date": "2026-07-31",
+            "is_oos": false,
+            "symbol_count": 40,
+            "eval_days_count": 62,
+            "stock_days": 2480,
+            "n_emitted": 2178,
+            "events_per_stock_day": 0.8782,
+            "eval_sha256": "7985cd2e3b86d3de47bc1cb90ec1885a0b84e40a977f2ee527c3dc8885cbb099"
+          },
+          "gates": {
+            "S-G1_causality": {
+              "status": "PASS",
+              "detail": "Prefix invariance verified across 2 symbols / 10 checkpoints (220 comparisons)"
+            },
+            "S-G2_weighted_accuracy": {
+              "status": "FAIL",
+              "detail": "acc_w=0.4956 (NW-t=-0.111), acc_raw=0.4862"
+            },
+            "S-G3_level_monotonicity": {
+              "status": "FAIL",
+              "detail": "populated_levels=[1, 2] (need all 3 levels populated)"
+            },
+            "S-G4_net_excess": {
+              "status": "INSUFFICIENT",
+              "detail": "Missing primary or top-level excess"
+            },
+            "S-G5_sufficiency": {
+              "status": "INSUFFICIENT",
+              "detail": "rate=0.8782258064516129/sd (req [0.05, 3.0]), n=2067 (req>=60), L3_n=0 (req>=20), active_days=58 (req>=20), sync_syms=40 (req>=5)"
+            },
+            "S-G6_robustness": {
+              "status": "FAIL",
+              "detail": "H1=(0.5466,68.39bp), H2=(0.4335,-157.41bp), -HK.01378=(0.4835,-42.74bp)"
+            }
+          },
+          "scorecard": {
+            "n": 2067,
+            "days": 58,
+            "events_per_stock_day": 0.8782,
+            "acc_raw": 0.4862,
+            "acc_weighted": 0.4956,
+            "acc_nw_t": -0.111,
+            "weight_lift": 0.0094,
+            "net_excess_bp_raw": -37.24,
+            "net_excess_bp_weighted": -33.45,
+            "net_excess_nw_t": -0.645,
+            "raw_dir_acc": 0.4881,
+            "net_cost_acc": 0.4765,
+            "rank_ic_directional": 0.0024,
+            "rank_ic_strength": 0.0912,
+            "primary_benchmark": "cross_section_pool",
+            "by_side": {
+              "LONG": {
+                "n": 849,
+                "acc_raw": 0.5253,
+                "acc_weighted": 0.5294,
+                "net_excess_bp_weighted": 46.98
+              },
+              "SHORT": {
+                "n": 1218,
+                "acc_raw": 0.4589,
+                "acc_weighted": 0.474,
+                "net_excess_bp_weighted": -84.9
+              }
+            },
+            "by_level": {
+              "L1": {
+                "n": 1868,
+                "acc_raw": 0.4748,
+                "net_excess_bp_raw": -41.84
+              },
+              "L2": {
+                "n": 199,
+                "acc_raw": 0.593,
+                "net_excess_bp_raw": 5.91
+              },
+              "L3": {
+                "n": 0,
+                "acc_raw": null,
+                "net_excess_bp_raw": null
+              }
+            }
+          },
+          "horizons": {
+            "ret_close": {
+              "n": 1974,
+              "acc_raw": 0.5096,
+              "acc_weighted": 0.5101,
+              "net_excess_bp_weighted": -8.07
+            },
+            "ret_1d": {
+              "n": 2143,
+              "acc_raw": 0.5161,
+              "acc_weighted": 0.5115,
+              "net_excess_bp_weighted": -24.41
+            },
+            "ret_3d": {
+              "n": 2067,
+              "acc_raw": 0.4862,
+              "acc_weighted": 0.4956,
+              "net_excess_bp_weighted": -33.45
+            },
+            "ret_5d": {
+              "n": 2031,
+              "acc_raw": 0.4948,
+              "acc_weighted": 0.5013,
+              "net_excess_bp_weighted": -63.0
+            }
+          },
+          "robustness": {
+            "locked_horizon": "ret_3d",
+            "split_half": {
+              "status": "OK",
+              "first_half": {
+                "n": 1135,
+                "acc_weighted": 0.5466,
+                "net_excess_bp_weighted": 68.39
+              },
+              "second_half": {
+                "n": 932,
+                "acc_weighted": 0.4335,
+                "net_excess_bp_weighted": -157.41
+              }
+            },
+            "leave_best_symbol_out": {
+              "removed_symbol": "HK.01378",
+              "remaining_n": 1986,
+              "acc_weighted": 0.4835,
+              "net_excess_bp_weighted": -42.74
+            }
+          },
+          "config": {
+            "name": "HK_15M_FEAT_L3_RP0",
+            "market": "HK",
+            "decision_tf": 15,
+            "max_levels": 3,
+            "weights": {
+              "hk_cap_flow_z": -2,
+              "hk_liquidity_tpb": 1,
+              "hk_opt_iv_hv": -2,
+              "hk_opt_pc_z": 2,
+              "hk_otm_iv_skew_chg": 2,
+              "mtf_align": -2
+            },
+            "thresholds": [
+              25.0,
+              45.0,
+              65.0
+            ],
+            "short_thresh_mult": 0.85,
+            "min_agree_factors": 2,
+            "d1_filter": "strict",
+            "skip_open_bars": 1,
+            "skip_close_bars": 0,
+            "cooldown_bars": 2,
+            "allow_long": true,
+            "allow_short": true,
+            "include_featured": true
+          }
+        }
+      }
+    ]
+  }
+}

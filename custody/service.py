@@ -38,7 +38,7 @@ import hashlib
 import json
 import sqlite3
 
-from .models import ET, MANUAL, HardSubmitError, JobRequest, OrderUpdate, UnlockRequiredError, instant, positive, symbol
+from .models import MANUAL, market_code, market_spec, HardSubmitError, JobRequest, OrderUpdate, UnlockRequiredError, instant, positive, symbol
 from .registry import Registry
 from .strategy import ACTIONS, flatten_minute
 from .position_exit import POLICY as POSITION_EXIT_POLICY, decide as position_exit_decision
@@ -185,7 +185,8 @@ class CustodyService:
             return job
 
     # ------------------------------------------------------------ jobs
-    def create_job(self, payload, now, position=None):
+    def create_job(self, payload, now, position=None, clock=None):
+        """``clock``: re-read after a lazy broker ``position()`` so its RPC time counts toward the 30 s freshness."""
         now = instant(now)
         request = JobRequest.parse(payload, now)
         ticket = request.ticket
@@ -225,10 +226,14 @@ class CustodyService:
             return existing
         if callable(position):   # a restart must not need a broker read: open sells make the snapshot refuse
             position = position()
+            if clock is not None:
+                now = instant(clock())
         if request.entry_valid_until and now >= instant(request.entry_valid_until):
             raise ValueError('entry review card expired')
-        if now.astimezone(ET).date().isoformat() != request.trade_date:
-            raise ValueError('job trade_date must be today in ET; use custody evaluate for history')
+        spec = market_spec(request.contract)
+        if now.astimezone(spec.tz).date().isoformat() != request.trade_date:
+            raise ValueError('job trade_date must be today in %s; use custody evaluate for history'
+                             % ('ET' if spec.code == 'US' else 'HKT'))
         contract = self.contracts.resolve(request.contract)
         nearest = (self.contracts.nearest_expiry(request.symbol, request.trade_date)
                    if request.expiry_policy == 'nearest' and request.trade_action != 'sell_only' else None)
@@ -242,6 +247,9 @@ class CustodyService:
             latest = session.closes - (ZERO_DTE_BUFFER if contract.expiry == request.trade_date else CLOSE_BUFFER)
             if end > latest:
                 raise ValueError('end_at must be at or before %s for this contract' % latest.isoformat())
+            if spec.lunch is not None and spec.in_lunch_bar(end):
+                raise ValueError('end_at cannot fall in the lunch break: choose %s or earlier, or after %s'
+                                 % (spec.lunch[0].strftime('%H:%M'), spec.lunch[1].strftime('%H:%M')))
             if now >= end:
                 raise ValueError('the window is over: end_at has passed')
             start = max(now, instant(ticket['start_at'])) if ticket['start_at'] else now
@@ -269,7 +277,7 @@ class CustodyService:
                              (self.account, request.contract, request.trade_date, slot)).fetchone()
             if row is None:
                 if ticket is not None and request.trade_action != 'sell_only':
-                    self._check_daily_cap(db, request)
+                    self._check_daily_cap(db, request, contract.currency)
                 prior = [json.loads(r[0]) for r in db.execute(
                     'SELECT body FROM jobs WHERE account=? AND contract=?', (self.account, request.contract))]
                 held = [j for j in prior if j['state'] == 'HELD' and j['position_qty']]
@@ -366,12 +374,16 @@ class CustodyService:
                                      'average_cost': float(spent / qty),
                                      'cost_source': 'source_job_buy_fills' if not need else 'broker_average_cost'})
 
-    def _check_daily_cap(self, db, request):
-        """Spent premium of finished entries plus the caps of entries still open must fit the day's cap."""
+    def _check_daily_cap(self, db, request, currency='USD'):
+        """Spent premium of finished entries plus the caps of entries still open must fit the day's cap.
+
+        Only jobs in the same currency count: an HKD cap and a USD cap never mix in a shared database.
+        """
         committed = Decimal(str(request.max_entry_premium))
         for raw, in db.execute('SELECT body FROM jobs WHERE account=? AND day=?', (self.account, request.trade_date)):
             other = json.loads(raw)
-            if other['request'].get('trade_action', 'round_trip') == 'sell_only':
+            if (other['request'].get('trade_action', 'round_trip') == 'sell_only'
+                    or other['contract'].get('currency', 'USD') != currency):
                 continue
             if other['state'] in ('IDLE', 'WATCH', 'ENTRY'):
                 if other['request'].get('max_entry_premium') is None:
@@ -380,11 +392,11 @@ class CustodyService:
             else:
                 committed += sum(Decimal(str(o['average_option_price'])) * o['cumulative_qty']
                                  for o in self._orders(db, other) if o['side'] == 'BUY_OPEN' and o['cumulative_qty']
-                                 ) * other['contract']['multiplier']
+                                 ) * Decimal(str(other['contract']['multiplier']))
         cap = Decimal(str(request.ticket['daily_premium_cap_usd']))
         if committed > cap:
-            raise ValueError('daily premium cap %s USD exceeded: %s USD spent or reserved today with this ticket'
-                             % (cap, committed))
+            raise ValueError('daily premium cap %s %s exceeded: %s %s spent or reserved today with this ticket'
+                             % (cap, currency, committed, currency))
 
     def _existing_job(self, request, fingerprint, slot=''):
         with self._tx() as db:
@@ -435,7 +447,8 @@ class CustodyService:
                 raise ValueError('unknown frame action')
             bar = instant(frame.bar_close)
             elapsed = (bar - instant(job['opens'])).total_seconds()
-            if elapsed <= 0 or elapsed % 60 or bar > instant(job['closes']):
+            if (elapsed <= 0 or elapsed % 60 or bar > instant(job['closes'])
+                    or market_spec(job['request']['contract']).in_lunch_bar(bar)):
                 raise ValueError('frame is not a completed regular-session 1m bar')
             if not 0 <= (now - bar).total_seconds() <= self.policy.frame_max_age_seconds:
                 raise ValueError('future or stale frame')
@@ -516,7 +529,14 @@ class CustodyService:
                     first = instant(event.first_fill_at)
                     if not instant(order['created_at']) <= first <= at:
                         raise ValueError('invalid first fill timestamp')
-                    job['entry_underlying'] = positive(event.underlying_mark, 'underlying fill mark')
+                    # A smart order never refuses a confirmed fill for a missing/zero underlying mark; strategies need it.
+                    if job.get('smart'):
+                        try:
+                            job['entry_underlying'] = positive(event.underlying_mark, 'underlying fill mark')
+                        except ValueError:
+                            job['entry_underlying'] = None
+                    else:
+                        job['entry_underlying'] = positive(event.underlying_mark, 'underlying fill mark')
                     job['entry_at'] = first.isoformat()
                 job['position_qty'] += delta
             else:
@@ -549,16 +569,23 @@ class CustodyService:
         self._clock(db, job, now, None)
         self._save(db, job)
 
-    def dispatch_next(self, adapter, now):
-        """Send the oldest CREATED intent. Dryrun never dispatches."""
+    def dispatch_next(self, adapter, now, job_id=None):
+        """Send the oldest CREATED intent (of ``job_id`` and the adapter's market). Dryrun never dispatches.
+
+        No new limit order goes out during a lunch break; cancels always do.
+        """
         now = instant(now)
+        trd_market = getattr(adapter, 'trd_market', None)
         if self.mode == 'dryrun':
             raise ValueError('dryrun mode never dispatches broker orders')
         if adapter.account != self.account or adapter.mode != self.mode:
             raise ValueError('adapter/account/mode mismatch')
         with self._tx() as db:
             candidates = [json.loads(r[0]) for r in db.execute('SELECT body FROM orders ORDER BY rowid')]
-            candidates = [o for o in candidates if o['account'] == self.account and o['status'] == 'CREATED']
+            candidates = [o for o in candidates if o['account'] == self.account and o['status'] == 'CREATED'
+                          and job_id in (None, o['job_id'])
+                          and (trd_market is None or market_code(o['contract']) == trd_market)
+                          and not (o['kind'] == 'LIMIT' and market_spec(o['contract']).in_lunch_at(now))]
             if not candidates:
                 return None
             order = candidates[0]
@@ -569,6 +596,8 @@ class CustodyService:
             stale = stale or forbidden
             if order['side'] == 'BUY_OPEN' and (job['exit_requested'] or now >= instant(job['flatten_at'])
                                                or job.get('entry_stopped') or self._entry_expired(job, now)):
+                stale = True
+            if order['kind'] == 'LIMIT' and market_code(order['contract']) == 'HK' and now >= instant(job['closes']):
                 stale = True
             if stale:
                 # Never send an old price. The next heartbeat/frame re-creates a fresh intent.
@@ -682,7 +711,10 @@ class CustodyService:
             return quote.ask if side == 'BUY_OPEN' else quote.bid
         if now >= instant(job['smart']['end_at']):
             reason = 'deadline'   # past the end every order of a smart ticket is urgent
-        return tickets.limit_price(ticket, side, quote.bid, quote.ask, attempt, reason)
+        tick = job['contract'].get('price_spread')
+        if market_code(job['request']['contract']) == 'HK' and tick is None:
+            raise ValueError('HK contract missing price_spread')
+        return tickets.limit_price(ticket, side, quote.bid, quote.ask, attempt, reason, tick=tick)
 
     def _timeout(self, job, side):
         ticket = job['request'].get('ticket')
@@ -699,6 +731,9 @@ class CustodyService:
         if any(o['side'] == 'BUY_OPEN' and o['status'] in ACTIVE for o in self._orders(db, job)):
             return
         job.update(entry_reason=reason, entry_diagnostics=diagnostics)
+        if market_spec(job['request']['contract']).in_lunch_at(now):
+            job['attention'] = 'LUNCH_BREAK'   # the buy resumes from a fresh quote when the afternoon opens
+            return
         if not self._quote_ok(job, quote, now):
             job['attention'] = 'ENTRY_WAITING_VALID_QUOTE'
             return
@@ -708,7 +743,7 @@ class CustodyService:
         qty = job['request']['max_qty'] - (job['position_qty'] if job.get('smart') else 0)
         spent = sum(Decimal(str(o['average_option_price'])) * o['cumulative_qty']
                     for o in self._orders(db, job) if o['side'] == 'BUY_OPEN' and o['cumulative_qty'])
-        premium = (Decimal(str(price)) * qty + spent) * job['contract']['multiplier']
+        premium = (Decimal(str(price)) * qty + spent) * Decimal(str(job['contract']['multiplier']))
         if cap is not None and premium > Decimal(str(cap)):
             job['attention'] = 'ENTRY_PREMIUM_LIMIT'
             return
@@ -772,6 +807,12 @@ class CustodyService:
                 return
             else:
                 return
+        if market_spec(job['request']['contract']).in_lunch_at(now):
+            job['attention'] = 'LUNCH_BREAK'
+            return
+        if market_code(job['request']['contract']) == 'HK' and now >= instant(job['closes']):
+            job['attention'] = 'SESSION_CLOSED'
+            return
         if not self._quote_ok(job, quote, now, allow_wide=True):
             job['attention'] = 'EXIT_WAITING_VALID_QUOTE'
             return
@@ -852,7 +893,7 @@ class CustodyService:
             job['attention'] = 'LOSS_GUARD_WAITING_ENTRY_COST'
             return
         fees = Decimal(str(request['estimated_round_trip_fee_per_contract_usd'])) * job['position_qty']
-        net = (Decimal(str(quote.bid)) - cost) * job['position_qty'] * job['contract']['multiplier'] - fees
+        net = (Decimal(str(quote.bid)) - cost) * job['position_qty'] * Decimal(str(job['contract']['multiplier'])) - fees
         triggered = net <= -Decimal(str(request['max_loss_usd']))
         state.update(status='TRIGGERED' if triggered else 'MONITORING', checked_at=now.isoformat(),
                      quote_at=instant(quote.as_of).isoformat(), bid=quote.bid, average_entry_cost=float(cost),

@@ -18,12 +18,31 @@ multiplicative adjustment for every market.
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.request
 
 COLUMNS = ('code', 'date', 'open', 'high', 'low', 'close', 'volume', 'turnover')
 ACTION_COLUMNS = ('code', 'ex_date', 'factor_a', 'factor_b')
+_UNKNOWN_STOCK_RE = re.compile(r'(?:未知股票|unknown\s+stock)', re.IGNORECASE)
+_UNKNOWN_CODES_RE = re.compile(
+    r'(?:未知股票|unknown\s+stock)\s*[:：]?\s*([A-Za-z0-9._-]+(?:\s*[,，]\s*[A-Za-z0-9._-]+)*)\s*[.。;；]?\s*$',
+    re.IGNORECASE,
+)
+
+
+def is_unknown_stock_error(err) -> bool:
+    return bool(_UNKNOWN_STOCK_RE.search(str(err)))
+
+
+def unknown_stock_codes(codes, err) -> list[str]:
+    """Return codes in ``codes`` named by an OpenD 'unknown stock' error message."""
+    m = _UNKNOWN_CODES_RE.search(str(err))
+    if not m:
+        return []
+    tokens = {t.strip(' .。;；').upper() for t in re.split(r'[,，]', m.group(1)) if t.strip(' .。;；')}
+    return [c for c in codes if c.upper() in tokens or c.split('.', 1)[-1].upper() in tokens]
 
 
 def in_days(day, n):
@@ -127,13 +146,29 @@ class OpenDSource:
         ft = self.ft
         for b in range(0, len(codes), self.BATCH):
             batch = list(codes[b:b + self.BATCH])
-            ret, err = self.q.subscribe(batch, [ft.SubType.K_DAY], subscribe_push=False)
-            if ret != ft.RET_OK:
-                raise RuntimeError(f'subscribe: {err}')
+            remaining, skipped = list(batch), set()
+            while remaining:
+                ret, err = self.q.subscribe(remaining, [ft.SubType.K_DAY], subscribe_push=False)
+                if ret == ft.RET_OK:
+                    break
+                bad = unknown_stock_codes(remaining, err)
+                if not bad:
+                    raise RuntimeError(f'subscribe: {err}')
+                skipped.update(bad)
+                remaining = [c for c in remaining if c not in skipped]
+                if remaining:
+                    time.sleep(0.5)
+            if not remaining:
+                for code in batch:
+                    yield code, None, None
+                continue
             t0 = time.time()
             time.sleep(self.WARMUP)
             try:
                 for code in batch:
+                    if code in skipped:
+                        yield code, None, None
+                        continue
                     got = {}
                     raw = self.full_kline(code, ft.AuType.NONE)
                     qfq = self.full_kline(code, ft.AuType.QFQ, expect=len(raw)) if raw is not None else None
@@ -142,7 +177,7 @@ class OpenDSource:
                     yield code, got['raw'], got['qfq']
             finally:
                 time.sleep(max(0.0, self.HOLD - (time.time() - t0)))  # OpenD holds a subscription >= 1 minute
-                self.q.unsubscribe(batch, [ft.SubType.K_DAY])
+                self.q.unsubscribe(remaining, [ft.SubType.K_DAY])
 
     def actions(self, code, raw=None, qfq=None):
         """Every corporate action OpenD knows for the stock (get_rehab: no quota, 60 calls / 30 s)."""

@@ -4,6 +4,8 @@
 
 P3B-2a 的港股默认名单为 Mark Minervini、Marios Stamatoudis 和 Dan Zanger。A 股暂无默认名单：Martin Luk 的 A 股准入在 R1 审查后撤回（扣费按美股、16 笔当日买入当日止损违反 T+1），待共享引擎补齐 A 股费率、T+1 可卖股数与涨停拦截。Dan Zanger 原 A 股账户有 19 次涨停价加码，已退出 A 股默认名单。见 [P3B-2a 选择期及逐笔审计](../trader_replication/reports/V5_PERF_BOOST_P3B2A_CN.md)。
 
+2026-11-25 起，`scan run <市场>`（live）默认还会跑**未准入**系统：其他市场已登记的看板系统，以及 `systems.UNADMITTED` 列出的研究版（`sean_ryan`、`emanuela_elias`）。这些系统由 `systems.board_all(market)` 提供，排在准入系统之后。每条交易员记录带 `admitted` 和 `admission_note` 字段，未准入的 `label` 后缀为“｜未准入：原因”。未准入系统运行失败、或碰到无效行情时，只记入 `unavailable`，不会让整份看板失败。准入范围仍只认 `systems.board(market)`：`--admitted-only`、`--mode frozen` 和 `--traders` 都只跑准入系统，盘中 `--provisional` 也一样，`diff` 只比较准入系统。无法在共享正股引擎上运行的有：`alfredo_holguin`（期权）、`ark_invest` / `sam_miesse` / `karl_domm` / `david_trullas`（没有 v5 日 K 模型）；Martin Luk 在港股、A 股缺 QQQ / IWM 基准。Emanuela Elias 在 A 股无法运行：她的 `swing.py` 把 `A['kind_pools']` 设为 `None`，而共享引擎的 A 股涨停过滤（`shorts.py` 的 `build`）要求它是字典。QQ 图片里，未准入的交易员带「实验」小标；A 股整个市场没有准入系统，只在市场标题上标一次。
+
 默认的 `martin_luk` 使用 `v5 MW-b+SKWC P2 K4 (L2.8)` 美股多头研究版。策略使用统一正股日 K 面板及官方 QQQ、IWM 日 K 市况档，盘中临时面板也可运行。原 R74 + S7 仍可通过 `--traders martin_luk_r74` 查看。见 [P2 回放与择优报告](../martin_luk/reports/V5_PERF_BOOST_P2_CN.md)。
 
 2026-11-21 起默认看板上没有冻结版（登记以 `systems.py` 为准）：

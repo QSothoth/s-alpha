@@ -1,0 +1,22 @@
+{
+  "requested_range": [
+    "2025-11-25",
+    "2026-11-27"
+  ],
+  "fetched_range": [
+    "2025-11-25",
+    "2026-11-27"
+  ],
+  "days_requested": 264,
+  "days_fetched": 249,
+  "days_404": 15,
+  "days_failed": 0,
+  "failed_dates": {},
+  "symbols_count": 172,
+  "total_contracts_parsed": 17398645,
+  "summary_mismatches": 0,
+  "date_header_mismatches": 0,
+  "dev_cutoff": "2026-07-31",
+  "dev_days_count": 166,
+  "source_env": "colab:sl-v1 (physically truncated <= 2026-07-31 before campaign_v1; raw_full deleted immediately after audit)"
+}

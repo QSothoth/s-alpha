@@ -1,42 +1,47 @@
 ---
 name: market-watch
-description: 使用仓库看板盯港股、A 股和美股的盘中行情，解释 B/S 结构标注、强度档、日线背景、余下振幅和数据异常。用于“盯这几只”“看板怎么看”“为什么一直是 B/S”；只读，不负责选股、日 K 买点或期权下单。
+description: 使用仓库统一盯盘工具盯港股、A 股和美股的盘中行情与研究信号，兼顾盲测通过的白盒信号、多周期结构雷达（W36）及可选 1m 结构标注。用于“盯这几只”“看看持仓/全市场信号”“看板怎么看”“开启 live 盯盘”；只读，不负责日 K 买点或期权下单。
 ---
 
 # 盘中盯盘
 
-工程根目录 `/opt/opend-us-options`，先读根规范与 [watch 规范](../../watch/AGENTS.md)。完整字段、数据源、规则和验证数字见 [看板说明](references/BOARD_CN.md)；仅在解释相应字段或排错时读取所需章节。相对引用按 skill 真实路径解析。
+工程根目录 `/opt/opend-us-options`，先读根规范与 [watch 规范](../../watch/AGENTS.md)。信号评测标准见 [WATCH_EVAL_STANDARD_CN.md](../../docs/WATCH_EVAL_STANDARD_CN.md)（`watch-eval-v1`），历史 1m 字段与验证数字见 [看板说明](references/BOARD_CN.md)。
 
-## 使用
+## 统一入口：`watch/market_watch.py`
 
-沿用用户指定的标的和市场。未给标的时先确定观察范围，不把代码中的默认名单当作用户的选择。启动持续盯盘须已有用户授权；说明标的、运行方式和截止时间，不能因读取本 skill 自动启动后台或定时采集。
-
-从仓库根目录运行；以下为显式指定标的的示例：
+所有盯盘与全市场信号扫描统一走 [market_watch.py](../../watch/market_watch.py) 与统一因子注册表 [signals_registry.json](../../watch/signals_registry.json)。港美走本机 OpenD 实时订阅（0 历史额度），A 股走腾讯公开接口，港股期权因子自动增量拉取港交所公开日报 `dqeYYMMDD.htm`（写 `.cache/market_watch/`，与离线封存研究数据完全隔离）。
 
 ```bash
 cd /opt/opend-us-options
-/opt/opend-us-options/.venv/bin/python watch/smc_watch.py HK.00700 US.AAPL SH.600519
+PY="/opt/opend-us-options/.venv/bin/python"
+
+# 1. 看实盘持仓（只读 OpenD 持仓 -> 自动拉对应正股的结构雷达 + 盲测信号）
+$PY watch/market_watch.py --holdings --days 3 --once
+
+# 2. 看三地自选标的（港股同时跑盲测信号+结构雷达；A/美股自动跑结构雷达并显式标明未过收益门禁）
+$PY watch/market_watch.py HK.02513 US.AAPL SH.600519 --once
+
+# 3. 扫港股全市场 166 只期权池（两段式订阅控在 300 额度内，输出本周触发 + 今日 T-1 待触发名单）
+$PY watch/market_watch.py --scan hk --days 3 --once
+
+# 4. 盘中 live 定时巡检（须用户明确授权后启动；状态文件加锁去重，传 --notify 才推微信）
+$PY watch/market_watch.py --scan hk --live --interval 60 --state-file /tmp/market_watch_state.json --json
+
+# 5. 离线研究新增因子发布入表（校验 AST 与数据源白名单，live 代码零改动）
+$PY watch/market_watch.py --publish studies/signal_lab/approved_signals.json --markets HK --report-ref studies/signal_lab/reports/FINAL_BLIND_TEST_V3_CN.md
 ```
 
-脚本按所选市场最晚收盘后的截止时间结束；TTY 展示看板，非 TTY 每行一个 JSON，日志在 `watch/logs/`。港美走 OpenD，A 股走腾讯。脚本直接将位置参数视为代码，没有 `--help` 解析器；需要参数说明读源码和看板说明。
+## 门禁分级与诚实边界
 
-### 多周期状态雷达模式（W36，保留 1m 模式不动）
+注册表把所有因子严格分成三类展示，绝不混淆：
 
-面向中线关注标的与盘中定时巡检，按市场原生无畸变周期切分（美股 `D1+65m+15m`、A 股 `D1+60m[辅120m]+15m`、港股 `D1+30m+15m`），走 OpenD 实时订阅（0 历史额度）与腾讯公开接口：
+- **`approved`（盲测通过）**：通过物理零泄漏一次性盲测与独立审计的白盒信号，当前港股 4 个（见 [FINAL_BLIND_TEST_V3_CN.md](../../studies/signal_lab/reports/FINAL_BLIND_TEST_V3_CN.md)），对当天已完成 1 分钟线逐分钟扫描，同时列出今日已过 T-1 门槛的待触发名单。
+- **`unverified_radar`（未过收益门禁 · 结构雷达）**：W36 多周期 7 状态雷达（美股 `D1+65m+15m`、A 股 `D1+60m/120m+15m`、港股 `D1+30m+15m`），用于持仓结构展示与破位防守预警（`BREAKDOWN_RISK` 仅作防守灯，不作追空信号）。A 股与美股当前尚无 `approved` 信号，默认自动展示此层并显式标注；后续离线研究产出新因子入表后自动生效。
+- **`legacy_unverified`（未过门禁 · 1m 结构）**：旧版 1 分钟 SMC 标注（[smc_watch.py](../../watch/smc_watch.py)），默认关闭，显式传 `--with-legacy-1m` 才附带。
+- **`blind_failed`（盲测淘汰）**：实盘默认硬拦截；任何标的数据源缺失直接跳过，绝不补零。
 
-```bash
-cd /opt/opend-us-options
-/opt/opend-us-options/.venv/bin/python watch/mtf_radar.py --once --json --state-file /tmp/mtf_radar_state.json HK.02513 US.AAPL SZ.300795
-```
+## 解读与纪律
 
-- 只读状态雷达（7 种互斥状态：`PULLBACK_TURN`、`BASE_BREAKOUT`、`EXTENDED_WARN`、`BREAKDOWN_RISK`、`PULLBACK_WAIT`、`TREND_HOLD`、`RANGE_CHOP`），通过 `--state-file`（带 `flock` 并发锁）识别状态跃迁并去重。
-- **诚实边界（历史 W36 报告见 [W36_MTF_RADAR_RESULTS_CN.md](../../studies/watch_signal/reports/W36_MTF_RADAR_RESULTS_CN.md)）**：W36 历史评测仅验证其降噪 97% 与只读结构展示价值（注意 W36 所用的同日安慰剂与同日配对口径已被 [盯盘信号评测标准](../../docs/WATCH_EVAL_STANDARD_CN.md) `watch-eval-v1` 废止，W36 配对数字仅作历史记录、不作新轮次通过依据）；当前一律按**只读结构与预警状态雷达**定位，`BREAKDOWN_RISK` 仅作防守止损灯、不作追空信号。实盘买卖与做 T 须由人结合 [trading-rules](../trading-rules/SKILL.md) 铁律裁决；定时巡检须获用户明确授权后启动。
-
-## 解读与异常
-
-- 先核对 `data` 时间、市场交易时段与 `STALE` / `RECOVERED`；陈旧数据不描述成当前行情，没有节假日日历自动保证。
-- `B` / `S` 是结构事件；1–5 档描述发生时的力度，不代表胜率、买卖许可或仓位依据。`?` 为必要输入尚缺；`#n` 是连续同方向计数。
-- `left` 是港股余下振幅估计及区间，不预测方向，不保证价格可达；A 股、美股未验证。`ref` 是结构参考位，不能直接当止损；`~` 和 `D±` 的含义及证据按看板说明解释。
-- 缺日线、指数或报价时报告具体缺口，不自行拉新标的历史 K 线补额度；可选背景缺失不隐藏原标注。不为解释某个 case 修改触发或强度阈值。
-
-单股日 K 计划交给 [daily-technical-review](../daily-technical-review/SKILL.md)，期权会话交给 [near-expiry-session](../near-expiry-session/SKILL.md)。修改信号需遵循 `watch/AGENTS.md` 与 [盯盘信号评测标准](../../docs/WATCH_EVAL_STANDARD_CN.md)（`watch-eval-v1`）的预登记与验证要求，研究记录在 [watch_signal](../../studies/archive/watch_signal/README.md)。
+- 启动持续 `--live` 轮询或 `--notify` 微信推送须先获得用户明确授权；未给标的时先确认范围。
+- 先核对数据时间戳与 `warnings`；结构参考位 `ref_stop` 不能直接当止损，实盘买卖与风控一律由人结合 [trading-rules](../trading-rules/SKILL.md) 裁决。
+- 单股日 K 计划交给 [daily-technical-review](../daily-technical-review/SKILL.md)，期权执行交给 [near-expiry-session](../near-expiry-session/SKILL.md)。

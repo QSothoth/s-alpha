@@ -109,11 +109,25 @@ class LiveDataset(Dataset):
     def actions(self):
         out = {c: list(v) for c, v in self.base.actions().items()}
         path = self.dir / 'actions.csv.gz'
+        corrections = self.dir / 'retracted_actions.jsonl'
+        if corrections.exists() and not path.exists():
+            raise RuntimeError(f'{self.market}: action retractions have no original records')
         if path.exists():
             from studies.trend_breakout import panel as P
+            removed = set()
+            if corrections.exists():
+                with corrections.open(encoding='utf-8') as f:
+                    for line in f:
+                        r = json.loads(line)
+                        removed.add((r['code'], r['ex_date'], float(r['factor_a']), float(r['factor_b'])))
+            live = P.read_actions(path)
+            present = {(c, *a) for c, values in live.items() for a in values}
+            if removed - present:
+                raise RuntimeError(f'{self.market}: action retraction does not match the original record')
             rejected = {(r['code'], r['day']) for r in self.rejected_cached_bars()}
-            for c, v in P.read_actions(path).items():
-                out[c] = sorted(set(out.get(c, [])) | {a for a in v if (c, a[0]) not in rejected})
+            for c, v in live.items():
+                out[c] = sorted(set(out.get(c, [])) | {a for a in v
+                                if (c, a[0]) not in rejected and (c, *a) not in removed})
         return out
 
     def digest(self):
@@ -122,6 +136,10 @@ class LiveDataset(Dataset):
         for name in ('bars_raw.csv.gz', 'actions.csv.gz'):
             path = self.dir / name
             h.update(path.read_bytes() if path.exists() else b'')
+        corrections = self.dir / 'retracted_actions.jsonl'
+        if corrections.exists():
+            h.update(b'retracted actions v1')
+            h.update(corrections.read_bytes())
         return h.hexdigest()
 
     def log(self):
@@ -202,7 +220,19 @@ class LiveDataset(Dataset):
         prov = self.provider()
         try:
             if snap_ok:
-                rows, acts, chk = self.from_snapshot(prov, codes, complete[0], last_raw)
+                rows, acts, chk = self.from_snapshot(prov, codes, complete[0], last_raw, previous_day=last)
+                if self.market == 'cn':
+                    missing = prior_trading - {row[0] for row in rows if valid_bar(row[2:]) and row[6] > 0}
+                    if (len(prior_trading) - len(missing)) / len(prior_trading) < SNAP_MATCH:
+                        raise RuntimeError(f'{self.market}: insufficient trading-name coverage in snapshot')
+                    if missing:
+                        extra, extra_actions, no_bar = self.recover_snapshot_gaps(
+                            prov, missing, last, complete[0], close_last)
+                        recovered = {row[0] for row in extra}
+                        rows = [row for row in rows if row[0] not in recovered] + extra
+                        acts = [a for a in acts if a[0] not in recovered] + extra_actions
+                        chk['rejected_bars'] = [r for r in chk['rejected_bars'] if r['code'] not in recovered]
+                        chk.update(history_recovered=sorted(recovered), history_no_bar=no_bar)
                 report.update(method='snapshot', **chk)
             else:
                 rows, acts, chk = self.from_history(prov, codes, last, complete, close_last)
@@ -252,7 +282,7 @@ class LiveDataset(Dataset):
         return report
 
     @staticmethod
-    def from_snapshot(prov, codes, day, last_raw):
+    def from_snapshot(prov, codes, day, last_raw, previous_day=None):
         """day's bars from a snapshot taken after its close; a quote dated another session (OpenD gives the date) is
         rejected, never relabelled as day's bar."""
         snap = prov.snapshot(codes)
@@ -273,8 +303,14 @@ class LiveDataset(Dataset):
                                      reason='invalid previous close'))
                 continue
             if c in last_raw:
+                last_day, ours = last_raw[c]
+                if (previous_day is not None and last_day != previous_day
+                        and abs(s['prev_close'] - ours) > TOL * ours):
+                    rejected.append(dict(rejected_bar(c, day, [s[k] for k in
+                                         ('open', 'high', 'low', 'close', 'volume', 'turnover')]),
+                                         reason=f'previous close cannot be verified after {last_day}'))
+                    continue
                 seen += 1
-                ours = last_raw[c][1]
                 if abs(s['prev_close'] - ours) <= TOL * ours:
                     match += 1
                 elif ours > 0 and s['prev_close'] > 0:
@@ -283,6 +319,27 @@ class LiveDataset(Dataset):
         if not seen or match / seen < SNAP_MATCH:
             raise RuntimeError(f'snapshot is not the session after ours: previous close matches {match}/{seen}')
         return rows, acts, dict(prev_close_match=[match, seen], snapshot_names=len(snap), rejected_bars=rejected)
+
+    @staticmethod
+    def recover_snapshot_gaps(prov, missing, last, day, close_last):
+        """Check missing previously active CN names against Sina history before committing the session."""
+        rows, actions, no_bar, checked = [], [], [], set()
+        for code, raw, acts in prov.history(sorted(missing), last, day):
+            if code not in missing or code in checked or raw is None:
+                raise RuntimeError(f'cannot verify missing snapshot bar: {code}')
+            checked.add(code)
+            anchor = [r for r in raw if r[1] == last]
+            if (len(anchor) != 1 or not valid_bar(anchor[0][2:])
+                    or abs(anchor[0][5] - close_last[code]) > TOL * close_last[code]):
+                raise RuntimeError(f'history disagrees with stored bar: {code} on {last}')
+            today = [r for r in raw if r[1] == day]
+            if not today:
+                no_bar.append(code)
+            rows.extend(today)
+            actions.extend(a for a in acts if a[1] == day)
+        if checked != missing:
+            raise RuntimeError(f'cannot verify missing snapshot bars: {sorted(missing - checked)}')
+        return rows, actions, sorted(no_bar)
 
     @staticmethod
     def from_history(prov, codes, last, complete, close_last):

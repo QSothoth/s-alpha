@@ -22,7 +22,8 @@ def urgent(side, reason):
     return reason in (URGENT if side == 'BUY_OPEN' else URGENT_SELL)
 
 
-def limit_price(ticket, side, bid, ask, attempt, reason=None):
+def limit_price(ticket, side, bid, ask, attempt, reason=None, tick=None):
+    """``tick``: the contract's exchange price spread (HK); None keeps the US penny-pilot grid."""
     bid, ask = Decimal(str(bid)), Decimal(str(ask))
     buy = side == 'BUY_OPEN'
     target = ask if buy else bid
@@ -32,7 +33,7 @@ def limit_price(ticket, side, bid, ask, attempt, reason=None):
     share = min(Decimal(1), Decimal(str(ticket['chase_step'])) * attempt)
     price = start + share * (target - start)
     if price != target:  # quotes already sit on the grid; only interior prices are rounded, passively
-        tick = tick_size(price)
+        tick = tick_size(price) if tick is None else Decimal(str(tick))
         price = (price / tick).to_integral_value(ROUND_FLOOR if buy else ROUND_CEILING) * tick
-        price = min(price, ask) if buy else max(price, bid)
+        price = max(bid, min(price, ask))   # passive rounding never leaves the quoted spread
     return float(price)
