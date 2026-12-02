@@ -43,7 +43,7 @@ from studies.signal_lab.sources import (
 )
 from studies.signal_lab.splits import SEALED_UNLOCK_ENV
 from studies.signal_lab.verify_v3 import VerifyUniverseV3, _draw_distinct_indices, extract_trades_v3, verify_signal_v3
-from watch.signal_watch import _load_symbol_snapshot, available_sources, evaluate_symbol_snapshot
+from watch.market_watch import _load_symbol_snapshot, available_sources, evaluate_symbol_snapshot
 
 
 def _make_hk_day_time_keys(day_str: str, n_bars: int = 120) -> list[str]:
@@ -510,7 +510,7 @@ CLASS COG - COUNTRY GARDEN                        CLOSING PRICE HK$  0.400
         self.assertEqual(res_default["skipped_signals"][0]["reason"], "dev_observation_only")
 
         # Real end-to-end run_once test on a non-option stock with real 1m OHLC CSV in extra_1m_dir
-        from watch.signal_watch import run_once
+        from watch.market_watch import run_once
         with tempfile.TemporaryDirectory() as td:
             td_p = Path(td)
             cat_p = td_p / "cat.json"

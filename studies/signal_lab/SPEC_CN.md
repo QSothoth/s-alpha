@@ -16,4 +16,4 @@
 
 - **特征与数据**：`intraday_features.py`（因果非重绘 1m/5m/日内特征）、`hkex_dqe.py`（HKEX 原始合约解析与周/月/季 1DTE 虚值特征）、`sources.py`（面板加载与零泄漏审计）、`splits.py`（切分锁）。
 - **验证与盲测**：`signal_spec.py`（白盒 AST 公式引擎）、`verify_v3.py`（唯一自包含验证器 + 有符号去重）、`mine_v3.py`（纯 DEV 并发挖掘器）、`blind_eval_v3.py`（一次性盲测评估器）。
-- **实盘只读盯盘**：`watch/signal_watch.py` 直接读取 `studies/signal_lab/approved_signals.json`，严格只加载 `status == "approved"` 且当前标的真实数据源完备的信号；不下单、不接 `custody`。
+- **实盘只读盯盘**：通过 `watch/market_watch.py --publish studies/signal_lab/approved_signals.json` 同步到统一因子注册表 `watch/signals_registry.json`，由 `watch/market_watch.py` 严格只对 `status == "approved"` 且当前标的真实数据源完备的信号告警；不下单、不接 `custody`。
