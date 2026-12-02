@@ -33,6 +33,10 @@ INTRADAY_FIELDS: frozenset[str] = frozenset({
     "cov_5m_over_15m", "cov_5m_over_30m", "cov_5m_vs_30m_hi", "cov_5m_vs_30m_lo",
     "cov_5m_engulf_30m", "cov_15m_over_60m", "cov_15m_vs_60m_hi", "cov_15m_vs_60m_lo",
     "cov_5m_turn_count",
+    # 1m causal microstructure fields (Signal Lab v3 short-term / minute-level)
+    "m1_ret", "m1_ret_3", "m1_ret_5", "m1_vol_ratio_15", "m1_vol_ratio_30",
+    "m1_body_ratio", "m1_close_pos", "m1_break_hi_15", "m1_break_lo_15",
+    "m1_sweep_lo_15", "m1_sweep_hi_15", "m1_rel_hsi_5m", "m1_turnover_hkd",
 })
 # ---------------------------------------------------------------------------
 # Non-repainting HK session multi-TF intraday feature engine (5m/15m/30m/60m)
@@ -126,10 +130,15 @@ def compute_non_repainting_intraday_features(
     pm_open = math.nan
     vwap_history: list[tuple[int, float]] = []
     previous_vwap_dev = math.nan
+    # Strictly causal 1m history of valid bars strictly prior to index i: (slot, h, l, c, v, hsi_r)
+    valid_1m_hist: list[tuple[int, float, float, float, float, float]] = []
     for key in ("intra_or15_hi_dev", "intra_or15_lo_dev", "intra_pm_open_ret",
                 "intra_am_high_dev", "intra_am_low_dev", "intra_vwap_slope_5m",
                 "intra_gap_fill", "intra_gap_pct", "intra_gap_max_fill",
-                "m5_sweep_low_6", "m5_sweep_high_6"):
+                "m5_sweep_low_6", "m5_sweep_high_6",
+                "m1_ret", "m1_ret_3", "m1_ret_5", "m1_vol_ratio_15", "m1_vol_ratio_30",
+                "m1_body_ratio", "m1_close_pos", "m1_break_hi_15", "m1_break_lo_15",
+                "m1_sweep_lo_15", "m1_sweep_hi_15", "m1_rel_hsi_5m", "m1_turnover_hkd"):
         out[key].fill(math.nan)
 
     def _close_tf_bar(tf: int, bar: list[float]) -> None:
@@ -453,6 +462,46 @@ def compute_non_repainting_intraday_features(
             out["intra_gap_fill"][i] = (day_open - c) / (day_open - prev_close) if gap else math.nan
             gap_extreme = day_low if gap > 0 else day_high
             out["intra_gap_max_fill"][i] = (day_open - gap_extreme) / (day_open - prev_close) if gap else math.nan
+
+        # Strictly causal 1m microstructure features (uses ONLY valid_1m_hist strictly prior to bar i)
+        bar_rng = h - l
+        out["m1_body_ratio"][i] = (c - o) / bar_rng if bar_rng > 1e-12 else 0.0
+        out["m1_close_pos"][i] = (c - l) / bar_rng if bar_rng > 1e-12 else 0.5
+        out["m1_turnover_hkd"][i] = c * v
+        cur_hsi = float(hsi_ret_open[i]) if hsi_ret_open is not None else math.nan
+        if not valid_1m_hist:
+            out["m1_ret"][i] = (c / o - 1.0) if o > 0 else math.nan
+        else:
+            if valid_1m_hist[-1][0] == slot - 1 and valid_1m_hist[-1][3] > 0:
+                out["m1_ret"][i] = c / valid_1m_hist[-1][3] - 1.0
+            if len(valid_1m_hist) >= 3 and valid_1m_hist[-3][0] == slot - 3 and valid_1m_hist[-3][3] > 0:
+                out["m1_ret_3"][i] = c / valid_1m_hist[-3][3] - 1.0
+            if len(valid_1m_hist) >= 5 and valid_1m_hist[-5][0] == slot - 5 and valid_1m_hist[-5][3] > 0:
+                r5_stk = c / valid_1m_hist[-5][3] - 1.0
+                out["m1_ret_5"][i] = r5_stk
+                prev_hsi5 = valid_1m_hist[-5][5]
+                if math.isfinite(cur_hsi) and math.isfinite(prev_hsi5) and (1.0 + prev_hsi5) > 1e-9:
+                    r5_hsi = (1.0 + cur_hsi) / (1.0 + prev_hsi5) - 1.0
+                    out["m1_rel_hsi_5m"][i] = r5_stk - r5_hsi
+            if len(valid_1m_hist) >= 5:
+                v15 = sorted(x[4] for x in valid_1m_hist[-15:])
+                m15 = len(v15)
+                med15 = v15[m15 // 2] if m15 % 2 == 1 else 0.5 * (v15[m15 // 2 - 1] + v15[m15 // 2])
+                out["m1_vol_ratio_15"][i] = v / max(1.0, med15)
+            if len(valid_1m_hist) >= 10:
+                v30 = sorted(x[4] for x in valid_1m_hist[-30:])
+                m30 = len(v30)
+                med30 = v30[m30 // 2] if m30 % 2 == 1 else 0.5 * (v30[m30 // 2 - 1] + v30[m30 // 2])
+                out["m1_vol_ratio_30"][i] = v / max(1.0, med30)
+            if len(valid_1m_hist) >= 15:
+                p15 = valid_1m_hist[-15:]
+                hi15 = max(x[1] for x in p15)
+                lo15 = min(x[2] for x in p15)
+                out["m1_break_hi_15"][i] = 1.0 if c > hi15 else 0.0
+                out["m1_break_lo_15"][i] = 1.0 if c < lo15 else 0.0
+                out["m1_sweep_lo_15"][i] = 1.0 if (l < lo15 and c > lo15) else 0.0
+                out["m1_sweep_hi_15"][i] = 1.0 if (h > hi15 and c < hi15) else 0.0
+        valid_1m_hist.append((slot, h, l, c, v, cur_hsi))
 
     return out
 

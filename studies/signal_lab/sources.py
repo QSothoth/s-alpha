@@ -227,6 +227,12 @@ SOURCE_REGISTRY: dict[str, SourceDefinition] = {
             "opt_days_since_mon_1dte",
             "opt_prev_dte1_mon_iv10_cv_ratio",
             "opt_prev_dte1_mon_iv10_call_share",
+            "opt_has_1dte_quarterly",
+            "opt_dte1_all_otm5_put_share",
+            "opt_dte1_all_otm10_put_share",
+            "opt_dte1_mon_otm5_put_share",
+            "opt_dte1_mon_otm10_put_share",
+            "opt_dte1_all_otm5_share_of_1dte",
         }),
     ),
     "opend_flow": SourceDefinition(
@@ -985,10 +991,12 @@ def _load_symbol_panels_worker(sym: str) -> list[DayPanel]:
             hst_arr,
             prev_close=prev_c,
         )
-        opens = opens64.astype(np.float32)
-        highs = highs64.astype(np.float32)
-        lows = lows64.astype(np.float32)
-        closes = closes64.astype(np.float32)
+        # Keep OHLC prices in float64 so exact decimal barriers (e.g. 1.00 -> 1.02) never lose precision;
+        # keep volumes & feature maps in float32 by default for memory-bounded multi-month loading.
+        opens = opens64
+        highs = highs64
+        lows = lows64
+        closes = closes64
         vols = vols64.astype(np.float32)
         feats32 = {k: v.astype(np.float32) for k, v in feats64.items()}
         avail = {"intraday_bars"}

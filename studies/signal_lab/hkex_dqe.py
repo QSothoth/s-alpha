@@ -750,6 +750,10 @@ def build_hkex_option_features_for_symbol(
             is_weekly_only = math.nan
         else:
             is_weekly_only = 1.0 if (r["has_1dte_all"] >= 1.0 and r["has_1dte_monthly"] < 1.0) else 0.0
+        if not math.isfinite(r["has_1dte_monthly"]):
+            has_1dte_quarterly = math.nan
+        else:
+            has_1dte_quarterly = 1.0 if (r["has_1dte_monthly"] >= 1.0 and int(d[5:7]) in (3, 6, 9, 12)) else 0.0
 
         by_opt_date[d] = {
             "opt_has_data": 1.0,
@@ -861,6 +865,16 @@ def build_hkex_option_features_for_symbol(
             "opt_days_since_mon_1dte": d_since_mon_val,
             "opt_prev_dte1_mon_iv10_cv_ratio": prev_mon_iv10_cv_ratio,
             "opt_prev_dte1_mon_iv10_call_share": prev_mon_iv10_cs,
+            "opt_has_1dte_quarterly": has_1dte_quarterly,
+            "opt_dte1_all_otm5_put_share": safe_one_sided_share(r["dte1_all_otm5_pv"], r["dte1_all_otm5_cv"]),
+            "opt_dte1_all_otm10_put_share": safe_one_sided_share(r["dte1_all_otm10_pv"], r["dte1_all_otm10_cv"]),
+            "opt_dte1_mon_otm5_put_share": safe_one_sided_share(r["dte1_mon_otm5_pv"], r["dte1_mon_otm5_cv"]),
+            "opt_dte1_mon_otm10_put_share": safe_one_sided_share(r["dte1_mon_otm10_pv"], r["dte1_mon_otm10_cv"]),
+            "opt_dte1_all_otm5_share_of_1dte": _safe_div_floor(
+                r["dte1_all_otm5_cv"] + r["dte1_all_otm5_pv"],
+                r["dte1_all_cv"] + r["dte1_all_pv"],
+                1.0,
+            ),
         }
 
     # Align strictly T-1: trade date T gets the IMMEDIATELY preceding trading day strictly < T

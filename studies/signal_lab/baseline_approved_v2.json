@@ -1,0 +1,227 @@
+{
+  "schema_version": "signal_lab_baseline_v2",
+  "source_commit": "9c345cad",
+  "blind_window": "2026-07-02..2026-11-27",
+  "lock_sha256": "6a0bc93cb88c3b1fb14588c23400dc1c5db2e7cee08f5df449300bd0c480d502",
+  "signals": [
+    {
+      "status": "approved",
+      "signal_id": "w2_f1_deep_call_pm_exhaust_sw",
+      "name": "Deep OTM Call Mania + Afternoon Exhaustion (Swing Short)",
+      "direction": "short",
+      "horizon_band": "swing",
+      "grade_label": "final_grade",
+      "best_grade": 5,
+      "best_board": "excess",
+      "plateau_window": "4d..10d",
+      "blind_window": "2026-07-02..2026-11-27",
+      "method_a_locked_window": {
+        "absolute": {
+          "locked_window": "7d..10d",
+          "n_trades": 145,
+          "n_trades_with_label": 142,
+          "active_days": 59,
+          "mean_0m_bp": 237.55,
+          "mean_2m_bp": 232.57,
+          "delay_retention": 0.979,
+          "profit_factor": 2.12,
+          "win_rate": 0.5704,
+          "p_raw": 0.0008,
+          "p_adj_8": 0.00638
+        },
+        "excess": {
+          "locked_window": "5d..10d",
+          "n_trades": 145,
+          "n_trades_with_label": 143,
+          "active_days": 59,
+          "mean_0m_bp": 172.9,
+          "mean_2m_bp": 170.94,
+          "delay_retention": 0.9887,
+          "profit_factor": 2.218,
+          "win_rate": 0.5804,
+          "p_raw": 0.0001,
+          "p_adj_8": 0.0008
+        }
+      },
+      "absolute": {
+        "grade": 0,
+        "rank_score": 0.0,
+        "plateau_window": "4d..10d",
+        "n_trades": 145,
+        "active_days": 59,
+        "mean_0m_bp": 212.54,
+        "mean_2m_bp": 212.29,
+        "delay_retention": 0.9989,
+        "profit_factor": 2.262,
+        "win_rate": 0.5664,
+        "cscv_pos_share": 0.5675,
+        "param_survival": 1.0,
+        "p_raw": 0.0008,
+        "p_adj": 0.00638,
+        "fail_reasons": [
+          "cscv<65% (56.7%)"
+        ]
+      },
+      "excess": {
+        "grade": 5,
+        "rank_score": 88.87,
+        "plateau_window": "4d..10d",
+        "n_trades": 145,
+        "active_days": 59,
+        "mean_0m_bp": 168.89,
+        "mean_2m_bp": 168.51,
+        "delay_retention": 0.9978,
+        "profit_factor": 2.294,
+        "win_rate": 0.6014,
+        "cscv_pos_share": 0.9762,
+        "param_survival": 1.0,
+        "p_raw": 0.0003,
+        "p_adj": 0.0024,
+        "fail_reasons": []
+      },
+      "intraday_mfe": {
+        "mfe_ge_2pct": 0.0828,
+        "lift_ge_2pct": 1.61,
+        "mfe_ge_3pct": 0.0345,
+        "lift_ge_3pct": 1.91,
+        "mfe_p50_bp": 63.6,
+        "mae_p50_bp": 72.8,
+        "barrier_tp2_sl15_bp": -30.09,
+        "barrier_tp3_sl15_bp": -31.55
+      },
+      "spec": {
+        "signal_id": "w2_f1_deep_call_pm_exhaust_sw",
+        "name": "Deep OTM Call Mania + Afternoon Exhaustion (Swing Short)",
+        "description": "Re-banded Wave 1 hidden gem (+231bp ABS / +154bp EXC in 5d..10d) into its true swing horizon",
+        "sources": [
+          "hkex_options",
+          "daily_bars",
+          "intraday_bars"
+        ],
+        "long_expr": "",
+        "short_expr": "opt_deep_otm_share >= min_deep_sh and opt_call_share >= min_c_sh and d1_ret_5d >= min_r5 and intra_min_of_day >= 155 and intra_min_of_day <= max_min and intra_pm_open_ret <= -min_pm and intra_vwap_dev < 0",
+        "params": {
+          "max_min": 270.0,
+          "min_c_sh": 0.65,
+          "min_deep_sh": 0.35,
+          "min_pm": 0.005,
+          "min_r5": 0.04
+        },
+        "metadata": {
+          "horizon_band": "swing",
+          "family": "f1_call_mania_short",
+          "wave": 2
+        },
+        "expr_hash": "0acb1be13fa1bccf"
+      }
+    },
+    {
+      "status": "approved",
+      "signal_id": "w2_f6_oversold_pm_accel_dd_in",
+      "name": "Deep Oversold + 3d Drop + PM AM-High Vol Surge (Intraday Long)",
+      "direction": "long",
+      "horizon_band": "intraday",
+      "grade_label": "final_grade",
+      "best_grade": 4,
+      "best_board": "absolute",
+      "plateau_window": "90m..120m",
+      "blind_window": "2026-07-02..2026-11-27",
+      "method_a_locked_window": {
+        "absolute": {
+          "locked_window": "90m..120m",
+          "n_trades": 311,
+          "n_trades_with_label": 308,
+          "active_days": 64,
+          "mean_0m_bp": 84.02,
+          "mean_2m_bp": 71.11,
+          "delay_retention": 0.8464,
+          "profit_factor": 2.773,
+          "win_rate": 0.5649,
+          "p_raw": 0.0001,
+          "p_adj_8": 0.0008
+        },
+        "excess": {
+          "locked_window": "90m..120m",
+          "n_trades": 311,
+          "n_trades_with_label": 308,
+          "active_days": 64,
+          "mean_0m_bp": 47.19,
+          "mean_2m_bp": 37.65,
+          "delay_retention": 0.7979,
+          "profit_factor": 1.969,
+          "win_rate": 0.474,
+          "p_raw": 0.0001,
+          "p_adj_8": 0.0008
+        }
+      },
+      "absolute": {
+        "grade": 4,
+        "rank_score": 88.55,
+        "plateau_window": "90m..120m",
+        "n_trades": 311,
+        "active_days": 64,
+        "mean_0m_bp": 84.02,
+        "mean_2m_bp": 71.11,
+        "delay_retention": 0.8464,
+        "profit_factor": 2.773,
+        "win_rate": 0.5649,
+        "cscv_pos_share": 0.881,
+        "param_survival": 1.0,
+        "p_raw": 0.0001,
+        "p_adj": 0.0008,
+        "fail_reasons": []
+      },
+      "excess": {
+        "grade": 2,
+        "rank_score": 70.97,
+        "plateau_window": "90m..120m",
+        "n_trades": 311,
+        "active_days": 64,
+        "mean_0m_bp": 47.19,
+        "mean_2m_bp": 37.65,
+        "delay_retention": 0.7979,
+        "profit_factor": 1.969,
+        "win_rate": 0.474,
+        "cscv_pos_share": 0.7222,
+        "param_survival": 1.0,
+        "p_raw": 0.0001,
+        "p_adj": 0.0008,
+        "fail_reasons": []
+      },
+      "intraday_mfe": {
+        "mfe_ge_2pct": 0.3891,
+        "lift_ge_2pct": 2.53,
+        "mfe_ge_3pct": 0.2444,
+        "lift_ge_3pct": 3.22,
+        "mfe_p50_bp": 154.4,
+        "mae_p50_bp": 80.0,
+        "barrier_tp2_sl15_bp": 39.63,
+        "barrier_tp3_sl15_bp": 50.56
+      },
+      "spec": {
+        "signal_id": "w2_f6_oversold_pm_accel_dd_in",
+        "name": "Deep Oversold + 3d Drop + PM AM-High Vol Surge (Intraday Long)",
+        "description": "Higher-conviction intraday PM breakout on deeply oversold stocks with 3d pullback",
+        "sources": [
+          "daily_bars",
+          "intraday_bars"
+        ],
+        "long_expr": "d1_drawdown_20d <= -min_dd and d1_ret_3d <= -min_r3 and intra_am_high_break >= 1 and intra_pm_vol_accel >= min_pva and intra_rel_hsi >= min_irel and intra_vwap_dev > 0 and intra_min_of_day <= max_min",
+        "short_expr": "",
+        "params": {
+          "max_min": 240.0,
+          "min_dd": 0.14,
+          "min_irel": 0.01,
+          "min_pva": 1.5,
+          "min_r3": 0.02
+        },
+        "metadata": {
+          "horizon_band": "intraday",
+          "family": "f6_daily_intraday_no_opt",
+          "wave": 2
+        },
+        "expr_hash": "fc4a4ac77ab1ea69"
+      }
+    }
+  ]
+}

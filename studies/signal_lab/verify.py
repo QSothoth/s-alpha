@@ -72,7 +72,9 @@ FLOAT_TIE_EPS = 1e-12
 
 # Precomputed contiguous spans per horizon band
 def spans_for_band(band: str = "all") -> tuple[tuple[int, int], ...]:
-    lo, hi = HORIZON_BANDS.get(band, (0, len(HORIZONS) - 1))
+    if band not in HORIZON_BANDS:
+        raise ValueError(f"Unknown horizon_band {band!r}; expected one of {sorted(HORIZON_BANDS)}.")
+    lo, hi = HORIZON_BANDS[band]
     return tuple(
         (a, b)
         for a in range(lo, hi + 1)
