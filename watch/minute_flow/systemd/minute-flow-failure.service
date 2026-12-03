@@ -1,0 +1,11 @@
+[Unit]
+Description=WxPusher alert when minute-flow.service fails
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/opend-us-options
+Environment=HOME=/root
+Environment=PYTHONUTF8=1
+ExecStart=/opt/opend-us-options/.venv/bin/python -m watch.minute_flow.daemon notify-failure
+TimeoutStartSec=2min
