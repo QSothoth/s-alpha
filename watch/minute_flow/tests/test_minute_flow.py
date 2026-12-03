@@ -13,12 +13,19 @@ class TestMinuteFlow(unittest.TestCase):
     def setUp(self):
         self.cfg = load_config(DEFAULT_CONFIG)
 
-    def test_entries_gates(self):
+    def test_default_runs_approved_only(self):
         entries, push = build_entries(self.cfg)
-        gates = {e.signal_id: e.gate_status for e in entries}
+        self.assertTrue(entries)
+        self.assertTrue(all(e.gate_status == "approved" for e in entries))
+        self.assertFalse(self.cfg["signals"]["cf_stepup"]["enabled"])
+        self.assertEqual(set(push), {e.signal_id for e in entries})
+
+    def test_observation_entry_loadable_when_enabled(self):
+        cfg = json.loads(json.dumps(self.cfg))
+        for ob in cfg["signals"]["observation"]:
+            ob["enabled"] = True
+        gates = {e.signal_id: e.gate_status for e in build_entries(cfg)[0]}
         self.assertEqual(gates["w3_hod_break_thrust_dd_long"], "dev_observation_only")
-        self.assertTrue(all(g in ("approved", "dev_observation_only") for g in gates.values()))
-        self.assertEqual(set(push), set(gates))
 
     def test_cf_stepup_flat_price_only(self):
         idx = pd.date_range("2026-12-03 09:31", periods=120, freq="min")

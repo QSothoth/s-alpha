@@ -42,16 +42,23 @@ from studies.signal_lab.sources import build_daily_features_for_symbol, build_hk
 from watch.feeds import (  # noqa: E402
     _now_in, _settled_cutoff, commit_locked_state, frame_to_bars, get_profile, load_hk_universe_symbols, load_hkex_dqe_live,
 )
-from watch.market_watch import _bars_to_daily_rows, _index_daily_from_bars, _index_intra_from_bars, _scan_hk_symbol_days  # noqa: E402
-from watch.registry import DEFAULT_REGISTRY_PATH, GATE_LABELS_CN, FactorEntry, filter_active_expr_entries, load_registry  # noqa: E402
+from watch.market_watch import _bars_to_daily_rows, _has_exact_t1_daily, _index_daily_from_bars, _index_intra_from_bars, _scan_hk_symbol_days  # noqa: E402
+from watch.registry import DEFAULT_REGISTRY_PATH, GATE_LABELS_CN, FactorEntry, evaluate_t1_precheck, filter_active_expr_entries, load_registry  # noqa: E402
 
 DEFAULT_CONFIG = Path(__file__).with_name("config.json")
 INDEXES = ("HK.800000", "HK.800700")
 HK = get_profile("HK")
 
 
+LOG_FILE: Path | None = None
+
+
 def log(msg: str) -> None:
-    print(f"[minute-flow {datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
+    line = f"[minute-flow {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {msg}"
+    print(line, flush=True)
+    if LOG_FILE is not None:
+        with LOG_FILE.open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
 
 
 def hk_now() -> datetime:
@@ -180,6 +187,8 @@ class Daemon:
         self.day = hk_now().strftime("%Y-%m-%d")
         self.out = Path(cfg["out_root"]) / self.day
         self.out.mkdir(parents=True, exist_ok=True)
+        global LOG_FILE
+        LOG_FILE = self.out / "daemon.log"
         self.pusher = Pusher(cfg, self.out / "push_state.json", dry_run)
         self.entries, self.push_flags = build_entries(cfg)
         self.lock = threading.Lock()
@@ -190,6 +199,7 @@ class Daemon:
         self.stop = threading.Event()
         self.warnings: list[str] = []
         self.stats: dict[str, Any] = {"triggers": 0, "pushed": 0, "cf_events": 0}
+        self.ctx = None
 
     # ---- helpers
     def _ctx(self):
@@ -213,7 +223,9 @@ class Daemon:
     def warmup(self) -> None:
         ft = self.ft
         self.ctx = self._ctx()
-        self.syms = load_hk_universe_symbols()
+        self.syms = load_hk_universe_symbols(Path(self.cfg.get("universe_data_root") or ROOT / "data" / "hk-options-universe-v1"))
+        if len(self.syms) < 50:
+            raise RuntimeError(f"universe too small ({len(self.syms)}); check universe_data_root")
         ctx = self.ctx
         ctx.subscribe(list(INDEXES), [ft.SubType.K_DAY, ft.SubType.K_1M], subscribe_push=False)
         r_hd, df_hd = ctx.get_cur_kline("HK.800000", 120, ft.KLType.K_DAY, ft.AuType.QFQ)
@@ -243,6 +255,18 @@ class Daemon:
                 self.opt[s] = build_hkex_option_features_for_symbol(raw_dqe.get(s, {}), fb_map.get(s, {}), self.cal_dates)
                 prior = [b for b in bars if b.day < self.day][-20:]
                 self.adv[s] = float(np.mean([b.close * b.volume for b in prior])) if prior else 0.0
+        self.cands = []
+        for s in self.syms:
+            if s not in self.d1:
+                continue
+            base, avail = {}, set()
+            if self.day in self.d1[s] and _has_exact_t1_daily(self.dset[s], self.cal_dates, self.day):
+                base.update(self.d1[s][self.day]); avail.add("daily_bars")
+            if self.day in self.opt[s]:
+                base.update(self.opt[s][self.day]); avail.add("hkex_options")
+            if any(evaluate_t1_precheck(e, base, frozenset(avail)) for e in self.entries):
+                self.cands.append(s)
+        log(f"prequalified today: {len(self.cands)} symbols")
         for t0, batch in t_sub:  # release K_DAY slots (OpenD requires >= 60 s before unsubscribe)
             time.sleep(max(0.0, 61 - (time.time() - t0)))
             ctx.unsubscribe(batch, [ft.SubType.K_DAY])
@@ -253,9 +277,9 @@ class Daemon:
         log(f"warm-up done: {len(self.syms)} symbols, {len(self.entries)} signal entries, day={self.day}")
 
     # ---- minute scan
-    def pull_bars(self) -> None:
+    def pull_bars(self, syms: Sequence[str] | None = None) -> None:
         ft = self.ft
-        for s in (*INDEXES, *self.syms):
+        for s in (*INDEXES, *(self.syms if syms is None else syms)):
             r, df = self.ctx.get_cur_kline(s, 400, ft.KLType.K_1M, ft.AuType.QFQ)
             if r == ft.RET_OK and df is not None and len(df):
                 with self.lock:
@@ -263,12 +287,12 @@ class Daemon:
 
     def scan_once(self) -> None:
         cutoff = _settled_cutoff(hk_now(), 1)
-        self.pull_bars()
+        self.pull_bars(self.cands)
         idx = {s: [b for b in frame_to_bars(self.bars[s]) if b.time_key <= cutoff] for s in INDEXES if s in self.bars}
         hsi_i = _index_intra_from_bars(idx.get("HK.800000", []))
         hst_i = _index_intra_from_bars(idx.get("HK.800700", []))
-        for s in self.syms:
-            if s not in self.d1 or s not in self.bars:
+        for s in self.cands:
+            if s not in self.bars:
                 continue
             bars = [b for b in frame_to_bars(self.bars[s]) if b.time_key <= cutoff]
             trigs, _, _ = _scan_hk_symbol_days(s, [self.day], bars, self.dset[s], self.cal_dates, self.d1[s], self.opt[s],
@@ -294,10 +318,12 @@ class Daemon:
             return
         self.stats["triggers"] += 1
         self._append_jsonl("signals.jsonl", t)
+        log(f"TRIGGER {t['symbol']} {t.get('name_cn','')} {t['signal_id']} {t.get('time','')[11:16]} @ {t.get('trigger_px')} gate={t.get('gate_status')}")
         if self.push_flags.get(t["signal_id"], False):
             summary, content = format_push(t)
             if self.pusher.send(key, self.day, summary, content):
                 self.stats["pushed"] += 1
+                log(f"PUSHED {summary}")
 
     # ---- background: capital flow + chain prefetch
     def capflow_loop(self) -> None:
@@ -462,6 +488,20 @@ class Daemon:
 
     # ---- main
     def run(self) -> int:
+        try:
+            return self._run()
+        except Exception as exc:
+            log(f"FATAL {type(exc).__name__}: {exc}")
+            raise
+        finally:
+            self.stop.set()
+            if self.ctx is not None:
+                try:
+                    self.ctx.close()
+                except Exception:
+                    pass
+
+    def _run(self) -> int:
         kind = self.trading_day_type()
         if kind is None:
             log(f"{self.day} is not an HK trading day; exit")
@@ -472,13 +512,17 @@ class Daemon:
             time.sleep(10)
         self.warmup()
         th = threading.Thread(target=self.capflow_loop, daemon=True)
-        th.start()
+        if self.cfg["signals"]["cf_stepup"].get("enabled", False):
+            th.start()
         every = int(self.cfg["live"]["scan_every_sec"])
         chain_th: threading.Thread | None = None
         while hk_now().strftime("%H:%M") <= end:
             if chain_th is None and hk_now().strftime("%H:%M") >= self.cfg["eod"]["chain_prefetch_after"]:
                 chain_th = threading.Thread(target=self.chain_thread, daemon=True)
                 chain_th.start()
+            if hk_now().minute % 30 == 0:
+                import resource
+                log(f"heartbeat stats={self.stats} rss_peak_mb={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024} warnings={len(self.warnings)}")
             try:
                 self.scan_once()
             except Exception as exc:
@@ -487,7 +531,8 @@ class Daemon:
             nxt = (hk_now() + timedelta(seconds=every)).replace(second=5, microsecond=0)
             time.sleep(max(1.0, (nxt - hk_now()).total_seconds()))
         self.stop.set()
-        th.join(timeout=600)
+        if th.is_alive():
+            th.join(timeout=600)
         if chain_th is not None:
             chain_th.join(timeout=1800)
         ok = True
@@ -497,7 +542,6 @@ class Daemon:
             self.warnings.append(f"eod_err:{type(exc).__name__}:{exc}")
             ok = False
         ok = self.sync() and ok
-        self.ctx.close()
         severe = [w for w in self.warnings if w.split(":")[0] in ("stock_1m_incomplete", "option_snapshot_empty", "opt_sub_err", "rclone_failed", "eod_err")]
         if severe and self.cfg["push"].get("notify_failures", True):
             self.pusher.send(f"eod|{self.day}", self.day, f"🟡⚡【分钟数据采集告警】{self.day}", "\n".join(f"- {w}" for w in severe[:20]))
@@ -563,4 +607,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import os
+    import traceback
+    try:
+        code = main()
+    except SystemExit as exc:
+        code = int(exc.code or 0)
+    except BaseException:
+        traceback.print_exc()
+        code = 1
+    sys.stdout.flush(); sys.stderr.flush()
+    os._exit(code)  # futu contexts keep non-daemon threads alive; never hang systemd
