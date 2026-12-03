@@ -10,13 +10,13 @@
 
 修改规则见 [AGENTS.md](AGENTS.md)，统一评测标准见 [WATCH_EVAL_STANDARD_CN.md](../docs/WATCH_EVAL_STANDARD_CN.md)。
 
-## 恒指 V5 观察卡
+## 港股指数 V5 分级信号
 
-`--scan hk-index --once` 输出当日恒指期货 P4 与科指期货 P3 的观察卡。`--live --interval 60 --state-file /tmp/hk_index_watch_state.json --notify` 持续检查并推送新事件。首次运行须从港交所下载月报，之后复用独立缓存。非终端或 `--json` 每轮输出一份 JSON。
+`--scan hk-index --once` 按时间列出恒指与科指期货当日触发的 B（多）和 S（空）信号。`--min-grade 4` 显示 G4 和 G5，默认 G1 显示全部等级。非终端或 `--json` 输出 JSON。所有信号均标记为 `dev_observation_only`（观察期 · 港股指数 V5）。
 
-- 先读 `as_of`、`t1_date` 和 `warnings`。行情截止上一根整分钟，日线与港交所因子只取前一交易日及更早资料。夜盘先核对起止分钟，日报回退也须核对夜盘所属日期。交易日及半日市按[港交所 2026–2027 年日历](https://www.hkex.com.hk/Services/Trading/Derivatives/Overview/Trading-Calendar-and-Holiday-Schedule?sc_lang=en)。
-- OpenD 对恒指期货 `HK.HSImain`、科指期货 `HK.HTImain`、恒指现货 `HK.800000`、科指现货 `HK.800700` 和 ETF `HK.03033` 各订阅 1m 与日 K，共 10 个订阅位，历史 K 线额度为零。两组合合计评估 8 条冻结因子腿，单标的 `evaluated_factors` 列出当时输入齐全的腿，`missing_inputs` 标明缺项。方差比需要 61 根连续收线。公式与组合见[冻结清单](../studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json)。
-- 每条腿每天取首次触发。同分钟多空净额为零时取消，已有挂单或持仓时忽略重叠信号。同向混合时采用快进快出模板。每张卡分别列出冻结研究模板 `frozen_research_template` 和观察卡的退出规则 `live_exit_profile`。
-- 风控距离取对应现货的 T−1 ATR14，按期货与现货的开盘价之比缩放。现货日线缺源时提示期货 ATR 回退。恒指卡分别列出期货入场价、同分钟恒指现货锚点和牛熊证收回价边界；缺现货锚点时边界留空。恒科仅作期货观察。
-- 快进快出从模拟成交当根起计，到第 90 根成交分钟线收盘离场，午休跳过。同根触及止损和止盈时先算止损，限价成交当根只检查止损。波段观察卡有固定止盈、保本与移动止损。全日市 15:55 提醒、15:59 平仓，半日市为 11:55、11:59。缺收市行情时先回放可确认的连续分钟，再标记未知离场价。
-- 港交所月报校验交易日期后缓存为 `.json.gz`，成功后清理原始月包。缺报或下载失败后等待 15 分钟再试。状态文件分别记录观察和推送；终端及 JSON 均显示推送错误。`dev_observation_only` 表示纸上观察，真实交易须遵守[交易铁律](../skills/trading-rules/SKILL.md)。
+- **盘前**　先看 `t1_date`、`preopen_armed`。其中 `armed_0945` 表示从 09:45 起可观察，`waiting_intraday_gate` 表示只通过了盘前条件。例如，期指展期升水三日扩大至少 5bp 后，还要等最早 10:30 形成的 5m/1m 方差比 ≤ 0.90。
+- **盘中**　每个标的独立评估全部 8 个因子，全日扫描 09:45–15:35，半日扫描 09:45–11:30，含端点。每个因子每天记录首根达标且已收线的分钟。相反方向同时或先后触发，分别列出。`in_portfolio` 标明因子是否属于该标的的冻结组合，恒指为 P4，科指为 P3。[冻结因子与组合](../studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json)
+- **信号**　`events` 中每条 `SIGNAL` 含触发时的 `feature_values`、期货收盘价 `trigger_px`、最新已收线期货价 `now_px` 及其时间 `now_time`。`now_ret_bp` 按信号方向计算。有效周期、预期净收益（bp）、胜率和触发天数为 2026 年 214 个交易日面板的历史统计。恒指附触发分钟的现货锚点；恒科仅作期货观察。
+- **ATR 与日汇总**　`atr14_ref` 取对应现货 T−1 ATR14，有配对开盘价后按期现开盘价比换算。盘前或缺开盘配对时保留现货点数，来源标为 `cash_t1_unscaled`。缺少日线则参考值留空。`summary` 统计全部等级的多空数量、等级分布、各方向最高等级。`has_conflict` 表示当日两个方向均有触发。最低等级筛选适用于盘前名单、信号明细及推送。
+- **数据**　先核对 `as_of`、`warnings` 和每个标的的 `missing_inputs`。OpenD 对 `HK.HSImain`、`HK.HTImain`、`HK.800000`、`HK.800700`、`HK.03033` 各订阅 1m 和日 K，共 10 个订阅位，历史 K 线额度为零。方差比需 61 根连续收线。夜盘核对起止分钟，日报回退核对夜盘所属日期。港交所月报校验交易日期后缓存为 `.json.gz`，成功后清理原始月包，失败后等待 15 分钟再试。[港交所交易日历](https://www.hkex.com.hk/Services/Trading/Derivatives/Overview/Trading-Calendar-and-Holiday-Schedule?sc_lang=en)
+- **推送**　经用户授权，`--live --interval 60 --state-file /tmp/hk_index_watch_state.json --notify` 可持续推送。每轮从当日已收线行情重新计算首次触发。状态文件分开记录已观察及已成功推送的事件；使用同一文件先运行 `--once`，后启用推送仍可收到已观察的信号。失败时终端与 JSON 均显示 `notify_error`，下轮可重试。

@@ -11,7 +11,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -303,9 +303,8 @@ class TestHKIndexV5(unittest.TestCase):
     def bar(self, hm, o=20000.0, h=20001.0, l=19999.0, c=20000.0, day=None):
         return feeds.Bar(f"{day or self.day} {hm}:00", o, h, l, c, 1.0)
 
-    def test_portfolios_and_exact_thresholds(self):
-        truth = json.loads((ROOT / "studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json").read_text())
-        f = {
+    def threshold_features(self):
+        return {
             "t1_hsio_vol_pcr": 1.4,
             "hsim_ah_ret_bp": 55,
             "ax5_etf3033_prem_bp": -16,
@@ -316,16 +315,22 @@ class TestHKIndexV5(unittest.TestCase):
             "ax2_cbbc_bull_mag_atr": 0.80,
             "ax1_charm_flow": -0.60,
         }
+    def test_portfolios_and_exact_thresholds(self):
+        truth = json.loads((ROOT / "studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json").read_text())
+        values = self.threshold_features()
+        misses = dict(zip(values, [1.399, 54.999, -15.999, 0.002001, 0.44999, 0.90001, 4.999, 0.80001, -0.60001]))
+        self.assertEqual(idx.RULES.keys(), truth["atomic_factors"].keys())
+        for leg, bounds in idx.RULES.items():
+            self.assertTrue(idx.matches(bounds, values))
+            for key, _, _ in bounds:
+                self.assertFalse(idx.matches(bounds, dict(values, **{key: misses[key]})))
+                self.assertFalse(idx.matches(bounds, dict(values, **{key: None})))
+        self.assertTrue(idx.matches(idx.RULES["L_AX2_cbbc_near"], {"ax2_cbbc_bull_mag_atr": 0}))
+        self.assertFalse(idx.matches(idx.RULES["L_AX2_cbbc_near"], {"ax2_cbbc_bull_mag_atr": -.001}))
         for symbol, name in idx.PORTFOLIOS.items():
-            p = truth["portfolios"][name]
-            self.assertCountEqual(idx.triggers(symbol, f), p["short_legs"] + p["long_legs"])
-            self.assertEqual(idx.triggers(symbol, {}), [])
-        misses = dict(zip(f, [1.399, 54.999, -15.999, 0.002001, 0.44999, 0.90001, 4.999, 0.80001, -0.60001]))
-        self.assertFalse(idx.triggers(idx.HTI, misses))
-        self.assertFalse(idx.triggers(idx.HSI, misses))
-        self.assertIn("L_AX2_cbbc_near", idx.triggers(idx.HSI, {"ax2_cbbc_bull_mag_atr": 0}))
-        self.assertFalse(idx.triggers(idx.HSI, {"ax2_cbbc_bull_mag_atr": -0.001}))
-        self.assertFalse(idx.triggers(idx.HSI, {"ax1_charm_flow": 1, "ax5_hsif_roll_chg3d": 10}))
+            members = [leg for leg in idx.RULES if idx.signal_metadata(symbol, leg)["in_portfolio"]]
+            portfolio = truth["portfolios"][name]
+            self.assertCountEqual(members, portfolio["short_legs"] + portfolio["long_legs"])
 
     def option_rows(self):
         rows = [["01 DEC 2026, TUESDAY", "02 DEC 2026, WEDNESDAY"], ["CONTRACT MONTH"]]
@@ -526,155 +531,96 @@ class TestHKIndexV5(unittest.TestCase):
         self.assertNotIn("ax5_etf3033_prem_bp", panel[grid[0]])
         self.assertEqual(panel[grid[1]]["ax5_etf3033_prem_bp"], 0)
 
-    def test_one_position_and_first_hit_netting(self):
-        stamps = [self.bar(hm).time_key for hm in ("09:45", "09:46", "09:47")]
-        bars = {k: self.bar(k[11:16]) for k in stamps}
-        panel = dict(
-            zip(
-                stamps,
-                [
-                    {"t1_hsio_vol_pcr": 1.5, "ax2_cbbc_bull_mag_atr": 0.3},
-                    {"hsim_ah_ret_bp": 60, "cash_hsi_px": 19800},
-                    {"ax5_etf3033_prem_bp": -20},
-                ],
-            )
-        )
-        state = {}
-        idx.advance(idx.HSI, bars, panel, 100, False, state)
-        self.assertEqual([e["event_type"] for e in state["events"]], ["CONFLICT", "ENTRY_SIGNAL"])
-        self.assertTrue(state["events"][0]["conflict_cancelled"])
-        card = state["position"]
-        self.assertEqual(card["signal_id"], "S_AX3_ah_gap")
-        self.assertEqual((card["entry_px"], card["hard_stop_px"], card["fixed_tp_px"]), (20004, 20054, 19924))
-        self.assertEqual(card["breakeven_trigger_px"], 19964)
-        self.assertEqual(card["safe_ko_boundary_px"], 20800)
-        idx.advance(idx.HSI, bars, panel, 100, False, state)
-        self.assertEqual(len(state["events"]), 2)
+    def test_independent_first_hits_metadata_and_signed_returns(self):
+        stats = {
+            "S_AX3_ah_gap": ("hold_to_15:59", 46, (5, 22.6, .63), (5, 45.0, .70)),
+            "S_AX2_dw_div": ("120m..15:59", 41, (4, 16.1, .61), (5, 49.9, .71)),
+            "S_AX1_vol_pcr": ("60m..90m", 45, (4, 23.5, .62), (4, 37.0, .64)),
+            "L_AX5_roll_lowvr": ("60m..15:59", 38, (4, 14.9, .66), (4, 24.3, .61)),
+            "S_AX4_vrp20": ("60m..15:59", 49, (4, 15.4, .61), (4, 26.5, .61)),
+            "S_AX5_3033_disc": ("60m..90m", 81, (3, 13.7, .57), (3, 22.9, .68)),
+            "L_AX2_cbbc_near": ("eod_15:59_only", 90, (2, 7.9, .59), (2, 3.3, .53)),
+            "L_AX1_charm_lowvr": ("eod_15:59_only", 55, (1, 6.1, .49), (1, 9.7, .49)),
+        }
+        grid = [self.bar(t).time_key for t in ("09:44", "09:45", "09:46", "10:30", "10:31", "15:36")]
+        values = dict(self.threshold_features(), cash_hsi_px=19900)
+        panel = {ts: dict(values) for ts in grid}
+        panel[grid[1]]["ax8_var_ratio_5m"] = None  # Two longs will first qualify at 10:30.
+        bars = {ts: self.bar(ts[11:16], c=20000 + i * 10) for i, ts in enumerate(grid)}
+        del bars[grid[2]]  # A data gap must not stop evaluation of later minutes.
+        for symbol in idx.PORTFOLIOS:
+            issues = set()
+            args = (symbol, grid, bars, panel, False, 100, "cash_t1_scaled_to_futures", issues)
+            events = idx.daily_signals(*args)
+            self.assertEqual(events, idx.daily_signals(*args))
+            self.assertTrue(any("09:46" in w for w in issues))
+            self.assertCountEqual([e["signal_id"] for e in events], stats.keys())
+            for e in events:
+                leg = e["signal_id"]
+                window, days, hsi, hti = stats[leg]
+                self.assertEqual((e["grade"], e["expected_net_bp"], e["hist_win_rate"]), hsi if symbol == idx.HSI else hti)
+                self.assertEqual((e["valid_window"], e["freq_days_2026"], e["freq_total_days"]), (window, days, 214))
+                self.assertTrue(e["name_cn"])
+                self.assertIn("valid_window_note", e)
+                self.assertEqual((e["inst"], e["portfolio"], e["event_type"]), (symbol, idx.PORTFOLIOS[symbol], "SIGNAL"))
+                self.assertEqual((e["gate_status"], e["gate_label_cn"]), ("dev_observation_only", "观察期 · 港股指数 V5"))
+                self.assertEqual(e["date"], str(self.day))
+                self.assertEqual(e["time"], grid[3] if leg.endswith("lowvr") else grid[1])
+                self.assertEqual(e["feature_values"], {k: values[k] for k, _, _ in idx.RULES[leg]})
+                long = leg.startswith("L_")
+                self.assertEqual((e["direction"], e["direction_label"], e["side"]),
+                                 ("B", "LONG", 1) if long else ("S", "SHORT", -1))
+                self.assertEqual(e["trigger_px"], bars[e["time"]].close)
+                self.assertEqual(e["now_px"], 20050)
+                self.assertAlmostEqual(e["now_ret_bp"], (20050 / e["trigger_px"] - 1) * e["side"] * 10000)
+                self.assertEqual(e["cash_anchor_px"], 19900 if symbol == idx.HSI else None)
+                self.assertEqual(e["atr14_ref"], 100)
+            counts = idx.summary(events)
+            self.assertEqual((counts["b_count"], counts["s_count"], counts["has_conflict"]), (3, 5, True))
+            self.assertEqual((counts["max_b_grade"], counts["max_s_grade"]), (4, 5))
+            self.assertEqual(counts["by_grade"], {"1": 1, "2": 1, "3": 1, "4": 4, "5": 1} if symbol == idx.HSI
+                             else {"1": 1, "2": 1, "3": 1, "4": 3, "5": 2})
 
-    def open_card(self, symbol, side, scalp=False, half=False):
-        leg = "S_AX1_vol_pcr" if scalp else ("L_AX2_cbbc_near" if side > 0 else "S_AX2_dw_div")
-        card = idx.entry_card(symbol, self.bar("09:45").time_key, [leg], side, 20000.0, 100.0, half)
-        idx.levels(card, 20000)
-        card.update(status="open", bars_held=1, fill_time=self.bar("09:46").time_key, active_stop_px=card["hard_stop_px"])
-        return card
-
-    def test_execution_price_levels_limit_timeout_and_fill_bar_order(self):
-        for symbol, side, limit, chase in [(idx.HSI, 1, 19996, 3), (idx.HTI, -1, 20008, 5)]:
-            leg = "L_AX2_cbbc_near" if side > 0 else "S_AX5_3033_disc"
-            card = idx.entry_card(symbol, self.bar("09:45").time_key, [leg], side, 20000.0, 100.0, False)
-            self.assertEqual((card["limit_px"], card["chase_after_min"]), (limit, chase))
-            events = []
-            for i in range(chase):
-                idx.step_position(card, self.bar(f"09:{46 + i}"), events)
-            self.assertFalse(events)
-            idx.step_position(card, self.bar(f"09:{46 + chase}"), events)
-            self.assertEqual(events[0]["fill_method"], "timeout_open")
-            self.assertEqual(card["entry_px"], 20000)
-            if side < 0:
-                self.assertEqual(
-                    (card["hard_stop_px"], card["fixed_tp_px"], card["max_hold_bars"]), (20035, 19930, 90)
-                )
-                self.assertNotIn("safe_ko_boundary_px", card)
-                self.assertEqual(card["cbbc_note"], idx.TECH_NOTE)
-        card = idx.entry_card(idx.HSI, self.bar("09:45").time_key, ["L_AX2_cbbc_near"], 1, 20000, 450, False)
-        self.assertEqual(card["min_safe_ko_dist_pts"], 1200)
-        events = []
-        idx.step_position(card, self.bar("09:46", o=19970, l=19960, h=21000), events, cash_anchor=19700)
-        self.assertEqual([e["event_type"] for e in events], ["ENTRY_FILL"])
-        self.assertEqual(card["entry_px"], 19970)
-        self.assertEqual(card["cash_hsi_anchor_px"], 19700)
-        self.assertEqual(card["safe_ko_boundary_px"], 18500)
-
-    def test_exits_stop_first_fixed_tp_breakeven_trail_and_clock(self):
-        for side in (-1, 1):
-            card = self.open_card(idx.HSI, side)
-            events = []
-            self.assertIsNone(idx.step_position(card, self.bar("09:47", h=20200, l=19800), events))
-            self.assertEqual(
-                (events[-1]["event_type"], events[-1]["exit_px"]), ("HIT_HARD_STOP", 20000 - side * 50)
-            )
-            card = self.open_card(idx.HSI, side)
-            tp_bar = self.bar("09:47", h=20080) if side > 0 else self.bar("09:47", l=19920)
-            self.assertIsNone(idx.step_position(card, tp_bar, events))
-            self.assertEqual(events[-1]["event_type"], "HIT_FIXED_TP")
-            card = self.open_card(idx.HSI, side)
-            lock = self.bar("09:47", h=20040) if side > 0 else self.bar("09:47", l=19960)
-            idx.step_position(card, lock, events)
-            self.assertEqual(events[-1]["event_type"], "HIT_BREAKEVEN_LOCK")
-            self.assertEqual(card["active_stop_px"], 20000 + side * 5)
-            self.assertIsNone(idx.step_position(card, self.bar("09:48"), events))
-            self.assertEqual(events[-1]["event_type"], "HIT_TRAIL_EXIT")
-        for fill, last in (("09:46", "11:15"), ("11:46", "14:15")):
-            card = idx.entry_card(idx.HTI, self.bar("09:45").time_key, ["S_AX1_vol_pcr"], -1, 20000, 100, False)
-            events = []
-            stamps = [ts for ts in idx.day_grid(self.day, False) if ts[11:16] >= fill][:90]
-            for count, ts in enumerate(stamps, 1):
-                card = idx.step_position(card, self.bar(ts[11:16], h=20010), events)
-                if count < 90:
-                    self.assertEqual(card["bars_held"], count)
-            self.assertIsNone(card)
-            self.assertEqual([e["event_type"] for e in events], ["ENTRY_FILL", "TIME_EXIT_90M"])
-            self.assertEqual(events[-1]["time"][11:16], last)
-            self.assertEqual(events[-1]["exit_px"], 20000)
-            self.assertEqual(events[-1]["frozen_research_template"], "E1_fast_scalp")
-            self.assertEqual(events[-1]["live_exit_profile"], "scalp_sl035_tp070_90bars")
-        for half, hour in [(False, "15"), (True, "11")]:
-            card = self.open_card(idx.HTI, -1, half=half)
-            events = []
-            for minute in ("55", "56", "59"):
-                card = idx.step_position(card, self.bar(hour + ":" + minute), events)
-            self.assertIsNone(card)
-            self.assertEqual([e["event_type"] for e in events], ["EOD_FLATTEN_REMINDER", "EOD_FLAT"])
-
-    def test_cutoff_scan_state_cli_and_notifications(self):
-        hist = list(hkex.sessions(date(2026, 10, 1), self.day - hkex.DAY))
-        daily = {s: [self.bar("00:00", h=20100, l=19900, day=d) for d in hist] for s in idx.SYMBOLS}
-        daily[idx.TECH] = daily[idx.TECH][:-1]
-        mins = {s: [self.bar("09:30"), self.bar("09:45"), self.bar("09:46", h=20100)] for s in idx.SYMBOLS}
+    def test_scan_cutoff_preopen_atr_and_grade_filter(self):
+        history = list(hkex.sessions(date(2026, 10, 1), self.day - hkex.DAY))
+        daily = {s: [self.bar("00:00", h=20200, l=19800, day=d) for d in history] for s in idx.SYMBOLS}
+        minutes = {s: [self.bar("09:30"), self.bar("09:45"), self.bar("09:46", c=20500)] for s in idx.SYMBOLS}
+        minutes[idx.HSI][0] = self.bar("09:30", o=22000)
+        reports = {"options": {"pcr": 1.4}, "divergence": .45, "roll_change": 5.0}
         now = datetime(2026, 12, 2, 9, 46, 40, tzinfo=feeds.HKT)
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            patch.object(idx, "fetch_quotes", return_value=(mins, daily)),
-            patch.object(hkex, "load_reports", return_value={"options": {"pcr": 1.4}}),
+        with patch.object(idx, "fetch_quotes", return_value=(minutes, daily)), patch.object(
+            hkex, "load_reports", return_value=reports
         ):
-            path = str(Path(tmp) / "state.json")
-            snap = idx.scan("localhost", 11111, path, now)
-            self.assertEqual([e["event_type"] for e in snap["events"]], ["ENTRY_SIGNAL"])
-            event = snap["events"][0]
-            self.assertEqual(event["time"], self.bar("09:45").time_key)
-            self.assertTrue(
-                all(e["gate_status"] == "dev_observation_only" for e in [snap, event, *snap["instruments"]])
-            )
-            self.assertTrue(any(idx.HTI in w and "ATR14" in w for w in snap["warnings"]))
-            self.assertIn("观察期", mw._format_human(snap))
-            self.assertIn("熊证收回价", mw._format_human(snap))
-            # A late report or a restarted process cannot replace a pending entry.
-            with patch.object(hkex, "load_reports", return_value={}):
-                later = idx.scan("localhost", 11111, path, now + timedelta(minutes=1))
-            self.assertEqual(
-                [e["event_type"] for e in later["events"]], ["ENTRY_SIGNAL", "ENTRY_FILL", "HIT_HARD_STOP"]
-            )
-            self.assertEqual(mw._dedup_state(snap, path), [event])
-            with (
-                patch.object(idx, "scan", return_value=snap) as scan,
-                patch("scripts.wxpusher_notify.send_wxpusher") as send,
-            ):
-                for alias in ("HK_INDEX", "hk-index"):
-                    output = io.StringIO()
-                    with redirect_stdout(output):
-                        self.assertEqual(
-                            mw.main(["--scan", alias, "--live", "--once", "--notify", "--state-file", path]), 0
-                        )
-                    self.assertEqual(json.loads(output.getvalue())["mode"], "hk_index")
-                self.assertEqual(scan.call_count, 2)
-                send.assert_called_once()
-                self.assertIn("固定止盈", send.call_args.args[1])
-            seen = json.loads(Path(path).read_text())["seen_events"]
-            self.assertIn("HK.HSImain|2026-12-02|ENTRY_SIGNAL|S_AX1_vol_pcr", seen)
-            for n in range(1, 19):
-                event = dict(event, date=f"2026-11-{n:02d}")
-                mw._dedup_state(dict(snap, events=[event]), path)
-            self.assertEqual(len(json.loads(Path(path).read_text())["seen_events"]), 14)
+            preopen = idx.scan("test", 1, now=now.replace(hour=8))
+            self.assertFalse(preopen["events"])
+            for item in preopen["instruments"]:
+                self.assertEqual((item["atr14_ref"], item["atr14_ref_source"]), (400, "cash_t1_unscaled"))
+                self.assertIsNone(item["summary"]["max_s_grade"])
+                self.assertIsNone(item["summary"]["max_b_grade"])
+                self.assertEqual({a["signal_id"]: a["status"] for a in item["preopen_armed"]},
+                                 {"S_AX1_vol_pcr": "armed_0945", "S_AX2_dw_div": "armed_0945",
+                                  "L_AX5_roll_lowvr": "waiting_intraday_gate"})
+            snap = idx.scan("test", 1, now=now)
+            self.assertEqual(snap, idx.scan("test", 1, now=now))
+            self.assertEqual(len(snap["events"]), 4)
+            self.assertEqual({e["time"][11:16] for e in snap["events"]}, {"09:45"})
+            self.assertEqual({e["now_px"] for e in snap["events"]}, {20000})
+            self.assertAlmostEqual(snap["instruments"][0]["atr14_ref"], 440)
+            self.assertFalse(snap["instruments"][1]["cbbc_eligible"])
+            out = io.StringIO()
+            with patch.object(idx, "datetime", wraps=datetime) as clock, redirect_stdout(out):
+                clock.now.return_value = now
+                self.assertEqual(mw.main(["--scan", "HK_INDEX", "--once", "--min-grade", "5"]), 0)
+            filtered = json.loads(out.getvalue())
+            self.assertEqual(filtered["min_grade"], 5)
+            self.assertEqual(filtered["events"], [e for e in snap["events"] if e["grade"] == 5])
+            self.assertEqual([a["grade"] for i in filtered["instruments"] for a in i["preopen_armed"]], [5])
+            self.assertEqual(filtered["instruments"][0]["summary"], snap["instruments"][0]["summary"])
+            daily[idx.CASH].pop()
+            partial = idx.scan("test", 1, now=now)
+            self.assertEqual(len(partial["events"]), 4)
+            self.assertIsNone(partial["instruments"][0]["atr14_ref"])
+            self.assertTrue(any("ATR14" in w for w in partial["warnings"]))
 
     def test_both_books_evaluate_all_eight_after_variance_warmup(self):
         history = list(hkex.sessions(date(2026, 10, 1), self.day - hkex.DAY))
@@ -688,90 +634,12 @@ class TestHKIndexV5(unittest.TestCase):
         with patch.object(idx, "fetch_quotes", return_value=(minutes, daily)), patch.object(
             hkex, "load_reports", return_value=reports
         ):
-            snap = idx.scan("test", 1, "", now)
+            snap = idx.scan("test", 1, now=now)
         self.assertEqual(snap["warnings"], [])
         self.assertIn("已评估 8/8", mw._format_human(snap))
         for book in snap["instruments"]:
             self.assertEqual(book["missing_inputs"], [])
-            self.assertEqual(book["through"], grid[-1])
-        self.assertEqual([len(i["evaluated_factors"]) for i in snap["instruments"]], [6, 7])
-
-    def test_cash_scaled_execution_and_retry_after_missing_atr(self):
-        history = list(hkex.sessions(date(2026, 10, 1), self.day - hkex.DAY))
-        daily = {s: [self.bar("00:00", h=20200, l=19800, day=d) for d in history] for s in idx.SYMBOLS}
-        daily[idx.HTI] = [self.bar("00:00", h=20700, l=19300, day=d) for d in history]
-        minutes = {s: [self.bar("09:30"), self.bar("09:45")] for s in idx.SYMBOLS}
-        minutes[idx.HTI][0] = self.bar("09:30", o=21000)
-        minutes[idx.HSI][0] = self.bar("09:30", o=22000)
-        minutes[idx.CASH][-1] = self.bar("09:45", c=19400)
-        now = datetime(2026, 12, 2, 9, 46, tzinfo=feeds.HKT)
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            patch.object(idx, "fetch_quotes", return_value=(minutes, daily)),
-            patch.object(hkex, "load_reports", return_value={"options": {"pcr": 2}}),
-        ):
-            path = Path(tmp) / "state"
-            last_daily = daily[idx.CASH].pop()
-            snap = idx.scan("test", 1, path, now)
-            hsi, hti = snap["instruments"]
-            self.assertIsNone(hsi["through"])
-            self.assertIn("atr14", hsi["missing_inputs"])
-            self.assertIn("S_AX1_vol_pcr", hsi["evaluated_factors"])
-            book = json.loads(path.read_text())["hk_index"][idx.HSI]
-            self.assertEqual(book["evaluation_time"][11:16], "09:45")
-            self.assertIn("atr14", book["missing_inputs"])
-            self.assertFalse(any("fallback" in w for w in snap["warnings"]))
-            self.assertAlmostEqual(hti["atr14"], 420)
-            daily[idx.CASH].append(last_daily)
-            snap = idx.scan("test", 1, path, now)
-            fresh = idx.scan("test", 1, "", now)
-            self.assertEqual(snap["events"], fresh["events"])
-            hsi = snap["instruments"][0]
-            self.assertAlmostEqual(hsi["atr14"], 440)
-            self.assertEqual(hsi["through"][11:16], "09:45")
-            self.assertNotIn("atr14", hsi["missing_inputs"])
-            card = hsi["position"]
-            self.assertEqual(card["cash_hsi_anchor_px"], 19400)
-            self.assertEqual(card["safe_ko_boundary_px"], 19400 + 1100)
-            self.assertAlmostEqual(card["entry_px"], 20000 + .04 * 440)
-            self.assertEqual(card["signal_time"][11:16], "09:45")
-            del daily[idx.TECH]
-            fallback = idx.scan("test", 1, "", now)
-            self.assertEqual(fallback["instruments"][1]["atr14"], 1400)
-            self.assertTrue(any(idx.TECH in w and "fallback" in w for w in fallback["warnings"]))
-
-    def test_settled_stop_precedes_missing_deadline_across_restart(self):
-        for rollover, missing_stop in ((False, False), (True, False), (True, True)):
-            with self.subTest(rollover=rollover, missing_stop=missing_stop), tempfile.TemporaryDirectory() as tmp:
-                card = self.open_card(idx.HSI, 1)
-                self.assertEqual(card["frozen_research_template"], "E5_hold_eod")
-                self.assertEqual(card["live_exit_profile"], "live_risk_sl050_tp080_be040_trail035")
-                # Simulate a pre-upgrade state file.
-                for field in ("frozen_research_template", "live_exit_profile", "cash_hsi_anchor_px", "bars_held"):
-                    del card[field]
-                state = {"through": self.bar("15:57").time_key, "position": card, "events": []}
-                path = Path(tmp) / "state"
-                feeds.save_state_file(path, {"hk_index": {"date": str(self.day), idx.HSI: state}})
-                minutes = {idx.HSI: [] if missing_stop else [self.bar("15:58", l=19900)]}
-                now = datetime(2026, 12, 3, 8, 0, tzinfo=feeds.HKT) if rollover else datetime(
-                    2026, 12, 2, 16, 0, tzinfo=feeds.HKT)
-                with patch.object(idx, "fetch_quotes", return_value=(minutes, {})), patch.object(
-                    hkex, "load_reports", return_value={}
-                ):
-                    snap = idx.scan("test", 1, path, now)
-                    again = idx.scan("test", 1, path, now)
-                self.assertEqual(snap["events"], again["events"])
-                self.assertIsNone(snap["instruments"][0]["position"])
-                last = snap["events"][-1]
-                self.assertEqual(last["date"], str(self.day))
-                self.assertEqual(last["live_exit_profile"], "live_risk_sl050_tp080_be040_trail035")
-                if missing_stop:
-                    self.assertEqual(last["event_type"], "EOD_FLAT")
-                    self.assertIsNone(last["exit_px"])
-                else:
-                    self.assertEqual([e["event_type"] for e in snap["events"]], ["HIT_HARD_STOP"])
-                    self.assertEqual(last["time"][11:16], "15:58")
-                    self.assertEqual(last["exit_px"], 19950)
+        self.assertEqual([len(i["evaluated_factors"]) for i in snap["instruments"]], [8, 8])
 
     def test_cli_failure_is_a_gated_json_payload(self):
         out = io.StringIO()
@@ -886,52 +754,55 @@ class TestHKIndexV5(unittest.TestCase):
         ):
             self.assertEqual(hkex.load_reports(history, [])["roll_change"], 5)
 
-    def test_half_day_window_and_eod_data_outage(self):
+    def test_half_day_and_full_day_inclusive_window(self):
         self.assertIn("2026-12-24", hkex.HALF_DAYS)
         self.assertNotIn("2026-12-24 13:01:00", idx.day_grid(date(2026, 12, 24), True))
-        for half, last in [(True, "11:30"), (False, "15:35")]:
-            mins = ["09:44", last, "11:31" if half else "15:36"]
-            bars = {self.bar(t).time_key: self.bar(t) for t in mins}
+        for half, last, late in ((True, "11:30", "11:31"), (False, "15:35", "15:36")):
+            bars = {self.bar(t).time_key: self.bar(t) for t in ("09:44", last, late)}
             panel = {ts: {"t1_hsio_vol_pcr": 2} for ts in bars}
-            state = {}
-            idx.advance(idx.HTI, bars, panel, 100, half, state)
-            self.assertEqual(state["events"][0]["time"][11:16], last)
-            del panel[self.bar(last).time_key]
-            state = {}
-            idx.advance(idx.HTI, bars, panel, 100, half, state)
-            self.assertEqual(state["events"], [])
+            args = (idx.HTI, sorted(bars), bars, panel, half, None, "unavailable", set())
+            self.assertEqual([e["time"][11:16] for e in idx.daily_signals(*args)], [last])
+            panel[self.bar(last).time_key] = {}
+            self.assertEqual(idx.daily_signals(*args), [])
 
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            patch.object(idx, "fetch_quotes", return_value=({}, {})),
-            patch.object(hkex, "load_reports", return_value={}),
-        ):
-            path = Path(tmp) / "state.json"
-            state = {"position": self.open_card(idx.HSI, 1), "through": str(self.day) + " 15:52:00", "events": []}
-            feeds.save_state_file(path, {"hk_index": {"date": str(self.day), idx.HSI: state}})
-            snap = idx.scan("test", 1, path, datetime(2026, 12, 2, 16, 2, tzinfo=feeds.HKT))
-            self.assertIsNone(snap["instruments"][0]["position"])
-            self.assertEqual([e["event_type"] for e in snap["events"]], ["EOD_FLATTEN_REMINDER", "EOD_FLAT"])
-            self.assertIsNone(snap["events"][-1]["exit_px"])
-            self.assertIn("离场价未知", mw._format_human(snap))
-
-    def test_failed_delivery_keeps_event_available_for_retry(self):
+    def test_observation_delivery_upgrade_grade_retry_and_pruning(self):
         stamp = self.bar("09:45").time_key
-        card = idx.entry_card(idx.HTI, stamp, ["S_AX4_vrp20"], -1, 20000, 100, False)
-        payload = {"mode": "hk_index", "events": [{**card, "time": stamp, "event_type": "ENTRY_SIGNAL"}]}
+        rows = {stamp: self.bar("09:45")}
+        panel = {stamp: {"ax4_vrp_20d": .001, "ax2_cbbc_bull_mag_atr": .5}}
+        events = idx.daily_signals(idx.HTI, [stamp], rows, panel, False, 100, "cash_t1_scaled_to_futures", set())
+        payload = {**idx.GATE, "mode": "hk_index", "date": str(self.day), "as_of": stamp, "t1_date": None,
+                   "instruments": [], "events": events, "min_grade": 1, "warnings": []}
         with tempfile.TemporaryDirectory() as tmp, patch("scripts.wxpusher_notify.send_wxpusher") as send:
-            path = str(Path(tmp) / "state")
-            send.side_effect = [OSError("offline"), None]
-            self.assertEqual(len(mw._dedup_state(payload, path, notify_index=True)), 1)
-            self.assertEqual(payload["notify_error"], "offline")
-            human = mw._format_human(dict(payload, instruments=[], as_of=stamp, warnings=[]))
-            self.assertIn("notify_error", human)
-            self.assertIn("offline", human)
-            self.assertFalse(json.loads(Path(path).read_text())["notified_events"])
-            self.assertFalse(mw._dedup_state(dict(payload, events=[]), path, notify_index=True))
+            path = Path(tmp) / "state"
+            feeds.save_state_file(path, {"hk_index": {"position": "pending"},
+                                         "seen_events": {"old": {"date": str(self.day), "event_type": "ENTRY_FILL"}}})
+            with patch.object(idx, "scan", return_value=payload), redirect_stdout(io.StringIO()):
+                self.assertEqual(mw.main(["--scan", "hk-index", "--once", "--state-file", str(path)]), 0)
+            send.assert_not_called()
+            state = json.loads(path.read_text())
+            self.assertEqual(len(state["seen_events"]), 2)
+            self.assertFalse(state["notified_events"])
+            self.assertNotIn("hk_index", state)
+            send.side_effect = [OSError("offline"), None, None]
+            higher = dict(payload, min_grade=4, events=events[:1])
+            self.assertFalse(mw._dedup_state(higher, path, notify_index=True))
+            self.assertIn("offline", mw._format_human(higher))
+            self.assertIn("notify_error", mw._format_human(higher))
+            self.assertFalse(json.loads(path.read_text())["notified_events"])
+            self.assertFalse(mw._dedup_state(dict(higher, events=[]), path, notify_index=True))
+            body = send.call_args.args[1]
+            for field in ("[观察期 G4] S(空) 恒科", "09:45", "60m..15:59", "+26.5bp (61%)", "参考ATR", idx.TECH_NOTE):
+                self.assertIn(field, body)
+            self.assertNotIn("G2", body)
             self.assertFalse(mw._dedup_state(payload, path, notify_index=True))
-            self.assertEqual(send.call_count, 2)
-            self.assertIn(idx.TECH_NOTE, send.call_args.args[1])
+            self.assertIn("G2", send.call_args.args[1])
+            self.assertFalse(mw._dedup_state(payload, path, notify_index=True))
+            self.assertEqual(send.call_count, 3)
+            for n in range(1, 19):
+                event = dict(events[0], date=f"2026-11-{n:02d}")
+                mw._dedup_state(dict(payload, events=[event]), path)
+            retained = json.loads(path.read_text())["seen_events"].values()
+            self.assertEqual(len({e["date"] for e in retained}), 14)
 
     def test_read_only_sources_and_subscription_isolation(self):
         forbidden = {"OpenSecTradeContext", "place_order", "unlock_trade", "modify_order", "request_history_kline"}

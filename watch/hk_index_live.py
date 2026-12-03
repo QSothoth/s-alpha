@@ -1,10 +1,10 @@
-"""Frozen V5 paper observation on settled HK index futures minutes."""
+"""Independent graded V5 signals on settled HK index futures minutes."""
 from __future__ import annotations
 
 import math
 import statistics
 import sys
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from contextlib import redirect_stdout
 from datetime import date, datetime, timedelta
 from itertools import pairwise
@@ -13,17 +13,16 @@ from watch import hk_index_sources as hkex
 from watch.feeds import (
     HKT,
     _settled_cutoff,
-    commit_locked_state,
     frame_to_bars,
     open_opend_context,
 )
 
 HSI, HTI, CASH, TECH, ETF = SYMBOLS = ("HK.HSImain", "HK.HTImain", "HK.800000", "HK.800700", "HK.03033")
-GATE = {"gate_status": "dev_observation_only", "gate_label_cn": "观察期 · 恒指 V5"}
+GATE = {"gate_status": "dev_observation_only", "gate_label_cn": "观察期 · 港股指数 V5"}
 TECH_NOTE = "恒科点差过宽，勿买恒科牛熊证，仅作科指期货观察"
 PORTFOLIOS = {HSI: "P4_ULTRA_ORTHO_3S_3L", HTI: "P3_DERIV_PURE_LS"}
 DEFAULT_STATE = hkex.CACHE / "state.json"
-SCALPS = {"S_AX1_vol_pcr", "S_AX5_3033_disc"}
+INDEX_NAMES = {HSI: "恒指", HTI: "恒科"}
 
 
 def fetch_quotes(host, port, warnings):
@@ -167,26 +166,54 @@ RULES = {
     "L_AX2_cbbc_near": (("ax2_cbbc_bull_mag_atr", 0., .80),),
     "L_AX1_charm_lowvr": (("ax1_charm_flow", -.60, math.inf), ("ax8_var_ratio_5m", -math.inf, .90)),
 }
-EXCLUSIVE = {"S_AX3_ah_gap": HSI, "S_AX4_vrp20": HTI, "S_AX2_dw_div": HTI}
+# Frozen 2026 panel. Instrument tuples are grade, expected net bp, win rate, portfolio membership.
+PANEL_2026 = {
+    "S_AX3_ah_gap": ("恒指夜盘高涨幅", "hold_to_15:59", "前2h多震荡，主要靠午后至15:59兑现", 46,
+                     {HSI: (5, 22.6, .63, True), HTI: (5, 45.0, .70, False)}),
+    "S_AX2_dw_div": ("窝轮与牛熊证净买背离", "120m..15:59", "", 41,
+                     {HSI: (4, 16.1, .61, False), HTI: (5, 49.9, .71, True)}),
+    "S_AX1_vol_pcr": ("恒指期权成交量 PCR 偏高", "60m..90m", "60m-90m峰值，拿到收盘易回吐", 45,
+                      {HSI: (4, 23.5, .62, True), HTI: (4, 37.0, .64, True)}),
+    "L_AX5_roll_lowvr": ("期指升水+震荡", "60m..15:59", "", 38,
+                         {HSI: (4, 14.9, .66, True), HTI: (4, 24.3, .61, True)}),
+    "S_AX4_vrp20": ("20日波动率风险溢价偏低", "60m..15:59", "", 49,
+                    {HSI: (4, 15.4, .61, False), HTI: (4, 26.5, .61, True)}),
+    "S_AX5_3033_disc": ("3033 相对科指折价", "60m..90m", "H2有衰减，仅短窗口参考", 81,
+                        {HSI: (3, 13.7, .57, True), HTI: (3, 22.9, .68, True)}),
+    "L_AX2_cbbc_near": ("临近牛证重货区", "eod_15:59_only", "前90m均值为负，仅尾盘收正", 90,
+                        {HSI: (2, 7.9, .59, True), HTI: (2, 3.3, .53, True)}),
+    "L_AX1_charm_lowvr": ("期权 Charm 托底+震荡", "eod_15:59_only", "前2h均值为负，H2衰减明显", 55,
+                          {HSI: (1, 6.1, .49, True), HTI: (1, 9.7, .49, True)}),
+}
 
 
-def evaluate(symbol, features):
-    hits, evaluated, missing = [], [], set()
+def signal_metadata(symbol, leg):
+    name, window, note, days, stats = PANEL_2026[leg]
+    grade, net, win_rate, member = stats[symbol]
+    long = leg.startswith("L_")
+    return {"signal_id": leg, "name_cn": name, "in_portfolio": member, "portfolio": PORTFOLIOS[symbol],
+            "direction": "B" if long else "S", "direction_label": "LONG" if long else "SHORT",
+            "side": 1 if long else -1, "grade": grade, "valid_window": window, "valid_window_note": note,
+            "expected_net_bp": net, "hist_win_rate": win_rate, "freq_days_2026": days, "freq_total_days": 214}
+
+
+def matches(bounds, values):
+    return all(values.get(key) is not None and lo <= values[key] <= hi for key, lo, hi in bounds)
+
+
+def preopen_armed(symbol, fixed, min_grade):
+    armed = []
     for leg, bounds in RULES.items():
-        if EXCLUSIVE.get(leg, symbol) != symbol:
+        overnight_bounds = [bound for bound in bounds if bound[0] in fixed]
+        if not overnight_bounds or not matches(overnight_bounds, fixed):
             continue
-        absent = [key for key, _, _ in bounds if features.get(key) is None]
-        if absent:
-            missing.update(absent)
-        else:
-            evaluated.append(leg)
-            if all(lo <= features[key] <= hi for key, lo, hi in bounds):
-                hits.append(leg)
-    return hits, evaluated, sorted(missing)
-
-
-def triggers(symbol, features):
-    return evaluate(symbol, features)[0]
+        meta = signal_metadata(symbol, leg)
+        if meta["grade"] >= min_grade:
+            waiting = len(overnight_bounds) < len(bounds)
+            armed.append({**meta, "status": "waiting_intraday_gate" if waiting else "armed_0945",
+                          "status_note": "10:30 起，5m/1m 方差比 ≤ 0.90" if waiting else "09:45 起观察",
+                          "feature_values": {key: fixed[key] for key, _, _ in overnight_bounds}})
+    return armed
 
 
 def day_grid(day, half):
@@ -266,207 +293,65 @@ def instrument(symbol):
             "cbbc_note": "恒指牛熊证须核对收回价距离" if symbol == HSI else TECH_NOTE}
 
 
-def exit_profile(scalp):
-    if scalp:
-        return {"frozen_research_template": "E1_fast_scalp", "live_exit_profile": "scalp_sl035_tp070_90bars"}
-    return {"frozen_research_template": "E5_hold_eod", "live_exit_profile": "live_risk_sl050_tp080_be040_trail035"}
-
-
-def levels(card, entry, cash_anchor=None):
-    side, atr = card["side"], card["atr14"]
-    scalp = card["scalp"]
-    card.update(entry_px=entry, hard_stop_px=entry - side * atr * (.35 if scalp else .50),
-                fixed_tp_px=entry + side * atr * (.70 if scalp else .80),
-                breakeven_trigger_px=None if scalp else entry + side * .40 * atr)
-    if card["cbbc_eligible"]:
-        dist = max(1000., math.ceil(2.5 * atr / 100) * 100.)
-        card.update(min_safe_ko_dist_pts=dist, cash_hsi_anchor_px=cash_anchor,
-                    safe_ko_boundary_px=cash_anchor - side * dist if cash_anchor is not None else None)
-
-
-def entry_card(symbol, stamp, hits, net, price, atr, half, cash_anchor=None):
-    side = 1 if net > 0 else -1
-    aligned = [leg for leg in hits if leg.startswith("L_") == (side > 0)]
-    # Mixed agreeing templates use the tighter scalp risk budget.
-    scalp = any(leg in SCALPS for leg in aligned)
-    limit = price - side * atr * (.04 if symbol == HSI else .08)
-    card = {**instrument(symbol), **exit_profile(scalp), "date": stamp[:10], "signal_time": stamp,
-            "signal_id": "+".join(aligned), "factors": hits, "side": side, "scalp": scalp,
-            "atr14": atr, "limit_px": limit, "chase_after_min": 3 if symbol == HSI else 5,
-            "status": "pending", "minutes_waited": 0, "locked": False,
-            "max_hold_min": 90 if scalp else None, "max_hold_bars": 90 if scalp else None,
-            "trail_distance": None if scalp else .35 * atr,
-            "eod_flatten_hhmm": "11:55" if half else "15:55", "hard_close_hhmm": "11:59" if half else "15:59"}
-    levels(card, limit, cash_anchor)
-    return card
-
-
-def step_position(card, bar, events, cash_anchor=None):
-    def emit(kind, **extra):
-        events.append({**card, "event_type": kind, "time": bar.time_key, **extra})
-
-    side = card["side"]
-    best, worst = (bar.high, bar.low) if side > 0 else (bar.low, bar.high)
-    passive_fill = False
-    if card["status"] == "pending":
-        card["minutes_waited"] += 1
-        chase = card["minutes_waited"] > card["chase_after_min"]
-        limit = card["limit_px"]
-        if not chase and side * (worst - limit) >= 0:
-            return card
-        passive_fill = not chase
-        entry = bar.open if chase or side * (bar.open - limit) < 0 else limit
-        levels(card, entry, cash_anchor)
-        card.update(status="open", fill_time=bar.time_key, bars_held=1, active_stop_px=card["hard_stop_px"])
-        emit("ENTRY_FILL", fill_method="limit" if passive_fill else "timeout_open")
-    else:
-        card["bars_held"] += 1
-    stamp = bar.time_key[11:16]
-    stop = card["active_stop_px"]
-    tp = card["fixed_tp_px"]
-    if side * (worst - stop) <= 0:
-        kind = "HIT_TRAIL_EXIT" if card["locked"] else "HIT_HARD_STOP"
-        emit(kind, status="closed", exit_px=bar.open if side * (bar.open - stop) < 0 else stop)
-        return None
-    if not passive_fill and side * (best - tp) >= 0:
-        emit("HIT_FIXED_TP", status="closed", exit_px=bar.open if side * (bar.open - tp) > 0 else tp)
-        return None
-    if not passive_fill and not card["scalp"] and side * (best - card["breakeven_trigger_px"]) >= 0:
-        first_lock = not card["locked"]
-        card["locked"] = True
-        card["active_stop_px"] = side * max(side * stop, side * card["entry_px"],
-                                            side * best - card["trail_distance"])
-        if first_lock:
-            emit("HIT_BREAKEVEN_LOCK")
-    if card["scalp"] and card["bars_held"] >= 90:
-        emit("TIME_EXIT_90M", status="closed", exit_px=bar.close)
-        return None
-    if stamp >= card["eod_flatten_hhmm"] and not card.get("reminded"):
-        card["reminded"] = True
-        emit("EOD_FLATTEN_REMINDER")
-    if stamp >= card["hard_close_hhmm"]:
-        emit("EOD_FLAT", status="closed", exit_px=bar.close)
-        return None
-    return card
-
-
-def advance(symbol, bars, panel, atr, half, state):
-    events = state.setdefault("events", [])
-    seen = set(state.get("used", []))
-    card = state.get("position")
-    for stamp, bar in sorted(bars.items()):
-        if stamp <= state.get("through", "") or stamp not in panel:
-            continue
-        eligible = "09:45" <= stamp[11:16] <= ("11:30" if half else "15:35")
-        f = panel[stamp]
-        hits, evaluated, missing = evaluate(symbol, f)
-        if eligible and atr is None:
-            state.update(evaluation_time=stamp, evaluated_factors=evaluated, missing_inputs=["atr14", *missing])
-            break
-        state.update(through=stamp, evaluation_time=stamp, evaluated_factors=evaluated, missing_inputs=missing)
-        if card:
-            card = step_position(card, bar, events, f.get("cash_hsi_px"))
-        if not eligible:
-            continue
-        hits = [s for s in hits if s not in seen]
-        seen.update(hits)  # Only the first hit per leg/day counts, including suppressed hits.
-        if not hits:
-            continue
-        net = sum(1 if s.startswith("L_") else -1 for s in hits)
-        if not net:
-            events.append({**instrument(symbol), "date": stamp[:10], "time": stamp,
-                           "signal_id": "+".join(hits), "event_type": "CONFLICT", "conflict_cancelled": True})
-        elif card is None:
-            card = entry_card(symbol, stamp, hits, net, bar.close, atr, half, f.get("cash_hsi_px"))
-            events.append({**card, "event_type": "ENTRY_SIGNAL", "time": stamp,
-                           "features": panel[stamp]})
-    state.update(position=card, used=sorted(seen))
-
-
-def execution_atr(symbol, daily, history, series, grid, issues):
+def reference_atr(symbol, daily, history, series, grid, issues):
     cash = CASH if symbol == HSI else TECH
-    cash_rows = daily.get(cash)
-    if not cash_rows:
-        issues.add(f"{symbol}: missing {cash} daily, using futures ATR14 fallback")
-        return atr14(daily.get(symbol, []), history)
-    raw = atr14(cash_rows, history)
+    raw = atr14(daily.get(cash, []), history)
     if raw is None:
-        return None
-    futures, spots = series.get(symbol, {}), series.get(cash, {})
+        issues.add(f"{symbol}: missing {cash} T-1 ATR14")
+        return None, "unavailable"
     for ts in grid[:2]:
-        if ts in futures and ts in spots:
-            return raw * futures[ts].open / spots[ts].open
-    return None
+        future = series.get(symbol, {}).get(ts)
+        spot = series.get(cash, {}).get(ts)
+        if future and spot:
+            return raw * future.open / spot.open, "cash_t1_scaled_to_futures"
+    return raw, "cash_t1_unscaled"
 
 
-def restore_cards(current, grid):
-    """Upgrade persisted cards without inventing an historical cash anchor."""
-    for card in [*current.get("events", []), current.get("position")]:
-        if not card or "scalp" not in card or "live_exit_profile" in card:
-            continue
-        card.update(exit_profile(card["scalp"]), max_hold_bars=card.get("max_hold_min"))
-        if card["cbbc_eligible"]:
-            card.update(cash_hsi_anchor_px=None, safe_ko_boundary_px=None)
-        if card.get("fill_time"):
-            through = card.get("time", current.get("through", ""))
-            card["bars_held"] = sum(card["fill_time"] <= ts <= through for ts in grid)
-
-
-def contiguous_bars(symbol, grid, series, current, issues):
-    bars = series.get(symbol, {})
-    for ts in grid:
-        if ts[11:16] < "09:45" or ts <= current.get("through", ""):
-            continue
-        if ts not in bars:
-            issues.add(f"{symbol}: incomplete position history at {ts}")
-            break
-        yield ts, bars[ts]
-
-
-def clock_close(current, expected, issues):
-    card = current.get("position")
-    if not card or not expected or expected[11:16] < card["eod_flatten_hhmm"]:
-        return
-    events = current.setdefault("events", [])
-    if not card.get("reminded"):
-        card["reminded"] = True
-        events.append({**card, "event_type": "EOD_FLATTEN_REMINDER",
-                       "time": f"{card['date']} {card['eod_flatten_hhmm']}:00"})
-    if expected[11:16] >= card["hard_close_hhmm"]:
-        events.append({**card, "event_type": "EOD_FLAT", "status": "closed",
-                       "time": f"{card['date']} {card['hard_close_hhmm']}:00",
-                       "exit_px": None, "reason": "missing_settled_exit_bar"})
-        current.update(position=None, finalized=True)
-        issues.add(f"{card['inst']}: EOD deadline reached, exit price unknown")
-
-
-def reconcile_previous(book, series, issues):
-    day = book["date"]
-    grid = day_grid(day, day in hkex.HALF_DAYS)
+def daily_signals(symbol, grid, bars, panel, half, atr, atr_source, issues):
     events = []
-    for symbol in PORTFOLIOS:
-        current = book.get(symbol, {})
-        restore_cards(current, grid)
-        if current.get("position"):
-            current.setdefault("events", [])
-            for ts, bar in contiguous_bars(symbol, grid, series, current, issues):
-                cash = series.get(CASH, {}).get(ts)
-                current["position"] = step_position(current["position"], bar, current["events"],
-                                                    cash.close if cash else None)
-                current["through"] = ts
-                if not current["position"]:
-                    break
-            clock_close(current, grid[-1], issues)
-        events.extend(current.get("events", []))
+    fired = set()
+    latest = bars[max(bars)] if bars else None
+    last = "11:30" if half else "15:35"
+    gaps = []
+    for stamp in grid:
+        if not "09:45" <= stamp[11:16] <= last:
+            continue
+        bar = bars.get(stamp)
+        if bar is None:
+            gaps.append(stamp)
+            continue
+        values = panel[stamp]
+        for leg, bounds in RULES.items():
+            if leg in fired or not matches(bounds, values):
+                continue
+            fired.add(leg)
+            meta = signal_metadata(symbol, leg)
+            events.append({**instrument(symbol), **meta, "event_type": "SIGNAL", "date": stamp[:10],
+                           "time": stamp, "trigger_px": bar.close, "now_px": latest.close,
+                           "now_time": latest.time_key, "now_ret_bp": meta["side"] * (latest.close / bar.close - 1) * 10000,
+                           "cash_anchor_px": values.get("cash_hsi_px") if symbol == HSI else None,
+                           "atr14_ref": atr, "atr14_ref_source": atr_source,
+                           "feature_values": {key: values[key] for key, _, _ in bounds}})
+    if gaps:
+        issues.add(f"{symbol}: missing {len(gaps)} eligible futures minutes (first {gaps[0]})")
     return events
 
 
-def scan(host, port, state_file="", now=None):
+def summary(events):
+    buys = [e["grade"] for e in events if e["direction"] == "B"]
+    sells = [e["grade"] for e in events if e["direction"] == "S"]
+    return {"b_count": len(buys), "s_count": len(sells),
+            "by_grade": dict(sorted(Counter(str(e["grade"]) for e in events).items())),
+            "max_b_grade": max(buys, default=None), "max_s_grade": max(sells, default=None),
+            "has_conflict": bool(buys and sells)}
+
+
+def scan(host, port, *, now=None, min_grade=1):
     now = (now or datetime.now(HKT)).astimezone(HKT)
     day = now.date()
     half = str(day) in hkex.HALF_DAYS
     payload = {**GATE, "mode": "hk_index", "date": str(day), "as_of": now.isoformat(timespec="seconds"),
-               "half_day": half, "events": [], "instruments": [], "warnings": []}
+               "half_day": half, "min_grade": min_grade, "t1_date": None, "events": [], "instruments": [], "warnings": []}
     if day.year not in (2026, 2027) or not list(hkex.sessions(day, day)):
         payload["warnings"].append("HKEX calendar unavailable" if day.year not in (2026, 2027) else "HKEX closed")
         return payload
@@ -487,92 +372,68 @@ def scan(host, port, state_file="", now=None):
     # Even before the first cash minute, publish known T-1 observations.
     panel, fixed = features(grid or day_grid(day, half)[:1], series, daily, history, reports, issues)
 
-    def update(state):
-        book = state.setdefault("hk_index", {})
-        if book.get("date", "") > str(day):
-            issues.add("newer state already committed")
-            return
-        if book.get("date") != str(day):
-            previous = reconcile_previous(book, series, issues) if book.get("date") else []
-            book.clear()
-            book.update(date=str(day), previous_events=previous)
-        payload["events"].extend(book.get("previous_events", []))
-        for symbol in PORTFOLIOS:
-            current = book.setdefault(symbol, {})
-            restore_cards(current, grid)
-            atr = execution_atr(symbol, daily, history, series, grid, issues)
-            if atr is None:
-                # A same-session card retains the execution scale used to open it.
-                atr = current.get("atr14") or (current.get("position") or {}).get("atr14")
-            if atr is None:
-                issues.add(f"{symbol}: missing execution ATR14")
-            else:
-                current["atr14"] = atr
-            if not current.get("finalized"):
-                replay = dict(contiguous_bars(symbol, grid, series, current, issues))
-                advance(symbol, replay, panel, atr, half, current)
-                clock_close(current, expected, issues)
-            _, evaluated, missing = evaluate(symbol, panel.get(expected, fixed))
-            payload["instruments"].append({**instrument(symbol), "event_type": "PREOPEN_ARMED",
-                                           "armed_factors": triggers(symbol, fixed),
-                                           "evaluated_factors": evaluated,
-                                           "missing_inputs": missing if atr else ["atr14", *missing],
-                                           "atr14": atr, "through": current.get("through"),
-                                           "position": current.get("position")})
-            payload["events"].extend(current.get("events", []))
-
-    commit_locked_state(state_file, update)
+    current = panel.get(expected, fixed)
+    evaluated = [leg for leg, bounds in RULES.items() if all(current.get(k) is not None for k, _, _ in bounds)]
+    missing = sorted({k for bounds in RULES.values() for k, _, _ in bounds if current.get(k) is None})
+    for symbol in PORTFOLIOS:
+        atr, source = reference_atr(symbol, daily, history, series, grid, issues)
+        events = daily_signals(symbol, grid, series.get(symbol, {}), panel, half, atr, source, issues)
+        payload["instruments"].append({**instrument(symbol), "preopen_armed": preopen_armed(symbol, fixed, min_grade),
+                                       "evaluated_factors": evaluated, "missing_inputs": missing,
+                                       "atr14_ref": atr, "atr14_ref_source": source, "summary": summary(events)})
+        payload["events"].extend(e for e in events if e["grade"] >= min_grade)
     payload.update(t1_date=str(history[-1]), preopen_features=fixed,
                    features=panel.get(expected, {}), warnings=sorted(issues))
     payload["events"].sort(key=lambda e: e["time"])
     return payload
 
 
-EVENT_CN = {"ENTRY_SIGNAL": "挂单观察", "ENTRY_FILL": "模拟成交", "CONFLICT": "多空抵消",
-            "HIT_HARD_STOP": "触及硬止损", "HIT_FIXED_TP": "触及固定止盈", "HIT_BREAKEVEN_LOCK": "锁保本",
-            "HIT_TRAIL_EXIT": "移动止盈离场", "TIME_EXIT_90M": "第90根分钟线离场", "EOD_FLATTEN_REMINDER": "收市平仓提醒",
-            "EOD_FLAT": "收市平仓"}
+def format_atr(value, source):
+    if value is None:
+        return "缺数据"
+    unit = "现货点" if source == "cash_t1_unscaled" else "期货点"
+    return f"{value:.2f} {unit}"
+
+
+def direction_cn(event):
+    return "B(多)" if event["side"] > 0 else "S(空)"
 
 
 def format_event(e):
-    label = EVENT_CN[e["event_type"]]
-    line = f"{e['gate_label_cn']} · {e['time'][:16]} {e['inst']} {label}"
-    if e.get("side"):
-        direction = "多" if e["side"] > 0 else "空"
-        line += (f" {direction}｜期货入场 {e['entry_px']:.2f}　止损 {e['hard_stop_px']:.2f}"
-                 f"　固定止盈 {e['fixed_tp_px']:.2f}")
-        line += f"　研究 {e['frozen_research_template']}　观察 {e['live_exit_profile']}"
-        if e["event_type"] == "ENTRY_SIGNAL":
-            line += f"　回撤限价 {e['limit_px']:.2f} 等{e['chase_after_min']}分钟，超时按下一根开盘模拟"
-            line += "　最长90根分钟线" if e["scalp"] else f"　{e['eod_flatten_hhmm']} 提醒平仓"
-        if e.get("breakeven_trigger_px") is not None:
-            line += f"　保本触发 {e['breakeven_trigger_px']:.2f}　跟踪 {e['trail_distance']:.2f}点"
-        if e.get("active_stop_px") is not None:
-            line += f"　当前止损 {e['active_stop_px']:.2f}"
-        if e.get("reason") == "missing_settled_exit_bar":
-            line += "　收市行情缺失，离场价未知"
-        if e.get("exit_px") is not None:
-            line += f"　离场 {e['exit_px']:.2f}"
-        if e["cbbc_eligible"]:
-            bound = "牛证收回价须≤" if direction == "多" else "熊证收回价须≥"
-            if e.get("cash_hsi_anchor_px") is None:
-                line += "　缺恒指现货锚点，收回价边界未知"
-            else:
-                line += f"　恒指现货 {e['cash_hsi_anchor_px']:.2f}　{bound}{e['safe_ko_boundary_px']:.2f}"
-        else:
-            line += "　" + TECH_NOTE
-    return line
+    atr = format_atr(e["atr14_ref"], e["atr14_ref_source"])
+    line = (f"[观察期 G{e['grade']}] {direction_cn(e)} {INDEX_NAMES[e['inst']]} {e['time'][:16]} {e['name_cn']} "
+            f"| 有效周期 {e['valid_window']} | 历史预期 {e['expected_net_bp']:+.1f}bp ({e['hist_win_rate']:.0%}) "
+            f"| 触发价 {e['trigger_px']:.2f} / 参考ATR {atr}")
+    return line if e["cbbc_eligible"] else f"{line} | {TECH_NOTE}"
 
 
 def format_snapshot(payload):
-    evaluated = {leg for item in payload["instruments"] for leg in item.get("evaluated_factors", [])}
-    lines = [f"[观察期 · 恒指 V5] {payload['as_of']}　已评估 {len(evaluated)}/{len(RULES)} 条因子腿"]
+    lines = [f"[{payload['gate_label_cn']}] {payload['date']}　截至 {payload['as_of'][11:19]} 香港时间　"
+             f"T-1 {payload['t1_date'] or '—'}　最低 G{payload['min_grade']}"]
     for it in payload["instruments"]:
-        status = (it.get("position") or {}).get("status")
-        label = {"pending": "等待模拟成交", "open": "模拟持仓"}.get(status, "空仓观察")
-        armed = "、".join(it["armed_factors"]) or "无"
-        lines.append(f"{it['inst']} {label}　盘前达标 {armed}　{it['cbbc_note']}")
-    lines.extend(format_event(e) for e in payload["events"])
+        symbol = it["inst"]
+        counts = it["summary"]
+        atr = format_atr(it["atr14_ref"], it["atr14_ref_source"])
+        lines.append(f"\n{INDEX_NAMES[symbol]} {symbol}　全日 B {counts['b_count']} / S {counts['s_count']}　"
+                     f"已评估 {len(it['evaluated_factors'])}/{len(RULES)}　参考ATR {atr}")
+        if not it["cbbc_eligible"]:
+            lines.append(it["cbbc_note"])
+        for status, label in (("armed_0945", "09:45 就绪"), ("waiting_intraday_gate", "等待盘中条件")):
+            names = []
+            for a in it["preopen_armed"]:
+                if a["status"] == status:
+                    note = f"（{a['status_note']}）" if status == "waiting_intraday_gate" else ""
+                    names.append(f"G{a['grade']} {a['name_cn']}{note}")
+            lines.append(f"  盘前 · {label}　" + ("、".join(names) or "无"))
+        events = [e for e in payload["events"] if e["inst"] == symbol]
+        if events:
+            lines.append("  方向  评级  时间   因子 | 有效周期 | 历史净收益(胜率) | 触发价 → 现价 | 参考ATR")
+            for e in events:
+                lines.append(f"  {direction_cn(e)} G{e['grade']} {e['time'][11:16]} {e['name_cn']} | {e['valid_window']} | "
+                             f"{e['expected_net_bp']:+.1f}bp ({e['hist_win_rate']:.0%}) | "
+                             f"{e['trigger_px']:.2f} → {e['now_px']:.2f} | {atr}")
+        else:
+            lines.append("  当前等级范围内无触发")
     if payload.get("notify_error"):
         lines.append("微信推送失败 (notify_error)　" + payload["notify_error"])
     lines.extend("数据提示　" + w for w in payload["warnings"])

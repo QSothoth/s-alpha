@@ -27,8 +27,9 @@ $PY watch/market_watch.py --scan hk --days 3 --once
 # 4. 盘中 live 定时巡检（须用户明确授权后启动；状态文件加锁去重，传 --notify 才推微信）
 $PY watch/market_watch.py --scan hk --live --interval 60 --state-file /tmp/market_watch_state.json --json
 
-# 恒指 V5 观察卡（恒指、科指期货）
+# 港股指数 V5 分级信号（恒指、科指期货）
 $PY watch/market_watch.py --scan hk-index --once
+$PY watch/market_watch.py --scan hk-index --once --min-grade 4
 $PY watch/market_watch.py --scan hk-index --live --interval 60 --state-file /tmp/hk_index_watch_state.json --notify
 
 # 5. 离线研究新增因子发布入表（校验 AST 与数据源白名单，live 代码零改动）
@@ -44,7 +45,7 @@ $PY watch/market_watch.py --publish studies/signal_lab/approved_signals.json --m
 - **`legacy_unverified`（未过门禁 · 1m 结构）**：旧版 1 分钟 SMC 标注（[smc_watch.py](../../watch/smc_watch.py)），默认关闭，显式传 `--with-legacy-1m` 才附带。
 - **`blind_failed`（盲测淘汰）**：实盘默认硬拦截；任何标的数据源缺失直接跳过，绝不补零。
 
-- **`dev_observation_only`（观察期 · 恒指 V5）** 属于专用指数扫描。恒指展示牛熊证收回价边界，恒科仅作期货观察。卡片区分挂单、模拟成交、保本、止盈、止损和尾盘平仓。恒指与科指期现货及 3033 共五个标的，占用 10 个订阅位。两组合共覆盖 8 条冻结因子腿，已评估因子与缺项见[指数扫描说明](../../watch/README.md#恒指-v5-观察卡)。
+- **`dev_observation_only`（观察期 · 港股指数 V5）**　恒指与科指期货分别扫描全部 8 条冻结因子，每条每天首次触发时给出 B/S 方向、等级、有效周期、历史净收益和胜率。盘前区分已就绪与等待盘中条件的因子。两方向各自显示，日汇总包含全部等级。`--min-grade` 默认为 1，传 4 只显示及推送 G4–G5。恒科仅作期货观察。五个标的共占 10 个订阅位。[指数扫描说明](../../watch/README.md#港股指数-v5-分级信号)
 
 ## 解读与纪律
 

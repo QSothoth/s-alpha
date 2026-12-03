@@ -634,23 +634,25 @@ def _dedup_state(payload: dict[str, Any], state_file: str, *, notify_index: bool
                         "summary_cn": upd_rad["summary_cn"],
                     })
         if payload.get("mode") == "hk_index":
-            observed = state.setdefault("seen_events", {})
+            # Discard retired position cards and their pending notifications on upgrade.
+            state.pop("hk_index", None)
+            observed = {k: e for k, e in state.get("seen_events", {}).items() if e["event_type"] == "SIGNAL"}
             notified = state.setdefault("notified_events", {})
             for event in payload["events"]:
                 key = f"{event['inst']}|{event['date']}|{event['event_type']}|{event['signal_id']}"
-                if key not in observed and key not in seen:  # Old states used seen_triggers for both.
+                if key not in observed:
                     new_events.append(event)
                 observed[key] = event
             dates = set(sorted({e["date"] for e in observed.values()})[-14:])
             observed = {k: e for k, e in observed.items() if e["date"] in dates}
-            notified = {k: d for k, d in notified.items() if d in dates}
+            notified = {k: d for k, d in notified.items() if k in observed}
             if notify_index:
-                # A reader may have been the only process to observe a prior session's exit.
-                pending = {k: e for k, e in observed.items() if k not in notified}
+                pending = {k: e for k, e in observed.items()
+                           if k not in notified and e["grade"] >= payload["min_grade"]}
                 if pending:
                     from scripts.wxpusher_notify import send_wxpusher
                     try:
-                        send_wxpusher(f"观察期 · 恒指 V5（{len(pending)} 条）",
+                        send_wxpusher(f"{hk_index_live.GATE['gate_label_cn']}（{len(pending)} 条）",
                                       "\n".join(hk_index_live.format_event(e) for e in pending.values()))
                     except Exception as exc:
                         payload["notify_error"] = str(exc)
@@ -712,6 +714,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("codes", nargs="*")
     for flag, kw in (
         ("--holdings", {"action": "store_true"}), ("--scan", {"default": ""}), ("--days", {"type": int, "default": 1}),
+        ("--min-grade", {"type": int, "choices": range(1, 6), "default": 1}),
         ("--with-legacy-1m", {"action": "store_true"}), ("--registry", {"default": str(DEFAULT_REGISTRY_PATH)}),
         ("--offline", {"action": "store_true"}), ("--data-dir", {"default": str(DEFAULT_DATA_ROOT)}),
         ("--as-of-date", {"default": "latest"}), ("--once", {"action": "store_true"}), ("--live", {"action": "store_true"}),
@@ -740,14 +743,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         if index_scan:
             if args.offline:
                 ap.error("--scan hk-index requires live data")
-            return hk_index_live.scan(args.host, args.port, args.state_file)
+            return hk_index_live.scan(args.host, args.port, min_grade=args.min_grade)
         if args.offline:
-            return run_once([canonical_code(c) for c in (args.codes or ["HK.00700"])], Path(args.registry), data_root=Path(args.data_dir), as_of_date=args.as_of_date, full_day=True)
+            return run_once([canonical_code(c) for c in (args.codes or ["HK.00700"])], Path(args.registry),
+                            data_root=Path(args.data_dir), as_of_date=args.as_of_date,
+                            full_day=True, min_grade=args.min_grade)
         if args.scan:
-            return run_universe_scan_live(args.scan, registry_path=Path(args.registry), days=args.days, host=args.host, port=args.port)
+            return run_universe_scan_live(args.scan, registry_path=Path(args.registry), days=args.days,
+                                          host=args.host, port=args.port, min_grade=args.min_grade)
         if not args.codes and not args.holdings:
             raise SystemExit("Specify symbols, --holdings, --scan hk, or --offline.")
-        return run_watchlist_live(args.codes, registry_path=Path(args.registry), days=args.days, with_legacy_1m=args.with_legacy_1m, from_holdings=args.holdings, host=args.host, port=args.port)
+        return run_watchlist_live(args.codes, registry_path=Path(args.registry), days=args.days,
+                                  with_legacy_1m=args.with_legacy_1m, from_holdings=args.holdings,
+                                  host=args.host, port=args.port, min_grade=args.min_grade)
 
     as_json = args.as_json or not sys.stdout.isatty()
     while True:
