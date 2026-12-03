@@ -124,9 +124,13 @@ def scan_day_intraday_signals(
     )
     fired_ids: set[str] = set()
     eod_px = day_bars[-1].close
+    used = set().union(*(validate_signal_spec(spec) for _, spec in specs))
+    intraday_columns = [(k, imap[k]) for k in used if k in imap]
+    feats = dict(base_features)
     for i, tk in enumerate(tks):
-        feats = dict(base_features)
-        for k, arr in imap.items():
+        if len(fired_ids) == len(specs):
+            break
+        for k, arr in intraday_columns:
             feats[k] = float(arr[i])
         for entry, spec in specs:
             if entry.signal_id in fired_ids:
@@ -241,14 +245,14 @@ def _query_minute_flow_bars(symbols: Sequence[str], *, days: int = 1, include_in
         "num_1m": 1000 if days > 1 else 400,
         "include_daily": True,
         "include_index": include_index,
-    })
+    }, require_response=True)
     if not resp or resp.get("day") != _now_in(get_profile("HK")).strftime("%Y-%m-%d"):
         return None
     return resp
 
 
 def _run_hk_universe_scan_from_minute_flow(active_expr: Sequence[FactorEntry], days: int) -> dict[str, Any] | None:
-    snap = query_live_feed({"op": "universe_snapshot", "days": days})
+    snap = query_live_feed({"op": "universe_snapshot", "days": days}, require_response=True)
     today_hk = _now_in(get_profile("HK")).strftime("%Y-%m-%d")
     if not snap or snap.get("day") != today_hk or not snap.get("cal_dates"):
         return None
@@ -296,7 +300,7 @@ def _run_hk_universe_scan_from_minute_flow(active_expr: Sequence[FactorEntry], d
     all_cands = sorted(prequal_days.keys())
     need_pull = [s for s in all_cands if days > 1 or s not in cached_1m]
     if need_pull:
-        extra = query_live_feed({"op": "bars", "symbols": need_pull, "num_1m": 1000 if days > 1 else 400, "include_daily": False})
+        extra = query_live_feed({"op": "bars", "symbols": need_pull, "num_1m": 1000 if days > 1 else 400, "include_daily": False}, require_response=True)
         if extra and isinstance(extra.get("bars_1m"), dict):
             cached_1m = {**cached_1m, **extra["bars_1m"]}
 

@@ -7,10 +7,10 @@ Two independent sources, both explicitly tagged in every alert and JSONL record:
 """
 from __future__ import annotations
 
-from datetime import datetime
+import math
+import json
 from pathlib import Path
-import time
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Mapping
 
 import pandas as pd
 
@@ -63,7 +63,22 @@ def filter_futu_option_events(
     min_vol = int(cfg.get("min_volume", 300))
     min_turn = float(cfg.get("min_turnover_hkd", 200_000.0))
     out: list[dict[str, Any]] = []
-    for _, row in df.iterrows():
+    if not {"option_code", "fill_time", "volume", "turnover", "otm"}.issubset(df):
+        return []
+    numeric = ("volume", "turnover", "otm", "strike_price", "underlying_price",
+               "price", "iv", "vo_ratio", "dte")
+    for row in df.to_dict("records"):
+        if pd.isna(row["option_code"]) or not row["option_code"]:
+            continue
+        try:
+            for key in numeric:
+                value = row.get(key)
+                row[key] = None if pd.isna(value) else float(value)
+                if row[key] is not None and not math.isfinite(row[key]):
+                    raise ValueError(key)
+        except (TypeError, ValueError):
+            continue
+        row = {key: value for key, value in row.items() if pd.notna(value)}
         fill_time = str(row.get("fill_time") or "")
         if not fill_time.startswith(day):
             continue
@@ -111,7 +126,6 @@ class SnapshotOtmBlockDetector:
     def __init__(self, cfg: Mapping[str, Any]):
         self.cfg = cfg
         self.prev: dict[str, tuple[int, float]] = {}
-        self.initialized = False
         self.last_alert: dict[str, tuple[float, int]] = {}  # option_code -> (ts_sec, d_vol)
 
     def select_candidates(self, chains_df: pd.DataFrame, spot_by_owner: Mapping[str, float]) -> list[str]:
@@ -119,19 +133,16 @@ class SnapshotOtmBlockDetector:
             return []
         lo = float(self.cfg.get("prefilter_min_otm_pct", 8.0))
         hi = float(self.cfg.get("max_otm_pct", 45.0))
-        codes: list[str] = []
-        seen: set[str] = set()
-        for _, row in chains_df.iterrows():
-            code = str(row.get("code") or "")
-            if not code or code in seen:
-                continue
-            owner = str(row.get("stock_owner") or "")
-            spot = float(spot_by_owner.get(owner) or 0.0)
-            otm = compute_otm_pct(str(row.get("option_type") or ""), float(row.get("strike_price") or 0.0), spot)
-            if otm is not None and lo <= otm <= hi:
-                seen.add(code)
-                codes.append(code)
-        return codes
+        if not {"code", "stock_owner", "strike_price", "option_type"}.issubset(chains_df):
+            return []
+        spot = pd.to_numeric(chains_df.stock_owner.map(spot_by_owner), errors="coerce")
+        strike = pd.to_numeric(chains_df.strike_price, errors="coerce")
+        kind = chains_df.option_type.astype("string").str.upper()
+        put = kind.str.startswith("P", na=False)
+        call = kind.str.startswith("C", na=False)
+        pct = (strike - spot).where(call, spot - strike) / spot.where(spot > 0) * 100
+        valid = (put | call) & (strike > 0) & pct.between(lo, hi)
+        return chains_df.code[valid].dropna().astype(str).loc[lambda x: x != ""].unique().tolist()
 
     def update(
         self,
@@ -153,29 +164,36 @@ class SnapshotOtmBlockDetector:
         cooldown_sec = float(self.cfg.get("cooldown_min", 30)) * 60.0
 
         alerts: list[dict[str, Any]] = []
-        if not self.initialized:
-            for _, row in snap_df.iterrows():
-                code = str(row.get("code") or "")
-                if code:
-                    self.prev[code] = (int(row.get("volume") or 0), float(row.get("turnover") or 0.0))
-            self.initialized = True
+        if not {"code", "volume", "turnover"}.issubset(snap_df):
             return alerts
-
-        for _, row in snap_df.iterrows():
-            code = str(row.get("code") or "")
-            if not code:
+        volumes = pd.to_numeric(snap_df.volume, errors="coerce").to_numpy(dtype=float, na_value=float("nan"))
+        turnovers = pd.to_numeric(snap_df.turnover, errors="coerce").to_numpy(dtype=float, na_value=float("nan"))
+        for i, (code, volume, turn) in enumerate(zip(snap_df.code, volumes, turnovers)):
+            if not isinstance(code, str) or not code or not math.isfinite(volume) or not math.isfinite(turn):
                 continue
-            vol = int(row.get("volume") or 0)
-            turn = float(row.get("turnover") or 0.0)
-            prev_vol, prev_turn = self.prev.get(code, (0, 0.0))
+            vol = int(volume)
+            previous = self.prev.get(code)
             self.prev[code] = (vol, turn)
+            if previous is None:
+                continue
+            prev_vol, prev_turn = previous
             d_vol = vol - prev_vol
             d_turn = turn - prev_turn
-            if d_vol <= 0:
+            if d_vol <= 0 or d_turn < 0:
                 continue
             if not ((d_vol >= min_vol and d_turn >= min_turn) or d_vol >= min_vol_only):
                 continue
             if prev_vol > 0 and (d_vol / prev_vol) < min_rel:
+                continue
+            row = snap_df.iloc[i].dropna().to_dict()
+            try:
+                for key in ("option_strike_price", "strike_price", "option_contract_multiplier",
+                            "last_price", "bid_price", "ask_price", "option_implied_volatility"):
+                    if key in row:
+                        row[key] = float(row[key])
+                        if not math.isfinite(row[key]):
+                            raise ValueError(key)
+            except (TypeError, ValueError):
                 continue
             owner = str(row.get("stock_owner") or "")
             spot = float(spot_by_owner.get(owner) or 0.0)
@@ -265,18 +283,20 @@ def format_option_alert_push(ev: Mapping[str, Any], name_cn: str = "") -> tuple[
 def load_alerted_option_codes(jsonl_path: Path) -> list[str]:
     if not jsonl_path.is_file():
         return []
-    import json
     codes: list[str] = []
     seen: set[str] = set()
-    for line in jsonl_path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        try:
-            rec = json.loads(line)
-        except ValueError:
-            continue
-        c = str(rec.get("option_code") or "")
-        if c and c not in seen:
-            seen.add(c)
-            codes.append(c)
+    with jsonl_path.open(encoding="utf-8") as stream:
+        for line in stream:
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(rec, dict):
+                continue
+            c = str(rec.get("option_code") or "")
+            if c and c not in seen:
+                seen.add(c)
+                codes.append(c)
     return codes

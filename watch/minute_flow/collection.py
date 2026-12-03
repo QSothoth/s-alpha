@@ -35,6 +35,9 @@ class Collection:
         self.state = json.loads(self.state_path.read_text()) if self.state_path.exists() else {}
         self.integrity = {}
         self.parts = self.out / ".parts"
+        self.chain_stage = "option_chains"
+        if self.cfg["chain_window_days"] != [[0, 29], [30, 59]]:
+            self.chain_stage += "/" + batch_key([str(self.cfg["chain_window_days"])])
         self.minimum = 135 if half else 300
 
     def part(self, stage, key, required, expected, fetch, minimum=0):
@@ -42,7 +45,7 @@ class Collection:
         if path.exists():
             try:
                 rows, counts = inspect_csv(path, required, expected, self.day, self.half)
-                retry_empty = not rows and self.state.get(stage, {}).get("retry_empty")
+                retry_empty = not rows and self.state.get(stage.split("/")[0], {}).get("retry_empty")
                 if not retry_empty and (not minimum or all(counts.get(c, 0) >= minimum for c in expected)):
                     return path
             except (OSError, EOFError, ValueError, zlib.error):
@@ -53,29 +56,54 @@ class Collection:
         write_frame(path, frame)
         return path
 
-    def stage(self, name, required, expected, build, min_minutes=1, source=""):
+    def stage(self, name, required, expected, build, min_minutes=1, source="", optional=frozenset()):
         path = self.out / (name + ".csv.gz")
         saved = self.state.get(name, {})
         self.integrity[name] = {"passed": False, "required_columns": required}
-        fingerprint = batch_key([source, *sorted(expected or [])])
-        reusable = (path.is_file() and saved.get("inputs") == fingerprint
-                    and saved.get("sha256") == digest(path))
-        # An older installation or a crash before checkpointing may leave a complete final file.
-        if not saved and path.is_file() and name in ("stock_1m", "capital_flow_1m"):
-            try:
-                _, counts = inspect_csv(path, required, expected, self.day, self.half)
-                reusable = all(counts.get(code, 0) >= min_minutes for code in expected)
-            except (OSError, EOFError, ValueError, zlib.error):
-                pass
-        if not reusable:
-            merge_frames(path, build())
-        rows, counts = inspect_csv(path, required, expected, self.day, self.half)
+        inputs = [source, *sorted(expected or [])]
+        if optional:
+            inputs.extend(["|optional|", *sorted(optional)])
+        fingerprint = batch_key(inputs)
+        verified_hash = None
+        if path.is_file() and saved.get("inputs") == fingerprint:
+            actual = digest(path)
+            if saved.get("sha256") == actual:
+                verified_hash = actual
+        allowed = expected | optional if expected is not None else None
+
+        def validate(candidate):
+            rows, counts = inspect_csv(candidate, required, allowed, self.day, self.half)
+            self.check_coverage(name, required, expected, optional, min_minutes, rows, counts)
+
+        if verified_hash:
+            validate(path)
+        else:
+            legacy = not saved and path.is_file() and name in ("stock_1m", "capital_flow_1m")
+            if legacy:
+                try:
+                    rows, counts = inspect_csv(path, required, expected, self.day, self.half)
+                    legacy = all(counts.get(c, 0) >= min_minutes for c in expected)
+                except (OSError, EOFError, ValueError, zlib.error):
+                    legacy = False
+            if legacy:
+                self.check_coverage(name, required, expected, optional, min_minutes, rows, counts)
+            else:
+                merge_frames(path, build(), validate)
+            verified_hash = digest(path)
+        self.state[name] = {"sha256": verified_hash, "inputs": fingerprint}
+        write_json(self.state_path, self.state)
+        return path
+
+    def check_coverage(self, name, required, expected, optional, min_minutes, rows, counts):
         missing = sorted(c for c in (expected or ()) if counts.get(c, 0) < min_minutes)
         total = len(expected) if expected is not None else len(counts)
         ratio = (total - len(missing)) / total if total else 0
         check = dict(rows=rows, symbols=len(counts), expected=total, min_minutes=min_minutes,
                      below_minimum=missing, coverage=ratio, minimum_coverage=0.9,
                      required_columns=required, gzip_ok=True, passed=rows > 0 and ratio >= 0.9)
+        if optional:
+            check["optional_expected"] = len(optional)
+            check["optional_missing"] = sorted(c for c in optional if not counts.get(c))
         if min_minutes > 1:
             session_minutes = 150 if self.half else 330
             check["session_minutes"] = session_minutes
@@ -85,9 +113,6 @@ class Collection:
             self.state[name] = {"retry_empty": not rows}
             write_json(self.state_path, self.state)
             raise ValueError(f"{name}: coverage {ratio:.1%}, rows {rows}")
-        self.state[name] = {"sha256": digest(path), "inputs": fingerprint}
-        write_json(self.state_path, self.state)
-        return path
 
     def bars(self, code, adjustment):
         _, frame = self.ctx.get_cur_kline(code, 400, self.ft.KLType.K_1M, adjustment)
@@ -126,7 +151,7 @@ class Collection:
                     time.sleep(3.2)
                     pieces.append(frame.assign(stock_owner=code).reindex(columns=CHAIN))
                 return pd.concat(pieces, ignore_index=True).drop_duplicates("code")
-            yield self.part("option_chains", code, CHAIN, None, fetch)
+            yield self.part(self.chain_stage, code, CHAIN, None, fetch)
 
     def snapshot_parts(self, chains):
         keep = SNAP + ["name", "option_type", "option_strike_price", "strike_time",
@@ -142,7 +167,7 @@ class Collection:
             def fetch():
                 _, frame = self.ctx.get_market_snapshot(codes)
                 time.sleep(0.6)
-                if set(frame.code) != set(codes):
+                if frame is None or len(frame) != len(codes) or set(frame.code) != set(codes):
                     raise ValueError("partial option snapshot response")
                 traded = frame.loc[frame.volume > 0]
                 if "update_time" in traded and not traded.update_time.astype(str).str.startswith(self.day).all():
@@ -156,7 +181,11 @@ class Collection:
             # The previous owner may have reconnected immediately before it died.
             time.sleep(61)
             pending.unlink()
-        for group in batches(picks, int(self.cfg["option_batch"])):
+        slots = 300 - len(self.stocks) - (2 if self.d.live_ready else 0)
+        size = min(slots, int(self.cfg["option_batch"]))
+        if size < 1:
+            raise ValueError("no subscription budget for EOD option batches")
+        for group in batches(picks, size):
             subscribed = False
             def fetch():
                 nonlocal subscribed
@@ -175,13 +204,20 @@ class Collection:
     def collect(self):
         self.stage("stock_1m", BARS, set(self.stocks), self.stocks_parts, self.minimum)
         self.stage("capital_flow_1m", FLOW, set(self.pool), self.flow_parts, self.minimum)
-        chains = self.stage("option_chains", CHAIN, None, lambda: self.chain_parts(self.ctx))
+        chains = self.stage("option_chains", CHAIN, None, lambda: self.chain_parts(self.ctx),
+                            source=batch_key([*self.pool, str(self.cfg["chain_window_days"])]))
         snap = self.stage("option_snapshot", SNAP, None, lambda: self.snapshot_parts(chains),
                           source=self.state["option_chains"]["sha256"])
         # Only retain the top N candidates per underlying across chunks, plus any intraday alerted block contracts.
+        alerted = load_alerted_option_codes(self.out / "option_blocks.jsonl")
+        alert_set = set(alerted)
+        traded_alerts = set()
         top = pd.DataFrame()
         for chunk in pd.read_csv(snap, usecols=["stock_owner", "code", "volume"], chunksize=2000):
+            traded_alerts.update(alert_set.intersection(chunk.code))
             top = (pd.concat([top, chunk]).sort_values(["volume", "code"], ascending=[False, True])
                    .groupby("stock_owner").head(int(self.cfg["option_top_n"])))
-        picks = list(dict.fromkeys(top.code.tolist() + load_alerted_option_codes(self.out / "option_blocks.jsonl")))
-        self.stage("option_1m", BARS, set(picks), lambda: self.option_parts(picks))
+        required = set(top.code) | traded_alerts
+        picks = list(dict.fromkeys([*top.code, *alerted]))
+        self.stage("option_1m", BARS, required, lambda: self.option_parts(picks),
+                   optional=alert_set - required)

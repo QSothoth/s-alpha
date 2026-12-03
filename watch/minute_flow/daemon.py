@@ -22,6 +22,8 @@ Never places orders, never touches custody, never uses OpenD history-kline quota
 from __future__ import annotations
 
 import argparse
+from collections import deque
+import shutil
 import fcntl
 from datetime import datetime, timedelta, timezone
 import json
@@ -48,8 +50,8 @@ from watch.minute_flow.collection import Collection, batches
 from watch.minute_flow.option_watch import (
     SnapshotOtmBlockDetector, filter_futu_option_events, format_option_alert_push,
 )
-from watch.minute_flow.quotes import Quotes
-from watch.minute_flow.storage import append_line, atomic_path, digest, write_json
+from watch.minute_flow.quotes import BudgetedContext, Quotes
+from watch.minute_flow.storage import append_event_once, append_line, atomic_path, digest, trim_partial_line, write_json
 from watch.minute_flow.live_feed import LiveFeedServer, bars_to_wire, default_socket_path  # noqa: E402
 from watch.registry import DEFAULT_REGISTRY_PATH, GATE_LABELS_CN, FactorEntry, evaluate_t1_precheck, filter_active_expr_entries, load_registry  # noqa: E402
 
@@ -66,8 +68,8 @@ def log(msg: str) -> None:
     line = f"[minute-flow {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {msg}"
     print(line, flush=True)
     with LOG_LOCK:
-        if LOG_FILE is not None:
-            append_line(LOG_FILE, line)
+        if LOG_FILE is not None and (not LOG_FILE.exists() or LOG_FILE.stat().st_size < 8 * 1024 * 1024):
+            append_line(LOG_FILE, line[:4096])
 
 
 def hk_now() -> datetime:
@@ -119,7 +121,8 @@ def commit_locked_state(path, updater):
         fcntl.flock(lock, fcntl.LOCK_EX)
         state = json.loads(path.read_text()) if path.exists() else {}
         result = updater(state)
-        write_json(path, state)
+        if result:
+            write_json(path, state)
         return result
 
 
@@ -136,7 +139,6 @@ class Pusher:
             if key in sent:
                 return False
             if sum(1 for v in sent.values() if v == day) >= self.cap:
-                st.setdefault("capped", []).append(key)
                 return False
             sent[key] = day
             return True
@@ -170,8 +172,12 @@ class Daemon:
         self.opt_pusher = Pusher({"push": {"enabled": cfg["push"].get("enabled", True), "max_per_day": opt_cap}},
                                  self.out / "opt_push_state.json", dry_run)
         self.lock = threading.Lock()
-        self.ctx_lock = threading.Lock()
         self.bars: dict[str, Any] = {}          # sym -> futu 1m frame (latest pull)
+        self.last_scan = None
+        self.bar_revision = 0
+        self.latest_bar_time = ""
+        self.spots = {}
+        self.parsed = {}  # Immutable Bar lists, replaced with each successful scan pull.
         self.d1_bars: dict[str, list[list[Any]]] = {}
         self.syms: list[str] = []
         self.sym_set: set[str] = set()
@@ -186,24 +192,20 @@ class Daemon:
         self.live_ready = False
         self.updated_utc = ""
         self.live_server: LiveFeedServer | None = None
-        self.warnings: list[str] = []
+        self.warnings = deque(maxlen=200)
         self.stats: dict[str, Any] = {"triggers": 0, "pushed": 0, "opt_alerts": 0, "opt_pushed": 0}
         self.ctx = self._ctx()
 
     # ---- helpers
-    def _ctx(self):
+    def _ctx(self, *methods):
         def connect():
             ctx = self.ft.OpenQuoteContext(host=self.host, port=self.port, is_async_connect=True)
             ctx.set_sync_query_connect_timeout(15)
-            return ctx
-        return Quotes(connect, self.ft.RET_OK)
-
-    def _append_jsonl(self, name: str, rec: Mapping[str, Any]) -> None:
-        with self.lock:
-            append_line(self.out / name, json.dumps(rec, ensure_ascii=False, default=str))
+            return BudgetedContext(ctx)
+        return Quotes(connect, self.ft.RET_OK, methods or None)
 
     def trading_day_type(self) -> str | None:
-        ctx = self._ctx()
+        ctx = self._ctx("request_trading_days")
         try:
             r, days = ctx.request_trading_days(market=self.ft.TradeDateMarket.HK, start=self.day, end=self.day)
         finally:
@@ -218,6 +220,8 @@ class Daemon:
     def load_pool(self):
         self.syms = load_hk_universe_symbols(Path(self.cfg.get("universe_data_root") or ROOT / "data" / "hk-options-universe-v1"))
         self.sym_set = set(self.syms)
+        if len(self.syms) + 2 * len(INDEXES) > 300:
+            raise ValueError("stock universe exceeds OpenD subscription budget")
         if len(self.syms) < 50:
             raise RuntimeError(f"universe too small ({len(self.syms)}); check universe_data_root")
 
@@ -237,15 +241,14 @@ class Daemon:
         self.cal_dates = sorted(self.hsi_d.keys())
         if not self.cal_dates or self.cal_dates[-1] != self.day:
             raise RuntimeError(f"index daily calendar does not end on {self.day} (got {self.cal_dates[-1:]})")
+        t_sub = list(batches(self.syms, 100))
+        for batch in t_sub:
+            ctx.subscribe(batch, [ft.SubType.K_DAY], subscribe_push=False)
         raw_dqe, fb_map = load_hkex_dqe_live(self.cal_dates[-17:])
         r_b, df_b = ctx.get_stock_basicinfo(ft.Market.HK, ft.SecurityType.STOCK)
         self.names = dict(zip(df_b["code"], df_b["name"])) if r_b == ft.RET_OK else {}
         self.d1, self.dset, self.opt = {}, {}, {}
-        t_sub = []
-        for i in range(0, len(self.syms), 100):
-            batch = self.syms[i:i + 100]
-            ctx.subscribe(batch, [ft.SubType.K_DAY], subscribe_push=False)
-            t_sub.append(batch)
+        for batch in t_sub:
             for s in batch:
                 r, df = ctx.get_cur_kline(s, 120, ft.KLType.K_DAY, ft.AuType.QFQ)
                 bars = frame_to_bars(df) if r == ft.RET_OK and df is not None else []
@@ -255,7 +258,8 @@ class Daemon:
                 self.d1_bars[s] = bars_to_wire(bars)
                 self.dset[s] = {b.day for b in bars}
                 self.d1[s] = build_daily_features_for_symbol(_bars_to_daily_rows(bars), self.hsi_d, self.hst_d, {}, [self.day])[0]
-                self.opt[s] = build_hkex_option_features_for_symbol(raw_dqe.get(s, {}), fb_map.get(s, {}), self.cal_dates)
+                opt = build_hkex_option_features_for_symbol(raw_dqe.get(s, {}), fb_map.get(s, {}), self.cal_dates)
+                self.opt[s] = {self.day: opt[self.day]} if self.day in opt else {}
         self.cands = []
         for s in self.syms:
             if s not in self.d1:
@@ -290,17 +294,16 @@ class Daemon:
         log(f"live feed socket listening: {sock_path}")
 
     def _pull_1m_live(self, sym: str, num: int = 400) -> list[list[Any]]:
-        if not self.eod_started and self.ctx is not None:
-            with self.ctx_lock:
-                r, df = self.ctx.get_cur_kline(sym, num, self.ft.KLType.K_1M, self.ft.AuType.QFQ)
+        if not self.stop.is_set() and not self.eod_started and self.ctx is not None:
+            r, df = self.ctx.get_cur_kline(sym, num, self.ft.KLType.K_1M, self.ft.AuType.QFQ)
             if r == self.ft.RET_OK and df is not None and len(df):
                 if num <= 400:
                     with self.lock:
-                        self.bars[sym] = df
+                        self.spots[sym] = float(df.close.iloc[-1])
                 return bars_to_wire(frame_to_bars(df))
         with self.lock:
-            cached = self.bars.get(sym)
-        return bars_to_wire(frame_to_bars(cached)) if cached is not None else []
+            cached = self.parsed.get(sym, [])
+        return bars_to_wire(cached[-num:])
 
     def handle_live_query(self, req: dict[str, Any]) -> dict[str, Any]:
         op = str(req.get("op") or "")
@@ -321,21 +324,25 @@ class Daemon:
             idx_num = 1000 if days > 1 else 400
             idx_1m = {s: self._pull_1m_live(s, idx_num) for s in INDEXES}
             with self.lock:
-                bars_1m = {s: bars_to_wire(frame_to_bars(self.bars[s])) for s in self.cands if s in self.bars}
+                cached = dict(self.parsed)
+                updated = self.updated_utc
                 d1_copy = dict(self.d1_bars)
             return {
                 "ok": True,
                 "day": self.day,
-                "updated_utc": self.updated_utc,
+                "updated_utc": updated,
                 "cal_dates": list(self.cal_dates),
                 "symbols": list(self.syms),
                 "names": dict(self.names),
                 "d1_bars": d1_copy,
                 "index_1m": idx_1m,
-                "bars_1m": bars_1m,
+                "bars_1m": {s: bars_to_wire(cached[s]) for s in self.cands if s in cached},
             }
         if op == "bars":
-            req_syms = [str(s) for s in req.get("symbols", [])]
+            symbols = req.get("symbols", [])
+            if not isinstance(symbols, list) or len(symbols) > 300:
+                return {"ok": False, "error": "invalid_symbols"}
+            req_syms = list(dict.fromkeys(str(s) for s in symbols))
             num_1m = max(1, min(1000, int(req.get("num_1m", 400))))
             include_daily = bool(req.get("include_daily", True))
             include_index = bool(req.get("include_index", False))
@@ -369,30 +376,60 @@ class Daemon:
         return {"ok": False, "error": f"unknown_op:{op}"}
 
     # ---- minute scan
+    def parse_pull(self, sym, frame):
+        previous = self.bars.get(sym)
+        cached = self.parsed.get(sym, [])
+        # The last bar may still be forming. Verify every reused row, including corrections.
+        if previous is not None and len(cached) == len(previous) and len(previous) > 2:
+            for offset in (0, 1):
+                count = min(len(frame), len(previous) - offset) - 1
+                if count <= 0 or previous.time_key.iat[offset] != frame.time_key.iat[0]:
+                    continue
+                prefix = previous.iloc[offset:offset + count].reset_index(drop=True)
+                if prefix.equals(frame.iloc[:count].reset_index(drop=True)):
+                    return cached[offset:offset + count] + frame_to_bars(frame.iloc[count:])
+        return frame_to_bars(frame)
+
     def pull_bars(self, syms: Sequence[str] | None = None) -> None:
         ft = self.ft
+        changes = {}
         for s in (*INDEXES, *(self.syms if syms is None else syms)):
-            with self.ctx_lock:
-                r, df = self.ctx.get_cur_kline(s, 400, ft.KLType.K_1M, ft.AuType.QFQ)
+            r, df = self.ctx.get_cur_kline(s, 400, ft.KLType.K_1M, ft.AuType.QFQ)
             if r == ft.RET_OK and df is not None and len(df):
-                with self.lock:
-                    self.bars[s] = df
-        self.updated_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                previous = self.bars.get(s)
+                if previous is not None and previous.equals(df):
+                    continue
+                parsed = self.parse_pull(s, df)
+                changes[s] = df, parsed
+        with self.lock:
+            for s, (df, parsed) in changes.items():
+                self.bars[s] = df
+                self.parsed[s] = parsed
+                self.spots[s] = float(df.close.iloc[-1])
+                self.latest_bar_time = max(self.latest_bar_time, max((b.time_key for b in parsed), default=""))
+            if changes:
+                self.bar_revision += 1
+            self.updated_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     def scan_once(self) -> None:
         cutoff = _settled_cutoff(hk_now(), 1)
         self.pull_bars(self.cands)
-        idx = {s: [b for b in frame_to_bars(self.bars[s]) if b.time_key <= cutoff] for s in INDEXES if s in self.bars}
+        # A new bar, a historical correction or a newly settled minute invalidates this scan.
+        signature = (min(cutoff, self.latest_bar_time), self.bar_revision)
+        if self.last_scan == signature:
+            return
+        idx = {s: [b for b in self.parsed[s] if b.time_key <= cutoff] for s in INDEXES if s in self.bars}
         hsi_i = _index_intra_from_bars(idx.get("HK.800000", []))
         hst_i = _index_intra_from_bars(idx.get("HK.800700", []))
         for s in self.cands:
             if s not in self.bars:
                 continue
-            bars = [b for b in frame_to_bars(self.bars[s]) if b.time_key <= cutoff]
+            bars = [b for b in self.parsed[s] if b.time_key <= cutoff]
             trigs, _, _ = _scan_hk_symbol_days(s, [self.day], bars, self.dset[s], self.cal_dates, self.d1[s], self.opt[s],
                                                hsi_i, hst_i, self.entries, name_cn=self.names.get(s, ""), warnings=self.warnings)
             for t in trigs:
                 self.handle_trigger(t)
+        self.last_scan = signature
 
     def handle_trigger(self, t: dict[str, Any]) -> None:
         key = f"{t['symbol']}|{t['date']}|{t['signal_id']}"
@@ -402,16 +439,9 @@ class Daemon:
         if meta is not None:
             t.setdefault("gate_status", meta.gate_status)
             t.setdefault("signal_name_cn", getattr(meta, "name_cn", "") or meta.name)
-        def _mark(st: dict[str, Any]) -> bool:
-            seen = st.setdefault("seen", {})
-            if key in seen:
-                return False
-            seen[key] = self.day
-            return True
-        if not commit_locked_state(str(self.pusher.state_path), _mark):
+        if not append_event_once(self.out / "signals.jsonl", t, ("symbol", "date", "signal_id")):
             return
         self.stats["triggers"] += 1
-        self._append_jsonl("signals.jsonl", t)
         log(f"TRIGGER {t['symbol']} {t.get('name_cn','')} {t['signal_id']} {t.get('time','')[11:16]} @ {t.get('trigger_px')} gate={t.get('gate_status')}")
         if self.push_flags.get(t["signal_id"], False):
             summary, content = format_push(t)
@@ -421,11 +451,8 @@ class Daemon:
 
     # ---- background: chain prefetch & intraday read-only option monitors (0 sub, 0 history quota)
     def _spot_by_owner(self) -> dict[str, float]:
-        spots: dict[str, float] = {}
         with self.lock:
-            for s, df in self.bars.items():
-                if df is not None and len(df):
-                    spots[s] = float(df["close"].iloc[-1])
+            spots = dict(self.spots)
         for s, rows in self.d1_bars.items():
             if s not in spots and rows:
                 spots[s] = float(rows[-1][4])
@@ -433,22 +460,17 @@ class Daemon:
 
     def handle_option_alert(self, ev: dict[str, Any], *, push_enabled: bool) -> None:
         key = f"{ev['source']}|{self.day}|{ev['option_code']}|{ev['time']}"
-        def _mark(st: dict[str, Any]) -> bool:
-            seen = st.setdefault("seen", {})
-            if key in seen:
-                return False
-            seen[key] = self.day
-            return True
-        if not commit_locked_state(self.opt_pusher.state_path, _mark):
+        if not append_event_once(self.out / "option_blocks.jsonl", ev, ("source", "day", "option_code", "time")):
             return
-        self.stats["opt_alerts"] += 1
-        self._append_jsonl("option_blocks.jsonl", ev)
+        with self.lock:
+            self.stats["opt_alerts"] += 1
         name_cn = self.names.get(ev["symbol"], "")
         log(f"OPT_ALERT [{ev['source']}] {ev['symbol']} {name_cn} {ev['option_code']} vol={ev['volume']} turn={ev.get('turnover_hkd')} otm={ev.get('otm_pct')}% side={ev.get('side')} paired={ev.get('paired')}")
         if push_enabled:
             summary, content = format_option_alert_push(ev, name_cn=name_cn)
             if self.opt_pusher.send(key, self.day, summary, content):
-                self.stats["opt_pushed"] += 1
+                with self.lock:
+                    self.stats["opt_pushed"] += 1
                 log(f"OPT_PUSHED {summary}")
 
     def option_event_loop(self) -> None:
@@ -457,7 +479,7 @@ class Daemon:
             return
         every = max(30, int(cfg.get("poll_every_sec", 60)))
         push_on = bool(cfg.get("push", True))
-        ctx = self._ctx()
+        ctx = self._ctx("get_option_event")
         try:
             while not self.stop.is_set():
                 t0 = time.monotonic()
@@ -472,55 +494,69 @@ class Daemon:
         finally:
             ctx.close()
 
-    def _load_prefetched_chains(self) -> pd.DataFrame:
-        parts_dir = self.out / ".parts" / "option_chains"
-        if not parts_dir.is_dir():
-            return pd.DataFrame()
+    def snapshot_frames(self, ctx, cands, detector):
+        # Delay delta evaluation until all batches share one spot snapshot and timestamp.
+        fields = ("code", "volume", "turnover", "stock_owner", "option_type",
+                  "option_strike_price", "strike_price", "strike_time",
+                  "option_contract_multiplier", "last_price", "bid_price",
+                  "ask_price", "option_implied_volatility")
         frames = []
-        for p in sorted(parts_dir.glob("*.csv.gz")):
+        missing = 0
+        error = ""
+        for group in batches(cands, 400):
+            if self.stop.is_set():
+                break
+            received = set()
             try:
-                frames.append(pd.read_csv(p))
-            except Exception:
-                continue
-        return pd.concat(frames, ignore_index=True).drop_duplicates("code") if frames else pd.DataFrame()
+                ret, df = ctx.get_market_snapshot(group)
+                if ret == self.ft.RET_OK and df is not None and {"code", "volume", "turnover"}.issubset(df):
+                    frame = df.loc[df.code.isin(group), [k for k in fields if k in df]]
+                    received.update(frame.code)
+                    frames.append(frame)
+            except Exception as exc:
+                error = str(exc)[:256]
+            for code in set(group) - received:
+                detector.prev.pop(code, None)
+                missing += 1
+            self.stop.wait(0.6)
+        if missing:
+            log(f"snapshot poll missing {missing} contracts, rebaseline on recovery: {error}")
+        return frames
 
     def snapshot_block_loop(self) -> None:
         cfg = self.cfg.get("option_alerts", {}).get("snapshot_otm_block", {})
         if not cfg.get("enabled", False):
             return
-        while not self.stop.is_set() and not self.chains_ready.wait(timeout=5.0):
+        while not self.stop.is_set() and not self.chains_ready.wait(timeout=1):
             pass
-        if self.stop.is_set():
-            return
-        chains_df = self._load_prefetched_chains()
-        if chains_df.empty:
-            log("snapshot_block_loop: no option chains available, skipping")
-            return
         detector = SnapshotOtmBlockDetector(cfg)
-        cands = detector.select_candidates(chains_df, self._spot_by_owner())
+        spots = self._spot_by_owner()
+        codes = {}
+        for sym in self.syms:
+            if self.stop.is_set():
+                return
+            path = self.collection.parts / self.collection.chain_stage / (sym + ".csv.gz")
+            for chunk in pd.read_csv(path, chunksize=2000):
+                codes.update(dict.fromkeys(detector.select_candidates(chunk, spots)))
+        cands = list(codes)
         log(f"snapshot_block_loop started: {len(cands)} OTM candidates (0 subscriptions, 0 history quota)")
         if not cands:
             return
         every = max(60, int(cfg.get("poll_every_sec", 120)))
         push_on = bool(cfg.get("push", True))
-        ctx = self._ctx()
+        ctx = self._ctx("get_market_snapshot")
         try:
             while not self.stop.is_set():
                 t0 = time.monotonic()
-                frames = []
                 try:
-                    for grp in batches(cands, 400):
+                    frames = self.snapshot_frames(ctx, cands, detector)
+                    spots = self._spot_by_owner()
+                    now = hk_now().strftime("%Y-%m-%d %H:%M:%S")
+                    ts = time.monotonic()
+                    for frame in frames:
                         if self.stop.is_set():
                             break
-                        r, df = ctx.get_market_snapshot(grp)
-                        if r == self.ft.RET_OK and df is not None and len(df):
-                            frames.append(df)
-                        self.stop.wait(0.6)
-                    if frames and not self.stop.is_set():
-                        snap_df = pd.concat(frames, ignore_index=True)
-                        now = hk_now()
-                        for ev in detector.update(snap_df, self._spot_by_owner(), day=self.day,
-                                                  now_str=now.strftime("%Y-%m-%d %H:%M:%S"), now_ts=time.time()):
+                        for ev in detector.update(frame, spots, day=self.day, now_str=now, now_ts=ts):
                             self.handle_option_alert(ev, push_enabled=push_on)
                 except Exception as exc:
                     log(f"snapshot_block poll error: {exc}")
@@ -529,15 +565,13 @@ class Daemon:
             ctx.close()
 
     def chain_thread(self):
-        ctx = self._ctx()
+        ctx = self._ctx("get_option_chain")
         try:
             for _ in self.collection.chain_parts(ctx):
                 if self.stop.is_set():
                     break
             if not self.stop.is_set():
                 self.chains_ready.set()
-        except Exception as exc:
-            log(f"chain prefetch interrupted: {exc}")
         finally:
             ctx.close()
 
@@ -546,6 +580,11 @@ class Daemon:
         if self.live_server is not None:
             self.live_server.close()
             self.live_server = None
+        for name in ("option_blocks.jsonl", "signals.jsonl"):
+            path = self.out / name
+            if path.exists():
+                with path.open("r+b") as stream:
+                    trim_partial_line(stream)
         started = time.monotonic()
         checks = self.collection.integrity
         manifest = {"day": self.day, "integrity": checks, "stats": self.stats}
@@ -567,7 +606,7 @@ class Daemon:
                         option_1m_contracts=checks["option_1m"]["symbols"],
                         option_1m_rows=checks["option_1m"]["rows"],
                         option_1m_missing=len(checks["option_1m"]["below_minimum"]),
-                        warnings=self.warnings[-200:])
+                        warnings=list(self.warnings))
         write_json(self.out / "manifest.json", manifest)
         log("EOD integrity passed")
         global LOG_FILE
@@ -590,22 +629,26 @@ class Daemon:
         except FileNotFoundError:
             return False
 
-    def sync(self):
-        if not self.sealed():
+    def sync(self, verified=False):
+        if not verified and not self.sealed():
             raise ValueError("local backup checksum mismatch")
         if self.dry_run:
             return
         dst = f"{self.cfg['gdrive_remote']}/{self.day}"
         files = self.backup_files() + ["sha256sums.txt"]
         for cmd in ("copy", "check"):
-            args = ["rclone", cmd, str(self.out), dst, "--files-from", "-", "--retries", "3"]
+            args = ["rclone", cmd, str(self.out), dst, "--files-from", "-", "--retries", "3",
+                    "--transfers", "2", "--checkers", "2"]
             args += ["--checksum"] if cmd == "copy" else ["--one-way"]
             subprocess.run(args, input="\n".join(files) + "\n", text=True, check=True, timeout=1800)
         write_json(self.out / "done", {"day": self.day, "sha256sums": digest(self.out / "sha256sums.txt")})
+        parts = self.out / ".parts"
+        if parts.exists():
+            shutil.rmtree(parts)
 
     # ---- main
     def run(self) -> int:
-        if (self.out / "done").is_file() or hk_now().weekday() >= 5 or hk_now().strftime("%H:%M") < "09:25":
+        if hk_now().weekday() >= 5 or hk_now().strftime("%H:%M") < "09:25":
             return 0
         self.out.parent.mkdir(parents=True, exist_ok=True)
         with (self.out.parent / ".minute-flow.lock").open("a") as lock:
@@ -613,7 +656,15 @@ class Daemon:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 return 0
-            if (self.out / "done").is_file():
+            done = self.out / "done"
+            if done.is_file():
+                parts = self.out / ".parts"
+                record = json.loads(done.read_text())
+                if (record.get("day") != self.day or not self.sealed()
+                        or record.get("sha256sums") != digest(self.out / "sha256sums.txt")):
+                    raise ValueError("invalid backup receipt or damaged sealed files")
+                if parts.exists():
+                    shutil.rmtree(parts)
                 return 0
             return self.run_locked()
 
@@ -628,21 +679,23 @@ class Daemon:
                 log(f"failure notification unavailable: {alert_error}")
             raise
         finally:
+            global LOG_FILE
+            LOG_FILE = None
             self.stop.set()
             if self.live_server is not None:
                 try:
                     self.live_server.close()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    log(f"live feed close failed: {exc}")
             if self.ctx is not None:
                 try:
                     self.ctx.close()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    log(f"quote session close failed: {exc}")
 
     def _run(self) -> int:
         if self.sealed():
-            self.sync()
+            self.sync(verified=True)
             return 0
         checkpoint = self.out / "checkpoint.json"
         state = json.loads(checkpoint.read_text()) if checkpoint.exists() else {}
@@ -674,10 +727,21 @@ class Daemon:
             return
         self.out.mkdir(parents=True, exist_ok=True)
         marker = self.out / ".failure-notified"
-        if not marker.exists():
-            from scripts.wxpusher_notify import send_wxpusher
-            send_wxpusher(f"🟡⚡【分钟数据采集告警】{self.day}", reason)
-            write_json(marker, {"day": self.day})
+        with (self.out / ".failure.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if not marker.exists() and not (self.out / "done").exists():
+                from scripts.wxpusher_notify import send_wxpusher
+                send_wxpusher(f"🟡⚡【分钟数据采集告警】{self.day}", reason)
+                write_json(marker, {"day": self.day})
+
+    def _worker(self, target):
+        while not self.stop.is_set():
+            try:
+                target()
+                return
+            except Exception as exc:
+                log(f"{target.__name__} interrupted: {type(exc).__name__}: {exc}")
+                self.stop.wait(30)
 
     def live_loop(self, end):
         while hk_now().strftime("%H:%M") < self.cfg["live"]["warmup_after"]:
@@ -686,30 +750,33 @@ class Daemon:
         every = int(self.cfg["live"]["scan_every_sec"])
         chain_th: threading.Thread | None = None
         opt_threads: list[threading.Thread] = []
-        if self.cfg.get("option_alerts", {}).get("enabled", False):
-            for fn in (self.option_event_loop, self.snapshot_block_loop):
-                th = threading.Thread(target=fn, daemon=True)
-                th.start()
-                opt_threads.append(th)
-        while hk_now().strftime("%H:%M") <= end:
-            if chain_th is None and hk_now().strftime("%H:%M") >= self.cfg["eod"]["chain_prefetch_after"]:
-                chain_th = threading.Thread(target=self.chain_thread, daemon=True)
-                chain_th.start()
-            if hk_now().minute % 30 == 0:
-                import resource
-                log(f"heartbeat stats={self.stats} rss_peak_mb={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024} warnings={len(self.warnings)}")
-            try:
-                self.scan_once()
-            except Exception as exc:
-                self.warnings.append(f"scan_err:{type(exc).__name__}:{exc}")
-                log(f"scan error: {exc}")
-            nxt = (hk_now() + timedelta(seconds=every)).replace(second=5, microsecond=0)
-            time.sleep(max(1.0, (nxt - hk_now()).total_seconds()))
-        self.stop.set()
-        if chain_th is not None:
-            chain_th.join()
-        for th in opt_threads:
-            th.join(timeout=30)
+        try:
+            if self.cfg.get("option_alerts", {}).get("enabled", False):
+                for fn in (self.option_event_loop, self.snapshot_block_loop):
+                    th = threading.Thread(target=self._worker, args=(fn,), daemon=True)
+                    th.start()
+                    opt_threads.append(th)
+            while hk_now().strftime("%H:%M") <= end:
+                if chain_th is None and hk_now().strftime("%H:%M") >= self.cfg["eod"]["chain_prefetch_after"]:
+                    worker = threading.Thread(target=self._worker, args=(self.chain_thread,), daemon=True)
+                    worker.start()
+                    chain_th = worker
+                if hk_now().minute % 30 == 0:
+                    import resource
+                    log(f"heartbeat stats={self.stats} rss_peak_mb={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024} warnings={len(self.warnings)}")
+                try:
+                    self.scan_once()
+                except Exception as exc:
+                    self.warnings.append(f"scan_err:{type(exc).__name__}:{exc}")
+                    log(f"scan error: {exc}")
+                nxt = (hk_now() + timedelta(seconds=every)).replace(second=5, microsecond=0)
+                time.sleep(max(1.0, (nxt - hk_now()).total_seconds()))
+        finally:
+            self.stop.set()
+            if chain_th is not None:
+                chain_th.join()
+            for th in opt_threads:
+                th.join()
 
 
 # --------------------------------------------------------------------------- replay (offline check)
@@ -719,10 +786,13 @@ def replay(day: str, bars_pkl: Path, symbols: Sequence[str], cfg: Mapping[str, A
     import futu as ft
     entries, _ = build_entries(cfg)
     saved = pd.read_pickle(bars_pkl)
-    ctx = ft.OpenQuoteContext(host=host, port=port)
+    if not symbols:
+        symbols = sorted(saved)
+    ctx = BudgetedContext(ft.OpenQuoteContext(host=host, port=port))
     try:
-        subs = list(INDEXES) + list(symbols)
-        ctx.subscribe(subs, [ft.SubType.K_DAY], subscribe_push=False)
+        subs = list(dict.fromkeys([*INDEXES, *symbols]))
+        for group in batches(subs, 100):
+            ctx.subscribe(group, [ft.SubType.K_DAY], subscribe_push=False)
         _, df_hd = ctx.get_cur_kline("HK.800000", 120, ft.KLType.K_DAY, ft.AuType.QFQ)
         _, df_td = ctx.get_cur_kline("HK.800700", 120, ft.KLType.K_DAY, ft.AuType.QFQ)
         hsi_d, hst_d = _index_daily_from_bars(frame_to_bars(df_hd)), _index_daily_from_bars(frame_to_bars(df_td))
@@ -764,7 +834,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     cfg = load_config(Path(a.config))
     if a.cmd == "replay":
-        syms = [s for s in a.symbols.split(",") if s] or sorted(pd.read_pickle(a.bars_pkl).keys())
+        syms = [s for s in a.symbols.split(",") if s]
         print(json.dumps(replay(a.day, Path(a.bars_pkl), syms, cfg, a.host, a.port), ensure_ascii=False, indent=1))
         return 0
     return Daemon(cfg, dry_run=a.dry_run, host=a.host, port=a.port).run()

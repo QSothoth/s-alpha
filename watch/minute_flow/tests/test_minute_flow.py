@@ -1,6 +1,9 @@
 import json
 import os
+import shutil
+import socket
 import subprocess
+import threading
 import tempfile
 import unittest
 from pathlib import Path
@@ -205,6 +208,7 @@ class TestRecovery(unittest.TestCase):
         self.ctx.get_option_chain.assert_not_called()
         self.ctx.get_market_snapshot.assert_not_called()
         self.assertFalse((d.out / "done").exists())
+        self.assertTrue((d.out / ".parts").is_dir())
         manifest = json.loads((d.out / "manifest.json").read_text())
         self.assertTrue(all(check["passed"] for check in manifest["integrity"].values()))
         self.assertEqual(manifest["stock_symbols_full"], 4)
@@ -217,6 +221,212 @@ class TestRecovery(unittest.TestCase):
             self.assertTrue((fresh.out / "done").exists())
             self.assertEqual(self.new().run(), 0)
             self.assertEqual(run.call_count, 2)
+
+    @mock.patch("watch.minute_flow.collection.time.sleep")
+    @unittest.skipUnless(shutil.which("rclone"), "rclone not installed")
+    def test_alert_outside_traded_snapshot_real_backup(self, sleep):
+        d = self.new()
+        d.out.mkdir(parents=True)
+        (d.out / "option_blocks.jsonl").write_text('{"option_code":"HK.EXTRA"}\n')
+        self.ctx.get_cur_kline.side_effect = lambda c, *args: (
+            (0, pd.DataFrame()) if c == "HK.EXTRA" else self.bars(c))
+        d.run()
+        check = json.loads((d.out / "manifest.json").read_text())["integrity"]["option_1m"]
+        self.assertEqual((check["expected"], check["coverage"]), (2, 1))
+        self.assertEqual(check["optional_missing"], ["HK.EXTRA"])
+        self.assertIn("HK.EXTRA", [c.args[0] for c in self.ctx.get_cur_kline.call_args_list])
+        self.assertFalse((d.out / ".parts").exists())
+        remote = Path(self.cfg["gdrive_remote"]) / self.day
+        for name in d.backup_files() + ["sha256sums.txt"]:
+            self.assertEqual((remote / name).read_bytes(), (d.out / name).read_bytes())
+        # A crash between the durable receipt and shard cleanup is recoverable.
+        (d.out / ".parts").mkdir()
+        self.new().run()
+        self.assertFalse((d.out / ".parts").exists())
+
+    def test_frame_revision_and_uds_short_request(self):
+        d = self.new()
+        sym = self.pool[0]
+        original = self.bars(sym)[1]
+        d.bars[sym] = original
+        d.parsed[sym] = daemon.frame_to_bars(original)
+        for frame in (original.iloc[1:], original.assign(close=2), original.iloc[:-1],
+                      pd.concat([original, original.iloc[-1:]])):
+            self.assertEqual(d.parse_pull(sym, frame), daemon.frame_to_bars(frame))
+        self.ctx.get_cur_kline.side_effect = lambda *args: (0, original.tail(1))
+        self.assertEqual(len(d._pull_1m_live(sym, 1)), 1)
+        self.assertEqual(len(d.parsed[sym]), len(original))
+
+    def test_quota_includes_other_connections_and_repeated_pairs(self):
+        from watch.minute_flow.quotes import BudgetedContext, SubscriptionLimit
+        api = BudgetedContext(self.ctx)
+        self.ctx.query_subscription.return_value = (0, {"total_used": 299, "remain": 10,
+                                                         "sub_list": {"K_1M": self.pool[:1]}})
+        api.subscribe(self.pool, ["K_1M"])
+        with self.assertRaises(SubscriptionLimit):
+            api.subscribe(self.pool, ["K_DAY"])
+        self.assertEqual(self.ctx.subscribe.call_count, 1)
+        self.ctx.query_subscription.return_value = (-1, "disconnected")
+        with self.assertRaises(RuntimeError):
+            api.subscribe(self.pool, ["K_1M"])
+        quotes = Quotes(mock.Mock(), 0)
+        quotes.close()
+        with self.assertRaisesRegex(RuntimeError, "closed"):
+            quotes.get_cur_kline(self.pool[0])
+        quotes.factory.assert_not_called()
+
+    def test_torn_log_record_and_wire_bounds(self):
+        from watch.minute_flow.storage import append_line
+        from watch.minute_flow.live_feed import _recv_json_line
+        path = Path(self.tmp.name) / "log"
+        path.write_bytes(b"complete\n" + b"x" * 8193)
+        append_line(path, "next")
+        self.assertEqual(path.read_bytes(), b"complete\nnext\n")
+        a, b = socket.socketpair()
+        with a, b:
+            a.sendall(b"12345\n")
+            with self.assertRaisesRegex(ValueError, "too large"):
+                _recv_json_line(b, max_bytes=4)
+
+    def test_socket_shutdown_drains_and_limits_requests(self):
+        from watch.minute_flow.live_feed import query_live_feed
+        barrier = threading.Barrier(3, timeout=5)
+        release = threading.Event()
+        def handler(req):
+            barrier.wait()
+            release.wait(5)
+            return {"ok": True}
+        path = Path(self.tmp.name) / "live.sock"
+        server = LiveFeedServer(path, handler)
+        server.start()
+        clients = [threading.Thread(target=query_live_feed, args=({}, path)) for _ in range(2)]
+        for thread in clients:
+            thread.start()
+        try:
+            barrier.wait()
+            with self.assertRaises(RuntimeError):
+                query_live_feed({}, path, timeout=0.15, require_response=True)
+            closer = threading.Thread(target=server.close)
+            closer.start()
+            closer.join(0.05)
+            self.assertTrue(closer.is_alive())
+        finally:
+            release.set()
+            for thread in clients:
+                thread.join(5)
+            if not server._stop.is_set():
+                server.close()
+        closer.join(5)
+        self.assertFalse(closer.is_alive())
+        self.assertFalse(path.exists())
+
+    def test_quota_cooldown_releases_lock_and_close_wakes_waiter(self):
+        ctx = Quotes(lambda: self.ctx, 0)
+        ctx.subscribe(self.pool, ["K_1M"])
+        waiting = threading.Event()
+        wait = ctx.condition.wait
+        def observe_wait(timeout):
+            waiting.set()
+            return wait(timeout)
+        ctx.condition.wait = observe_wait
+        errors = []
+        def unsubscribe():
+            try:
+                ctx.unsubscribe(self.pool, ["K_1M"])
+            except RuntimeError as exc:
+                errors.append(str(exc))
+        worker = threading.Thread(target=unsubscribe)
+        worker.start()
+        self.assertTrue(waiting.wait(2))
+        ctx.get_cur_kline(self.pool[0])
+        ctx.close()
+        worker.join(2)
+        self.assertEqual(errors, ["quote session closed"])
+        self.ctx.unsubscribe.assert_not_called()
+
+    def test_monitor_capabilities_and_recovery(self):
+        d = self.new()
+        for method in ("get_option_event", "get_market_snapshot"):
+            quote = d._ctx(method)
+            self.assertTrue(callable(getattr(quote, method)))
+            self.assertFalse(hasattr(quote, "subscribe"))
+            self.assertFalse(hasattr(quote, "request_history_kline"))
+        retry = mock.Mock(__name__="snapshot", side_effect=[TimeoutError(), None])
+        with mock.patch.object(d.stop, "wait"):
+            d._worker(retry)
+        self.assertEqual(retry.call_count, 2)
+
+    def test_snapshot_batch_failure_does_not_starve_later_contracts(self):
+        from watch.minute_flow.option_watch import SnapshotOtmBlockDetector
+        d = self.new()
+        codes = [f"OPT{i}" for i in range(401)]
+        detector = SnapshotOtmBlockDetector({})
+        detector.prev = dict.fromkeys(codes, (100, 200))
+        df = pd.DataFrame([dict(code=codes[-1], volume=101, turnover=201)])
+        self.ctx.get_market_snapshot.side_effect = [TimeoutError("disconnected"), (0, df)]
+        with mock.patch.object(d.stop, "wait"):
+            frames = d.snapshot_frames(self.ctx, codes, detector)
+        self.assertEqual(list(detector.prev), codes[-1:])
+        self.assertEqual(len(frames), 1)
+        self.assertEqual(frames[0].code.tolist(), codes[-1:])
+
+    def test_live_workers_finish_before_eod(self):
+        from datetime import datetime
+        d = self.new()
+        d.warmup = mock.Mock()
+        closed = datetime(2026, 12, 3, 16, 1)
+        jobs = ("option_event_loop", "snapshot_block_loop", "chain_thread")
+        started = threading.Barrier(len(jobs) + 1, timeout=3)
+        finished = []
+        def work(name):
+            started.wait()
+            d.stop.wait(3)
+            finished.append(name)
+        for name in jobs:
+            setattr(d, name, lambda name=name: work(name))
+        def scan():
+            started.wait()
+            daemon.hk_now.return_value = closed
+        d.scan_once = scan
+        with mock.patch.object(daemon, "hk_now", return_value=closed.replace(hour=15)), \
+             mock.patch.object(daemon.time, "sleep"):
+            d.live_loop("16:00")
+        self.assertCountEqual(finished, jobs)
+
+    def test_journal_crash_before_index_commit_and_concurrent_duplicates(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from watch.minute_flow.storage import append_event_once
+        path = Path(self.tmp.name) / "events.jsonl"
+        path.write_bytes(b'{"id":1}\n{"id":')
+        self.assertFalse(append_event_once(path, {"id": 1}, ["id"]))
+        with ThreadPoolExecutor(2) as executor:
+            results = list(executor.map(lambda _: append_event_once(path, {"id": 2}, ["id"]), range(4)))
+        self.assertEqual(results.count(True), 1)
+        self.assertEqual([json.loads(line)["id"] for line in path.read_text().splitlines()], [1, 2])
+
+    def test_optional_rows_cannot_mask_required_gap_or_replace_good_file(self):
+        from watch.minute_flow.collection import Collection
+        d = self.new()
+        d.out.mkdir(parents=True)
+        d.syms = self.pool
+        col = Collection(d, (), True)
+        part = d.out / "extra.gz"
+        write_frame(part, self.bars("extra")[1])
+        path = d.out / "option_1m.csv.gz"
+        write_frame(path, self.bars("required")[1])
+        before = path.read_bytes()
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            col.stage("option_1m", BARS, {"required"}, lambda: [part], optional={"extra"})
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(col.integrity["option_1m"]["below_minimum"], ["required"])
+
+    def test_disk_reserve_preserves_artifact(self):
+        path = Path(self.tmp.name) / "saved.gz"
+        path.write_bytes(b"old")
+        with mock.patch("watch.minute_flow.storage.shutil.disk_usage", return_value=mock.Mock(free=1024)):
+            with self.assertRaises(OSError):
+                write_frame(path, self.bars("x")[1])
+        self.assertEqual(path.read_bytes(), b"old")
 
     def test_stock_resume_repairs_only_damaged_or_absent_shards(self):
         def interrupt(code, *args):
@@ -280,20 +490,24 @@ class TestRecovery(unittest.TestCase):
         self.assertEqual(d.run(), 0)
         self.assertFalse(d.out.exists())
 
-    @mock.patch("watch.minute_flow.quotes.time.sleep")
-    def test_reconnect_replays_active_subscriptions_and_cooldown(self, sleep):
+    @mock.patch("watch.minute_flow.quotes.time.monotonic")
+    def test_reconnect_replays_active_subscriptions_and_cooldown(self, clock):
         first, second = mock.Mock(), mock.Mock()
         first.subscribe.return_value = second.subscribe.return_value = (0, None)
         first.get_cur_kline.return_value = -1, "Connect timeout"
         second.get_cur_kline.return_value = 0, "bars"
         second.unsubscribe.return_value = 0, None
         ctx = Quotes(mock.Mock(side_effect=[first, second]), 0)
+        clock.return_value = 1000
+        def advance(seconds):
+            clock.return_value += seconds
+        ctx.condition.wait = mock.Mock(side_effect=advance)
         ctx.subscribe(self.pool, ["K_1M"], subscribe_push=False)
         self.assertEqual(ctx.get_cur_kline("HK.00001"), (0, "bars"))
         first.close.assert_called_once()
         second.subscribe.assert_called_once_with(self.pool, ["K_1M"], subscribe_push=False)
         ctx.unsubscribe(self.pool, ["K_1M"])
-        self.assertGreater(sleep.call_args.args[0], 60)
+        self.assertGreater(ctx.condition.wait.call_args.args[0], 60)
         self.assertFalse(ctx.active)
 
 
@@ -322,6 +536,25 @@ class TestOptionWatch(unittest.TestCase):
         self.assertIn("富途异动接口", s)
         self.assertIn("0 订阅 / 0 历史额度", c)
         self.assertIn("偏卖", c)
+
+    def test_missing_snapshot_baseline_and_bad_event_rows(self):
+        from watch.minute_flow.option_watch import SnapshotOtmBlockDetector, filter_futu_option_events
+        det = SnapshotOtmBlockDetector({})
+        spot = {"S": 100}
+        base = dict(stock_owner="S", option_type="PUT", strike_price=85, volume=2000, turnover=300000)
+        frame = pd.DataFrame([dict(base, code="A", strike_price=99), dict(base, code="A"),
+                              dict(base, code="B"), dict(base, code=None)])
+        self.assertEqual(det.select_candidates(frame, spot), ["A", "B"])
+        kw = dict(day="D", now_ts=1, now_str="D")
+        self.assertEqual(det.update(frame.iloc[:1], spot, **kw), [])
+        self.assertEqual(det.update(frame.iloc[2:], spot, **kw), [])
+        self.assertEqual(det.update(frame.assign(volume=float("nan")), spot, **kw), [])
+        self.assertEqual(det.prev["A"], (2000, 300000))
+        ev = dict(option_code="A", fill_time="D", owner_code="S", volume=500,
+                  turnover=300000, otm=15, dte=None)
+        out = filter_futu_option_events(pd.DataFrame([dict(ev, volume="bad"), ev]),
+                                        day="D", pool={"S"}, cfg={})
+        self.assertEqual([row["option_code"] for row in out], ["A"])
 
     def test_snapshot_otm_block_detector_and_paired(self):
         from watch.minute_flow.option_watch import SnapshotOtmBlockDetector, format_option_alert_push
