@@ -22,6 +22,7 @@ Never places orders, never touches custody, never uses OpenD history-kline quota
 from __future__ import annotations
 
 import argparse
+import fcntl
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -40,9 +41,12 @@ if str(ROOT) not in sys.path:
 
 from studies.signal_lab.sources import build_daily_features_for_symbol, build_hkex_option_features_for_symbol  # noqa: E402
 from watch.feeds import (  # noqa: E402
-    _now_in, _settled_cutoff, commit_locked_state, frame_to_bars, get_profile, load_hk_universe_symbols, load_hkex_dqe_live,
+    _now_in, _settled_cutoff, frame_to_bars, get_profile, load_hk_universe_symbols, load_hkex_dqe_live,
 )
 from watch.market_watch import _bars_to_daily_rows, _has_exact_t1_daily, _index_daily_from_bars, _index_intra_from_bars, _scan_hk_symbol_days  # noqa: E402
+from watch.minute_flow.collection import Collection
+from watch.minute_flow.quotes import Quotes
+from watch.minute_flow.storage import append_line, atomic_path, digest, write_json
 from watch.minute_flow.live_feed import LiveFeedServer, bars_to_wire, default_socket_path  # noqa: E402
 from watch.registry import DEFAULT_REGISTRY_PATH, GATE_LABELS_CN, FactorEntry, evaluate_t1_precheck, filter_active_expr_entries, load_registry  # noqa: E402
 
@@ -52,14 +56,15 @@ HK = get_profile("HK")
 
 
 LOG_FILE: Path | None = None
+LOG_LOCK = threading.Lock()
 
 
 def log(msg: str) -> None:
     line = f"[minute-flow {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {msg}"
     print(line, flush=True)
-    if LOG_FILE is not None:
-        with LOG_FILE.open("a", encoding="utf-8") as f:
-            f.write(line + "\n")
+    with LOG_LOCK:
+        if LOG_FILE is not None:
+            append_line(LOG_FILE, line)
 
 
 def hk_now() -> datetime:
@@ -105,6 +110,16 @@ def format_push(t: Mapping[str, Any]) -> tuple[str, str]:
     return summary[:95], "\n".join(lines)
 
 
+def commit_locked_state(path, updater):
+    path = Path(path)
+    with path.with_name(path.name + ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        state = json.loads(path.read_text()) if path.exists() else {}
+        result = updater(state)
+        write_json(path, state)
+        return result
+
+
 class Pusher:
     def __init__(self, cfg: Mapping[str, Any], state_path: Path, dry_run: bool):
         self.enabled = bool(cfg["push"].get("enabled", True)) and not dry_run
@@ -122,7 +137,7 @@ class Pusher:
                 return False
             sent[key] = day
             return True
-        if not commit_locked_state(str(self.state_path), _upd):
+        if not commit_locked_state(self.state_path, _upd):
             return False
         if not self.enabled:
             log(f"[dry-run push] {summary}")
@@ -147,17 +162,11 @@ class Daemon:
         self.host, self.port = host, port
         self.day = hk_now().strftime("%Y-%m-%d")
         self.out = Path(cfg["out_root"]) / self.day
-        self.out.mkdir(parents=True, exist_ok=True)
-        global LOG_FILE
-        LOG_FILE = self.out / "daemon.log"
         self.pusher = Pusher(cfg, self.out / "push_state.json", dry_run)
-        self.entries, self.push_flags = build_entries(cfg)
         self.lock = threading.Lock()
         self.ctx_lock = threading.Lock()
         self.bars: dict[str, Any] = {}          # sym -> futu 1m frame (latest pull)
         self.d1_bars: dict[str, list[list[Any]]] = {}
-        self.capflow: dict[str, pd.DataFrame] = {}
-        self.chains: dict[str, pd.DataFrame] = {}
         self.syms: list[str] = []
         self.sym_set: set[str] = set()
         self.cands: list[str] = []
@@ -172,15 +181,19 @@ class Daemon:
         self.live_server: LiveFeedServer | None = None
         self.warnings: list[str] = []
         self.stats: dict[str, Any] = {"triggers": 0, "pushed": 0}
-        self.ctx = None
+        self.ctx = self._ctx()
 
     # ---- helpers
     def _ctx(self):
-        return self.ft.OpenQuoteContext(host=self.host, port=self.port)
+        def connect():
+            ctx = self.ft.OpenQuoteContext(host=self.host, port=self.port, is_async_connect=True)
+            ctx.set_sync_query_connect_timeout(15)
+            return ctx
+        return Quotes(connect, self.ft.RET_OK)
 
     def _append_jsonl(self, name: str, rec: Mapping[str, Any]) -> None:
-        with self.lock, (self.out / name).open("a", encoding="utf-8") as f:
-            f.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
+        with self.lock:
+            append_line(self.out / name, json.dumps(rec, ensure_ascii=False, default=str))
 
     def trading_day_type(self) -> str | None:
         ctx = self._ctx()
@@ -188,19 +201,23 @@ class Daemon:
             r, days = ctx.request_trading_days(market=self.ft.TradeDateMarket.HK, start=self.day, end=self.day)
         finally:
             ctx.close()
-        if r != self.ft.RET_OK or not days:
+        if r != self.ft.RET_OK:
+            raise RuntimeError(f"HK trading calendar unavailable: {days}")
+        if not days:
             return None
         return str(days[0].get("trade_date_type", "WHOLE"))
 
     # ---- warm-up
-    def warmup(self) -> None:
-        ft = self.ft
-        self.ctx = self._ctx()
+    def load_pool(self):
         self.syms = load_hk_universe_symbols(Path(self.cfg.get("universe_data_root") or ROOT / "data" / "hk-options-universe-v1"))
         self.sym_set = set(self.syms)
         if len(self.syms) < 50:
             raise RuntimeError(f"universe too small ({len(self.syms)}); check universe_data_root")
+
+    def warmup(self) -> None:
+        ft = self.ft
         ctx = self.ctx
+        self.entries, self.push_flags = build_entries(self.cfg)
         ctx.subscribe(list(INDEXES), [ft.SubType.K_DAY, ft.SubType.K_1M], subscribe_push=False)
         r_hd, df_hd = ctx.get_cur_kline("HK.800000", 120, ft.KLType.K_DAY, ft.AuType.QFQ)
         r_td, df_td = ctx.get_cur_kline("HK.800700", 120, ft.KLType.K_DAY, ft.AuType.QFQ)
@@ -221,7 +238,7 @@ class Daemon:
         for i in range(0, len(self.syms), 100):
             batch = self.syms[i:i + 100]
             ctx.subscribe(batch, [ft.SubType.K_DAY], subscribe_push=False)
-            t_sub.append((time.time(), batch))
+            t_sub.append(batch)
             for s in batch:
                 r, df = ctx.get_cur_kline(s, 120, ft.KLType.K_DAY, ft.AuType.QFQ)
                 bars = frame_to_bars(df) if r == ft.RET_OK and df is not None else []
@@ -244,8 +261,7 @@ class Daemon:
             if any(evaluate_t1_precheck(e, base, frozenset(avail)) for e in self.entries):
                 self.cands.append(s)
         log(f"prequalified today: {len(self.cands)} symbols")
-        for t0, batch in t_sub:  # release K_DAY slots (OpenD requires >= 60 s before unsubscribe)
-            time.sleep(max(0.0, 61 - (time.time() - t0)))
+        for batch in t_sub:  # Quotes enforces the OpenD cooldown, including after reconnect.
             ctx.unsubscribe(batch, [ft.SubType.K_DAY])
         for i in range(0, len(self.syms), 100):
             r, err = ctx.subscribe(self.syms[i:i + 100], [ft.SubType.K_1M], subscribe_push=False)
@@ -397,141 +413,102 @@ class Daemon:
                 log(f"PUSHED {summary}")
 
     # ---- background: chain prefetch & EOD capital flow
-    def sweep_capflow(self, ctx) -> None:
-        ft = self.ft
-        for s in self.syms:
-            if self.stop.is_set() and self.capflow:
-                return
-            for attempt in range(3):
-                r, df = ctx.get_capital_flow(s, period_type=ft.PeriodType.INTRADAY)
-                if r == ft.RET_OK:
-                    break
-                time.sleep(5)
-            if r == ft.RET_OK and df is not None and len(df):
-                df = df.copy()
-                df.index = pd.to_datetime(df["capital_flow_item_time"])
-                with self.lock:
-                    self.capflow[s] = df
-            time.sleep(1.05)
-
-    def chain_thread(self) -> None:
+    def chain_thread(self):
         ctx = self._ctx()
         try:
-            self.prefetch_chains(ctx)
+            for _ in self.collection.chain_parts(ctx):
+                if self.stop.is_set():
+                    break
+        except Exception as exc:
+            log(f"chain prefetch interrupted: {exc}")
         finally:
             ctx.close()
 
-    def prefetch_chains(self, ctx) -> None:
-        ft = self.ft
-        today = datetime.strptime(self.day, "%Y-%m-%d")
-        for s in self.syms:
-            parts = []
-            for a, b in self.cfg["eod"]["chain_window_days"]:
-                st, en = (today + timedelta(days=a)).strftime("%Y-%m-%d"), (today + timedelta(days=b)).strftime("%Y-%m-%d")
-                for attempt in range(3):
-                    r, ch = ctx.get_option_chain(s, start=st, end=en)
-                    time.sleep(3.2)
-                    if r == ft.RET_OK:
-                        break
-                    time.sleep(10)
-                if r == ft.RET_OK and ch is not None and len(ch):
-                    parts.append(ch[["code", "option_type", "strike_price", "strike_time"]])
-            if parts:
-                self.chains[s] = pd.concat(parts)
-        log(f"option chains prefetched: {len(self.chains)} underlyings, {sum(len(v) for v in self.chains.values())} contracts")
-
-    # ---- EOD collection
-    def eod(self) -> None:
+    def eod(self):
         self.eod_started = True
-        t0 = time.time()
-        self.pull_bars()
-        frames = []
-        for s, df in self.bars.items():
-            d = df[df["time_key"].str.startswith(self.day)][["code", "time_key", "open", "high", "low", "close", "volume", "turnover"]]
-            frames.append(d)
-        stock = pd.concat(frames) if frames else pd.DataFrame()
-        stock.to_csv(self.out / "stock_1m.csv.gz", index=False)
-        n_full = int((stock.groupby("code").size() >= 300).sum()) if len(stock) else 0
-        if n_full < 0.9 * len(self.bars):
-            self.warnings.append(f"stock_1m_incomplete:{n_full}/{len(self.bars)}")
-        ctx2 = self._ctx()
+        if self.live_server is not None:
+            self.live_server.close()
+            self.live_server = None
+        started = time.monotonic()
+        checks = self.collection.integrity
+        manifest = {"day": self.day, "integrity": checks, "stats": self.stats}
         try:
-            self.sweep_capflow(ctx2)
-            if not self.chains:
-                self.prefetch_chains(ctx2)
-        finally:
-            ctx2.close()
-        cf = pd.concat([d.assign(code=s) for s, d in self.capflow.items()]) if self.capflow else pd.DataFrame()
-        cf.to_csv(self.out / "capital_flow_1m.csv.gz", index=False)
-        self.collect_options()
-        manifest = {"day": self.day, "stock_rows": int(len(stock)), "stock_symbols_full": n_full, "capflow_symbols": len(self.capflow),
-                    "capflow_rows": int(len(cf)), "stats": self.stats, "warnings": self.warnings[-200:], "eod_secs": round(time.time() - t0)}
-        manifest.update(getattr(self, "opt_stats", {}))
-        (self.out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
-        log(f"EOD done: {manifest}")
+            self.collection.collect()
+        except Exception as exc:
+            for check in checks.values():
+                if not check["passed"]:
+                    check["error"] = str(exc)
+            manifest.update(passed=False, error=str(exc))
+            write_json(self.out / "manifest.json", manifest)
+            raise
+        manifest.update(passed=True, eod_secs=round(time.monotonic() - started),
+                        stock_rows=checks["stock_1m"]["rows"],
+                        stock_symbols_full=checks["stock_1m"]["expected"] - len(checks["stock_1m"]["below_minimum"]),
+                        capflow_rows=checks["capital_flow_1m"]["rows"],
+                        capflow_symbols=checks["capital_flow_1m"]["symbols"],
+                        option_traded_contracts=checks["option_snapshot"]["rows"],
+                        option_1m_contracts=checks["option_1m"]["symbols"],
+                        option_1m_rows=checks["option_1m"]["rows"],
+                        option_1m_missing=len(checks["option_1m"]["below_minimum"]),
+                        warnings=self.warnings[-200:])
+        write_json(self.out / "manifest.json", manifest)
+        log("EOD integrity passed")
+        global LOG_FILE
+        LOG_FILE = None
+        with atomic_path(self.out / "sha256sums.txt") as tmp:
+            tmp.write_text(self.checksums())
 
-    def collect_options(self) -> None:
-        ft = self.ft
-        codes = [c for ch in self.chains.values() for c in ch["code"].tolist()]
-        snaps = []
-        for i in range(0, len(codes), 400):
-            r, s = self.ctx.get_market_snapshot(codes[i:i + 400])
-            if r == ft.RET_OK:
-                snaps.append(s)
-            time.sleep(0.6)
-        if not snaps:
-            self.warnings.append("option_snapshot_empty")
-            return
-        snap = pd.concat(snaps)
-        keep = [c for c in ("code", "name", "stock_owner", "option_type", "option_strike_price", "strike_time", "option_contract_multiplier",
-                            "last_price", "bid_price", "ask_price", "volume", "turnover", "option_open_interest", "option_net_open_interest",
-                            "option_implied_volatility", "option_delta", "option_gamma", "option_vega", "option_theta") if c in snap.columns]
-        traded = snap[snap["volume"] > 0][keep]
-        traded.to_csv(self.out / "option_snapshot.csv.gz", index=False)
-        top_n = int(self.cfg["eod"]["option_top_n"])
-        owner_col = "stock_owner" if "stock_owner" in traded.columns else None
-        pick = (traded.sort_values("volume", ascending=False).groupby(owner_col).head(top_n) if owner_col else traded.nlargest(top_n * 50, "volume"))
-        picks = pick["code"].tolist()
-        batch_n = int(self.cfg["eod"]["option_batch"])
-        rows, missing = [], 0
-        for i in range(0, len(picks), batch_n):
-            b = picks[i:i + batch_n]
-            t_sub = time.time()
-            r, err = self.ctx.subscribe(b, [ft.SubType.K_1M], subscribe_push=False)
-            if r != ft.RET_OK:
-                self.warnings.append(f"opt_sub_err:{err}")
-                break
-            for c in b:
-                r, k = self.ctx.get_cur_kline(c, 400, ft.KLType.K_1M, ft.AuType.NONE)
-                if r == ft.RET_OK and k is not None and len(k):
-                    rows.append(k[k["time_key"].str.startswith(self.day)][["code", "time_key", "open", "high", "low", "close", "volume", "turnover"]])
-                else:
-                    missing += 1
-            time.sleep(max(0.0, 61 - (time.time() - t_sub)))
-            self.ctx.unsubscribe(b, [ft.SubType.K_1M])
-        opt = pd.concat(rows) if rows else pd.DataFrame()
-        opt.to_csv(self.out / "option_1m.csv.gz", index=False)
-        self.opt_stats = {"option_traded_contracts": int(len(traded)), "option_1m_contracts": int(opt["code"].nunique()) if len(opt) else 0,
-                          "option_1m_rows": int(len(opt)), "option_1m_missing": missing}
+    def backup_files(self):
+        names = ["stock_1m", "capital_flow_1m", "option_chains", "option_snapshot", "option_1m"]
+        files = [name + ".csv.gz" for name in names] + ["checkpoint.json", "manifest.json"]
+        return files + [name for name in ("daemon.log", "signals.jsonl") if (self.out / name).exists()]
 
-    def sync(self) -> bool:
-        if self.dry_run:
-            log("[dry-run] skip rclone")
-            return True
-        dst = f"{self.cfg['gdrive_remote']}/{self.day}"
-        r = subprocess.run(["rclone", "copy", str(self.out), dst, "--exclude", "push_state.json*"], capture_output=True, text=True, timeout=1800)
-        if r.returncode != 0:
-            self.warnings.append(f"rclone_failed:{r.stderr[-300:]}")
+    def checksums(self):
+        return "".join(f"{digest(self.out / name)}  {name}\n" for name in self.backup_files())
+
+    def sealed(self):
+        sums = self.out / "sha256sums.txt"
+        try:
+            return sums.is_file() and sums.read_text() == self.checksums()
+        except FileNotFoundError:
             return False
-        log(f"synced -> {dst}")
-        return True
+
+    def sync(self):
+        if not self.sealed():
+            raise ValueError("local backup checksum mismatch")
+        if self.dry_run:
+            return
+        dst = f"{self.cfg['gdrive_remote']}/{self.day}"
+        files = self.backup_files() + ["sha256sums.txt"]
+        for cmd in ("copy", "check"):
+            args = ["rclone", cmd, str(self.out), dst, "--files-from", "-", "--retries", "3"]
+            args += ["--checksum"] if cmd == "copy" else ["--one-way"]
+            subprocess.run(args, input="\n".join(files) + "\n", text=True, check=True, timeout=1800)
+        write_json(self.out / "done", {"day": self.day, "sha256sums": digest(self.out / "sha256sums.txt")})
 
     # ---- main
     def run(self) -> int:
+        if (self.out / "done").is_file() or hk_now().weekday() >= 5 or hk_now().strftime("%H:%M") < "09:25":
+            return 0
+        self.out.parent.mkdir(parents=True, exist_ok=True)
+        with (self.out.parent / ".minute-flow.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return 0
+            if (self.out / "done").is_file():
+                return 0
+            return self.run_locked()
+
+    def run_locked(self):
         try:
             return self._run()
         except Exception as exc:
             log(f"FATAL {type(exc).__name__}: {exc}")
+            try:
+                self.notify_failure(str(exc))
+            except Exception as alert_error:
+                log(f"failure notification unavailable: {alert_error}")
             raise
         finally:
             self.stop.set()
@@ -547,13 +524,46 @@ class Daemon:
                     pass
 
     def _run(self) -> int:
-        kind = self.trading_day_type()
-        if kind is None:
-            log(f"{self.day} is not an HK trading day; exit")
+        if self.sealed():
+            self.sync()
             return 0
-        end = "12:00" if kind.upper().startswith("MORNING") else "16:00"
-        warm = self.cfg["live"]["warmup_after"]
-        while hk_now().strftime("%H:%M") < warm:
+        checkpoint = self.out / "checkpoint.json"
+        state = json.loads(checkpoint.read_text()) if checkpoint.exists() else {}
+        kind = state.get("day_type") or self.trading_day_type()
+        if kind is None:
+            return 0
+        state["day_type"] = kind
+        write_json(checkpoint, state)
+        global LOG_FILE
+        LOG_FILE = self.out / "daemon.log"
+        half = kind.upper().startswith("MORNING")
+        end = "12:00" if half else "16:00"
+        self.load_pool()
+        self.collection = Collection(self, INDEXES, half)
+        if hk_now().strftime("%H:%M") < end:
+            self.live_loop(end)
+        self.eod()
+        self.sync()
+        return 0
+
+    def notify_failure(self, reason):
+        push = self.cfg["push"]
+        if self.dry_run or not push.get("enabled", True) or not push.get("notify_failures", True):
+            return
+        if (self.out / "done").exists():
+            return
+        # An unavailable calendar is retried by systemd. Only alert for a confirmed session.
+        if not (self.out / "checkpoint.json").exists() and self.trading_day_type() is None:
+            return
+        self.out.mkdir(parents=True, exist_ok=True)
+        marker = self.out / ".failure-notified"
+        if not marker.exists():
+            from scripts.wxpusher_notify import send_wxpusher
+            send_wxpusher(f"🟡⚡【分钟数据采集告警】{self.day}", reason)
+            write_json(marker, {"day": self.day})
+
+    def live_loop(self, end):
+        while hk_now().strftime("%H:%M") < self.cfg["live"]["warmup_after"]:
             time.sleep(10)
         self.warmup()
         every = int(self.cfg["live"]["scan_every_sec"])
@@ -574,18 +584,7 @@ class Daemon:
             time.sleep(max(1.0, (nxt - hk_now()).total_seconds()))
         self.stop.set()
         if chain_th is not None:
-            chain_th.join(timeout=1800)
-        ok = True
-        try:
-            self.eod()
-        except Exception as exc:
-            self.warnings.append(f"eod_err:{type(exc).__name__}:{exc}")
-            ok = False
-        ok = self.sync() and ok
-        severe = [w for w in self.warnings if w.split(":")[0] in ("stock_1m_incomplete", "option_snapshot_empty", "opt_sub_err", "rclone_failed", "eod_err")]
-        if severe and self.cfg["push"].get("notify_failures", True):
-            self.pusher.send(f"eod|{self.day}", self.day, f"🟡⚡【分钟数据采集告警】{self.day}", "\n".join(f"- {w}" for w in severe[:20]))
-        return 0 if ok else 1
+            chain_th.join()
 
 
 # --------------------------------------------------------------------------- replay (offline check)
@@ -634,9 +633,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--port", type=int, default=11111)
     a = ap.parse_args(argv)
     if a.cmd == "notify-failure":
-        from scripts.wxpusher_notify import send_wxpusher
-        day = hk_now().strftime("%Y-%m-%d")
-        send_wxpusher(f"🟡⚡【分钟数据采集进程失败】{day}", f"- `minute-flow.service` 异常退出，请查看 `journalctl -u minute-flow.service`")
+        d = Daemon(load_config(DEFAULT_CONFIG))
+        if hk_now().weekday() < 5 and not (d.out / "done").exists():
+            d.notify_failure("minute-flow.service 异常退出，请查看 journalctl -u minute-flow.service")
         return 0
     cfg = load_config(Path(a.config))
     if a.cmd == "replay":

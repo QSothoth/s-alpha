@@ -1,10 +1,16 @@
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+import pandas as pd
+
+from watch.minute_flow import daemon
+from watch.minute_flow.storage import BARS, atomic_path, inspect_csv, write_frame
+from watch.minute_flow.quotes import Quotes
 from watch import market_watch
 from watch.feeds import Bar, _now_in, get_profile
 from watch.minute_flow.daemon import DEFAULT_CONFIG, Pusher, build_entries, format_push, load_config
@@ -121,6 +127,174 @@ class TestMinuteFlow(unittest.TestCase):
                 srv.close()
             self.assertFalse(sock.exists())
             self.assertIsNone(probe_live_feed(sock))
+
+
+class TestRecovery(unittest.TestCase):
+    def setUp(self):
+        from datetime import datetime
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.cfg = load_config(DEFAULT_CONFIG)
+        self.cfg.update(out_root=self.tmp.name, gdrive_remote=self.tmp.name + "/remote")
+        self.cfg["eod"].update(option_top_n=1, option_batch=1, chain_window_days=[[0, 1]])
+        self.cfg["push"]["enabled"] = False
+        self.clock = mock.patch.object(daemon, "hk_now", return_value=datetime(2026, 12, 3, 17))
+        self.clock.start()
+        self.addCleanup(self.clock.stop)
+        self.addCleanup(setattr, daemon, "LOG_FILE", None)
+        self.ctx = mock.Mock()
+        self.pool = ["HK.00001", "HK.00002"]
+        self.ctx.subscribe.return_value = self.ctx.unsubscribe.return_value = (0, None)
+        self.ctx.get_option_chain.side_effect = lambda code, **kw: (0, pd.DataFrame([
+            dict(code=code + "C", strike_price=101, option_type="CALL", strike_time="2026-12-30")]))
+        self.ctx.get_market_snapshot.side_effect = lambda codes: (0, pd.DataFrame([
+            dict(code=c, stock_owner=c[:-1], volume=2, last_price=1) for c in codes]))
+        self.day = "2026-12-03"
+        self.times = pd.date_range(self.day + " 09:31", periods=150, freq="min").astype(str)
+        self.ctx.get_cur_kline.side_effect = self.bars
+        self.ctx.get_capital_flow.side_effect = self.flow
+
+    def bars(self, code, *args):
+        return 0, pd.DataFrame(dict(code=code, time_key=self.times, open=1, high=1, low=1,
+                                    close=1, volume=1, turnover=1))
+
+    def flow(self, code, **kwargs):
+        return 0, pd.DataFrame(dict(capital_flow_item_time=self.times, in_flow=1))
+
+    def new(self):
+        d = daemon.Daemon(self.cfg)
+        d.ctx = self.ctx
+        d.trading_day_type = mock.Mock(return_value="MORNING")
+        d.load_pool = lambda: setattr(d, "syms", self.pool)
+        d.warmup = mock.Mock(side_effect=AssertionError("unexpected live warmup"))
+        return d
+
+    @mock.patch("watch.minute_flow.collection.time.sleep")
+    def test_interrupted_day_and_failed_backup_resume(self, sleep):
+        def interrupted_flow(code, **kwargs):
+            if code == self.pool[-1]:
+                raise TimeoutError("interrupted flow")
+            return self.flow(code)
+        self.ctx.get_capital_flow.side_effect = interrupted_flow
+        d = self.new()
+        with self.assertRaises(TimeoutError):
+            d.run()
+        self.assertFalse((d.out / "done").exists())
+
+        self.ctx.reset_mock()
+        self.ctx.get_capital_flow.side_effect = self.flow
+        def interrupted_bars(code, *args):
+            if code == self.pool[-1] + "C":
+                raise TimeoutError("interrupted options")
+            return self.bars(code)
+        self.ctx.get_cur_kline.side_effect = interrupted_bars
+        with self.assertRaises(TimeoutError):
+            self.new().run()
+        self.assertEqual([c.args[0] for c in self.ctx.get_capital_flow.call_args_list], self.pool[-1:])
+        self.assertEqual([c.args[0] for c in self.ctx.get_cur_kline.call_args_list], [s + "C" for s in self.pool])
+
+        self.ctx.reset_mock()
+        self.ctx.get_cur_kline.side_effect = self.bars
+        error = subprocess.CalledProcessError(1, "rclone check")
+        with mock.patch.object(daemon.subprocess, "run", side_effect=[None, error]) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.new().run()
+        self.assertEqual([c.args[0][1] for c in run.call_args_list], ["copy", "check"])
+        self.assertEqual([c.args[0] for c in self.ctx.get_cur_kline.call_args_list], [self.pool[-1] + "C"])
+        self.ctx.get_capital_flow.assert_not_called()
+        self.ctx.get_option_chain.assert_not_called()
+        self.ctx.get_market_snapshot.assert_not_called()
+        self.assertFalse((d.out / "done").exists())
+        manifest = json.loads((d.out / "manifest.json").read_text())
+        self.assertTrue(all(check["passed"] for check in manifest["integrity"].values()))
+        self.assertEqual(manifest["stock_symbols_full"], 4)
+
+        with mock.patch.object(daemon.subprocess, "run") as run:
+            fresh = self.new()
+            self.assertEqual(fresh.run(), 0)
+            self.assertEqual(run.call_count, 2)
+            fresh.trading_day_type.assert_not_called()
+            self.assertTrue((fresh.out / "done").exists())
+            self.assertEqual(self.new().run(), 0)
+            self.assertEqual(run.call_count, 2)
+
+    def test_stock_resume_repairs_only_damaged_or_absent_shards(self):
+        def interrupt(code, *args):
+            if code == self.pool[-1]:
+                raise TimeoutError("stock")
+            return self.bars(code)
+        self.ctx.get_cur_kline.side_effect = interrupt
+        d = self.new()
+        with self.assertRaises(TimeoutError):
+            d.run()
+        damaged = d.out / ".parts" / "stock_1m" / (self.pool[0] + ".csv.gz")
+        damaged.write_bytes(b"truncated")
+        self.ctx.reset_mock()
+        self.ctx.get_cur_kline.side_effect = self.bars
+        self.ctx.get_capital_flow.side_effect = TimeoutError("flow")
+        with self.assertRaises(TimeoutError):
+            self.new().run()
+        self.assertEqual([c.args[0] for c in self.ctx.get_cur_kline.call_args_list], self.pool)
+
+    def test_configured_alert_once_and_done_suppresses_failure_handler(self):
+        d = self.new()
+        self.cfg["push"]["enabled"] = True
+        with mock.patch("scripts.wxpusher_notify.send_wxpusher") as send:
+            d.notify_failure("integrity error")
+            d.notify_failure("retry")
+            self.assertEqual(send.call_count, 1)
+            (d.out / "done").touch()
+            (d.out / ".failure-notified").unlink()
+            d.notify_failure("late failure unit")
+            self.assertEqual(send.call_count, 1)
+
+    @mock.patch("watch.minute_flow.collection.time.sleep")
+    def test_short_day_incomplete_duplicate_minutes_fail(self, sleep):
+        self.times = [self.day + " 09:31:00"] * 150
+        d = self.new()
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            d.run()
+        check = json.loads((d.out / "manifest.json").read_text())["integrity"]["stock_1m"]
+        self.assertFalse(check["passed"])
+        self.assertEqual(check["coverage"], 0)
+        self.assertFalse((d.out / "done").exists())
+
+    def test_atomic_failure_preserves_previous_and_checks_schema_crc(self):
+        path = Path(self.tmp.name) / "data.gz"
+        write_frame(path, self.bars(self.pool[0])[1])
+        before = path.read_bytes()
+        with self.assertRaises(InterruptedError):
+            with atomic_path(path) as tmp:
+                tmp.write_bytes(b"partial")
+                raise InterruptedError
+        self.assertEqual(path.read_bytes(), before)
+        with self.assertRaisesRegex(ValueError, "columns"):
+            inspect_csv(path, ["absent"], None, self.day)
+        path.write_bytes(before[:-1])
+        with self.assertRaises(EOFError):
+            inspect_csv(path, BARS, None, self.day)
+
+    def test_holiday_exits_without_collection(self):
+        d = self.new()
+        d.trading_day_type.return_value = None
+        self.assertEqual(d.run(), 0)
+        self.assertFalse(d.out.exists())
+
+    @mock.patch("watch.minute_flow.quotes.time.sleep")
+    def test_reconnect_replays_active_subscriptions_and_cooldown(self, sleep):
+        first, second = mock.Mock(), mock.Mock()
+        first.subscribe.return_value = second.subscribe.return_value = (0, None)
+        first.get_cur_kline.return_value = -1, "Connect timeout"
+        second.get_cur_kline.return_value = 0, "bars"
+        second.unsubscribe.return_value = 0, None
+        ctx = Quotes(mock.Mock(side_effect=[first, second]), 0)
+        ctx.subscribe(self.pool, ["K_1M"], subscribe_push=False)
+        self.assertEqual(ctx.get_cur_kline("HK.00001"), (0, "bars"))
+        first.close.assert_called_once()
+        second.subscribe.assert_called_once_with(self.pool, ["K_1M"], subscribe_push=False)
+        ctx.unsubscribe(self.pool, ["K_1M"])
+        self.assertGreater(sleep.call_args.args[0], 60)
+        self.assertFalse(ctx.active)
 
 
 if __name__ == "__main__":

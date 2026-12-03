@@ -7,5 +7,6 @@ User=root
 WorkingDirectory=/opt/opend-us-options
 Environment=HOME=/root
 Environment=PYTHONUTF8=1
+Environment=LANG=C.UTF-8 LC_ALL=C.UTF-8
 ExecStart=/opt/opend-us-options/.venv/bin/python -m watch.minute_flow.daemon notify-failure
 TimeoutStartSec=2min
