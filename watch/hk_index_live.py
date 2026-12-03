@@ -20,6 +20,14 @@ from watch.feeds import (
     frame_to_bars,
     open_opend_context,
 )
+from watch.registry import (
+    DEFAULT_REGISTRY_PATH,
+    GATE_LABELS_CN,
+    TRADING_GATES,
+    format_horizon,
+    load_hk_index_entries,
+    resolve_event_horizon,
+)
 
 HSI, HTI, CASH, TECH, ETF = SYMBOLS = ("HK.HSImain", "HK.HTImain", "HK.800000", "HK.800700", "HK.03033")
 GATE = {"gate_status": "dev_observation_only", "gate_label_cn": "观察期 · 港股指数 V5"}
@@ -227,48 +235,65 @@ RULES = {
     "L_AX2_cbbc_near": (("ax2_cbbc_bull_mag_atr", 0., .80),),
     "L_AX1_charm_lowvr": (("ax1_charm_flow", -.60, math.inf), ("ax8_var_ratio_5m", -math.inf, .90)),
 }
-# Frozen 2026 panel. Instrument tuples are grade, expected net bp, win rate, portfolio membership.
-PANEL_2026 = {
-    "S_AX3_ah_gap": ("恒指夜盘高涨幅", "hold_to_15:59", "前2h多震荡，主要靠午后至15:59兑现", 46,
-                     {HSI: (5, 22.6, .63, True), HTI: (5, 45.0, .70, False)}),
-    "S_AX2_dw_div": ("窝轮与牛熊证净买背离", "120m..15:59", "", 41,
-                     {HSI: (4, 16.1, .61, False), HTI: (5, 49.9, .71, True)}),
-    "S_AX1_vol_pcr": ("恒指期权成交量 PCR 偏高", "60m..90m", "60m-90m峰值，拿到收盘易回吐", 45,
-                      {HSI: (4, 23.5, .62, True), HTI: (4, 37.0, .64, True)}),
-    "L_AX5_roll_lowvr": ("期指升水+震荡", "60m..15:59", "", 38,
-                         {HSI: (4, 14.9, .66, True), HTI: (4, 24.3, .61, True)}),
-    "S_AX4_vrp20": ("20日波动率风险溢价偏低", "60m..15:59", "", 49,
-                    {HSI: (4, 15.4, .61, False), HTI: (4, 26.5, .61, True)}),
-    "S_AX5_3033_disc": ("3033 相对科指折价", "60m..90m", "H2有衰减，仅短窗口参考", 81,
-                        {HSI: (3, 13.7, .57, True), HTI: (3, 22.9, .68, True)}),
-    "L_AX2_cbbc_near": ("临近牛证重货区", "eod_15:59_only", "前90m均值为负，仅尾盘收正", 90,
-                        {HSI: (2, 7.9, .59, True), HTI: (2, 3.3, .53, True)}),
-    "L_AX1_charm_lowvr": ("期权 Charm 托底+震荡", "eod_15:59_only", "前2h均值为负，H2衰减明显", 55,
-                          {HSI: (1, 6.1, .49, True), HTI: (1, 9.7, .49, True)}),
-}
+def _active_rules(entries):
+    return {
+        leg: bounds for leg, bounds in RULES.items()
+        if leg in entries and entries[leg].gate_status in TRADING_GATES
+    }
 
 
-def signal_metadata(symbol, leg):
-    name, window, note, days, stats = PANEL_2026[leg]
-    grade, net, win_rate, member = stats[symbol]
-    long = leg.startswith("L_")
-    return {"signal_id": leg, "name_cn": name, "in_portfolio": member, "portfolio": PORTFOLIOS[symbol],
-            "direction": "B" if long else "S", "direction_label": "LONG" if long else "SHORT",
-            "side": 1 if long else -1, "grade": grade, "valid_window": window, "valid_window_note": note,
-            "expected_net_bp": net, "hist_win_rate": win_rate, "freq_days_2026": days, "freq_total_days": 214}
+def signal_metadata(
+    symbol,
+    leg,
+    *,
+    entries=None,
+    registry_path: Path = DEFAULT_REGISTRY_PATH,
+    trigger_time: str | None = None,
+    half_day: bool = False,
+):
+    reg_map = entries if entries is not None else load_hk_index_entries(registry_path, active_only=True)
+    entry = reg_map[leg]
+    prof = entry.profile_for(symbol)
+    long = entry.direction == "long"
+    h = entry.horizon
+    assert h is not None
+    if trigger_time:
+        h = resolve_event_horizon(h, trigger_time, close_hhmm="11:59" if half_day else "15:59", half_day=half_day)
+    gate_label = GATE["gate_label_cn"] if entry.gate_status == "dev_observation_only" else GATE_LABELS_CN[entry.gate_status]
+    return {
+        "schema_version": entry.schema_version,
+        "gate_status": entry.gate_status,
+        "gate_label_cn": gate_label,
+        "signal_id": entry.signal_id,
+        "name": entry.name,
+        "name_cn": entry.name_cn or entry.name,
+        "in_portfolio": prof.in_portfolio,
+        "portfolio": prof.portfolio or PORTFOLIOS[symbol],
+        "direction": "B" if long else "S",
+        "direction_label": "LONG" if long else "SHORT",
+        "side": 1 if long else -1,
+        "grade": prof.grade,
+        "horizon": h.to_dict(),
+        "horizon_mins": h.target_mins,
+        "expected_net_bp": prof.expected_net_bp,
+        "hist_win_rate": prof.hist_win_rate,
+        "freq_days": entry.freq_days,
+        "freq_total_days": entry.freq_total_days,
+    }
 
 
 def matches(bounds, values):
     return all(values.get(key) is not None and lo <= values[key] <= hi for key, lo, hi in bounds)
 
 
-def preopen_armed(symbol, fixed, min_grade):
+def preopen_armed(symbol, fixed, min_grade, *, entries=None, registry_path: Path = DEFAULT_REGISTRY_PATH):
+    reg_map = entries if entries is not None else load_hk_index_entries(registry_path, active_only=True)
     armed = []
-    for leg, bounds in RULES.items():
+    for leg, bounds in _active_rules(reg_map).items():
         overnight_bounds = [bound for bound in bounds if bound[0] in fixed]
         if not overnight_bounds or not matches(overnight_bounds, fixed):
             continue
-        meta = signal_metadata(symbol, leg)
+        meta = signal_metadata(symbol, leg, entries=reg_map)
         if meta["grade"] >= min_grade:
             waiting = len(overnight_bounds) < len(bounds)
             armed.append({**meta, "status": "waiting_intraday_gate" if waiting else "armed_0945",
@@ -368,7 +393,9 @@ def reference_atr(symbol, daily, history, series, grid, issues):
     return raw, "cash_t1_unscaled"
 
 
-def daily_signals(symbol, grid, bars, panel, half, atr, atr_source, issues):
+def daily_signals(symbol, grid, bars, panel, half, atr, atr_source, issues, *, entries=None, registry_path: Path = DEFAULT_REGISTRY_PATH):
+    reg_map = entries if entries is not None else load_hk_index_entries(registry_path, active_only=True)
+    active_rules = _active_rules(reg_map)
     events = []
     fired = set()
     latest = bars[max(bars)] if bars else None
@@ -382,11 +409,11 @@ def daily_signals(symbol, grid, bars, panel, half, atr, atr_source, issues):
             gaps.append(stamp)
             continue
         values = panel[stamp]
-        for leg, bounds in RULES.items():
+        for leg, bounds in active_rules.items():
             if leg in fired or not matches(bounds, values):
                 continue
             fired.add(leg)
-            meta = signal_metadata(symbol, leg)
+            meta = signal_metadata(symbol, leg, entries=reg_map, trigger_time=stamp, half_day=half)
             events.append({**instrument(symbol), **meta, "event_type": "SIGNAL", "date": stamp[:10],
                            "time": stamp, "trigger_px": bar.close, "now_px": latest.close,
                            "now_time": latest.time_key, "now_ret_bp": meta["side"] * (latest.close / bar.close - 1) * 10000,
@@ -407,12 +434,15 @@ def summary(events):
             "has_conflict": bool(buys and sells)}
 
 
-def scan(host, port, *, now=None, min_grade=1):
+def scan(host, port, *, now=None, min_grade=1, registry_path: Path = DEFAULT_REGISTRY_PATH):
     now = (now or datetime.now(HKT)).astimezone(HKT)
     day = now.date()
     half = str(day) in hkex.HALF_DAYS
+    reg_map = load_hk_index_entries(registry_path, active_only=True)
+    active_rules = _active_rules(reg_map)
     payload = {**GATE, "mode": "hk_index", "date": str(day), "as_of": now.isoformat(timespec="seconds"),
-               "half_day": half, "min_grade": min_grade, "t1_date": None, "events": [], "instruments": [], "warnings": []}
+               "half_day": half, "min_grade": min_grade, "t1_date": None, "active_signal_ids": sorted(active_rules),
+               "events": [], "instruments": [], "warnings": []}
     if day.year not in (2026, 2027) or not list(hkex.sessions(day, day)):
         payload["warnings"].append("HKEX calendar unavailable" if day.year not in (2026, 2027) else "HKEX closed")
         return payload
@@ -434,12 +464,12 @@ def scan(host, port, *, now=None, min_grade=1):
     panel, fixed = features(grid or day_grid(day, half)[:1], series, daily, history, reports, issues)
 
     current = panel.get(expected, fixed)
-    evaluated = [leg for leg, bounds in RULES.items() if all(current.get(k) is not None for k, _, _ in bounds)]
-    missing = sorted({k for bounds in RULES.values() for k, _, _ in bounds if current.get(k) is None})
+    evaluated = [leg for leg, bounds in active_rules.items() if all(current.get(k) is not None for k, _, _ in bounds)]
+    missing = sorted({k for bounds in active_rules.values() for k, _, _ in bounds if current.get(k) is None})
     for symbol in PORTFOLIOS:
         atr, source = reference_atr(symbol, daily, history, series, grid, issues)
-        events = daily_signals(symbol, grid, series.get(symbol, {}), panel, half, atr, source, issues)
-        payload["instruments"].append({**instrument(symbol), "preopen_armed": preopen_armed(symbol, fixed, min_grade),
+        events = daily_signals(symbol, grid, series.get(symbol, {}), panel, half, atr, source, issues, entries=reg_map)
+        payload["instruments"].append({**instrument(symbol), "preopen_armed": preopen_armed(symbol, fixed, min_grade, entries=reg_map),
                                        "evaluated_factors": evaluated, "missing_inputs": missing,
                                        "atr14_ref": atr, "atr14_ref_source": source, "summary": summary(events)})
         payload["events"].extend(e for e in events if e["grade"] >= min_grade)
@@ -460,10 +490,19 @@ def direction_cn(event):
     return "B(多)" if event["side"] > 0 else "S(空)"
 
 
-def format_event(e):
+def format_event(e, *, registry_path: Path = DEFAULT_REGISTRY_PATH):
     atr = format_atr(e["atr14_ref"], e["atr14_ref_source"])
+    h_obj = e.get("horizon")
+    if h_obj is None and e.get("signal_id"):
+        entry = load_hk_index_entries(registry_path, active_only=False).get(e["signal_id"])
+        if entry is not None and entry.horizon is not None:
+            half = str(e.get("date") or "") in hkex.HALF_DAYS
+            h_obj = resolve_event_horizon(
+                entry.horizon, str(e.get("time") or "09:45"), close_hhmm="11:59" if half else "15:59", half_day=half
+            ).to_dict()
+    h_txt = format_horizon(h_obj) if h_obj is not None else str(e.get("valid_window") or "-")
     line = (f"[观察期 G{e['grade']}] {direction_cn(e)} {INDEX_NAMES[e['inst']]} {e['time'][:16]} {e['name_cn']} "
-            f"| 有效周期 {e['valid_window']} | 历史预期 {e['expected_net_bp']:+.1f}bp ({e['hist_win_rate']:.0%}) "
+            f"| 预期周期 {h_txt} | 历史预期 {e['expected_net_bp']:+.1f}bp ({e['hist_win_rate']:.0%}) "
             f"| 触发价 {e['trigger_px']:.2f} / 参考ATR {atr}")
     return line if e["cbbc_eligible"] else f"{line} | {TECH_NOTE}"
 
@@ -471,12 +510,13 @@ def format_event(e):
 def format_snapshot(payload):
     lines = [f"[{payload['gate_label_cn']}] {payload['date']}　截至 {payload['as_of'][11:19]} 香港时间　"
              f"T-1 {payload['t1_date'] or '—'}　最低 G{payload['min_grade']}"]
+    total_active = len(payload["active_signal_ids"]) if "active_signal_ids" in payload else len(RULES)
     for it in payload["instruments"]:
         symbol = it["inst"]
         counts = it["summary"]
         atr = format_atr(it["atr14_ref"], it["atr14_ref_source"])
         lines.append(f"\n{INDEX_NAMES[symbol]} {symbol}　全日 B {counts['b_count']} / S {counts['s_count']}　"
-                     f"已评估 {len(it['evaluated_factors'])}/{len(RULES)}　参考ATR {atr}")
+                     f"已评估 {len(it['evaluated_factors'])}/{total_active}　参考ATR {atr}")
         if not it["cbbc_eligible"]:
             lines.append(it["cbbc_note"])
         for status, label in (("armed_0945", "09:45 就绪"), ("waiting_intraday_gate", "等待盘中条件")):
@@ -484,13 +524,13 @@ def format_snapshot(payload):
             for a in it["preopen_armed"]:
                 if a["status"] == status:
                     note = f"（{a['status_note']}）" if status == "waiting_intraday_gate" else ""
-                    names.append(f"G{a['grade']} {a['name_cn']}{note}")
+                    names.append(f"G{a['grade']} {a['name_cn']}({a['horizon_mins']}m){note}")
             lines.append(f"  盘前 · {label}　" + ("、".join(names) or "无"))
         events = [e for e in payload["events"] if e["inst"] == symbol]
         if events:
-            lines.append("  方向  评级  时间   因子 | 有效周期 | 历史净收益(胜率) | 触发价 → 现价 | 参考ATR")
+            lines.append("  方向  评级  时间   因子 | 预期周期(交易分钟) | 历史净收益(胜率) | 触发价 → 现价 | 参考ATR")
             for e in events:
-                lines.append(f"  {direction_cn(e)} G{e['grade']} {e['time'][11:16]} {e['name_cn']} | {e['valid_window']} | "
+                lines.append(f"  {direction_cn(e)} G{e['grade']} {e['time'][11:16]} {e['name_cn']} | {format_horizon(e.get('horizon'))} | "
                              f"{e['expected_net_bp']:+.1f}bp ({e['hist_win_rate']:.0%}) | "
                              f"{e['trigger_px']:.2f} → {e['now_px']:.2f} | {atr}")
         else:

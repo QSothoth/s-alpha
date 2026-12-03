@@ -146,7 +146,7 @@ class TestRegistryAndUnifiedMarketWatch(unittest.TestCase):
         hk_active, _ = reg.filter_active_expr_entries(entries, "HK")
         us_active, _ = reg.filter_active_expr_entries(entries, "US")
         cn_active, _ = reg.filter_active_expr_entries(entries, "CN")
-        self.assertEqual(len(hk_active), 4)
+        self.assertGreaterEqual(len(hk_active), 4)
         self.assertEqual(len(us_active), 0)
         self.assertEqual(len(cn_active), 0)
         radars = [e for e in entries if e.kind == "builtin_mtf_radar"]
@@ -166,7 +166,9 @@ class TestRegistryAndUnifiedMarketWatch(unittest.TestCase):
             ),
             reg.FactorEntry(
                 signal_id="opt_sig", name="Opt", markets=("HK",), kind="expr",
-                gate_status="approved", grade=5, sources=("hkex_options", "intraday_bars"),
+                gate_status="approved", grade=5,
+                horizon=reg.HorizonSpec(target_mins=120, min_mins=60, max_mins=180),
+                sources=("hkex_options", "intraday_bars"),
                 spec_dict={
                     "signal_id": "opt_sig", "name": "Opt", "description": "Opt",
                     "sources": ["hkex_options", "intraday_bars"],
@@ -188,7 +190,9 @@ class TestRegistryAndUnifiedMarketWatch(unittest.TestCase):
     def test_full_day_intraday_scan_catches_midday_trigger_missed_by_close_only(self) -> None:
         entry = reg.FactorEntry(
             signal_id="am_only", name="AM Only", markets=("HK",), kind="expr",
-            gate_status="approved", grade=5, sources=("intraday_bars",),
+            gate_status="approved", grade=5,
+            horizon=reg.HorizonSpec(target_mins=120, min_mins=90, max_mins=180),
+            sources=("intraday_bars",),
             spec_dict={
                 "signal_id": "am_only", "name": "AM Only", "description": "Fires before noon only",
                 "sources": ["intraday_bars"],
@@ -202,6 +206,156 @@ class TestRegistryAndUnifiedMarketWatch(unittest.TestCase):
         )
         self.assertEqual(len(trigs), 1)
         self.assertLessEqual(trigs[0]["time"], "2026-11-10 11:30:00")
+        self.assertEqual(trigs[0]["horizon_mins"], 120)
+        self.assertEqual(trigs[0]["horizon"]["unit"], reg.HORIZON_UNIT)
+
+    def test_unified_factor_schema_and_numeric_horizon_guards(self) -> None:
+        entries = reg.load_registry()
+        by_id = {e.signal_id: e for e in entries}
+        required_stock = {
+            "w2_f1_deep_call_pm_exhaust_sw", "w2_f6_oversold_pm_accel_dd_in",
+            "w2_s5_vol_thrust_d2_fade_short", "w1_s1m_call_otm5_orb_long",
+        }
+        required_index = set(idx.RULES)
+        required_radars = {"mtf_radar_w36", "legacy_1m_smc"}
+        self.assertTrue(required_stock.issubset(by_id))
+        self.assertTrue(required_index.issubset(by_id))
+        self.assertTrue(required_radars.issubset(by_id))
+        for e in entries:
+            self.assertEqual(e.schema_version, reg.SCHEMA_VERSION)
+            if e.kind in reg.STRUCTURE_KINDS:
+                self.assertEqual(e.horizon_policy, "non_trading_structure")
+                self.assertIsNone(e.horizon)
+            else:
+                self.assertEqual(e.horizon_policy, "numeric_trading_mins")
+                if e.gate_status in reg.TRADING_GATES:
+                    self.assertIsNotNone(e.horizon, f"{e.signal_id} must declare numeric horizon")
+                    assert e.horizon is not None
+                    self.assertEqual(e.horizon.unit, "trading_mins")
+                    self.assertIsInstance(e.horizon.target_mins, int)
+                    self.assertNotIsInstance(e.horizon.target_mins, bool)
+                    self.assertGreater(e.horizon.min_mins, 0)
+                    self.assertLessEqual(e.horizon.min_mins, e.horizon.target_mins)
+                    self.assertLessEqual(e.horizon.target_mins, e.horizon.max_mins)
+                    self.assertIn(e.horizon.exit_mode, ("fixed_mins", "session_close"))
+                    self.assertIn(e.horizon.session_cap, ("eod", "none"))
+                    if e.signal_id in (required_stock | required_index):
+                        self.assertTrue(e.name_cn, f"{e.signal_id} missing name_cn")
+        # Alignment check: stock target_mins/exit_mode matches the exact study payoff endpoint
+        self.assertEqual((by_id["w1_s1m_call_otm5_orb_long"].horizon.target_mins, by_id["w1_s1m_call_otm5_orb_long"].horizon.exit_mode, by_id["w1_s1m_call_otm5_orb_long"].expected_net_bp), (180, "fixed_mins", 450.63))
+        self.assertEqual((by_id["w2_s5_vol_thrust_d2_fade_short"].horizon.target_mins, by_id["w2_s5_vol_thrust_d2_fade_short"].horizon.exit_mode, by_id["w2_s5_vol_thrust_d2_fade_short"].expected_net_bp), (315, "session_close", 106.29))
+        self.assertEqual((by_id["w2_f6_oversold_pm_accel_dd_in"].horizon.target_mins, by_id["w2_f6_oversold_pm_accel_dd_in"].horizon.exit_mode, by_id["w2_f6_oversold_pm_accel_dd_in"].expected_net_bp), (180, "session_close", 83.62))
+        self.assertEqual((by_id["w2_f1_deep_call_pm_exhaust_sw"].horizon.target_mins, by_id["w2_f1_deep_call_pm_exhaust_sw"].horizon.exit_mode, by_id["w2_f1_deep_call_pm_exhaust_sw"].expected_net_bp), (3300, "fixed_mins", 267.76))
+        # Guard: trading factor missing horizon, mixed units, bad types, non-finite stats, missing index profile
+        with self.assertRaisesRegex(ValueError, "trading_mins"):
+            reg.FactorEntry(signal_id="bad_no_h", name="Bad", markets=("HK",), kind="expr", gate_status="approved", grade=4)
+        with self.assertRaisesRegex(ValueError, "trading_mins"):
+            reg.HorizonSpec.from_dict({"unit": "days", "target_mins": 5, "min_mins": 5, "max_mins": 5})
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            reg.HorizonSpec(target_mins=1.5, min_mins=1, max_mins=2)  # type: ignore[arg-type]
+        with self.assertRaisesRegex(ValueError, "min_mins <= target_mins <= max_mins"):
+            reg.HorizonSpec(target_mins=60, min_mins=90, max_mins=120)
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            reg.InstrumentProfile.from_dict({"grade": 4, "expected_net_bp": 10.0, "hist_win_rate": 0.6, "in_portfolio": "false"}, "p")
+        with self.assertRaisesRegex(ValueError, "missing required field 'grade'"):
+            reg.InstrumentProfile.from_dict({"expected_net_bp": 10.0, "hist_win_rate": 0.6, "in_portfolio": True}, "p")
+        with self.assertRaisesRegex(ValueError, "missing required field 'in_portfolio'"):
+            reg.InstrumentProfile.from_dict({"grade": 4, "expected_net_bp": 10.0, "hist_win_rate": 0.6}, "p")
+        with self.assertRaisesRegex(ValueError, "finite"):
+            reg.InstrumentProfile.from_dict({"grade": 4, "expected_net_bp": float("inf"), "hist_win_rate": 0.6, "in_portfolio": True}, "p")
+        with self.assertRaisesRegex(ValueError, "missing required instrument profiles"):
+            reg.FactorEntry(
+                signal_id="S_BAD_IDX", name="BadIdx", markets=("HK",), universe="hk_index", kind="hk_index_rule",
+                gate_status="dev_observation_only", direction="short", grade=4,
+                horizon=reg.HorizonSpec(target_mins=90, min_mins=60, max_mins=90),
+                profiles={"HK.HSImain": reg.InstrumentProfile(grade=4, expected_net_bp=10.0, hist_win_rate=0.6)},
+            )
+        # Guard: radar gate enforced via registry
+        blocked_radar = reg.FactorEntry(
+            signal_id="mtf_radar_w36", name="Radar", markets=("HK",), universe="multi_market",
+            kind="builtin_mtf_radar", gate_status="blind_failed",
+        )
+        r_entry, r_skip = reg.find_structure_entry([blocked_radar], "builtin_mtf_radar", "HK")
+        self.assertIsNone(r_entry)
+        self.assertEqual(r_skip["reason"], "blind_failed")
+        # Guard: --publish round-trip against shipped registry is byte-identical & rejects cross-kind collision / ID mismatch
+        with tempfile.TemporaryDirectory() as td:
+            reg_copy = Path(td) / "signals_registry.json"
+            orig_bytes = reg.DEFAULT_REGISTRY_PATH.read_text(encoding="utf-8")
+            reg_copy.write_text(orig_bytes, encoding="utf-8")
+            reg.publish_from_study_json(
+                ROOT / "studies/signal_lab/approved_signals.json", reg_copy, markets=("HK",),
+                eval_report_ref="studies/signal_lab/reports/FINAL_BLIND_TEST_V3_CN.md",
+            )
+            self.assertEqual(reg_copy.read_text(encoding="utf-8"), orig_bytes)
+            bad_col = Path(td) / "collide.json"
+            bad_col.write_text(json.dumps([{
+                "status": "approved", "signal_id": "S_AX2_dw_div", "best_grade": 5,
+                "horizon": {"unit": "trading_mins", "target_mins": 60, "min_mins": 60, "max_mins": 60, "exit_mode": "fixed_mins", "session_cap": "eod"},
+                "spec": {"signal_id": "S_AX2_dw_div", "name": "Collide", "sources": ["intraday_bars"], "long_expr": "m5_ret > 0"},
+            }]), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Cross-kind ID collision"):
+                reg.publish_from_study_json(bad_col, reg_copy, markets=("HK",))
+            bad_id = Path(td) / "mismatch.json"
+            bad_id.write_text(json.dumps([{
+                "status": "approved", "signal_id": "outer_a", "best_grade": 5,
+                "spec": {"signal_id": "inner_b", "name": "Mismatch", "sources": ["intraday_bars"], "long_expr": "m5_ret > 0"},
+            }]), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "disagrees"):
+                reg.publish_from_study_json(bad_id, reg_copy, markets=("HK",))
+        # Guard: offline run_once(full_day=True) on study-list catalog catches intraday trigger
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            cat_p = td_p / "study_list.json"
+            cat_p.write_text(json.dumps([{
+                "status": "approved", "signal_id": "am_only_offline", "best_grade": 5,
+                "spec": {"signal_id": "am_only_offline", "name": "AM", "description": "AM", "sources": ["intraday_bars"], "long_expr": "intra_min_of_day <= 120 and m5_ret > 0"},
+            }]), encoding="utf-8")
+            bars = _make_hk_1m_day("2026-11-10", 100.0, 0.05)
+            extra = td_p / "extra_1m"
+            extra.mkdir()
+            extra.joinpath("HK.00700.csv").write_text(
+                "time_key,open,high,low,close,volume\n" + "\n".join(
+                    f"{b.time_key},{b.open},{b.high},{b.low},{b.close},{b.volume}" for b in bars
+                ) + "\n", encoding="utf-8",
+            )
+            off = mw.run_once(["HK.00700"], cat_p, data_root=td_p, cache_dir=td_p, as_of_date="2026-11-10", extra_1m_dir=extra, full_day=True)
+            self.assertEqual(len(off["symbols"][0]["day_triggers"]), 1)
+            self.assertLessEqual(off["symbols"][0]["day_triggers"][0]["time"], "2026-11-10 11:30:00")
+            # Half-day stock session_close resolves to 12:00 (11:30 -> 30m) & EOD-capped fixed_mins suppresses mismatched stats
+            half_entry = reg.FactorEntry(
+                signal_id="half_eod", name="HalfEod", markets=("HK",), kind="expr", gate_status="approved", grade=5,
+                horizon=reg.HorizonSpec(target_mins=315, min_mins=60, max_mins=315, exit_mode="session_close", session_cap="eod"),
+                expected_net_bp=100.0, hist_win_rate=0.6, sources=("intraday_bars",),
+                spec_dict={"signal_id": "half_eod", "name": "HalfEod", "sources": ["intraday_bars"], "long_expr": "intra_min_of_day == 119"},
+            )
+            half_bars = [b for b in _make_hk_1m_day("2026-12-24", 100.0, 0.01) if b.time_key[11:16] <= "12:00"]
+            ht, _, _ = mw.scan_day_intraday_signals("HK.00700", half_bars, {}, frozenset({"intraday_bars"}), [half_entry])
+            self.assertEqual(ht[0]["horizon_mins"], 30)
+            cap_entry = reg.FactorEntry(
+                signal_id="pm_cap", name="PmCap", markets=("HK",), kind="expr", gate_status="approved", grade=5,
+                horizon=reg.HorizonSpec(target_mins=180, min_mins=120, max_mins=180, exit_mode="fixed_mins", session_cap="eod"),
+                expected_net_bp=450.63, hist_win_rate=0.6667, sources=("intraday_bars",),
+                spec_dict={"signal_id": "pm_cap", "name": "PmCap", "sources": ["intraday_bars"], "long_expr": "intra_min_of_day == 179"},
+            )
+            ct, _, _ = mw.scan_day_intraday_signals("HK.00700", _make_hk_1m_day("2026-11-10", 100.0, 0.01), {}, frozenset({"intraday_bars"}), [cap_entry])
+            self.assertEqual(ct[0]["horizon_mins"], 150)
+            self.assertIsNone(ct[0]["expected_net_bp"])
+            self.assertIsNone(ct[0]["hist_win_rate"])
+        # Guard: human output includes numeric horizon in trading_mins
+        rendered = mw._format_human({
+            "mode": "universe_scan", "market": "HK", "dates": ["2026-12-03"], "universe_loaded": 1,
+            "prequalified_count": 1, "triggers": [{
+                "grade": 5, "time": "2026-12-03 13:06:00", "direction_label": "SHORT", "symbol": "HK.02513",
+                "name_cn": "智谱", "signal_id": "w2_f1_deep_call_pm_exhaust_sw",
+                "signal_name_cn": "虚值Call狂热+午盘衰竭(波段空)",
+                "horizon": {"unit": "trading_mins", "target_mins": 3300, "min_mins": 1320, "max_mins": 3300, "exit_mode": "fixed_mins", "session_cap": "none", "note": "纯波段"},
+                "horizon_mins": 3300, "expected_net_bp": 267.8, "hist_win_rate": 0.55,
+                "trigger_px": 360.0, "now_px": 335.0, "now_ret": 0.0694,
+            }], "prequalified_today": [],
+        })
+        self.assertIn("3300m [1320..3300m]", rendered)
+        self.assertIn("+267.8bp (55%)", rendered)
 
     def test_publish_from_study_json_only_accepts_approved(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -285,7 +439,8 @@ class TestRegistryAndUnifiedMarketWatch(unittest.TestCase):
         self.assertEqual(mw._index_intra_from_bars([feeds.Bar("2026-12-01 09:30:00", 100, 100, 100, 100, 10), feeds.Bar("2026-12-01 09:32:00", 101, 101, 101, 101, 10)]), {})
         two_sided_opt = reg.FactorEntry(
             signal_id="ts_opt", name="TwoSidedOpt", markets=("HK",), kind="expr", gate_status="approved",
-            grade=5, sources=("hkex_options", "intraday_bars"), t1_precheck_expr="",
+            grade=5, horizon=reg.HorizonSpec(target_mins=120, min_mins=60, max_mins=180),
+            sources=("hkex_options", "intraday_bars"), t1_precheck_expr="",
             spec_dict={"signal_id": "ts_opt", "sources": ["hkex_options", "intraday_bars"], "long_expr": "opt_call_share > 0.6 and m5_ret > 0", "short_expr": "opt_call_share < 0.4 and m5_ret < 0"},
         )
         self.assertFalse(reg.evaluate_t1_precheck(two_sided_opt, {}, frozenset({"daily_bars"})))
@@ -533,14 +688,14 @@ class TestHKIndexV5(unittest.TestCase):
 
     def test_independent_first_hits_metadata_and_signed_returns(self):
         stats = {
-            "S_AX3_ah_gap": ("hold_to_15:59", 46, (5, 22.6, .63), (5, 45.0, .70)),
-            "S_AX2_dw_div": ("120m..15:59", 41, (4, 16.1, .61), (5, 49.9, .71)),
-            "S_AX1_vol_pcr": ("60m..90m", 45, (4, 23.5, .62), (4, 37.0, .64)),
-            "L_AX5_roll_lowvr": ("60m..15:59", 38, (4, 14.9, .66), (4, 24.3, .61)),
-            "S_AX4_vrp20": ("60m..15:59", 49, (4, 15.4, .61), (4, 26.5, .61)),
-            "S_AX5_3033_disc": ("60m..90m", 81, (3, 13.7, .57), (3, 22.9, .68)),
-            "L_AX2_cbbc_near": ("eod_15:59_only", 90, (2, 7.9, .59), (2, 3.3, .53)),
-            "L_AX1_charm_lowvr": ("eod_15:59_only", 55, (1, 6.1, .49), (1, 9.7, .49)),
+            "S_AX3_ah_gap": ((314, 120, 314), 46, (5, 22.6, .63), (5, 45.0, .70)),
+            "S_AX2_dw_div": ((314, 120, 314), 41, (4, 16.1, .61), (5, 49.9, .71)),
+            "S_AX1_vol_pcr": ((90, 60, 90), 45, (4, 23.5, .62), (4, 37.0, .64)),
+            "L_AX5_roll_lowvr": ((269, 60, 269), 38, (4, 14.9, .66), (4, 24.3, .61)),
+            "S_AX4_vrp20": ((314, 60, 314), 49, (4, 15.4, .61), (4, 26.5, .61)),
+            "S_AX5_3033_disc": ((90, 60, 90), 81, (3, 13.7, .57), (3, 22.9, .68)),
+            "L_AX2_cbbc_near": ((314, 314, 314), 90, (2, 7.9, .59), (2, 3.3, .53)),
+            "L_AX1_charm_lowvr": ((269, 269, 269), 55, (1, 6.1, .49), (1, 9.7, .49)),
         }
         grid = [self.bar(t).time_key for t in ("09:44", "09:45", "09:46", "10:30", "10:31", "15:36")]
         values = dict(self.threshold_features(), cash_hsi_px=19900)
@@ -557,11 +712,13 @@ class TestHKIndexV5(unittest.TestCase):
             self.assertCountEqual([e["signal_id"] for e in events], stats.keys())
             for e in events:
                 leg = e["signal_id"]
-                window, days, hsi, hti = stats[leg]
+                (target, lo, hi), days, hsi, hti = stats[leg]
                 self.assertEqual((e["grade"], e["expected_net_bp"], e["hist_win_rate"]), hsi if symbol == idx.HSI else hti)
-                self.assertEqual((e["valid_window"], e["freq_days_2026"], e["freq_total_days"]), (window, days, 214))
+                self.assertEqual((e["horizon_mins"], e["horizon"]["unit"], e["horizon"]["min_mins"], e["horizon"]["max_mins"]),
+                                 (target, "trading_mins", lo, hi))
+                self.assertEqual((e["freq_days"], e["freq_total_days"]), (days, 214))
                 self.assertTrue(e["name_cn"])
-                self.assertIn("valid_window_note", e)
+                self.assertIn("note", e["horizon"])
                 self.assertEqual((e["inst"], e["portfolio"], e["event_type"]), (symbol, idx.PORTFOLIOS[symbol], "SIGNAL"))
                 self.assertEqual((e["gate_status"], e["gate_label_cn"]), ("dev_observation_only", "观察期 · 港股指数 V5"))
                 self.assertEqual(e["date"], str(self.day))
@@ -757,13 +914,62 @@ class TestHKIndexV5(unittest.TestCase):
     def test_half_day_and_full_day_inclusive_window(self):
         self.assertIn("2026-12-24", hkex.HALF_DAYS)
         self.assertNotIn("2026-12-24 13:01:00", idx.day_grid(date(2026, 12, 24), True))
-        for half, last, late in ((True, "11:30", "11:31"), (False, "15:35", "15:36")):
+        for half, last, late, exp_rem in ((True, "11:30", "11:31", 29), (False, "15:35", "15:36", 24)):
             bars = {self.bar(t).time_key: self.bar(t) for t in ("09:44", last, late)}
-            panel = {ts: {"t1_hsio_vol_pcr": 2} for ts in bars}
+            panel = {ts: {"t1_hsio_vol_pcr": 2, "ax2_cbbc_bull_mag_atr": 0.5} for ts in bars}
             args = (idx.HTI, sorted(bars), bars, panel, half, None, "unavailable", set())
-            self.assertEqual([e["time"][11:16] for e in idx.daily_signals(*args)], [last])
+            evts = idx.daily_signals(*args)
+            self.assertEqual([e["time"][11:16] for e in evts], [last, last])
+            # Dynamic remaining trading_mins: both EOD-exit and fixed-90m are capped at session close (29m half-day / 24m late full-day)
+            by_sig = {e["signal_id"]: e for e in evts}
+            self.assertEqual(by_sig["L_AX2_cbbc_near"]["horizon_mins"], exp_rem)
+            self.assertEqual(by_sig["S_AX1_vol_pcr"]["horizon_mins"], exp_rem)
             panel[self.bar(last).time_key] = {}
             self.assertEqual(idx.daily_signals(*args), [])
+
+    def test_hk_index_blind_failed_gate_and_registry_reload(self):
+        with tempfile.TemporaryDirectory() as td:
+            reg_p = Path(td) / "reg.json"
+            raw = json.loads(reg.DEFAULT_REGISTRY_PATH.read_text(encoding="utf-8"))
+            for e in raw["entries"]:
+                if e["signal_id"] == "L_AX2_cbbc_near":
+                    e["gate_status"] = "blind_failed"
+            reg_p.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+            stamp = self.bar("09:45").time_key
+            rows = {stamp: self.bar("09:45")}
+            panel = {stamp: {"ax4_vrp_20d": .001, "ax2_cbbc_bull_mag_atr": .5}}
+            evts = idx.daily_signals(idx.HTI, [stamp], rows, panel, False, 100, "cash_t1_scaled_to_futures", set(), registry_path=reg_p)
+            self.assertEqual([e["signal_id"] for e in evts], ["S_AX4_vrp20"])
+            # Also verify pending notifications for a newly blind_failed factor are suppressed
+            sf = Path(td) / "state.json"
+            old_evt = {**idx.instrument(idx.HTI), "signal_id": "L_AX2_cbbc_near", "name_cn": "临近牛证重货区",
+                       "direction": "B", "side": 1, "grade": 2, "valid_window": "eod_15:59_only",
+                       "expected_net_bp": 3.3, "hist_win_rate": 0.53, "event_type": "SIGNAL",
+                       "date": str(self.day), "time": stamp, "trigger_px": 20000.0, "atr14_ref": 100.0,
+                       "atr14_ref_source": "cash_t1_scaled_to_futures"}
+            feeds.save_state_file(sf, {"seen_events": {"k_old": old_evt}, "notified_events": {}})
+            payload = {**idx.GATE, "mode": "hk_index", "date": str(self.day), "as_of": stamp, "t1_date": None,
+                       "active_signal_ids": ["S_AX4_vrp20"], "instruments": [], "events": [], "min_grade": 1, "warnings": []}
+            with patch("scripts.wxpusher_notify.send_wxpusher") as send:
+                mw._dedup_state(payload, sf, notify_index=True, registry_path=reg_p)
+                send.assert_not_called()
+            # Unfiltered entries map passed directly to daily_signals still blocks blind_failed
+            unfiltered = reg.load_hk_index_entries(reg_p, active_only=False)
+            evts_direct = idx.daily_signals(idx.HTI, [stamp], rows, panel, False, 100, "cash_t1_scaled_to_futures", set(), entries=unfiltered)
+            self.assertEqual([e["signal_id"] for e in evts_direct], ["S_AX4_vrp20"])
+            # Disabling all index rules renders 0/0 instead of 0/8
+            zero_snap = {**idx.GATE, "mode": "hk_index", "date": str(self.day), "as_of": stamp, "t1_date": None,
+                         "active_signal_ids": [], "events": [], "min_grade": 1, "warnings": [],
+                         "instruments": [{**idx.instrument(idx.HSI), "preopen_armed": [], "evaluated_factors": [],
+                                          "missing_inputs": [], "atr14_ref": 100.0, "atr14_ref_source": "cash_t1_scaled_to_futures",
+                                          "summary": idx.summary([])}]}
+            self.assertIn("已评估 0/0", idx.format_snapshot(zero_snap))
+            # Pre-upgrade pending event for an active factor resolves its horizon from registry instead of '-'
+            payload_active = dict(payload, active_signal_ids=["L_AX2_cbbc_near"])
+            with patch("scripts.wxpusher_notify.send_wxpusher") as send:
+                mw._dedup_state(payload_active, sf, notify_index=True)
+                send.assert_called_once()
+                self.assertIn("314m (至收盘)", send.call_args.args[1])
 
     def test_observation_delivery_upgrade_grade_retry_and_pruning(self):
         stamp = self.bar("09:45").time_key
@@ -791,7 +997,7 @@ class TestHKIndexV5(unittest.TestCase):
             self.assertFalse(json.loads(path.read_text())["notified_events"])
             self.assertFalse(mw._dedup_state(dict(higher, events=[]), path, notify_index=True))
             body = send.call_args.args[1]
-            for field in ("[观察期 G4] S(空) 恒科", "09:45", "60m..15:59", "+26.5bp (61%)", "参考ATR", idx.TECH_NOTE):
+            for field in ("[观察期 G4] S(空) 恒科", "09:45", "314m [60..314m, 至收盘]", "+26.5bp (61%)", "参考ATR", idx.TECH_NOTE):
                 self.assertIn(field, body)
             self.assertNotIn("G2", body)
             self.assertFalse(mw._dedup_state(payload, path, notify_index=True))

@@ -1,61 +1,101 @@
 {
-  "version": 1,
-  "description": "Unified market-watch factor registry: approved blind-tested signals + unverified structural radars.",
+  "version": 2,
+  "horizon_unit": "trading_mins",
+  "description": "Unified FactorModel v2 registry across HK stocks, HK index futures V5, and multi-market structural radars. Every trading factor uses integer trading_mins.",
   "entries": [
     {
+      "schema_version": 2,
       "signal_id": "mtf_radar_w36",
       "name": "W36 Multi-Timeframe 7-State Structure Radar",
+      "name_cn": "W36 多周期结构雷达",
       "markets": [
         "HK",
         "US",
         "CN"
       ],
+      "universe": "multi_market",
       "kind": "builtin_mtf_radar",
       "gate_status": "unverified_radar",
       "direction": "both",
-      "horizon_band": "structure",
+      "horizon_policy": "non_trading_structure",
+      "horizon": null,
       "grade": 0,
+      "expected_net_bp": null,
+      "hist_win_rate": null,
+      "frequency_tier": "structure",
+      "freq_days": null,
+      "freq_total_days": null,
+      "board": "",
       "sources": [
         "daily_bars",
         "intraday_bars"
       ],
+      "t1_precheck_expr": "",
       "eval_report_ref": "studies/watch_signal/reports/W36_MTF_RADAR_RESULTS_CN.md",
+      "profiles": {},
       "notes": "Read-only structure & defense warning radar (HK D1+30m+15m, US D1+65m+15m, CN D1+60m/120m+15m). BREAKDOWN_RISK is a defense light only."
     },
     {
+      "schema_version": 2,
       "signal_id": "legacy_1m_smc",
       "name": "Legacy 1m SMC B/S Structure Marks",
+      "name_cn": "旧版 1m SMC 结构标注",
       "markets": [
         "HK",
         "US",
         "CN"
       ],
+      "universe": "multi_market",
       "kind": "builtin_legacy_1m",
       "gate_status": "legacy_unverified",
       "direction": "both",
-      "horizon_band": "intraday",
+      "horizon_policy": "non_trading_structure",
+      "horizon": null,
       "grade": 0,
+      "expected_net_bp": null,
+      "hist_win_rate": null,
+      "frequency_tier": "structure",
+      "freq_days": null,
+      "freq_total_days": null,
+      "board": "",
       "sources": [
         "daily_bars",
         "intraday_bars"
       ],
+      "t1_precheck_expr": "",
       "eval_report_ref": "skills/market-watch/references/BOARD_CN.md",
+      "profiles": {},
       "notes": "Opt-in legacy 1m BOS/FVG/SWEEP/TURN marks; unverified for net return after cost."
     },
     {
+      "schema_version": 2,
       "signal_id": "w2_f1_deep_call_pm_exhaust_sw",
       "name": "Deep OTM Call Mania + Afternoon Exhaustion (Swing Short)",
+      "name_cn": "虚值Call狂热+午盘衰竭(波段空)",
       "markets": [
         "HK"
       ],
+      "universe": "hk_stock",
       "kind": "expr",
       "gate_status": "approved",
       "direction": "short",
-      "horizon_band": "swing",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 3300,
+        "min_mins": 1320,
+        "max_mins": 3300,
+        "exit_mode": "fixed_mins",
+        "session_cap": "none",
+        "note": "纯波段(4-10个交易日)，当天不跌严禁做日内或末日期权"
+      },
       "grade": 5,
-      "board": "excess",
-      "plateau_window": "4d..10d",
+      "expected_net_bp": 267.76,
+      "hist_win_rate": 0.5461,
       "frequency_tier": "regular",
+      "freq_days": 59,
+      "freq_total_days": 105,
+      "board": "excess",
       "sources": [
         "hkex_options",
         "daily_bars",
@@ -63,6 +103,7 @@
       ],
       "t1_precheck_expr": "opt_deep_otm_share >= min_deep_sh and opt_call_share >= min_c_sh and d1_ret_5d >= min_r5",
       "eval_report_ref": "studies/signal_lab/reports/FINAL_BLIND_TEST_V3_CN.md",
+      "profiles": {},
       "notes": "",
       "spec": {
         "signal_id": "w2_f1_deep_call_pm_exhaust_sw",
@@ -91,25 +132,41 @@
       }
     },
     {
+      "schema_version": 2,
       "signal_id": "w2_f6_oversold_pm_accel_dd_in",
       "name": "Deep Oversold + 3d Drop + PM AM-High Vol Surge (Intraday Long)",
+      "name_cn": "深超跌+午盘放量破早高(日内多)",
       "markets": [
         "HK"
       ],
+      "universe": "hk_stock",
       "kind": "expr",
       "gate_status": "approved",
       "direction": "long",
-      "horizon_band": "intraday",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 180,
+        "min_mins": 90,
+        "max_mins": 180,
+        "exit_mode": "session_close",
+        "session_cap": "eod",
+        "note": "纯日内反抽，绝不过夜，90m起至收盘平仓"
+      },
       "grade": 4,
-      "board": "absolute",
-      "plateau_window": "90m..120m",
+      "expected_net_bp": 83.62,
+      "hist_win_rate": 0.582,
       "frequency_tier": "regular",
+      "freq_days": 64,
+      "freq_total_days": 105,
+      "board": "absolute",
       "sources": [
         "daily_bars",
         "intraday_bars"
       ],
       "t1_precheck_expr": "d1_drawdown_20d <= -min_dd and d1_ret_3d <= -min_r3",
       "eval_report_ref": "studies/signal_lab/reports/FINAL_BLIND_TEST_V3_CN.md",
+      "profiles": {},
       "notes": "",
       "spec": {
         "signal_id": "w2_f6_oversold_pm_accel_dd_in",
@@ -137,25 +194,41 @@
       }
     },
     {
+      "schema_version": 2,
       "signal_id": "w2_s5_vol_thrust_d2_fade_short",
       "name": "T-1 Daily Volume Climax + Day-2 AM Chase Fade (Intraday Short)",
+      "name_cn": "前日放量长阳+早盘冲高衰竭(日内空)",
       "markets": [
         "HK"
       ],
+      "universe": "hk_stock",
       "kind": "expr",
       "gate_status": "approved",
       "direction": "short",
-      "horizon_band": "intraday",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 315,
+        "min_mins": 180,
+        "max_mins": 315,
+        "exit_mode": "session_close",
+        "session_cap": "eod",
+        "note": "前15m扛惯性，180m起至收盘兑现（顺势可延1-3个交易日）"
+      },
       "grade": 5,
-      "board": "sparse_burst",
-      "plateau_window": "",
+      "expected_net_bp": 106.29,
+      "hist_win_rate": 0.6555,
       "frequency_tier": "regular",
+      "freq_days": 53,
+      "freq_total_days": 105,
+      "board": "sparse_burst",
       "sources": [
         "daily_bars",
         "intraday_bars"
       ],
       "t1_precheck_expr": "d1_prev_close >= min_px and d1_vol_ratio_15d >= min_dvr and d1_ret_1d >= min_r1 and d1_close_pos >= 0.7",
       "eval_report_ref": "studies/signal_lab/reports/FINAL_BLIND_TEST_V3_CN.md",
+      "profiles": {},
       "notes": "",
       "spec": {
         "signal_id": "w2_s5_vol_thrust_d2_fade_short",
@@ -184,26 +257,42 @@
       }
     },
     {
+      "schema_version": 2,
       "signal_id": "w1_s1m_call_otm5_orb_long",
       "name": "Monthly 1DTE OTM5 Call Surge + ORB15 Breakout (Intraday Long)",
+      "name_cn": "月度1DTE虚值Call异动+早盘突破(日内多)",
       "markets": [
         "HK"
       ],
+      "universe": "hk_stock",
       "kind": "expr",
       "gate_status": "approved",
       "direction": "long",
-      "horizon_band": "intraday",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 180,
+        "min_mins": 120,
+        "max_mins": 180,
+        "exit_mode": "fixed_mins",
+        "session_cap": "eod",
+        "note": "前30m常洗盘忌紧止损(1.5%)，按120-180m至收盘节奏持有"
+      },
       "grade": 5,
-      "board": "intraday_stock",
-      "plateau_window": "",
+      "expected_net_bp": 450.63,
+      "hist_win_rate": 0.6667,
       "frequency_tier": "low_freq_event",
+      "freq_days": 4,
+      "freq_total_days": 105,
+      "board": "intraday_stock",
       "sources": [
         "hkex_options",
         "intraday_bars"
       ],
       "t1_precheck_expr": "opt_has_1dte_monthly >= 1 and opt_dte1_mon_otm5_cv_ratio >= min_cvr and opt_dte1_mon_otm5_call_share >= min_cs",
       "eval_report_ref": "studies/signal_lab/reports/FINAL_BLIND_TEST_V3_CN.md",
-      "notes": "Monthly 1DTE low-frequency sniper: avoid tight 1.5% stop-loss (first 30m shakeout); hold 120m..close.",
+      "profiles": {},
+      "notes": "",
       "spec": {
         "signal_id": "w1_s1m_call_otm5_orb_long",
         "name": "Monthly 1DTE OTM5 Call Surge + ORB15 Breakout (Intraday Long)",
@@ -228,6 +317,427 @@
         },
         "expr_hash": "6c24c9c7444d6ed6"
       }
+    },
+    {
+      "schema_version": 2,
+      "signal_id": "S_AX3_ah_gap",
+      "name": "HSIF Overnight AH Surge Fade (Short)",
+      "name_cn": "恒指夜盘高涨幅",
+      "markets": [
+        "HK"
+      ],
+      "universe": "hk_index",
+      "kind": "hk_index_rule",
+      "gate_status": "dev_observation_only",
+      "direction": "short",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 314,
+        "min_mins": 120,
+        "max_mins": 314,
+        "exit_mode": "session_close",
+        "session_cap": "eod",
+        "note": "前2h多震荡，主要靠午后至15:59兑现"
+      },
+      "grade": 5,
+      "expected_net_bp": 22.6,
+      "hist_win_rate": 0.63,
+      "frequency_tier": "regular",
+      "freq_days": 46,
+      "freq_total_days": 214,
+      "board": "hk_index_v5",
+      "sources": [
+        "intraday_bars",
+        "hkex_futures"
+      ],
+      "t1_precheck_expr": "",
+      "eval_report_ref": "studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json",
+      "profiles": {
+        "HK.HSImain": {
+          "grade": 5,
+          "expected_net_bp": 22.6,
+          "hist_win_rate": 0.63,
+          "in_portfolio": true,
+          "portfolio": "P4_ULTRA_ORTHO_3S_3L"
+        },
+        "HK.HTImain": {
+          "grade": 5,
+          "expected_net_bp": 45.0,
+          "hist_win_rate": 0.7,
+          "in_portfolio": false,
+          "portfolio": "P3_DERIV_PURE_LS"
+        }
+      },
+      "notes": ""
+    },
+    {
+      "schema_version": 2,
+      "signal_id": "S_AX2_dw_div",
+      "name": "DW vs CBBC Net Buy Divergence (Short)",
+      "name_cn": "窝轮与牛熊证净买背离",
+      "markets": [
+        "HK"
+      ],
+      "universe": "hk_index",
+      "kind": "hk_index_rule",
+      "gate_status": "dev_observation_only",
+      "direction": "short",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 314,
+        "min_mins": 120,
+        "max_mins": 314,
+        "exit_mode": "session_close",
+        "session_cap": "eod",
+        "note": ""
+      },
+      "grade": 5,
+      "expected_net_bp": 16.1,
+      "hist_win_rate": 0.61,
+      "frequency_tier": "regular",
+      "freq_days": 41,
+      "freq_total_days": 214,
+      "board": "hk_index_v5",
+      "sources": [
+        "hkex_retail_flow"
+      ],
+      "t1_precheck_expr": "",
+      "eval_report_ref": "studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json",
+      "profiles": {
+        "HK.HSImain": {
+          "grade": 4,
+          "expected_net_bp": 16.1,
+          "hist_win_rate": 0.61,
+          "in_portfolio": false,
+          "portfolio": "P4_ULTRA_ORTHO_3S_3L"
+        },
+        "HK.HTImain": {
+          "grade": 5,
+          "expected_net_bp": 49.9,
+          "hist_win_rate": 0.71,
+          "in_portfolio": true,
+          "portfolio": "P3_DERIV_PURE_LS"
+        }
+      },
+      "notes": ""
+    },
+    {
+      "schema_version": 2,
+      "signal_id": "S_AX1_vol_pcr",
+      "name": "HSIO Volume PCR High (Short)",
+      "name_cn": "恒指期权成交量 PCR 偏高",
+      "markets": [
+        "HK"
+      ],
+      "universe": "hk_index",
+      "kind": "hk_index_rule",
+      "gate_status": "dev_observation_only",
+      "direction": "short",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 90,
+        "min_mins": 60,
+        "max_mins": 90,
+        "exit_mode": "fixed_mins",
+        "session_cap": "eod",
+        "note": "60m-90m峰值，拿到收盘易回吐"
+      },
+      "grade": 4,
+      "expected_net_bp": 23.5,
+      "hist_win_rate": 0.62,
+      "frequency_tier": "regular",
+      "freq_days": 45,
+      "freq_total_days": 214,
+      "board": "hk_index_v5",
+      "sources": [
+        "hkex_index_options"
+      ],
+      "t1_precheck_expr": "",
+      "eval_report_ref": "studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json",
+      "profiles": {
+        "HK.HSImain": {
+          "grade": 4,
+          "expected_net_bp": 23.5,
+          "hist_win_rate": 0.62,
+          "in_portfolio": true,
+          "portfolio": "P4_ULTRA_ORTHO_3S_3L"
+        },
+        "HK.HTImain": {
+          "grade": 4,
+          "expected_net_bp": 37.0,
+          "hist_win_rate": 0.64,
+          "in_portfolio": true,
+          "portfolio": "P3_DERIV_PURE_LS"
+        }
+      },
+      "notes": ""
+    },
+    {
+      "schema_version": 2,
+      "signal_id": "L_AX5_roll_lowvr",
+      "name": "HSIF Roll Premium + Low Variance Ratio (Long)",
+      "name_cn": "期指升水+震荡",
+      "markets": [
+        "HK"
+      ],
+      "universe": "hk_index",
+      "kind": "hk_index_rule",
+      "gate_status": "dev_observation_only",
+      "direction": "long",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 269,
+        "min_mins": 60,
+        "max_mins": 269,
+        "exit_mode": "session_close",
+        "session_cap": "eod",
+        "note": ""
+      },
+      "grade": 4,
+      "expected_net_bp": 14.9,
+      "hist_win_rate": 0.66,
+      "frequency_tier": "regular",
+      "freq_days": 38,
+      "freq_total_days": 214,
+      "board": "hk_index_v5",
+      "sources": [
+        "hkex_futures",
+        "intraday_bars"
+      ],
+      "t1_precheck_expr": "",
+      "eval_report_ref": "studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json",
+      "profiles": {
+        "HK.HSImain": {
+          "grade": 4,
+          "expected_net_bp": 14.9,
+          "hist_win_rate": 0.66,
+          "in_portfolio": true,
+          "portfolio": "P4_ULTRA_ORTHO_3S_3L"
+        },
+        "HK.HTImain": {
+          "grade": 4,
+          "expected_net_bp": 24.3,
+          "hist_win_rate": 0.61,
+          "in_portfolio": true,
+          "portfolio": "P3_DERIV_PURE_LS"
+        }
+      },
+      "notes": ""
+    },
+    {
+      "schema_version": 2,
+      "signal_id": "S_AX4_vrp20",
+      "name": "20d Volatility Risk Premium Low (Short)",
+      "name_cn": "20日波动率风险溢价偏低",
+      "markets": [
+        "HK"
+      ],
+      "universe": "hk_index",
+      "kind": "hk_index_rule",
+      "gate_status": "dev_observation_only",
+      "direction": "short",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 314,
+        "min_mins": 60,
+        "max_mins": 314,
+        "exit_mode": "session_close",
+        "session_cap": "eod",
+        "note": ""
+      },
+      "grade": 4,
+      "expected_net_bp": 15.4,
+      "hist_win_rate": 0.61,
+      "frequency_tier": "regular",
+      "freq_days": 49,
+      "freq_total_days": 214,
+      "board": "hk_index_v5",
+      "sources": [
+        "hkex_index_options",
+        "daily_bars"
+      ],
+      "t1_precheck_expr": "",
+      "eval_report_ref": "studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json",
+      "profiles": {
+        "HK.HSImain": {
+          "grade": 4,
+          "expected_net_bp": 15.4,
+          "hist_win_rate": 0.61,
+          "in_portfolio": false,
+          "portfolio": "P4_ULTRA_ORTHO_3S_3L"
+        },
+        "HK.HTImain": {
+          "grade": 4,
+          "expected_net_bp": 26.5,
+          "hist_win_rate": 0.61,
+          "in_portfolio": true,
+          "portfolio": "P3_DERIV_PURE_LS"
+        }
+      },
+      "notes": ""
+    },
+    {
+      "schema_version": 2,
+      "signal_id": "S_AX5_3033_disc",
+      "name": "3033 ETF Discount vs HSTECH (Short)",
+      "name_cn": "3033 相对科指折价",
+      "markets": [
+        "HK"
+      ],
+      "universe": "hk_index",
+      "kind": "hk_index_rule",
+      "gate_status": "dev_observation_only",
+      "direction": "short",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 90,
+        "min_mins": 60,
+        "max_mins": 90,
+        "exit_mode": "fixed_mins",
+        "session_cap": "eod",
+        "note": "H2有衰减，仅短窗口参考"
+      },
+      "grade": 3,
+      "expected_net_bp": 13.7,
+      "hist_win_rate": 0.57,
+      "frequency_tier": "regular",
+      "freq_days": 81,
+      "freq_total_days": 214,
+      "board": "hk_index_v5",
+      "sources": [
+        "intraday_bars"
+      ],
+      "t1_precheck_expr": "",
+      "eval_report_ref": "studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json",
+      "profiles": {
+        "HK.HSImain": {
+          "grade": 3,
+          "expected_net_bp": 13.7,
+          "hist_win_rate": 0.57,
+          "in_portfolio": true,
+          "portfolio": "P4_ULTRA_ORTHO_3S_3L"
+        },
+        "HK.HTImain": {
+          "grade": 3,
+          "expected_net_bp": 22.9,
+          "hist_win_rate": 0.68,
+          "in_portfolio": true,
+          "portfolio": "P3_DERIV_PURE_LS"
+        }
+      },
+      "notes": ""
+    },
+    {
+      "schema_version": 2,
+      "signal_id": "L_AX2_cbbc_near",
+      "name": "Near CBBC Bull Heavy Zone (Long)",
+      "name_cn": "临近牛证重货区",
+      "markets": [
+        "HK"
+      ],
+      "universe": "hk_index",
+      "kind": "hk_index_rule",
+      "gate_status": "dev_observation_only",
+      "direction": "long",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 314,
+        "min_mins": 314,
+        "max_mins": 314,
+        "exit_mode": "session_close",
+        "session_cap": "eod",
+        "note": "前90m均值为负，仅尾盘收正"
+      },
+      "grade": 2,
+      "expected_net_bp": 7.9,
+      "hist_win_rate": 0.59,
+      "frequency_tier": "regular",
+      "freq_days": 90,
+      "freq_total_days": 214,
+      "board": "hk_index_v5",
+      "sources": [
+        "hkex_retail_flow",
+        "intraday_bars"
+      ],
+      "t1_precheck_expr": "",
+      "eval_report_ref": "studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json",
+      "profiles": {
+        "HK.HSImain": {
+          "grade": 2,
+          "expected_net_bp": 7.9,
+          "hist_win_rate": 0.59,
+          "in_portfolio": true,
+          "portfolio": "P4_ULTRA_ORTHO_3S_3L"
+        },
+        "HK.HTImain": {
+          "grade": 2,
+          "expected_net_bp": 3.3,
+          "hist_win_rate": 0.53,
+          "in_portfolio": true,
+          "portfolio": "P3_DERIV_PURE_LS"
+        }
+      },
+      "notes": ""
+    },
+    {
+      "schema_version": 2,
+      "signal_id": "L_AX1_charm_lowvr",
+      "name": "Option Charm Support + Low Variance Ratio (Long)",
+      "name_cn": "期权 Charm 托底+震荡",
+      "markets": [
+        "HK"
+      ],
+      "universe": "hk_index",
+      "kind": "hk_index_rule",
+      "gate_status": "dev_observation_only",
+      "direction": "long",
+      "horizon_policy": "numeric_trading_mins",
+      "horizon": {
+        "unit": "trading_mins",
+        "target_mins": 269,
+        "min_mins": 269,
+        "max_mins": 269,
+        "exit_mode": "session_close",
+        "session_cap": "eod",
+        "note": "前2h均值为负，H2衰减明显"
+      },
+      "grade": 1,
+      "expected_net_bp": 6.1,
+      "hist_win_rate": 0.49,
+      "frequency_tier": "regular",
+      "freq_days": 55,
+      "freq_total_days": 214,
+      "board": "hk_index_v5",
+      "sources": [
+        "hkex_index_options",
+        "intraday_bars"
+      ],
+      "t1_precheck_expr": "",
+      "eval_report_ref": "studies/hk_index_internals/notes/FROZEN_V5_LS_FACTORS.json",
+      "profiles": {
+        "HK.HSImain": {
+          "grade": 1,
+          "expected_net_bp": 6.1,
+          "hist_win_rate": 0.49,
+          "in_portfolio": true,
+          "portfolio": "P4_ULTRA_ORTHO_3S_3L"
+        },
+        "HK.HTImain": {
+          "grade": 1,
+          "expected_net_bp": 9.7,
+          "hist_win_rate": 0.49,
+          "in_portfolio": true,
+          "portfolio": "P3_DERIV_PURE_LS"
+        }
+      },
+      "notes": ""
     }
   ]
 }
