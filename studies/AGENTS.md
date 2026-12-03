@@ -1,6 +1,6 @@
 # studies：共享实现、待完成验证与研究归档
 
-> 全仓库规则见 [../AGENTS.md](../AGENTS.md)。用户任务从顶层 [skill 入口](../README.md) 进入；本目录的实现不因提供 skill 入口而自动获得生产或交易资格。
+> 全仓库规则见 [../AGENTS.md](../AGENTS.md)。用户任务从顶层 [skill 入口](../README.md) 进入；本目录的实现不因提供 skill 入口而自动获得生产或交易资格。本目录下的重计算、重渲染与临时实验任务默认通过 [colab-experiments](../skills/colab-experiments/SKILL.md)（`scripts/colab_rep.py`）提交到 Colab 运行，不抢占本机 4GB VPS。
 
 ## 当前保留
 

@@ -88,7 +88,13 @@ class ColabRepTests(unittest.TestCase):
         self.assertIn('scripts/colab_rep.py', raw)
         self.assertNotIn('/root/', raw)
         self.assertNotIn('@gmail.com', raw)
-        self.assertIn('(skills/colab-experiments/SKILL.md)', (root / 'AGENTS.md').read_text(encoding='utf-8'))
+        root_agents = (root / 'AGENTS.md').read_text(encoding='utf-8')
+        self.assertIn('(skills/colab-experiments/SKILL.md)', root_agents)
+        self.assertIn('scripts/colab_rep.py', root_agents)
+        self.assertIn('scripts/heavy_compute_lock.py', root_agents)
+        studies_agents = (root / 'studies' / 'AGENTS.md').read_text(encoding='utf-8')
+        self.assertIn('colab-experiments', studies_agents)
+        self.assertIn('scripts/colab_rep.py', studies_agents)
 
     def test_parser_supports_repo_gpu_rclone_allow_extra_and_sealed_holdout(self):
         parser = C.build_parser()

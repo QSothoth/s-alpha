@@ -64,9 +64,16 @@ Skill 是任务入口，不改变实现的成熟度、策略资格或交易权�
 - **先拟合、后验证。** 要可解释、做消融；所有参数都是旋钮；行情阶段要进选股和交易。
 - **owner 自己推进**，不反复问；代码交给 Codex；汇报简单、诚实。
 
+## 算力与重任务（Colab 优先）
+
+本机为 4GB VPS，代码开发、文档编辑、常规单测与轻脚本直接在本机执行；**重计算、重渲染与临时实验任务**默认交由 Google Colab 执行（统一入口 `scripts/colab_rep.py`，详见 [colab-experiments](skills/colab-experiments/SKILL.md)）：
+
+- **默认上 Colab**：全市场/多交易员回测、因子挖掘与信号扫描、参数/偏好拟合、置换/安慰剂检验、模型训练、大图表/视频/大报告等重渲染，以及一次性探索或临时实验脚本。按任务独立命名 `-s <名称>`，纯 CPU 多进程加 `--single-blas`，跑完按需 `--pull` 或 `--push-gdrive` 并及时 `stop -s <名称>` 释放实例。
+- **保留本机与禁入边界**：日常改代码、秒级单测（`custody/tests`、`watch/test_watch.py` 等）、lint 直接在本机跑；连 OpenD 的实盘/盯盘/取数流程（`custody`、`watch`）与任何涉及密码或密钥的操作**严禁上 Colab**。
+- **本机兜底要求**：仅在 Colab 不可用或必须本机复现时才退回本机；本机运行重计算前须查内存、按标的/日期分块（不构造大规模 N×N 矩阵或无界加载全量数据），并通过 `scripts/heavy_compute_lock.py` 单进程串行执行，禁止并行拖垮 VPS。
+
 ## 修改与验证
 
-- 本机是 4GB VPS；大规模回测、因子研究和回归前先查内存，按标的 / 日期分块处理，不构造大规模 N×N 矩阵或无界加载全量数据。
 - 文档中文；代码、标识符、提交信息英文。运行时只用标准库（连 OpenD 的入口需 `futu-api`；研究脚本可用 numpy）。
 - 改哪里跑哪里的测试，`custody/tests` 每次都跑（含规范结构检查）。一律用项目下的 `.venv/bin/python`（不进 git，研究切片多数需要 numpy；worktree 里用主目录 `.venv` 的绝对路径）：
   `.venv/bin/python -m unittest discover -s custody/tests` · `.venv/bin/python watch/test_watch.py` ·
