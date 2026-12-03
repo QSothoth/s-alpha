@@ -5,8 +5,7 @@
   "gdrive_remote": "gdrive:minute-collect",
   "live": {
     "warmup_after": "09:32",
-    "scan_every_sec": 60,
-    "capflow_every_sec": 300
+    "scan_every_sec": 60
   },
   "push": {
     "enabled": true,
@@ -19,84 +18,6 @@
       "push": true,
       "min_grade": 1,
       "note": "Blind-tested approved entries from watch/signals_registry.json (same causal 1m scan as market_watch)."
-    },
-    "observation": [
-      {
-        "enabled": false,
-        "push": true,
-        "entry": {
-          "schema_version": 2,
-          "signal_id": "w3_hod_break_thrust_dd_long",
-          "name": "HOD Breakout on Deep Drawdown",
-          "name_cn": "深回撤+放量突破日内高点(日内多·观察)",
-          "markets": [
-            "HK"
-          ],
-          "universe": "hk_stock",
-          "kind": "expr",
-          "gate_status": "dev_observation_only",
-          "direction": "long",
-          "horizon_policy": "numeric_trading_mins",
-          "horizon": {
-            "unit": "trading_mins",
-            "target_mins": 180,
-            "min_mins": 30,
-            "max_mins": 270,
-            "exit_mode": "session_close",
-            "session_cap": "eod",
-            "note": "突破后持有到收盘；固定止盈止损在开发集上全部变负"
-          },
-          "grade": 4,
-          "expected_net_bp": 57.02,
-          "hist_win_rate": 0.4455,
-          "frequency_tier": "regular",
-          "board": "intraday_stock",
-          "sources": [
-            "daily_bars",
-            "intraday_bars"
-          ],
-          "t1_precheck_expr": "d1_drawdown_20d <= -min_dd",
-          "eval_report_ref": "studies/signal_lab/reports/DEV_MINING_W3_CN.md (branch research/sl-w3-pm-thrust; DEV only, sealed not run)",
-          "profiles": {},
-          "notes": "DEV-only pass (2025-12..2026-06). Not blind-tested. Observation only.",
-          "spec": {
-            "signal_id": "w3_hod_break_thrust_dd_long",
-            "name": "HOD Breakout on Deep Drawdown",
-            "description": "w3_hod_break_thrust_long plus 20d drawdown <= -14%",
-            "sources": [
-              "daily_bars",
-              "intraday_bars"
-            ],
-            "long_expr": "d1_drawdown_20d <= -min_dd and intra_min_of_day >= 60 and intra_min_of_day <= max_min and intra_pullback_from_hod >= -0.002 and m15_break_high_4 >= 1 and intra_range_pct >= min_rng and m5_vol_ratio >= min_vr5 and intra_rel_hsi >= min_irel and intra_vwap_dev > 0 and m1_turnover_hkd >= min_turn",
-            "short_expr": "",
-            "params": {
-              "max_min": 240.0,
-              "min_dd": 0.14,
-              "min_irel": 0.01,
-              "min_rng": 0.04,
-              "min_turn": 1000000.0,
-              "min_vr5": 3.0
-            },
-            "metadata": {
-              "horizon_band": "intraday",
-              "family": "w3_pm_thrust",
-              "wave": 3
-            }
-          }
-        }
-      }
-    ],
-    "cf_stepup": {
-      "enabled": false,
-      "push": false,
-      "params": {
-        "z_min": 4.0,
-        "adv_frac_min": 0.003,
-        "max_abs_ret5": 0.01,
-        "cooldown_min": 30,
-        "z_warmup_min": 30
-      },
-      "note": "Seed from MiniMax 12-03. On 12-03 cross-section: 343 events/146 stocks, outcomes equal to baseline. Recorded every run; push off until evidence improves."
     }
   },
   "eod": {

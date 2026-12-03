@@ -36,6 +36,7 @@ from watch.feeds import (
     fetch_live_holdings, fetch_opend_inputs, fetch_tencent_inputs, frame_to_bars, get_profile, infer_market,
     load_hk_universe_symbols, load_hkex_dqe_live, open_opend_context, tencent_symbol,
 )
+from watch.minute_flow.live_feed import query_live_feed, wire_to_bars
 from watch.registry import (
     DEFAULT_REGISTRY_PATH, FactorEntry, GATE_LABELS_CN, evaluate_t1_precheck,
     filter_active_expr_entries, find_structure_entry, format_horizon, load_registry,
@@ -203,21 +204,122 @@ def _is_equity_code(code: str) -> bool:
     return bool(re.fullmatch(r"US\.[A-Z][A-Z0-9\.-]*", up) and not re.search(r"\d{6}[CP]\d+", up)) or bool(tencent_symbol(up))
 
 
-def _load_hk_live_context(ctx, ft, days: int):
+def _build_hk_context_from_bars(
+    hsi_d_bars: Sequence[Bar], hst_d_bars: Sequence[Bar],
+    hsi_1m_bars: Sequence[Bar], hst_1m_bars: Sequence[Bar], days: int,
+):
     cutoff_1m = _settled_cutoff(_now_in(get_profile("HK")), 1)
+    hsi_d = _index_daily_from_bars(hsi_d_bars)
+    hst_d = _index_daily_from_bars(hst_d_bars)
+    hsi_i = _index_intra_from_bars([b for b in hsi_1m_bars if b.time_key <= cutoff_1m])
+    hst_i = _index_intra_from_bars([b for b in hst_1m_bars if b.time_key <= cutoff_1m])
+    cal_dates = sorted(hsi_d.keys())
+    target_days = cal_dates[-max(1, days):]
+    # Fetch >=16 prior sessions so 15-session causal rolling option baselines are always full on cold cache
+    raw_dqe, fb_map = load_hkex_dqe_live(cal_dates[-(max(1, days) + 16):]) if cal_dates else ({}, {})
+    return hsi_d, hst_d, hsi_i, hst_i, cal_dates, target_days, raw_dqe, fb_map, cutoff_1m
+
+
+def _load_hk_live_context(ctx, ft, days: int):
     r_hd, df_hd = ctx.get_cur_kline("HK.800000", 120, ft.KLType.K_DAY, ft.AuType.QFQ)
     r_td, df_td = ctx.get_cur_kline("HK.800700", 120, ft.KLType.K_DAY, ft.AuType.QFQ)
     r_hi, df_hi = ctx.get_cur_kline("HK.800000", 1000, ft.KLType.K_1M, ft.AuType.QFQ)
     r_ti, df_ti = ctx.get_cur_kline("HK.800700", 1000, ft.KLType.K_1M, ft.AuType.QFQ)
-    hsi_d = _index_daily_from_bars(frame_to_bars(df_hd)) if r_hd == ft.RET_OK else {}
-    hst_d = _index_daily_from_bars(frame_to_bars(df_td)) if r_td == ft.RET_OK else {}
-    hsi_i = _index_intra_from_bars([b for b in frame_to_bars(df_hi) if b.time_key <= cutoff_1m]) if r_hi == ft.RET_OK else {}
-    hst_i = _index_intra_from_bars([b for b in frame_to_bars(df_ti) if b.time_key <= cutoff_1m]) if r_ti == ft.RET_OK else {}
-    cal_dates = sorted(hsi_d.keys())
-    target_days = cal_dates[-max(1, days):]
-    # Fetch >=16 prior sessions so 15-session causal rolling option baselines are always full on cold cache
-    raw_dqe, fb_map = load_hkex_dqe_live(cal_dates[-(max(1, days) + 16):])
-    return hsi_d, hst_d, hsi_i, hst_i, cal_dates, target_days, raw_dqe, fb_map, cutoff_1m
+    return _build_hk_context_from_bars(
+        frame_to_bars(df_hd) if r_hd == ft.RET_OK else [],
+        frame_to_bars(df_td) if r_td == ft.RET_OK else [],
+        frame_to_bars(df_hi) if r_hi == ft.RET_OK else [],
+        frame_to_bars(df_ti) if r_ti == ft.RET_OK else [],
+        days,
+    )
+
+
+def _query_minute_flow_bars(symbols: Sequence[str], *, days: int = 1, include_index: bool = False) -> dict[str, Any] | None:
+    resp = query_live_feed({
+        "op": "bars",
+        "symbols": list(dict.fromkeys(symbols)),
+        "num_1m": 1000 if days > 1 else 400,
+        "include_daily": True,
+        "include_index": include_index,
+    })
+    if not resp or resp.get("day") != _now_in(get_profile("HK")).strftime("%Y-%m-%d"):
+        return None
+    return resp
+
+
+def _run_hk_universe_scan_from_minute_flow(active_expr: Sequence[FactorEntry], days: int) -> dict[str, Any] | None:
+    snap = query_live_feed({"op": "universe_snapshot", "days": days})
+    today_hk = _now_in(get_profile("HK")).strftime("%Y-%m-%d")
+    if not snap or snap.get("day") != today_hk or not snap.get("cal_dates"):
+        return None
+    d1_raw = snap.get("d1_bars") or {}
+    idx_1m_raw = snap.get("index_1m") or {}
+    hsi_d, hst_d, hsi_i, hst_i, cal_dates, target_days, raw_dqe, fb_map, cutoff_1m = _build_hk_context_from_bars(
+        wire_to_bars(d1_raw.get("HK.800000", [])),
+        wire_to_bars(d1_raw.get("HK.800700", [])),
+        wire_to_bars(idx_1m_raw.get("HK.800000", [])),
+        wire_to_bars(idx_1m_raw.get("HK.800700", [])),
+        days,
+    )
+    if not cal_dates:
+        return None
+    syms = list(snap.get("symbols") or [])
+    name_map = dict(snap.get("names") or {})
+    cached_1m = snap.get("bars_1m") or {}
+    prequal_days: dict[str, set[str]] = {}
+    prequal_today: list[dict[str, Any]] = []
+    sym_d1: dict[str, dict[str, Any]] = {}
+    sym_d_days: dict[str, set[str]] = {}
+    sym_opt: dict[str, dict[str, Any]] = {}
+    loaded_count = 0
+    warnings: list[str] = []
+    for sym in syms:
+        d_bars = wire_to_bars(d1_raw.get(sym, []))
+        if d_bars:
+            loaded_count += 1
+        d_set = {b.day for b in d_bars}
+        d1_f = build_daily_features_for_symbol(_bars_to_daily_rows(d_bars), hsi_d, hst_d, {}, target_days)[0] if d_bars else {}
+        opt_f = build_hkex_option_features_for_symbol(raw_dqe.get(sym, {}), fb_map.get(sym, {}), cal_dates)
+        sym_d1[sym], sym_d_days[sym], sym_opt[sym] = d1_f, d_set, opt_f
+        for d in target_days:
+            base, avail_t1 = {}, set()
+            if d in d1_f and _has_exact_t1_daily(d_set, cal_dates, d):
+                base.update(d1_f[d]); avail_t1.add("daily_bars")
+            if d in opt_f:
+                base.update(opt_f[d]); avail_t1.add("hkex_options")
+            matched = [e.signal_id for e in active_expr if evaluate_t1_precheck(e, base, frozenset(avail_t1))]
+            if matched:
+                prequal_days.setdefault(sym, set()).add(d)
+                if d == target_days[-1]:
+                    prequal_today.append({"symbol": sym, "name": name_map.get(sym, ""), "signals": matched})
+
+    all_cands = sorted(prequal_days.keys())
+    need_pull = [s for s in all_cands if days > 1 or s not in cached_1m]
+    if need_pull:
+        extra = query_live_feed({"op": "bars", "symbols": need_pull, "num_1m": 1000 if days > 1 else 400, "include_daily": False})
+        if extra and isinstance(extra.get("bars_1m"), dict):
+            cached_1m = {**cached_1m, **extra["bars_1m"]}
+
+    triggers: list[dict[str, Any]] = []
+    for sym in all_cands:
+        raw_1m = cached_1m.get(sym)
+        if not raw_1m:
+            continue
+        settled = [b for b in wire_to_bars(raw_1m) if b.time_key <= cutoff_1m]
+        trigs, _, _ = _scan_hk_symbol_days(
+            sym, sorted(prequal_days[sym]), settled, sym_d_days[sym], cal_dates,
+            sym_d1[sym], sym_opt[sym], hsi_i, hst_i, active_expr, name_cn=name_map.get(sym, ""), warnings=warnings,
+        )
+        triggers.extend(trigs)
+    triggers.sort(key=lambda x: (x["time"], x["symbol"]))
+    return {
+        "mode": "universe_scan", "market": "HK", "data_source": "minute_flow_live",
+        "ts_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "dates": target_days, "universe_loaded": loaded_count, "prequalified_count": len(prequal_days),
+        "stage2_budget": len(all_cands), "subscription_budget_truncated": False,
+        "unevaluated_candidates": [], "triggers": triggers, "prequalified_today": prequal_today,
+        "warnings": warnings,
+    }
 
 
 def _resolve_holding_codes(ctx, ft, host: str, port: int) -> tuple[list[str], dict[str, list[dict[str, Any]]], list[dict[str, Any]]]:
@@ -304,19 +406,65 @@ def run_watchlist_live(
     holding_map: dict[str, list[dict[str, Any]]] = {}
     unresolved_holdings: list[dict[str, Any]] = []
     norm_codes = [canonical_code(c) for c in codes]
-    need_opend = from_holdings or any(infer_market(c) in ("HK", "US") for c in norm_codes)
-    ctx = ft = None
+    hk_radar_enabled = find_structure_entry(entries, "builtin_mtf_radar", "HK")[0] is not None
+    hk_init = [c for c in norm_codes if infer_market(c) == "HK"]
+    mf_bars_1m: dict[str, list[Bar]] = {}
+    mf_d1_bars: dict[str, list[Bar]] = {}
+    mf_hk_ctx = None
     name_map: dict[str, str] = {}
+    mf_active = False
+
+    def _merge_mf(syms: Sequence[str], *, need_index: bool) -> None:
+        nonlocal mf_hk_ctx, mf_active
+        resp = _query_minute_flow_bars(syms, days=days, include_index=need_index)
+        if not resp:
+            return
+        mf_active = True
+        name_map.update(resp.get("names") or {})
+        for s, raw in (resp.get("bars_1m") or {}).items():
+            mf_bars_1m[s] = wire_to_bars(raw)
+        for s, raw in (resp.get("d1_bars") or {}).items():
+            mf_d1_bars[s] = wire_to_bars(raw)
+        if need_index and resp.get("index_d1") and resp.get("index_1m"):
+            mf_hk_ctx = _build_hk_context_from_bars(
+                wire_to_bars(resp["index_d1"].get("HK.800000", [])),
+                wire_to_bars(resp["index_d1"].get("HK.800700", [])),
+                wire_to_bars(resp["index_1m"].get("HK.800000", [])),
+                wire_to_bars(resp["index_1m"].get("HK.800700", [])),
+                days,
+            )
+
+    if hk_init or from_holdings:
+        _merge_mf(hk_init, need_index=True)
+
+    mf_covered = set(mf_bars_1m.keys())
+    us_or_uncovered_hk = [c for c in norm_codes if infer_market(c) == "US" or (infer_market(c) == "HK" and c not in mf_covered)]
+    hk_only_5m = [c for c in norm_codes if c in mf_covered and hk_radar_enabled]
+    need_opend = from_holdings or bool(us_or_uncovered_hk) or bool(hk_only_5m)
+    ctx = ft = None
     try:
         if need_opend:
-            init_subs = [c for c in norm_codes if infer_market(c) in ("HK", "US")]
-            if any(infer_market(c) == "HK" for c in init_subs) or from_holdings:
-                init_subs = list(dict.fromkeys(init_subs + ["HK.800000", "HK.800700"]))
-            ctx, ft = open_opend_context(init_subs or ["HK.800000", "HK.800700"], host, port, sub_types=("K_5M", "K_1M", "K_DAY"))
+            init_full = list(us_or_uncovered_hk)
+            if (any(infer_market(c) == "HK" for c in init_full) or from_holdings) and mf_hk_ctx is None:
+                init_full = list(dict.fromkeys(init_full + ["HK.800000", "HK.800700"]))
+            if init_full:
+                ctx, ft = open_opend_context(init_full, host, port, sub_types=("K_5M", "K_1M", "K_DAY"))
+            else:
+                ctx, ft = open_opend_context(hk_only_5m, host, port, sub_types=("K_5M",))
+            if hk_only_5m and init_full:
+                for i in range(0, len(hk_only_5m), 100):
+                    ctx.subscribe(hk_only_5m[i:i + 100], [ft.SubType.K_5M], subscribe_push=False)
             if from_holdings:
                 h_codes, holding_map, unresolved_holdings = _resolve_holding_codes(ctx, ft, host, port)
                 norm_codes = list(dict.fromkeys(norm_codes + h_codes))
-                extra = [c for c in norm_codes if infer_market(c) in ("HK", "US") and c not in init_subs]
+                new_hk = [c for c in h_codes if infer_market(c) == "HK" and c not in mf_covered]
+                if mf_active and new_hk:
+                    _merge_mf(new_hk, need_index=mf_hk_ctx is None)
+                    mf_covered = set(mf_bars_1m.keys())
+                extra_5m_only = [c for c in h_codes if c in mf_covered and hk_radar_enabled and c not in hk_only_5m]
+                for i in range(0, len(extra_5m_only), 100):
+                    ctx.subscribe(extra_5m_only[i:i + 100], [ft.SubType.K_5M], subscribe_push=False)
+                extra = [c for c in norm_codes if infer_market(c) in ("HK", "US") and c not in init_full and c not in mf_covered]
                 for i in range(0, len(extra), 100):
                     ctx.subscribe(extra[i:i + 100], [ft.SubType.K_5M, ft.SubType.K_DAY], subscribe_push=False)
                     hk_ex = [c for c in extra[i:i + 100] if infer_market(c) == "HK"]
@@ -327,7 +475,9 @@ def run_watchlist_live(
                 if r_i == ft.RET_OK and df_i is not None:
                     name_map.update(dict(zip(df_i["code"], df_i["name"])))
 
-        hk_ctx = _load_hk_live_context(ctx, ft, days) if (ctx is not None and any(infer_market(c) == "HK" for c in norm_codes)) else None
+        hk_ctx = mf_hk_ctx
+        if hk_ctx is None and ctx is not None and any(infer_market(c) == "HK" for c in norm_codes):
+            hk_ctx = _load_hk_live_context(ctx, ft, days)
         items: list[dict[str, Any]] = []
         for code in norm_codes:
             mkt = infer_market(code)
@@ -362,7 +512,18 @@ def run_watchlist_live(
                             ms, _ = smc_watch.marks([(b.time_key, b.open, b.high, b.low, b.close, b.volume) for b in m1 if b.day == ld], tick=smc_watch.a_tick)
                             rec["legacy_1m"] = {"gate_status": legacy_entry.gate_status, "marks": ms[-5:]}
                 else:
-                    d1, k5m, k1m = fetch_opend_inputs(ctx, ft, code, prof, warnings=warns, need_k1m=with_legacy_1m and legacy_entry is not None)
+                    if mkt == "HK" and code in mf_covered:
+                        c1 = _settled_cutoff(_now_in(prof), 1)
+                        d1 = mf_d1_bars.get(code, [])
+                        k1m = [b for b in mf_bars_1m.get(code, []) if b.time_key <= c1]
+                        k5m: list[Bar] = []
+                        if radar_entry is not None and ctx is not None:
+                            c5 = _settled_cutoff(_now_in(prof), 5)
+                            r5, df5 = ctx.get_cur_kline(code, 1000, ft.KLType.K_5M, ft.AuType.QFQ)
+                            if r5 == ft.RET_OK and df5 is not None:
+                                k5m = [b for b in frame_to_bars(df5) if b.time_key <= c5]
+                    else:
+                        d1, k5m, k1m = fetch_opend_inputs(ctx, ft, code, prof, warnings=warns, need_k1m=with_legacy_1m and legacy_entry is not None)
                     if radar_entry is not None:
                         if mkt == "HK":
                             mid, low = build_hk_live_bars(k5m, k1m, prof)
@@ -396,7 +557,8 @@ def run_watchlist_live(
                 rec["error"] = str(exc)
             items.append(rec)
         return {
-            "mode": "watchlist", "ts_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "mode": "watchlist", "data_source": "minute_flow_live" if mf_active else "opend",
+            "ts_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "days": days, "items": items, "unresolved_holdings": unresolved_holdings,
         }
     finally:
@@ -412,6 +574,9 @@ def run_universe_scan_live(
     if mkt != "HK":
         raise ValueError(f"Universe live scan currently supports HK (got {mkt!r}); US/CN use watchlist radar mode.")
     active_expr, _ = filter_active_expr_entries(load_registry(registry_path), mkt, min_grade=min_grade)
+    mf_res = _run_hk_universe_scan_from_minute_flow(active_expr, days)
+    if mf_res is not None:
+        return mf_res
     syms = load_hk_universe_symbols()
     if len(syms) + 4 > OPEND_SUB_BUDGET:
         raise RuntimeError(f"Universe size {len(syms)} leaves no headroom under OpenD budget {OPEND_SUB_BUDGET}")

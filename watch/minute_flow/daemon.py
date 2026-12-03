@@ -3,12 +3,13 @@
 
 One process per HK trading day (started ~09:25 HKT by systemd):
   1. Warm-up after the first settled bar: T-1 daily + HKEX option features for the 166-name option pool
-     (K_DAY read in batches, then released), subscribe K_1M for the pool + HSI / HSTECH.
-  2. Every minute: pull settled 1m bars for the pool, run the causal full-day scan (same kernel as
-     `market_watch`) for blind-tested `approved` registry entries plus configured `dev_observation_only`
-     entries; push new triggers via WxPusher (dedup per symbol/day/signal, daily cap).
-  3. Background thread: intraday capital flow sweep (rate-limited), `cf_stepup` seed events; option-chain
-     prefetch in the afternoon.
+     (K_DAY read in batches, then released), subscribe K_1M for the pool + HSI / HSTECH, and expose
+     a local read-only Unix-domain socket so `market_watch --live` can reuse the live data without
+     opening duplicate OpenD subscriptions.
+  2. Every minute: pull settled 1m bars for prequalified symbols, run the causal full-day scan (same
+     kernel as `market_watch`) for blind-tested `approved` registry entries; push new triggers via
+     WxPusher (dedup per symbol/day/signal, daily cap).
+  3. Background thread: option-chain prefetch in the afternoon.
   4. After the close: dump stock/index 1m, capital-flow 1m, option snapshot and top-N option 1m per
      underlying to <out_root>/<day>/, write a manifest, `rclone copy` to Google Drive.
 
@@ -21,9 +22,9 @@ Never places orders, never touches custody, never uses OpenD history-kline quota
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import json
-import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -31,7 +32,6 @@ import threading
 import time
 from typing import Any, Mapping, Sequence
 
-import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,6 +43,7 @@ from watch.feeds import (  # noqa: E402
     _now_in, _settled_cutoff, commit_locked_state, frame_to_bars, get_profile, load_hk_universe_symbols, load_hkex_dqe_live,
 )
 from watch.market_watch import _bars_to_daily_rows, _has_exact_t1_daily, _index_daily_from_bars, _index_intra_from_bars, _scan_hk_symbol_days  # noqa: E402
+from watch.minute_flow.live_feed import LiveFeedServer, bars_to_wire, default_socket_path  # noqa: E402
 from watch.registry import DEFAULT_REGISTRY_PATH, GATE_LABELS_CN, FactorEntry, evaluate_t1_precheck, filter_active_expr_entries, load_registry  # noqa: E402
 
 DEFAULT_CONFIG = Path(__file__).with_name("config.json")
@@ -81,52 +82,14 @@ def build_entries(cfg: Mapping[str, Any], registry_path: Path = DEFAULT_REGISTRY
         for e in approved:
             entries.append(e)
             push[e.signal_id] = bool(ar.get("push", True))
-    for ob in sig.get("observation", []):
-        if not ob.get("enabled", True):
-            continue
-        e = FactorEntry.from_dict(ob["entry"])
-        if e.gate_status != "dev_observation_only":
-            raise ValueError(f"observation entry {e.signal_id} must use gate_status=dev_observation_only")
-        entries.append(e)
-        push[e.signal_id] = bool(ob.get("push", False))
     return entries, push
 
 
-def cf_stepup_events(cf: pd.DataFrame, px: pd.Series, adv: float, params: Mapping[str, float], *, after: str | None = None) -> list[dict[str, Any]]:
-    """Seed: 5-minute step-up of (super + big) net inflow while price is flat. `cf` indexed by minute timestamp."""
-    if cf is None or cf.empty or not adv or adv <= 0:
-        return []
-    main = (pd.to_numeric(cf["super_in_flow"], errors="coerce") + pd.to_numeric(cf["big_in_flow"], errors="coerce")).astype(float)
-    d5 = main.diff(5)
-    base = d5.abs().expanding(min_periods=int(params.get("z_warmup_min", 30))).median().shift(1)
-    z = d5 / base.where(base > 0)
-    p = px.reindex(main.index).ffill()
-    r5 = p.pct_change(5)
-    ok = (z >= params["z_min"]) & (d5 / adv >= params["adv_frac_min"]) & (r5.abs() <= params["max_abs_ret5"])
-    out, last = [], None
-    cool = pd.Timedelta(minutes=int(params.get("cooldown_min", 30)))
-    for t in main.index[ok.fillna(False).values]:
-        if last is not None and t - last < cool:
-            continue
-        last = t
-        if after is not None and t.strftime("%Y-%m-%d %H:%M:%S") <= after:
-            continue
-        out.append({"time": t.strftime("%Y-%m-%d %H:%M:%S"), "z": round(float(z[t]), 2), "d5_main_hkd": round(float(d5[t])),
-                    "d5_adv_frac": round(float(d5[t] / adv), 5), "px": float(p[t]) if pd.notna(p[t]) else None})
-    return out
-
-
 def format_push(t: Mapping[str, Any]) -> tuple[str, str]:
-    obs = t.get("gate_status") != "approved"
     long_ = int(t.get("direction", 0)) > 0
     name = t.get("name_cn") or ""
     px = t.get("trigger_px")
-    if obs:
-        head = f"🟡⚡【港股观察·未验证】{t['symbol']} {name}"
-    elif long_:
-        head = f"🔴📈【港股做多信号】{t['symbol']} {name}"
-    else:
-        head = f"🟢🚨【港股做空信号】{t['symbol']} {name}"
+    head = f"🔴📈【港股做多信号】{t['symbol']} {name}" if long_ else f"🟢🚨【港股做空信号】{t['symbol']} {name}"
     summary = f"{head} {px}"
     h = t.get("horizon") or {}
     lines = [
@@ -139,8 +102,6 @@ def format_push(t: Mapping[str, Any]) -> tuple[str, str]:
         f"- **持有**：{h.get('note', '')}",
         "- **风控**：只是提醒，不是下单许可；先过 trading-rules 五条铁律。",
     ]
-    if obs:
-        lines.insert(2, "> 只在开发集通过、尚未做封存集检验，仅供观察。")
     return summary[:95], "\n".join(lines)
 
 
@@ -192,13 +153,25 @@ class Daemon:
         self.pusher = Pusher(cfg, self.out / "push_state.json", dry_run)
         self.entries, self.push_flags = build_entries(cfg)
         self.lock = threading.Lock()
+        self.ctx_lock = threading.Lock()
         self.bars: dict[str, Any] = {}          # sym -> futu 1m frame (latest pull)
+        self.d1_bars: dict[str, list[list[Any]]] = {}
         self.capflow: dict[str, pd.DataFrame] = {}
-        self.cf_last: dict[str, str] = {}
         self.chains: dict[str, pd.DataFrame] = {}
+        self.syms: list[str] = []
+        self.sym_set: set[str] = set()
+        self.cands: list[str] = []
+        self.names: dict[str, str] = {}
+        self.cal_dates: list[str] = []
+        self.hsi_d: dict[str, Any] = {}
+        self.hst_d: dict[str, Any] = {}
         self.stop = threading.Event()
+        self.eod_started = False
+        self.live_ready = False
+        self.updated_utc = ""
+        self.live_server: LiveFeedServer | None = None
         self.warnings: list[str] = []
-        self.stats: dict[str, Any] = {"triggers": 0, "pushed": 0, "cf_events": 0}
+        self.stats: dict[str, Any] = {"triggers": 0, "pushed": 0}
         self.ctx = None
 
     # ---- helpers
@@ -224,21 +197,26 @@ class Daemon:
         ft = self.ft
         self.ctx = self._ctx()
         self.syms = load_hk_universe_symbols(Path(self.cfg.get("universe_data_root") or ROOT / "data" / "hk-options-universe-v1"))
+        self.sym_set = set(self.syms)
         if len(self.syms) < 50:
             raise RuntimeError(f"universe too small ({len(self.syms)}); check universe_data_root")
         ctx = self.ctx
         ctx.subscribe(list(INDEXES), [ft.SubType.K_DAY, ft.SubType.K_1M], subscribe_push=False)
         r_hd, df_hd = ctx.get_cur_kline("HK.800000", 120, ft.KLType.K_DAY, ft.AuType.QFQ)
         r_td, df_td = ctx.get_cur_kline("HK.800700", 120, ft.KLType.K_DAY, ft.AuType.QFQ)
-        self.hsi_d = _index_daily_from_bars(frame_to_bars(df_hd)) if r_hd == ft.RET_OK else {}
-        self.hst_d = _index_daily_from_bars(frame_to_bars(df_td)) if r_td == ft.RET_OK else {}
+        hd_bars = frame_to_bars(df_hd) if r_hd == ft.RET_OK else []
+        td_bars = frame_to_bars(df_td) if r_td == ft.RET_OK else []
+        self.d1_bars["HK.800000"] = bars_to_wire(hd_bars)
+        self.d1_bars["HK.800700"] = bars_to_wire(td_bars)
+        self.hsi_d = _index_daily_from_bars(hd_bars)
+        self.hst_d = _index_daily_from_bars(td_bars)
         self.cal_dates = sorted(self.hsi_d.keys())
         if not self.cal_dates or self.cal_dates[-1] != self.day:
             raise RuntimeError(f"index daily calendar does not end on {self.day} (got {self.cal_dates[-1:]})")
         raw_dqe, fb_map = load_hkex_dqe_live(self.cal_dates[-17:])
         r_b, df_b = ctx.get_stock_basicinfo(ft.Market.HK, ft.SecurityType.STOCK)
         self.names = dict(zip(df_b["code"], df_b["name"])) if r_b == ft.RET_OK else {}
-        self.d1, self.dset, self.opt, self.adv = {}, {}, {}, {}
+        self.d1, self.dset, self.opt = {}, {}, {}
         t_sub = []
         for i in range(0, len(self.syms), 100):
             batch = self.syms[i:i + 100]
@@ -250,11 +228,10 @@ class Daemon:
                 if not bars:
                     self.warnings.append(f"no_daily:{s}")
                     continue
+                self.d1_bars[s] = bars_to_wire(bars)
                 self.dset[s] = {b.day for b in bars}
                 self.d1[s] = build_daily_features_for_symbol(_bars_to_daily_rows(bars), self.hsi_d, self.hst_d, {}, [self.day])[0]
                 self.opt[s] = build_hkex_option_features_for_symbol(raw_dqe.get(s, {}), fb_map.get(s, {}), self.cal_dates)
-                prior = [b for b in bars if b.day < self.day][-20:]
-                self.adv[s] = float(np.mean([b.close * b.volume for b in prior])) if prior else 0.0
         self.cands = []
         for s in self.syms:
             if s not in self.d1:
@@ -274,16 +251,110 @@ class Daemon:
             r, err = ctx.subscribe(self.syms[i:i + 100], [ft.SubType.K_1M], subscribe_push=False)
             if r != ft.RET_OK:
                 raise RuntimeError(f"K_1M subscribe failed: {err}")
+        self.live_ready = True
+        self.updated_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self.start_live_server()
         log(f"warm-up done: {len(self.syms)} symbols, {len(self.entries)} signal entries, day={self.day}")
+
+    # ---- local read-only live feed (shared with market_watch)
+    def start_live_server(self) -> None:
+        if self.live_server is not None:
+            return
+        sock_path = default_socket_path(self.cfg)
+        srv = LiveFeedServer(sock_path, self.handle_live_query)
+        srv.start()
+        self.live_server = srv
+        log(f"live feed socket listening: {sock_path}")
+
+    def _pull_1m_live(self, sym: str, num: int = 400) -> list[list[Any]]:
+        if not self.eod_started and self.ctx is not None:
+            with self.ctx_lock:
+                r, df = self.ctx.get_cur_kline(sym, num, self.ft.KLType.K_1M, self.ft.AuType.QFQ)
+            if r == self.ft.RET_OK and df is not None and len(df):
+                if num <= 400:
+                    with self.lock:
+                        self.bars[sym] = df
+                return bars_to_wire(frame_to_bars(df))
+        with self.lock:
+            cached = self.bars.get(sym)
+        return bars_to_wire(frame_to_bars(cached)) if cached is not None else []
+
+    def handle_live_query(self, req: dict[str, Any]) -> dict[str, Any]:
+        op = str(req.get("op") or "")
+        if op == "ping":
+            return {
+                "ok": True,
+                "pid": os.getpid(),
+                "day": self.day,
+                "ready": self.live_ready,
+                "symbols_count": len(self.syms),
+                "cands_count": len(self.cands),
+                "updated_utc": self.updated_utc,
+            }
+        if not self.live_ready:
+            return {"ok": False, "error": "not_ready"}
+        if op == "universe_snapshot":
+            days = max(1, int(req.get("days", 1)))
+            idx_num = 1000 if days > 1 else 400
+            idx_1m = {s: self._pull_1m_live(s, idx_num) for s in INDEXES}
+            with self.lock:
+                bars_1m = {s: bars_to_wire(frame_to_bars(self.bars[s])) for s in self.cands if s in self.bars}
+                d1_copy = dict(self.d1_bars)
+            return {
+                "ok": True,
+                "day": self.day,
+                "updated_utc": self.updated_utc,
+                "cal_dates": list(self.cal_dates),
+                "symbols": list(self.syms),
+                "names": dict(self.names),
+                "d1_bars": d1_copy,
+                "index_1m": idx_1m,
+                "bars_1m": bars_1m,
+            }
+        if op == "bars":
+            req_syms = [str(s) for s in req.get("symbols", [])]
+            num_1m = max(1, min(1000, int(req.get("num_1m", 400))))
+            include_daily = bool(req.get("include_daily", True))
+            include_index = bool(req.get("include_index", False))
+            bars_1m: dict[str, list[list[Any]]] = {}
+            d1_out: dict[str, list[list[Any]]] = {}
+            names_out: dict[str, str] = {}
+            missing: list[str] = []
+            for s in req_syms:
+                if s not in self.sym_set and s not in INDEXES:
+                    missing.append(s)
+                    continue
+                bars_1m[s] = self._pull_1m_live(s, num_1m)
+                if include_daily and s in self.d1_bars:
+                    d1_out[s] = self.d1_bars[s]
+                if s in self.names:
+                    names_out[s] = self.names[s]
+            resp: dict[str, Any] = {
+                "ok": True,
+                "day": self.day,
+                "updated_utc": self.updated_utc,
+                "bars_1m": bars_1m,
+                "d1_bars": d1_out,
+                "names": names_out,
+                "missing": missing,
+            }
+            if include_index:
+                resp["cal_dates"] = list(self.cal_dates)
+                resp["index_d1"] = {s: self.d1_bars.get(s, []) for s in INDEXES}
+                resp["index_1m"] = {s: self._pull_1m_live(s, num_1m) for s in INDEXES}
+            return resp
+        return {"ok": False, "error": f"unknown_op:{op}"}
 
     # ---- minute scan
     def pull_bars(self, syms: Sequence[str] | None = None) -> None:
         ft = self.ft
         for s in (*INDEXES, *(self.syms if syms is None else syms)):
-            r, df = self.ctx.get_cur_kline(s, 400, ft.KLType.K_1M, ft.AuType.QFQ)
+            with self.ctx_lock:
+                r, df = self.ctx.get_cur_kline(s, 400, ft.KLType.K_1M, ft.AuType.QFQ)
             if r == ft.RET_OK and df is not None and len(df):
                 with self.lock:
                     self.bars[s] = df
+        self.updated_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     def scan_once(self) -> None:
         cutoff = _settled_cutoff(hk_now(), 1)
@@ -325,38 +396,7 @@ class Daemon:
                 self.stats["pushed"] += 1
                 log(f"PUSHED {summary}")
 
-    # ---- background: capital flow + chain prefetch
-    def capflow_loop(self) -> None:
-        ft = self.ft
-        ctx = self._ctx()
-        params = self.cfg["signals"]["cf_stepup"]["params"]
-        push_cf = bool(self.cfg["signals"]["cf_stepup"].get("push", False))
-        every = int(self.cfg["live"]["capflow_every_sec"])
-        try:
-            while not self.stop.is_set():
-                t_start = time.time()
-                self.sweep_capflow(ctx)
-                if self.cfg["signals"]["cf_stepup"].get("enabled", True):
-                    for s in self.syms:
-                        with self.lock:
-                            cf = self.capflow.get(s)
-                            df = self.bars.get(s)
-                        if cf is None or df is None:
-                            continue
-                        px = pd.Series(df["close"].values, index=pd.to_datetime(df["time_key"]))
-                        for ev in cf_stepup_events(cf, px, self.adv.get(s, 0.0), params, after=self.cf_last.get(s)):
-                            self.cf_last[s] = ev["time"]
-                            self.stats["cf_events"] += 1
-                            rec = {"symbol": s, "name_cn": self.names.get(s, ""), "signal_id": "cf_stepup_seed", **ev}
-                            self._append_jsonl("cf_events.jsonl", rec)
-                            if push_cf:
-                                self.pusher.send(f"{s}|{self.day}|cf_stepup_seed|{ev['time'][11:16]}", self.day,
-                                                 f"🟡⚡【港股观察·未验证】{s} {rec['name_cn']} 大单阶跃流入",
-                                                 f"- 时间 {ev['time'][11:16]}，5 分钟主力净流入 {ev['d5_main_hkd']:,} HKD（{ev['d5_adv_frac']:.2%} ADV），z={ev['z']}\n- 种子信号，未验证")
-                self.stop.wait(max(5.0, every - (time.time() - t_start)))
-        finally:
-            ctx.close()
-
+    # ---- background: chain prefetch & EOD capital flow
     def sweep_capflow(self, ctx) -> None:
         ft = self.ft
         for s in self.syms:
@@ -402,7 +442,7 @@ class Daemon:
 
     # ---- EOD collection
     def eod(self) -> None:
-        ft = self.ft
+        self.eod_started = True
         t0 = time.time()
         self.pull_bars()
         frames = []
@@ -495,6 +535,11 @@ class Daemon:
             raise
         finally:
             self.stop.set()
+            if self.live_server is not None:
+                try:
+                    self.live_server.close()
+                except Exception:
+                    pass
             if self.ctx is not None:
                 try:
                     self.ctx.close()
@@ -511,9 +556,6 @@ class Daemon:
         while hk_now().strftime("%H:%M") < warm:
             time.sleep(10)
         self.warmup()
-        th = threading.Thread(target=self.capflow_loop, daemon=True)
-        if self.cfg["signals"]["cf_stepup"].get("enabled", False):
-            th.start()
         every = int(self.cfg["live"]["scan_every_sec"])
         chain_th: threading.Thread | None = None
         while hk_now().strftime("%H:%M") <= end:
@@ -531,8 +573,6 @@ class Daemon:
             nxt = (hk_now() + timedelta(seconds=every)).replace(second=5, microsecond=0)
             time.sleep(max(1.0, (nxt - hk_now()).total_seconds()))
         self.stop.set()
-        if th.is_alive():
-            th.join(timeout=600)
         if chain_th is not None:
             chain_th.join(timeout=1800)
         ok = True
