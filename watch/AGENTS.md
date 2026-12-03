@@ -8,6 +8,10 @@
 - 仅读持仓（`--holdings`）通过 `custody/broker.py` 只读查询，不在 `watch/` 内引用任何交易接口（测试扫描全目录）。
 - 非 TTY 或 `--json` 输出严格 JSON，stdout 不混杂日志。
 
+## 恒指 V5 观察
+
+`--scan hk-index` 使用冻结的 P4 / P3 观察组合，输出统一标记 `dev_observation_only`。OpenD 只订阅恒指期货、科指期货、3033 和科指现货的 1m 与日 K。HKEX 下载与解析缓存只写 `.cache/market_watch/hk_index/`。现货因子缺输入须逐项提示，换月必须核对交易日历与合约月份。按已收线分钟模拟，每个标的同时只允许一张待成交或持仓卡。
+
 ## 改信号与新增因子
 
 - 任何新增或修改的交易信号先在 `studies/` 预登记并完成零泄漏盲测与独立盲审（盯盘/多周期口径见 [WATCH_EVAL_STANDARD_CN.md](../docs/WATCH_EVAL_STANDARD_CN.md)，Signal Lab 口径见 `studies/signal_lab/SPEC_CN.md`），通过后用 `watch/market_watch.py --publish ...` 写入 [signals_registry.json](signals_registry.json)，不手改实盘逻辑。

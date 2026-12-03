@@ -30,7 +30,7 @@ from studies.signal_lab.sources import (
     DEFAULT_CACHE_DIR, DEFAULT_DATA_ROOT, DEV_DQE_FILENAME, _index_daily_stats, _index_intraday_ret_open,
     build_daily_features_for_symbol, build_flow_and_vol_features, build_hkex_option_features_for_symbol, compute_non_repainting_intraday_features,
 )
-from watch import mtf_radar, smc_watch
+from watch import hk_index_live, mtf_radar, smc_watch
 from watch.feeds import (
     Bar, OPEND_SUB_BUDGET, _now_in, _settled_cutoff, build_hk_live_bars, canonical_code, commit_locked_state,
     fetch_live_holdings, fetch_opend_inputs, fetch_tencent_inputs, frame_to_bars, get_profile, infer_market,
@@ -608,7 +608,7 @@ def run_once(
     }
 
 
-def _dedup_state(payload: dict[str, Any], state_file: str) -> list[dict[str, Any]]:
+def _dedup_state(payload: dict[str, Any], state_file: str, *, notify_index: bool = False) -> list[dict[str, Any]]:
     def _upd(state: dict[str, Any]) -> list[dict[str, Any]]:
         raw_seen = state.get("seen_triggers")
         seen: dict[str, str] = dict(raw_seen) if isinstance(raw_seen, dict) else {k: k.split("|")[1] for k in (raw_seen or []) if "|" in k}
@@ -633,6 +633,17 @@ def _dedup_state(payload: dict[str, Any], state_file: str) -> list[dict[str, Any
                         "gate_status": upd_rad.get("gate_status", "unverified_radar"),
                         "summary_cn": upd_rad["summary_cn"],
                     })
+        if payload.get("mode") == "hk_index":
+            for event in payload["events"]:
+                key = f"{event['inst']}|{event['date']}|{event['event_type']}|{event['signal_id']}"
+                if key not in seen:
+                    seen[key] = event["date"]
+                    new_events.append(event)
+            if notify_index and new_events:
+                # Commit delivery keys after successful transport, so a failed push can retry.
+                from scripts.wxpusher_notify import send_wxpusher
+                send_wxpusher(f"观察期 · 恒指 V5（{len(new_events)} 条）",
+                              "\n".join(hk_index_live.format_event(e) for e in new_events))
         # Prune strictly by date (newest 14 trading dates), never lexicographically by symbol
         keep_dates = set(sorted(set(seen.values()))[-14:])
         state["seen_triggers"] = {k: d for k, d in seen.items() if d in keep_dates}
@@ -644,6 +655,8 @@ def _dedup_state(payload: dict[str, Any], state_file: str) -> list[dict[str, Any
 
 def _format_human(payload: Mapping[str, Any]) -> str:
     mode = payload.get("mode")
+    if mode == "hk_index":
+        return hk_index_live.format_snapshot(payload)
     if mode == "offline" or ("symbols" in payload and "items" not in payload):
         lines = [f"[Market Watch · 离线快照] date={payload.get('as_of_date')} | catalog={payload.get('catalog_count', 0)}"]
         for s in payload.get("symbols", []):
@@ -706,7 +719,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(res, ensure_ascii=False))
         return 0
 
+    index_scan = args.scan.lower().replace("_", "-") == "hk-index"
+    if index_scan and not args.state_file and (args.live or args.notify):
+        args.state_file = str(hk_index_live.DEFAULT_STATE)
+
     def _run_pass() -> dict[str, Any]:
+        if index_scan:
+            if args.offline:
+                ap.error("--scan hk-index requires live data")
+            return hk_index_live.scan(args.host, args.port, args.state_file)
         if args.offline:
             return run_once([canonical_code(c) for c in (args.codes or ["HK.00700"])], Path(args.registry), data_root=Path(args.data_dir), as_of_date=args.as_of_date, full_day=True)
         if args.scan:
@@ -719,10 +740,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     while True:
         try:
             payload = _run_pass()
-            new_events = _dedup_state(payload, args.state_file) if (args.state_file or args.notify) else []
+            new_events = []
+            if args.state_file or args.notify:
+                try:
+                    new_events = _dedup_state(payload, args.state_file, notify_index=index_scan and args.notify)
+                except Exception as exc:
+                    if not (index_scan and args.notify):
+                        raise
+                    payload["notify_error"] = str(exc)
             if new_events:
                 payload["new_events"] = new_events
-                if args.notify:
+                if args.notify and not index_scan:
                     try:
                         from scripts.wxpusher_notify import send_wxpusher
                         body = "\n".join(f"- [{e['kind']}] {e.get('symbol')} {e.get('signal_id', e.get('state'))}" for e in new_events)
@@ -731,9 +759,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                         payload["notify_error"] = str(exc)
             print(json.dumps(payload, ensure_ascii=False) if as_json else _format_human(payload), flush=True)
         except Exception as exc:
-            if not args.live or args.once:
+            once = not args.live or args.once
+            if once and not index_scan:
                 raise
-            print(json.dumps({"mode": "error", "ts_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "error": str(exc)}, ensure_ascii=False), flush=True)
+            error = {"mode": "error", "ts_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                     "error": str(exc)}
+            if index_scan:
+                error.update(hk_index_live.GATE)
+            print(json.dumps(error, ensure_ascii=False), flush=True)
+            if once:
+                return 1
         if not args.live or args.once:
             return 0
         time.sleep(max(10, args.interval))

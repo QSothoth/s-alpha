@@ -27,18 +27,24 @@ $PY watch/market_watch.py --scan hk --days 3 --once
 # 4. 盘中 live 定时巡检（须用户明确授权后启动；状态文件加锁去重，传 --notify 才推微信）
 $PY watch/market_watch.py --scan hk --live --interval 60 --state-file /tmp/market_watch_state.json --json
 
+# 恒指 V5 观察卡（恒指、科指期货）
+$PY watch/market_watch.py --scan hk-index --once
+$PY watch/market_watch.py --scan hk-index --live --interval 60 --state-file /tmp/hk_index_watch_state.json --notify
+
 # 5. 离线研究新增因子发布入表（校验 AST 与数据源白名单，live 代码零改动）
 $PY watch/market_watch.py --publish studies/signal_lab/approved_signals.json --markets HK --report-ref studies/signal_lab/reports/FINAL_BLIND_TEST_V3_CN.md
 ```
 
 ## 门禁分级与诚实边界
 
-注册表把所有因子严格分成三类展示，绝不混淆：
+统一看板显示每个信号的门禁状态。
 
 - **`approved`（盲测通过）**：通过物理零泄漏一次性盲测与独立审计的白盒信号，当前港股 4 个（见 [FINAL_BLIND_TEST_V3_CN.md](../../studies/signal_lab/reports/FINAL_BLIND_TEST_V3_CN.md)），对当天已完成 1 分钟线逐分钟扫描，同时列出今日已过 T-1 门槛的待触发名单。
 - **`unverified_radar`（未过收益门禁 · 结构雷达）**：W36 多周期 7 状态雷达（美股 `D1+65m+15m`、A 股 `D1+60m/120m+15m`、港股 `D1+30m+15m`），用于持仓结构展示与破位防守预警（`BREAKDOWN_RISK` 仅作防守灯，不作追空信号）。A 股与美股当前尚无 `approved` 信号，默认自动展示此层并显式标注；后续离线研究产出新因子入表后自动生效。
 - **`legacy_unverified`（未过门禁 · 1m 结构）**：旧版 1 分钟 SMC 标注（[smc_watch.py](../../watch/smc_watch.py)），默认关闭，显式传 `--with-legacy-1m` 才附带。
 - **`blind_failed`（盲测淘汰）**：实盘默认硬拦截；任何标的数据源缺失直接跳过，绝不补零。
+
+- **`dev_observation_only`（观察期 · 恒指 V5）** 属于专用指数扫描。恒指展示牛熊证收回价边界，恒科仅作期货观察。卡片区分挂单、模拟成交、保本、止盈、止损和尾盘平仓。缺失输入及四标的订阅范围见[指数扫描说明](../../watch/README.md#恒指-v5-观察卡)。
 
 ## 解读与纪律
 
