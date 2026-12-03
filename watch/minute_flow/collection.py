@@ -7,6 +7,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
+from .option_watch import load_alerted_option_codes
 from .storage import BARS, CHAIN, FLOW, SNAP, digest, inspect_csv, merge_frames, write_frame, write_json
 
 
@@ -177,10 +178,10 @@ class Collection:
         chains = self.stage("option_chains", CHAIN, None, lambda: self.chain_parts(self.ctx))
         snap = self.stage("option_snapshot", SNAP, None, lambda: self.snapshot_parts(chains),
                           source=self.state["option_chains"]["sha256"])
-        # Only retain the top N candidates per underlying across chunks.
+        # Only retain the top N candidates per underlying across chunks, plus any intraday alerted block contracts.
         top = pd.DataFrame()
         for chunk in pd.read_csv(snap, usecols=["stock_owner", "code", "volume"], chunksize=2000):
             top = (pd.concat([top, chunk]).sort_values(["volume", "code"], ascending=[False, True])
                    .groupby("stock_owner").head(int(self.cfg["option_top_n"])))
-        picks = top.code.tolist()
+        picks = list(dict.fromkeys(top.code.tolist() + load_alerted_option_codes(self.out / "option_blocks.jsonl")))
         self.stage("option_1m", BARS, set(picks), lambda: self.option_parts(picks))

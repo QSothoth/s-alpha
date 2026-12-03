@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Read-only intraday HK option block / unusual-activity monitor (0 subscriptions, 0 history quota).
+
+Two independent sources, both explicitly tagged in every alert and JSONL record:
+  1. `futu_option_event`: Futu `get_option_event(HK_SECURITY)` single-print unusual list.
+  2. `snapshot_otm_block`: periodic `get_market_snapshot` delta scan over OTM contracts.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
+import time
+from typing import Any, Callable, Mapping, Sequence
+
+import pandas as pd
+
+SOURCE_LABELS_CN = {
+    "futu_option_event": "富途异动接口",
+    "snapshot_otm_block": "深虚快照增量",
+}
+
+
+def compute_otm_pct(option_type: str, strike: float, spot: float) -> float | None:
+    if not spot or spot <= 0 or not strike or strike <= 0:
+        return None
+    kind = str(option_type).upper()
+    if kind.startswith("P"):
+        return (spot - strike) / spot * 100.0
+    if kind.startswith("C"):
+        return (strike - spot) / spot * 100.0
+    return None
+
+
+def infer_aggressor(avg_px: float | None, bid: float | None, ask: float | None) -> str:
+    if avg_px is None or bid is None or ask is None or bid <= 0 or ask <= 0 or ask < bid:
+        return "NEUTRAL"
+    span = ask - bid
+    if span <= 1e-9:
+        if avg_px >= ask:
+            return "BUY"
+        if avg_px <= bid:
+            return "SELL"
+        return "NEUTRAL"
+    pos = (avg_px - bid) / span
+    if pos >= 0.65:
+        return "BUY"
+    if pos <= 0.35:
+        return "SELL"
+    return "NEUTRAL"
+
+
+def filter_futu_option_events(
+    df: pd.DataFrame | None,
+    *,
+    day: str,
+    pool: set[str],
+    cfg: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    if df is None or df.empty or not cfg.get("enabled", True):
+        return []
+    min_otm = float(cfg.get("min_otm_pct", 10.0))
+    max_otm = float(cfg.get("max_otm_pct", 45.0))
+    min_vol = int(cfg.get("min_volume", 300))
+    min_turn = float(cfg.get("min_turnover_hkd", 200_000.0))
+    out: list[dict[str, Any]] = []
+    for _, row in df.iterrows():
+        fill_time = str(row.get("fill_time") or "")
+        if not fill_time.startswith(day):
+            continue
+        owner = str(row.get("owner_code") or "")
+        if pool and owner not in pool:
+            continue
+        otm = row.get("otm")
+        if pd.isna(otm):
+            continue
+        otm_val = float(otm)
+        if not (min_otm <= otm_val <= max_otm):
+            continue
+        vol = int(row.get("volume") or 0)
+        turn = float(row.get("turnover") or 0.0)
+        if vol < min_vol or turn < min_turn:
+            continue
+        out.append({
+            "source": "futu_option_event",
+            "source_label_cn": SOURCE_LABELS_CN["futu_option_event"],
+            "day": day,
+            "time": fill_time,
+            "symbol": owner,
+            "option_code": str(row.get("option_code") or ""),
+            "option_type": str(row.get("option_type") or "").upper(),
+            "strike_price": float(row.get("strike_price") or 0.0),
+            "strike_time": str(row.get("strike_time") or ""),
+            "spot_px": float(row.get("underlying_price") or 0.0),
+            "otm_pct": round(otm_val, 2),
+            "side": str(row.get("ticker_type") or "NEUTRAL").upper(),
+            "sentiment": str(row.get("sentiment") or "").upper(),
+            "volume": vol,
+            "turnover_hkd": round(turn, 2),
+            "price": float(row.get("price") or 0.0),
+            "iv": round(float(row.get("iv") or 0.0), 2),
+            "vo_ratio": round(float(row.get("vo_ratio") or 0.0), 2) if pd.notna(row.get("vo_ratio")) else None,
+            "dte": int(row.get("dte") or 0),
+            "paired": False,
+        })
+    return out
+
+
+class SnapshotOtmBlockDetector:
+    """Stateful delta detector over periodic `get_market_snapshot` polls."""
+
+    def __init__(self, cfg: Mapping[str, Any]):
+        self.cfg = cfg
+        self.prev: dict[str, tuple[int, float]] = {}
+        self.initialized = False
+        self.last_alert: dict[str, tuple[float, int]] = {}  # option_code -> (ts_sec, d_vol)
+
+    def select_candidates(self, chains_df: pd.DataFrame, spot_by_owner: Mapping[str, float]) -> list[str]:
+        if chains_df is None or chains_df.empty:
+            return []
+        lo = float(self.cfg.get("prefilter_min_otm_pct", 8.0))
+        hi = float(self.cfg.get("max_otm_pct", 45.0))
+        codes: list[str] = []
+        seen: set[str] = set()
+        for _, row in chains_df.iterrows():
+            code = str(row.get("code") or "")
+            if not code or code in seen:
+                continue
+            owner = str(row.get("stock_owner") or "")
+            spot = float(spot_by_owner.get(owner) or 0.0)
+            otm = compute_otm_pct(str(row.get("option_type") or ""), float(row.get("strike_price") or 0.0), spot)
+            if otm is not None and lo <= otm <= hi:
+                seen.add(code)
+                codes.append(code)
+        return codes
+
+    def update(
+        self,
+        snap_df: pd.DataFrame | None,
+        spot_by_owner: Mapping[str, float],
+        *,
+        day: str,
+        now_str: str,
+        now_ts: float,
+    ) -> list[dict[str, Any]]:
+        if snap_df is None or snap_df.empty or not self.cfg.get("enabled", True):
+            return []
+        min_otm = float(self.cfg.get("min_otm_pct", 10.0))
+        max_otm = float(self.cfg.get("max_otm_pct", 45.0))
+        min_vol = int(self.cfg.get("min_volume", 500))
+        min_turn = float(self.cfg.get("min_turnover_hkd", 200_000.0))
+        min_vol_only = int(self.cfg.get("min_volume_only", 1000))
+        min_rel = float(self.cfg.get("min_rel_jump", 0.25))
+        cooldown_sec = float(self.cfg.get("cooldown_min", 30)) * 60.0
+
+        alerts: list[dict[str, Any]] = []
+        if not self.initialized:
+            for _, row in snap_df.iterrows():
+                code = str(row.get("code") or "")
+                if code:
+                    self.prev[code] = (int(row.get("volume") or 0), float(row.get("turnover") or 0.0))
+            self.initialized = True
+            return alerts
+
+        for _, row in snap_df.iterrows():
+            code = str(row.get("code") or "")
+            if not code:
+                continue
+            vol = int(row.get("volume") or 0)
+            turn = float(row.get("turnover") or 0.0)
+            prev_vol, prev_turn = self.prev.get(code, (0, 0.0))
+            self.prev[code] = (vol, turn)
+            d_vol = vol - prev_vol
+            d_turn = turn - prev_turn
+            if d_vol <= 0:
+                continue
+            if not ((d_vol >= min_vol and d_turn >= min_turn) or d_vol >= min_vol_only):
+                continue
+            if prev_vol > 0 and (d_vol / prev_vol) < min_rel:
+                continue
+            owner = str(row.get("stock_owner") or "")
+            spot = float(spot_by_owner.get(owner) or 0.0)
+            opt_type = str(row.get("option_type") or "").upper()
+            strike = float(row.get("option_strike_price") or row.get("strike_price") or 0.0)
+            otm = compute_otm_pct(opt_type, strike, spot)
+            if otm is None or not (min_otm <= otm <= max_otm):
+                continue
+
+            paired = False
+            last = self.last_alert.get(code)
+            if last is not None:
+                last_ts, last_vol = last
+                if now_ts - last_ts < cooldown_sec:
+                    # Allow paired print (same size within 10%) to break cooldown and highlight
+                    if last_vol > 0 and abs(d_vol - last_vol) / last_vol <= 0.10:
+                        paired = True
+                    else:
+                        continue
+            self.last_alert[code] = (now_ts, d_vol)
+
+            mult = float(row.get("option_contract_multiplier") or 0.0)
+            avg_px = (d_turn / (d_vol * mult)) if (mult > 0 and d_vol > 0 and d_turn > 0) else (float(row.get("last_price") or 0.0) or None)
+            bid = float(row.get("bid_price") or 0.0) or None
+            ask = float(row.get("ask_price") or 0.0) or None
+            side = infer_aggressor(avg_px, bid, ask)
+            sentiment = ""
+            if opt_type.startswith("P") and side == "SELL":
+                sentiment = "BULLISH"
+            elif opt_type.startswith("C") and side == "BUY":
+                sentiment = "BULLISH"
+            elif opt_type.startswith("P") and side == "BUY":
+                sentiment = "BEARISH"
+            elif opt_type.startswith("C") and side == "SELL":
+                sentiment = "BEARISH"
+
+            alerts.append({
+                "source": "snapshot_otm_block",
+                "source_label_cn": SOURCE_LABELS_CN["snapshot_otm_block"],
+                "day": day,
+                "time": now_str,
+                "symbol": owner,
+                "option_code": code,
+                "option_type": opt_type,
+                "strike_price": strike,
+                "strike_time": str(row.get("strike_time") or ""),
+                "spot_px": spot,
+                "otm_pct": round(otm, 2),
+                "side": side,
+                "sentiment": sentiment,
+                "volume": d_vol,
+                "total_volume": vol,
+                "turnover_hkd": round(d_turn, 2),
+                "price": round(avg_px, 4) if avg_px is not None else float(row.get("last_price") or 0.0),
+                "bid_price": bid,
+                "ask_price": ask,
+                "iv": round(float(row.get("option_implied_volatility") or 0.0), 2),
+                "paired": paired,
+            })
+        return alerts
+
+
+def format_option_alert_push(ev: Mapping[str, Any], name_cn: str = "") -> tuple[str, str]:
+    src_label = ev.get("source_label_cn") or SOURCE_LABELS_CN.get(str(ev.get("source", "")), str(ev.get("source", "")))
+    opt_type = str(ev.get("option_type") or "")
+    side = str(ev.get("side") or "NEUTRAL")
+    side_cn = {"BUY": "偏买", "SELL": "偏卖", "NEUTRAL": "中性"}.get(side, side)
+    sent_cn = {"BULLISH": "偏多", "BEARISH": "偏空"}.get(str(ev.get("sentiment") or ""), "中性")
+    pair_tag = "⚡成对大宗 " if ev.get("paired") else ""
+    head = f"🟡【期权异动·观察|{src_label}】{pair_tag}{ev['symbol']} {name_cn}".strip()
+    summary = f"{head} {opt_type} +{ev['volume']}张"[:95]
+    lines = [
+        f"### {head}",
+        "",
+        f"- **数据源**：{src_label}（`{ev['source']}`，0 订阅 / 0 历史额度）",
+        f"- **正股**：`{ev['symbol']}` {name_cn} 现价 `{ev.get('spot_px')}`",
+        f"- **合约**：`{ev['option_code']}`（{opt_type}，行权 `{ev.get('strike_price')}`，到期 `{ev.get('strike_time')}`）",
+        f"- **异动**：{str(ev.get('time', ''))[11:16]} 新增 **{ev['volume']:,} 张** / **{ev.get('turnover_hkd', 0):,.0f} HKD**（虚值 `{ev.get('otm_pct')}%`）",
+        f"- **方向/情绪**：{side_cn}（{sent_cn}），均价 `{ev.get('price')}`，IV `{ev.get('iv')}%`",
+        "- **说明**：仅作盘中异动观察提醒，未通过盲测门禁，不是下单许可。",
+    ]
+    if ev.get("vo_ratio") is not None:
+        lines.insert(-1, f"- **量仓比**：`{ev['vo_ratio']}`（距到期 `{ev.get('dte')}` 天）")
+    return summary, "\n".join(lines)
+
+
+def load_alerted_option_codes(jsonl_path: Path) -> list[str]:
+    if not jsonl_path.is_file():
+        return []
+    import json
+    codes: list[str] = []
+    seen: set[str] = set()
+    for line in jsonl_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        c = str(rec.get("option_code") or "")
+        if c and c not in seen:
+            seen.add(c)
+            codes.append(c)
+    return codes

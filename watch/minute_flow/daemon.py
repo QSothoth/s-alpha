@@ -44,7 +44,10 @@ from watch.feeds import (  # noqa: E402
     _now_in, _settled_cutoff, frame_to_bars, get_profile, load_hk_universe_symbols, load_hkex_dqe_live,
 )
 from watch.market_watch import _bars_to_daily_rows, _has_exact_t1_daily, _index_daily_from_bars, _index_intra_from_bars, _scan_hk_symbol_days  # noqa: E402
-from watch.minute_flow.collection import Collection
+from watch.minute_flow.collection import Collection, batches
+from watch.minute_flow.option_watch import (
+    SnapshotOtmBlockDetector, filter_futu_option_events, format_option_alert_push,
+)
 from watch.minute_flow.quotes import Quotes
 from watch.minute_flow.storage import append_line, atomic_path, digest, write_json
 from watch.minute_flow.live_feed import LiveFeedServer, bars_to_wire, default_socket_path  # noqa: E402
@@ -163,6 +166,9 @@ class Daemon:
         self.day = hk_now().strftime("%Y-%m-%d")
         self.out = Path(cfg["out_root"]) / self.day
         self.pusher = Pusher(cfg, self.out / "push_state.json", dry_run)
+        opt_cap = int(cfg.get("option_alerts", {}).get("max_push_per_day", 20))
+        self.opt_pusher = Pusher({"push": {"enabled": cfg["push"].get("enabled", True), "max_per_day": opt_cap}},
+                                 self.out / "opt_push_state.json", dry_run)
         self.lock = threading.Lock()
         self.ctx_lock = threading.Lock()
         self.bars: dict[str, Any] = {}          # sym -> futu 1m frame (latest pull)
@@ -175,12 +181,13 @@ class Daemon:
         self.hsi_d: dict[str, Any] = {}
         self.hst_d: dict[str, Any] = {}
         self.stop = threading.Event()
+        self.chains_ready = threading.Event()
         self.eod_started = False
         self.live_ready = False
         self.updated_utc = ""
         self.live_server: LiveFeedServer | None = None
         self.warnings: list[str] = []
-        self.stats: dict[str, Any] = {"triggers": 0, "pushed": 0}
+        self.stats: dict[str, Any] = {"triggers": 0, "pushed": 0, "opt_alerts": 0, "opt_pushed": 0}
         self.ctx = self._ctx()
 
     # ---- helpers
@@ -412,13 +419,123 @@ class Daemon:
                 self.stats["pushed"] += 1
                 log(f"PUSHED {summary}")
 
-    # ---- background: chain prefetch & EOD capital flow
+    # ---- background: chain prefetch & intraday read-only option monitors (0 sub, 0 history quota)
+    def _spot_by_owner(self) -> dict[str, float]:
+        spots: dict[str, float] = {}
+        with self.lock:
+            for s, df in self.bars.items():
+                if df is not None and len(df):
+                    spots[s] = float(df["close"].iloc[-1])
+        for s, rows in self.d1_bars.items():
+            if s not in spots and rows:
+                spots[s] = float(rows[-1][4])
+        return spots
+
+    def handle_option_alert(self, ev: dict[str, Any], *, push_enabled: bool) -> None:
+        key = f"{ev['source']}|{self.day}|{ev['option_code']}|{ev['time']}"
+        def _mark(st: dict[str, Any]) -> bool:
+            seen = st.setdefault("seen", {})
+            if key in seen:
+                return False
+            seen[key] = self.day
+            return True
+        if not commit_locked_state(self.opt_pusher.state_path, _mark):
+            return
+        self.stats["opt_alerts"] += 1
+        self._append_jsonl("option_blocks.jsonl", ev)
+        name_cn = self.names.get(ev["symbol"], "")
+        log(f"OPT_ALERT [{ev['source']}] {ev['symbol']} {name_cn} {ev['option_code']} vol={ev['volume']} turn={ev.get('turnover_hkd')} otm={ev.get('otm_pct')}% side={ev.get('side')} paired={ev.get('paired')}")
+        if push_enabled:
+            summary, content = format_option_alert_push(ev, name_cn=name_cn)
+            if self.opt_pusher.send(key, self.day, summary, content):
+                self.stats["opt_pushed"] += 1
+                log(f"OPT_PUSHED {summary}")
+
+    def option_event_loop(self) -> None:
+        cfg = self.cfg.get("option_alerts", {}).get("futu_option_event", {})
+        if not cfg.get("enabled", False):
+            return
+        every = max(30, int(cfg.get("poll_every_sec", 60)))
+        push_on = bool(cfg.get("push", True))
+        ctx = self._ctx()
+        try:
+            while not self.stop.is_set():
+                t0 = time.monotonic()
+                try:
+                    r, data = ctx.get_option_event(option_market=self.ft.OptionMarket.HK_SECURITY, count=100)
+                    if r == self.ft.RET_OK and isinstance(data, dict):
+                        for ev in filter_futu_option_events(data.get("event_list"), day=self.day, pool=self.sym_set, cfg=cfg):
+                            self.handle_option_alert(ev, push_enabled=push_on)
+                except Exception as exc:
+                    log(f"option_event poll error: {exc}")
+                self.stop.wait(max(5.0, every - (time.monotonic() - t0)))
+        finally:
+            ctx.close()
+
+    def _load_prefetched_chains(self) -> pd.DataFrame:
+        parts_dir = self.out / ".parts" / "option_chains"
+        if not parts_dir.is_dir():
+            return pd.DataFrame()
+        frames = []
+        for p in sorted(parts_dir.glob("*.csv.gz")):
+            try:
+                frames.append(pd.read_csv(p))
+            except Exception:
+                continue
+        return pd.concat(frames, ignore_index=True).drop_duplicates("code") if frames else pd.DataFrame()
+
+    def snapshot_block_loop(self) -> None:
+        cfg = self.cfg.get("option_alerts", {}).get("snapshot_otm_block", {})
+        if not cfg.get("enabled", False):
+            return
+        while not self.stop.is_set() and not self.chains_ready.wait(timeout=5.0):
+            pass
+        if self.stop.is_set():
+            return
+        chains_df = self._load_prefetched_chains()
+        if chains_df.empty:
+            log("snapshot_block_loop: no option chains available, skipping")
+            return
+        detector = SnapshotOtmBlockDetector(cfg)
+        cands = detector.select_candidates(chains_df, self._spot_by_owner())
+        log(f"snapshot_block_loop started: {len(cands)} OTM candidates (0 subscriptions, 0 history quota)")
+        if not cands:
+            return
+        every = max(60, int(cfg.get("poll_every_sec", 120)))
+        push_on = bool(cfg.get("push", True))
+        ctx = self._ctx()
+        try:
+            while not self.stop.is_set():
+                t0 = time.monotonic()
+                frames = []
+                try:
+                    for grp in batches(cands, 400):
+                        if self.stop.is_set():
+                            break
+                        r, df = ctx.get_market_snapshot(grp)
+                        if r == self.ft.RET_OK and df is not None and len(df):
+                            frames.append(df)
+                        self.stop.wait(0.6)
+                    if frames and not self.stop.is_set():
+                        snap_df = pd.concat(frames, ignore_index=True)
+                        now = hk_now()
+                        for ev in detector.update(snap_df, self._spot_by_owner(), day=self.day,
+                                                  now_str=now.strftime("%Y-%m-%d %H:%M:%S"), now_ts=time.time()):
+                            self.handle_option_alert(ev, push_enabled=push_on)
+                except Exception as exc:
+                    log(f"snapshot_block poll error: {exc}")
+                self.stop.wait(max(5.0, every - (time.monotonic() - t0)))
+        finally:
+            ctx.close()
+
     def chain_thread(self):
         ctx = self._ctx()
         try:
             for _ in self.collection.chain_parts(ctx):
                 if self.stop.is_set():
                     break
+            if not self.stop.is_set():
+                self.chains_ready.set()
         except Exception as exc:
             log(f"chain prefetch interrupted: {exc}")
         finally:
@@ -461,7 +578,7 @@ class Daemon:
     def backup_files(self):
         names = ["stock_1m", "capital_flow_1m", "option_chains", "option_snapshot", "option_1m"]
         files = [name + ".csv.gz" for name in names] + ["checkpoint.json", "manifest.json"]
-        return files + [name for name in ("daemon.log", "signals.jsonl") if (self.out / name).exists()]
+        return files + [name for name in ("daemon.log", "signals.jsonl", "option_blocks.jsonl") if (self.out / name).exists()]
 
     def checksums(self):
         return "".join(f"{digest(self.out / name)}  {name}\n" for name in self.backup_files())
@@ -568,6 +685,12 @@ class Daemon:
         self.warmup()
         every = int(self.cfg["live"]["scan_every_sec"])
         chain_th: threading.Thread | None = None
+        opt_threads: list[threading.Thread] = []
+        if self.cfg.get("option_alerts", {}).get("enabled", False):
+            for fn in (self.option_event_loop, self.snapshot_block_loop):
+                th = threading.Thread(target=fn, daemon=True)
+                th.start()
+                opt_threads.append(th)
         while hk_now().strftime("%H:%M") <= end:
             if chain_th is None and hk_now().strftime("%H:%M") >= self.cfg["eod"]["chain_prefetch_after"]:
                 chain_th = threading.Thread(target=self.chain_thread, daemon=True)
@@ -585,6 +708,8 @@ class Daemon:
         self.stop.set()
         if chain_th is not None:
             chain_th.join()
+        for th in opt_threads:
+            th.join(timeout=30)
 
 
 # --------------------------------------------------------------------------- replay (offline check)

@@ -297,5 +297,62 @@ class TestRecovery(unittest.TestCase):
         self.assertFalse(ctx.active)
 
 
+class TestOptionWatch(unittest.TestCase):
+    def test_futu_option_event_filter_and_format(self):
+        from watch.minute_flow.option_watch import filter_futu_option_events, format_option_alert_push
+        df = pd.DataFrame([
+            {
+                "fill_time": "2026-12-03 11:07:00", "owner_code": "HK.00100", "option_code": "HK.MNX261230P100000",
+                "option_type": "PUT", "ticker_type": "SELL", "sentiment": "BULLISH",
+                "volume": 1200, "turnover": 226000.0, "price": 9.42, "underlying_price": 114.6,
+                "strike_price": 100.0, "strike_time": "2026-12-30", "otm": 12.74, "iv": 140.0, "vo_ratio": 5.2, "dte": 27,
+            },
+            {
+                "fill_time": "2026-12-03 11:08:00", "owner_code": "HK.00100", "option_code": "HK.MNX261230P115000",
+                "option_type": "PUT", "ticker_type": "SELL", "sentiment": "BULLISH",
+                "volume": 1200, "turnover": 500000.0, "price": 15.0, "underlying_price": 114.6,
+                "strike_price": 115.0, "strike_time": "2026-12-30", "otm": -0.35, "iv": 140.0, "vo_ratio": 1.0, "dte": 27,
+            },
+        ])
+        cfg = {"enabled": True, "min_otm_pct": 10.0, "max_otm_pct": 45.0, "min_volume": 300, "min_turnover_hkd": 200000}
+        ev = filter_futu_option_events(df, day="2026-12-03", pool={"HK.00100"}, cfg=cfg)
+        self.assertEqual(len(ev), 1)
+        self.assertEqual(ev[0]["source"], "futu_option_event")
+        s, c = format_option_alert_push(ev[0], name_cn="MINIMAX-W")
+        self.assertIn("富途异动接口", s)
+        self.assertIn("0 订阅 / 0 历史额度", c)
+        self.assertIn("偏卖", c)
+
+    def test_snapshot_otm_block_detector_and_paired(self):
+        from watch.minute_flow.option_watch import SnapshotOtmBlockDetector, format_option_alert_push
+        cfg = {
+            "enabled": True, "prefilter_min_otm_pct": 8.0, "min_otm_pct": 10.0, "max_otm_pct": 45.0,
+            "min_volume": 500, "min_turnover_hkd": 200000, "min_volume_only": 1000, "min_rel_jump": 0.25, "cooldown_min": 30,
+        }
+        det = SnapshotOtmBlockDetector(cfg)
+        spots = {"HK.00100": 114.6}
+        row0 = {
+            "code": "HK.MNX261230P100000", "stock_owner": "HK.00100", "option_type": "PUT",
+            "option_strike_price": 100.0, "strike_time": "2026-12-30", "option_contract_multiplier": 20.0,
+            "volume": 100, "turnover": 18840.0, "last_price": 9.42, "bid_price": 9.40, "ask_price": 9.80, "option_implied_volatility": 140.0,
+        }
+        self.assertEqual(det.update(pd.DataFrame([row0]), spots, day="2026-12-03", now_str="2026-12-03 11:05:00", now_ts=1000.0), [])
+        row1 = {**row0, "volume": 1300, "turnover": 18840.0 + 226080.0}
+        ev1 = det.update(pd.DataFrame([row1]), spots, day="2026-12-03", now_str="2026-12-03 11:07:00", now_ts=1120.0)
+        self.assertEqual(len(ev1), 1)
+        self.assertEqual(ev1[0]["source"], "snapshot_otm_block")
+        self.assertEqual(ev1[0]["side"], "SELL")
+        self.assertEqual(ev1[0]["sentiment"], "BULLISH")
+        self.assertFalse(ev1[0]["paired"])
+        # Second identical-size print 4 minutes later breaks cooldown and flags paired=True
+        row2 = {**row0, "volume": 2500, "turnover": 18840.0 + 226080.0 * 2}
+        ev2 = det.update(pd.DataFrame([row2]), spots, day="2026-12-03", now_str="2026-12-03 11:11:00", now_ts=1360.0)
+        self.assertEqual(len(ev2), 1)
+        self.assertTrue(ev2[0]["paired"])
+        s, c = format_option_alert_push(ev2[0], name_cn="MINIMAX-W")
+        self.assertIn("深虚快照增量", s)
+        self.assertIn("成对大宗", s)
+
+
 if __name__ == "__main__":
     unittest.main()
