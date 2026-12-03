@@ -44,7 +44,7 @@ $PY watch/market_watch.py --publish studies/signal_lab/approved_signals.json --m
 - **`legacy_unverified`（未过门禁 · 1m 结构）**：旧版 1 分钟 SMC 标注（[smc_watch.py](../../watch/smc_watch.py)），默认关闭，显式传 `--with-legacy-1m` 才附带。
 - **`blind_failed`（盲测淘汰）**：实盘默认硬拦截；任何标的数据源缺失直接跳过，绝不补零。
 
-- **`dev_observation_only`（观察期 · 恒指 V5）** 属于专用指数扫描。恒指展示牛熊证收回价边界，恒科仅作期货观察。卡片区分挂单、模拟成交、保本、止盈、止损和尾盘平仓。缺失输入及四标的订阅范围见[指数扫描说明](../../watch/README.md#恒指-v5-观察卡)。
+- **`dev_observation_only`（观察期 · 恒指 V5）** 属于专用指数扫描。恒指展示牛熊证收回价边界，恒科仅作期货观察。卡片区分挂单、模拟成交、保本、止盈、止损和尾盘平仓。恒指与科指期现货及 3033 共五个标的，占用 10 个订阅位。两组合共覆盖 8 条冻结因子腿，已评估因子与缺项见[指数扫描说明](../../watch/README.md#恒指-v5-观察卡)。
 
 ## 解读与纪律
 

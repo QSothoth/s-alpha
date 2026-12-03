@@ -634,16 +634,29 @@ def _dedup_state(payload: dict[str, Any], state_file: str, *, notify_index: bool
                         "summary_cn": upd_rad["summary_cn"],
                     })
         if payload.get("mode") == "hk_index":
+            observed = state.setdefault("seen_events", {})
+            notified = state.setdefault("notified_events", {})
             for event in payload["events"]:
                 key = f"{event['inst']}|{event['date']}|{event['event_type']}|{event['signal_id']}"
-                if key not in seen:
-                    seen[key] = event["date"]
+                if key not in observed and key not in seen:  # Old states used seen_triggers for both.
                     new_events.append(event)
-            if notify_index and new_events:
-                # Commit delivery keys after successful transport, so a failed push can retry.
-                from scripts.wxpusher_notify import send_wxpusher
-                send_wxpusher(f"观察期 · 恒指 V5（{len(new_events)} 条）",
-                              "\n".join(hk_index_live.format_event(e) for e in new_events))
+                observed[key] = event
+            dates = set(sorted({e["date"] for e in observed.values()})[-14:])
+            observed = {k: e for k, e in observed.items() if e["date"] in dates}
+            notified = {k: d for k, d in notified.items() if d in dates}
+            if notify_index:
+                # A reader may have been the only process to observe a prior session's exit.
+                pending = {k: e for k, e in observed.items() if k not in notified}
+                if pending:
+                    from scripts.wxpusher_notify import send_wxpusher
+                    try:
+                        send_wxpusher(f"观察期 · 恒指 V5（{len(pending)} 条）",
+                                      "\n".join(hk_index_live.format_event(e) for e in pending.values()))
+                    except Exception as exc:
+                        payload["notify_error"] = str(exc)
+                    else:
+                        notified.update({k: e["date"] for k, e in pending.items()})
+            state.update(seen_events=observed, notified_events=notified)
         # Prune strictly by date (newest 14 trading dates), never lexicographically by symbol
         keep_dates = set(sorted(set(seen.values()))[-14:])
         state["seen_triggers"] = {k: d for k, d in seen.items() if d in keep_dates}

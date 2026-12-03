@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import gzip
 import io
 import json
 import math
@@ -340,17 +341,21 @@ class TestHKIndexV5(unittest.TestCase):
     def test_hkex_surface_and_futures_reports(self):
         options = hkex.parse_daily("hsio", self.day, self.option_rows())
         self.assertEqual(options["pcr"], 2)
-        self.assertEqual(list(options["chains"]), ["DEC-26", "JAN-27"])
+        self.assertEqual(list(options["chains"]), ["DEC-26", "JAN-27", "FEB-27"])
         self.assertAlmostEqual(hkex.atm_iv(options["chains"]), 0.205)
         with self.assertRaisesRegex(ValueError, "report date"):
             hkex.parse_daily("hsio", date(2026, 12, 3), self.option_rows())
         rows = self.option_rows()[:2]
         for name, settle, ah, volume in (("DEC-26", 20000, 20200, 400), ("JAN-27", 19900, 20250, 100)):
             row = [""] * 17
-            row[0], row[4], row[10], row[14] = name, str(ah), str(settle), str(volume)
+            row[0], row[1], row[4], row[10], row[14] = name, "19920", str(ah), str(settle), str(volume)
             rows.append(row)
         futures = hkex.parse_daily("hsif", self.day, rows)
-        self.assertEqual(futures, {"ah_close": 20200, "ah_session": "2026-12-01", "roll": 50})
+        self.assertEqual(futures, {"ah_open": 19920, "ah_close": 20200, "ah_session": "2026-12-01", "roll": 50})
+        blank = list(rows[2])
+        blank[0], blank[10] = "NOV-26", "-"
+        expiry = hkex.parse_daily("hsif", self.day, [*rows, blank])
+        self.assertEqual(expiry["roll"], 50)
         bad = self.option_rows()
         bad[2][17] = "-"
         self.assertIsNone(hkex.parse_daily("hsio", self.day, bad)["pcr"])
@@ -372,6 +377,35 @@ class TestHKIndexV5(unittest.TestCase):
         self.assertFalse(issues)
         self.assertEqual(idx.charm_inputs({"NOV-26": expired}, day, prev, 20000.0, issues), ([], None))
         self.assertIn("rollover_day_charm_skipped", issues)
+
+    def test_option_inputs_with_sparse_oi_iv_and_later_liquid_month(self):
+        rows = self.option_rows()
+        for row in rows[2:]:
+            if row[0] != "FEB-27":
+                row[13] = "-"
+            row[18] = "-"
+        # One low-strike contract with a very large OI determines the ATM reference.
+        liquid = rows[-12:]
+        for row in liquid:
+            row[1], row[13] = "21000", "30"
+        liquid[0][1], liquid[0][13], liquid[0][18] = "20000", "12", "10000"
+        liquid[1][1], liquid[1][13] = "20000", "20"
+        chains = hkex.parse_daily("hsio", self.day, rows)["chains"]
+        self.assertAlmostEqual(hkex.atm_iv(chains), .16)
+        chain = [(20000, "C", None, 0, 100), (20000, "P", None, 0, 150),
+                 (22000, "C", 30, 1, None)]
+        legs, _ = idx.charm_inputs({"DEC-26": chain}, self.day, self.day - hkex.DAY, 20000, set())
+        self.assertEqual(legs, [(20000, 100, .22), (20000, -150, .22)])
+        chain.append((20100, "P", 18, 1, None))
+        legs, _ = idx.charm_inputs({"DEC-26": chain}, self.day, self.day - hkex.DAY, 20000, set())
+        self.assertEqual(legs, [(20000, 100, .18), (20000, -150, .18)])
+
+        # Without an ATM quote the frozen per-side unit check runs after filling missing strikes.
+        mixed = chain[:2] + [(22000, "C", 18, 1, 100), (23000, "C", 24, 1, 100)]
+        legs, _ = idx.charm_inputs({"DEC-26": mixed}, self.day, self.day - hkex.DAY, 20000, set())
+        self.assertIn((20000, 100, .08), legs)
+        self.assertIn((20000, -150, .22), legs)
+        self.assertIn((22000, 100, .18), legs)
 
     def test_retail_flow_inventory_and_causal_zscore(self):
         def row(side, qty, sold, bought):
@@ -417,19 +451,20 @@ class TestHKIndexV5(unittest.TestCase):
     def test_overnight_scope_and_fallback(self):
         prev = date(2026, 11, 27)  # Friday overnight belongs to Monday
         bars = [
-            self.bar("17:01", day=prev),
+            self.bar("17:16", day=prev),
             self.bar("03:00", c=20200, day=prev + hkex.DAY),
             self.bar("09:15", c=10000, day=date(2026, 11, 30)),
             self.bar("17:00", c=10000),
         ]
-        ret, source = idx.overnight(bars, prev, {}, None)
+        ret, source = idx.overnight(bars, prev, {})
         self.assertAlmostEqual(ret, 100.0)
         self.assertEqual(source, "opend_overnight")
-        report = {"ah_close": 20110, "ah_session": str(prev)}
-        ret, source = idx.overnight(bars[1:], prev, report, 20000)
+        report = {"ah_open": 20000, "ah_close": 20110, "ah_session": str(prev)}
+        ret, source = idx.overnight(bars[1:], prev, report)
         self.assertAlmostEqual(ret, 55.0)
-        self.assertEqual(source, "hsif_t1_ah_over_day_close")
-        self.assertEqual(idx.overnight([], prev, dict(report, ah_session="2026-11-26"), 20000), (None, None))
+        self.assertEqual(source, "hsif_overnight")
+        self.assertEqual(idx.overnight([], prev, dict(report, ah_open=None)), (None, None))
+        self.assertEqual(idx.overnight([], prev, dict(report, ah_session="2026-11-26")), (None, None))
 
     def test_daily_atr_vrp_and_strict_session_history(self):
         hist = list(hkex.sessions(date(2026, 10, 1), self.day - hkex.DAY))
@@ -463,7 +498,7 @@ class TestHKIndexV5(unittest.TestCase):
         reports = {"bull_bins": {"19950": 999, "19800": 300, "19500": 100}}
         panel, _ = idx.features(grid, series, daily, hist, reports, set())
         self.assertEqual(panel[grid[15]]["ax5_etf3033_prem_bp"], -200)
-        self.assertEqual(panel[grid[15]]["ax2_cbbc_bull_mag_atr"], 0.5)
+        self.assertEqual(panel[grid[15]]["ax2_cbbc_bull_mag_atr"], 0.125)
         self.assertIsNone(panel[grid[59]]["ax8_var_ratio_5m"])
         prices = [series[idx.HSI][ts].close for ts in grid[:61]]
 
@@ -479,7 +514,17 @@ class TestHKIndexV5(unittest.TestCase):
         del series[idx.CASH][prev_grid[5]]
         panel, _ = idx.features(grid, series, daily, hist, reports, set())
         self.assertNotIn("ax5_etf3033_prem_bp", panel[grid[15]])
-        self.assertNotIn("ax2_cbbc_bull_mag_atr", panel[grid[15]])
+        self.assertEqual(panel[grid[15]]["ax2_cbbc_bull_mag_atr"], .125)
+        # A touch at today's 09:30 eliminates the largest bin for the entire session.
+        series[idx.CASH][grid[0]] = self.bar("09:30", l=19950)
+        series[idx.ETF][grid[0]] = self.bar("09:30", o=19900)
+        panel, _ = idx.features(grid, series, daily, hist, reports, set())
+        self.assertEqual(panel[grid[10]]["ax2_cbbc_bull_mag_atr"], .5)
+        self.assertAlmostEqual(panel[grid[1]]["ax5_etf3033_prem_bp"], (20000 / 19900 - 1) * 10000)
+        del series[idx.TECH][grid[0]]
+        panel, _ = idx.features(grid, series, daily, hist, reports, set())
+        self.assertNotIn("ax5_etf3033_prem_bp", panel[grid[0]])
+        self.assertEqual(panel[grid[1]]["ax5_etf3033_prem_bp"], 0)
 
     def test_one_position_and_first_hit_netting(self):
         stamps = [self.bar(hm).time_key for hm in ("09:45", "09:46", "09:47")]
@@ -489,7 +534,7 @@ class TestHKIndexV5(unittest.TestCase):
                 stamps,
                 [
                     {"t1_hsio_vol_pcr": 1.5, "ax2_cbbc_bull_mag_atr": 0.3},
-                    {"hsim_ah_ret_bp": 60},
+                    {"hsim_ah_ret_bp": 60, "cash_hsi_px": 19800},
                     {"ax5_etf3033_prem_bp": -20},
                 ],
             )
@@ -502,7 +547,7 @@ class TestHKIndexV5(unittest.TestCase):
         self.assertEqual(card["signal_id"], "S_AX3_ah_gap")
         self.assertEqual((card["entry_px"], card["hard_stop_px"], card["fixed_tp_px"]), (20004, 20054, 19924))
         self.assertEqual(card["breakeven_trigger_px"], 19964)
-        self.assertEqual(card["safe_ko_boundary_px"], 21004)
+        self.assertEqual(card["safe_ko_boundary_px"], 20800)
         idx.advance(idx.HSI, bars, panel, 100, False, state)
         self.assertEqual(len(state["events"]), 2)
 
@@ -510,7 +555,7 @@ class TestHKIndexV5(unittest.TestCase):
         leg = "S_AX1_vol_pcr" if scalp else ("L_AX2_cbbc_near" if side > 0 else "S_AX2_dw_div")
         card = idx.entry_card(symbol, self.bar("09:45").time_key, [leg], side, 20000.0, 100.0, half)
         idx.levels(card, 20000)
-        card.update(status="open", fill_time=self.bar("09:46").time_key, active_stop_px=card["hard_stop_px"])
+        card.update(status="open", bars_held=1, fill_time=self.bar("09:46").time_key, active_stop_px=card["hard_stop_px"])
         return card
 
     def test_execution_price_levels_limit_timeout_and_fill_bar_order(self):
@@ -527,17 +572,18 @@ class TestHKIndexV5(unittest.TestCase):
             self.assertEqual(card["entry_px"], 20000)
             if side < 0:
                 self.assertEqual(
-                    (card["hard_stop_px"], card["fixed_tp_px"], card["max_hold_min"]), (20035, 19930, 90)
+                    (card["hard_stop_px"], card["fixed_tp_px"], card["max_hold_bars"]), (20035, 19930, 90)
                 )
                 self.assertNotIn("safe_ko_boundary_px", card)
                 self.assertEqual(card["cbbc_note"], idx.TECH_NOTE)
         card = idx.entry_card(idx.HSI, self.bar("09:45").time_key, ["L_AX2_cbbc_near"], 1, 20000, 450, False)
         self.assertEqual(card["min_safe_ko_dist_pts"], 1200)
         events = []
-        idx.step_position(card, self.bar("09:46", o=19970, l=19960, h=21000), events)
+        idx.step_position(card, self.bar("09:46", o=19970, l=19960, h=21000), events, cash_anchor=19700)
         self.assertEqual([e["event_type"] for e in events], ["ENTRY_FILL"])
         self.assertEqual(card["entry_px"], 19970)
-        self.assertEqual(card["safe_ko_boundary_px"], 18770)
+        self.assertEqual(card["cash_hsi_anchor_px"], 19700)
+        self.assertEqual(card["safe_ko_boundary_px"], 18500)
 
     def test_exits_stop_first_fixed_tp_breakeven_trail_and_clock(self):
         for side in (-1, 1):
@@ -558,11 +604,20 @@ class TestHKIndexV5(unittest.TestCase):
             self.assertEqual(card["active_stop_px"], 20000 + side * 5)
             self.assertIsNone(idx.step_position(card, self.bar("09:48"), events))
             self.assertEqual(events[-1]["event_type"], "HIT_TRAIL_EXIT")
-        card = self.open_card(idx.HTI, -1, scalp=True)
-        idx.step_position(card, self.bar("11:15"), [])
-        events = []
-        self.assertIsNone(idx.step_position(card, self.bar("11:16"), events))
-        self.assertEqual(events[-1]["event_type"], "TIME_EXIT_90M")
+        for fill, last in (("09:46", "11:15"), ("11:46", "14:15")):
+            card = idx.entry_card(idx.HTI, self.bar("09:45").time_key, ["S_AX1_vol_pcr"], -1, 20000, 100, False)
+            events = []
+            stamps = [ts for ts in idx.day_grid(self.day, False) if ts[11:16] >= fill][:90]
+            for count, ts in enumerate(stamps, 1):
+                card = idx.step_position(card, self.bar(ts[11:16], h=20010), events)
+                if count < 90:
+                    self.assertEqual(card["bars_held"], count)
+            self.assertIsNone(card)
+            self.assertEqual([e["event_type"] for e in events], ["ENTRY_FILL", "TIME_EXIT_90M"])
+            self.assertEqual(events[-1]["time"][11:16], last)
+            self.assertEqual(events[-1]["exit_px"], 20000)
+            self.assertEqual(events[-1]["frozen_research_template"], "E1_fast_scalp")
+            self.assertEqual(events[-1]["live_exit_profile"], "scalp_sl035_tp070_90bars")
         for half, hour in [(False, "15"), (True, "11")]:
             card = self.open_card(idx.HTI, -1, half=half)
             events = []
@@ -574,8 +629,8 @@ class TestHKIndexV5(unittest.TestCase):
     def test_cutoff_scan_state_cli_and_notifications(self):
         hist = list(hkex.sessions(date(2026, 10, 1), self.day - hkex.DAY))
         daily = {s: [self.bar("00:00", h=20100, l=19900, day=d) for d in hist] for s in idx.SYMBOLS}
-        daily[idx.HTI] = daily[idx.HTI][:-1]
-        mins = {s: [self.bar("09:45"), self.bar("09:46", h=20100)] for s in idx.SYMBOLS}
+        daily[idx.TECH] = daily[idx.TECH][:-1]
+        mins = {s: [self.bar("09:30"), self.bar("09:45"), self.bar("09:46", h=20100)] for s in idx.SYMBOLS}
         now = datetime(2026, 12, 2, 9, 46, 40, tzinfo=feeds.HKT)
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -599,6 +654,7 @@ class TestHKIndexV5(unittest.TestCase):
             self.assertEqual(
                 [e["event_type"] for e in later["events"]], ["ENTRY_SIGNAL", "ENTRY_FILL", "HIT_HARD_STOP"]
             )
+            self.assertEqual(mw._dedup_state(snap, path), [event])
             with (
                 patch.object(idx, "scan", return_value=snap) as scan,
                 patch("scripts.wxpusher_notify.send_wxpusher") as send,
@@ -613,12 +669,109 @@ class TestHKIndexV5(unittest.TestCase):
                 self.assertEqual(scan.call_count, 2)
                 send.assert_called_once()
                 self.assertIn("固定止盈", send.call_args.args[1])
-            seen = json.loads(Path(path).read_text())["seen_triggers"]
+            seen = json.loads(Path(path).read_text())["seen_events"]
             self.assertIn("HK.HSImain|2026-12-02|ENTRY_SIGNAL|S_AX1_vol_pcr", seen)
             for n in range(1, 19):
                 event = dict(event, date=f"2026-11-{n:02d}")
                 mw._dedup_state(dict(snap, events=[event]), path)
-            self.assertEqual(len(json.loads(Path(path).read_text())["seen_triggers"]), 14)
+            self.assertEqual(len(json.loads(Path(path).read_text())["seen_events"]), 14)
+
+    def test_both_books_evaluate_all_eight_after_variance_warmup(self):
+        history = list(hkex.sessions(date(2026, 10, 1), self.day - hkex.DAY))
+        daily = {s: [self.bar("00:00", h=20100, l=19900, day=d) for d in history] for s in idx.SYMBOLS}
+        grid = idx.day_grid(self.day, False)[:61]
+        minutes = {s: [self.bar(ts[11:16], c=20000 + i % 3) for i, ts in enumerate(grid)] for s in idx.SYMBOLS}
+        minutes[idx.HSI].extend([self.bar("17:16", day=history[-1]), self.bar("03:00")])
+        reports = {"options": hkex.parse_daily("hsio", self.day, self.option_rows()),
+                   "bull_bins": {"19900": 2}, "divergence": 0.2, "roll_change": 4}
+        now = datetime(2026, 12, 2, 10, 31, tzinfo=feeds.HKT)
+        with patch.object(idx, "fetch_quotes", return_value=(minutes, daily)), patch.object(
+            hkex, "load_reports", return_value=reports
+        ):
+            snap = idx.scan("test", 1, "", now)
+        self.assertEqual(snap["warnings"], [])
+        self.assertIn("已评估 8/8", mw._format_human(snap))
+        for book in snap["instruments"]:
+            self.assertEqual(book["missing_inputs"], [])
+            self.assertEqual(book["through"], grid[-1])
+        self.assertEqual([len(i["evaluated_factors"]) for i in snap["instruments"]], [6, 7])
+
+    def test_cash_scaled_execution_and_retry_after_missing_atr(self):
+        history = list(hkex.sessions(date(2026, 10, 1), self.day - hkex.DAY))
+        daily = {s: [self.bar("00:00", h=20200, l=19800, day=d) for d in history] for s in idx.SYMBOLS}
+        daily[idx.HTI] = [self.bar("00:00", h=20700, l=19300, day=d) for d in history]
+        minutes = {s: [self.bar("09:30"), self.bar("09:45")] for s in idx.SYMBOLS}
+        minutes[idx.HTI][0] = self.bar("09:30", o=21000)
+        minutes[idx.HSI][0] = self.bar("09:30", o=22000)
+        minutes[idx.CASH][-1] = self.bar("09:45", c=19400)
+        now = datetime(2026, 12, 2, 9, 46, tzinfo=feeds.HKT)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(idx, "fetch_quotes", return_value=(minutes, daily)),
+            patch.object(hkex, "load_reports", return_value={"options": {"pcr": 2}}),
+        ):
+            path = Path(tmp) / "state"
+            last_daily = daily[idx.CASH].pop()
+            snap = idx.scan("test", 1, path, now)
+            hsi, hti = snap["instruments"]
+            self.assertIsNone(hsi["through"])
+            self.assertIn("atr14", hsi["missing_inputs"])
+            self.assertIn("S_AX1_vol_pcr", hsi["evaluated_factors"])
+            book = json.loads(path.read_text())["hk_index"][idx.HSI]
+            self.assertEqual(book["evaluation_time"][11:16], "09:45")
+            self.assertIn("atr14", book["missing_inputs"])
+            self.assertFalse(any("fallback" in w for w in snap["warnings"]))
+            self.assertAlmostEqual(hti["atr14"], 420)
+            daily[idx.CASH].append(last_daily)
+            snap = idx.scan("test", 1, path, now)
+            fresh = idx.scan("test", 1, "", now)
+            self.assertEqual(snap["events"], fresh["events"])
+            hsi = snap["instruments"][0]
+            self.assertAlmostEqual(hsi["atr14"], 440)
+            self.assertEqual(hsi["through"][11:16], "09:45")
+            self.assertNotIn("atr14", hsi["missing_inputs"])
+            card = hsi["position"]
+            self.assertEqual(card["cash_hsi_anchor_px"], 19400)
+            self.assertEqual(card["safe_ko_boundary_px"], 19400 + 1100)
+            self.assertAlmostEqual(card["entry_px"], 20000 + .04 * 440)
+            self.assertEqual(card["signal_time"][11:16], "09:45")
+            del daily[idx.TECH]
+            fallback = idx.scan("test", 1, "", now)
+            self.assertEqual(fallback["instruments"][1]["atr14"], 1400)
+            self.assertTrue(any(idx.TECH in w and "fallback" in w for w in fallback["warnings"]))
+
+    def test_settled_stop_precedes_missing_deadline_across_restart(self):
+        for rollover, missing_stop in ((False, False), (True, False), (True, True)):
+            with self.subTest(rollover=rollover, missing_stop=missing_stop), tempfile.TemporaryDirectory() as tmp:
+                card = self.open_card(idx.HSI, 1)
+                self.assertEqual(card["frozen_research_template"], "E5_hold_eod")
+                self.assertEqual(card["live_exit_profile"], "live_risk_sl050_tp080_be040_trail035")
+                # Simulate a pre-upgrade state file.
+                for field in ("frozen_research_template", "live_exit_profile", "cash_hsi_anchor_px", "bars_held"):
+                    del card[field]
+                state = {"through": self.bar("15:57").time_key, "position": card, "events": []}
+                path = Path(tmp) / "state"
+                feeds.save_state_file(path, {"hk_index": {"date": str(self.day), idx.HSI: state}})
+                minutes = {idx.HSI: [] if missing_stop else [self.bar("15:58", l=19900)]}
+                now = datetime(2026, 12, 3, 8, 0, tzinfo=feeds.HKT) if rollover else datetime(
+                    2026, 12, 2, 16, 0, tzinfo=feeds.HKT)
+                with patch.object(idx, "fetch_quotes", return_value=(minutes, {})), patch.object(
+                    hkex, "load_reports", return_value={}
+                ):
+                    snap = idx.scan("test", 1, path, now)
+                    again = idx.scan("test", 1, path, now)
+                self.assertEqual(snap["events"], again["events"])
+                self.assertIsNone(snap["instruments"][0]["position"])
+                last = snap["events"][-1]
+                self.assertEqual(last["date"], str(self.day))
+                self.assertEqual(last["live_exit_profile"], "live_risk_sl050_tp080_be040_trail035")
+                if missing_stop:
+                    self.assertEqual(last["event_type"], "EOD_FLAT")
+                    self.assertIsNone(last["exit_px"])
+                else:
+                    self.assertEqual([e["event_type"] for e in snap["events"]], ["HIT_HARD_STOP"])
+                    self.assertEqual(last["time"][11:16], "15:58")
+                    self.assertEqual(last["exit_px"], 19950)
 
     def test_cli_failure_is_a_gated_json_payload(self):
         out = io.StringIO()
@@ -649,11 +802,64 @@ class TestHKIndexV5(unittest.TestCase):
             self.assertEqual(result[str(self.day)]["flow"], -2)
             self.assertEqual(hkex.retail_month("DW", self.day), result)
             self.assertEqual(fetch.call_count, 1)
+            summary = Path(tmp) / "2026/DW12.json.gz"
+            self.assertFalse(list(Path(tmp).rglob("*.zip")))
+            with gzip.open(summary, "rt") as f:
+                self.assertEqual(json.load(f), result)
             date_in_file += hkex.DAY
             self.assertIn(str(date_in_file), hkex.retail_month("DW", date_in_file))
-            with self.assertRaisesRegex(ValueError, "missing 2027"):
+            with self.assertRaisesRegex(ValueError, "expected 2027"):
                 hkex.retail_month("DW", date(2027, 12, 2))
             self.assertEqual(fetch.call_count, 3)
+            previous = summary.read_bytes()
+            with patch.object(hkex.time, "time", return_value=1800000000):
+                for _ in range(2):
+                    with self.assertRaisesRegex(ValueError, "missing 2026"):
+                        hkex.retail_month("DW", date(2026, 12, 4))
+            self.assertEqual(fetch.call_count, 4)
+            self.assertEqual(summary.read_bytes(), previous)
+            self.assertEqual(hkex.retail_month("DW", self.day)[str(self.day)], result[str(self.day)])
+            with patch.object(hkex.time, "time", return_value=1800000000 + hkex.RETRY_SECONDS):
+                date_in_file = date(2026, 12, 4)
+                self.assertIn(str(date_in_file), hkex.retail_month("DW", date_in_file))
+            self.assertEqual(fetch.call_count, 5)
+            self.assertFalse(list(Path(tmp).rglob("*.zip")))
+
+    def test_daily_zip_validation_and_retry_preserve_cache(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(hkex, "CACHE", Path(tmp)):
+            path = Path(tmp) / "hsif261202.zip"
+            with ZipFile(path, "w") as z:
+                z.writestr("hsif261202.csv", "incomplete original report")
+            before = path.read_bytes()
+
+            def stale(url, candidate):
+                self.assertNotEqual(candidate, path)
+                with ZipFile(candidate, "w") as z:
+                    z.writestr("hsif261202.csv", '"01 DEC 2026, TUESDAY"\n"Contract Month"\n')
+
+            hkex.read_daily.cache_clear()
+            with patch.object(hkex, "download", side_effect=stale) as fetch:
+                for _ in range(2):
+                    with self.assertRaisesRegex(ValueError, "report date"):
+                        hkex.read_daily("hsif", self.day)
+                    self.assertEqual(path.read_bytes(), before)
+                fetch.assert_called_once()
+            self.assertEqual({p.suffix for p in Path(tmp).iterdir()}, {".zip", ".lock"})
+
+    def test_upgrade_verified_monthly_summary_cleans_raw_without_download(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(hkex, "CACHE", Path(tmp)):
+            path = Path(tmp) / "2026" / "CBBC12.zip"
+            path.parent.mkdir()
+            path.touch()
+            data = {str(self.day): {"bins": {"19000": 1.0}, "flow": .2}}
+            path.with_suffix(".json").write_text(json.dumps(data))
+            with patch.object(hkex, "download") as fetch:
+                self.assertEqual(hkex.retail_month("CBBC", self.day), data)
+                fetch.assert_not_called()
+            self.assertFalse(path.exists())
+            self.assertFalse(path.with_suffix(".json").exists())
+            with gzip.open(path.with_suffix(".json.gz"), "rt") as f:
+                self.assertEqual(json.load(f), data)
 
     def test_missing_roll_endpoint_does_not_disable_pcr(self):
         history = list(hkex.sessions(date(2026, 11, 1), self.day - hkex.DAY))
@@ -663,7 +869,7 @@ class TestHKIndexV5(unittest.TestCase):
                 return {"pcr": 2}
             if d == history[-4]:
                 raise ValueError("missing prior report")
-            return {"roll": 12}
+            return {"roll": 5 if d == history[-5] else 12}
 
         warnings = []
         with (
@@ -672,7 +878,7 @@ class TestHKIndexV5(unittest.TestCase):
         ):
             snap = hkex.load_reports(history, warnings)
         self.assertEqual(snap["options"]["pcr"], 2)
-        self.assertIsNone(snap["roll_change"])
+        self.assertEqual(snap["roll_change"], 7)
         self.assertIn(str(history[-4]), warnings[0])
         with (
             patch.object(hkex, "read_daily", side_effect=lambda kind, d: {"roll": 12 if d == history[-1] else 7}),
@@ -716,9 +922,13 @@ class TestHKIndexV5(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch("scripts.wxpusher_notify.send_wxpusher") as send:
             path = str(Path(tmp) / "state")
             send.side_effect = [OSError("offline"), None]
-            with self.assertRaises(OSError):
-                mw._dedup_state(payload, path, notify_index=True)
             self.assertEqual(len(mw._dedup_state(payload, path, notify_index=True)), 1)
+            self.assertEqual(payload["notify_error"], "offline")
+            human = mw._format_human(dict(payload, instruments=[], as_of=stamp, warnings=[]))
+            self.assertIn("notify_error", human)
+            self.assertIn("offline", human)
+            self.assertFalse(json.loads(Path(path).read_text())["notified_events"])
+            self.assertFalse(mw._dedup_state(dict(payload, events=[]), path, notify_index=True))
             self.assertFalse(mw._dedup_state(payload, path, notify_index=True))
             self.assertEqual(send.call_count, 2)
             self.assertIn(idx.TECH_NOTE, send.call_args.args[1])
@@ -749,8 +959,9 @@ class TestHKIndexV5(unittest.TestCase):
             mins, daily = idx.fetch_quotes("x", 1, warnings)
         self.assertEqual(
             {(call.args[0][0], call.args[1][0]) for call in ctx.subscribe.call_args_list},
-            {(s, k) for s in ("HK.HSImain", "HK.HTImain", "HK.03033", "HK.800700") for k in ("1", "D")},
+            {(s, k) for s in ("HK.HSImain", "HK.HTImain", "HK.03033", "HK.800700", "HK.800000") for k in ("1", "D")},
         )
+        self.assertEqual(ctx.subscribe.call_count, 10)
         self.assertNotIn(idx.ETF, mins)
         self.assertIn(idx.HSI, daily)
         self.assertTrue(warnings)
