@@ -826,7 +826,8 @@ class TestHKIndexV5(unittest.TestCase):
         ctx.subscribe.side_effect = lambda codes, kinds, **kw: (-1, "denied") if codes == [idx.ETF] else (0, None)
         ctx.get_cur_kline.return_value = (0, [])
         warnings = []
-        with patch.object(idx, "open_opend_context", return_value=(ctx, ft)):
+        with patch.object(idx.socket, "create_connection", return_value=Mock(__enter__=Mock(), __exit__=Mock(return_value=False))), \
+                patch.object(idx, "open_opend_context", return_value=(ctx, ft)):
             mins, daily = idx.fetch_quotes("x", 1, warnings)
         self.assertEqual(
             {(call.args[0][0], call.args[1][0]) for call in ctx.subscribe.call_args_list},
@@ -837,6 +838,77 @@ class TestHKIndexV5(unittest.TestCase):
         self.assertIn(idx.HSI, daily)
         self.assertTrue(warnings)
         ctx.close.assert_called_once()
+
+    def test_r2_hardening_opend_timeout_t1_roll_ah_cache_opening_bar_and_partial_retail(self):
+        # 1. Closed OpenD port fails fast instead of hanging indefinitely
+        import socket as _sock
+        with _sock.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            closed_port = probe.getsockname()[1]
+        w_conn = []
+        mins, daily = idx.fetch_quotes("127.0.0.1", closed_port, w_conn)
+        self.assertEqual((mins, daily), ({}, {}))
+        self.assertTrue(any("OpenD unreachable" in w for w in w_conn))
+
+        # 2. Missing T-1 futures settlement must NOT compute stale roll_change and must bound lookback
+        history = list(hkex.sessions(date(2026, 1, 2), date(2026, 11, 27)))
+        calls = []
+        def fake_daily(kind, d):
+            calls.append((kind, d))
+            return {} if (kind == "hsif" and d == history[-1]) else {"roll": 10.0}
+        with patch.object(hkex, "read_daily", side_effect=fake_daily), \
+                patch.object(hkex, "retail_month", return_value={}):
+            rep = hkex.load_reports(history, [])
+        self.assertIsNone(rep["roll_change"])
+        self.assertEqual(sum(1 for k, _ in calls if k == "hsif"), 1)
+
+        # 3. Same-day AH cache preserves overnight return after 1,000-bar buffer scrolls past 17:16
+        prev = date(2026, 11, 27)
+        night_bars = [self.bar("17:16", day=prev), self.bar("03:00", c=20200, day=prev + hkex.DAY)]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(hkex, "CACHE", Path(tmp)):
+            r1, s1 = idx.overnight(night_bars, prev, {}, use_cache=True)
+            self.assertAlmostEqual(r1, 100.0)
+            self.assertEqual(s1, "opend_overnight")
+            r2, s2 = idx.overnight([], prev, {}, use_cache=True)
+            self.assertAlmostEqual(r2, 100.0)
+            self.assertEqual(s2, "cached_opend_overnight")
+
+        # 4. Missing 09:30/09:31 open blocks 3033 baseline & missing 09:30 cash bar fails closed on CBBC magnet
+        grid = idx.day_grid(self.day, False)[:20]  # 09:30 .. 09:49
+        hist = list(hkex.sessions(date(2026, 10, 1), self.day - hkex.DAY))
+        daily_cash = [self.bar("00:00", h=20200, l=19800, c=20000, day=d) for d in hist]
+        series = {
+            idx.HSI: {ts: self.bar(ts[11:16], c=20000) for ts in grid},
+            idx.CASH: {ts: self.bar(ts[11:16], c=20000, l=19990) for ts in grid if ts[11:16] != "09:30"},
+            idx.ETF: {ts: self.bar(ts[11:16], o=10.0, c=9.97 if ts[11:16] >= "09:45" else 10.0) for ts in grid if ts[11:16] >= "09:44"},
+            idx.TECH: {ts: self.bar(ts[11:16], o=4000.0, c=4000.0) for ts in grid if ts[11:16] >= "09:44"},
+        }
+        panel, _ = idx.features(grid, series, {idx.CASH: daily_cash}, hist, {"bull_bins": {"19900": 500.0}}, set())
+        self.assertIsNone(panel[f"{self.day} 09:45:00"].get("ax5_etf3033_prem_bp"))
+        self.assertIsNone(panel[f"{self.day} 09:45:00"].get("ax2_cbbc_bull_mag_atr"))
+
+        # 5. Partial monthly DW report must not overwrite valid cached flow and must allow retry
+        d1, d2 = date(2026, 12, 1), date(2026, 12, 2)
+        hdr = "Trade Date\tUnderlying\tCall/Put\tEnt. Ratio^\tNo. of Warrants Bought *\tNo. of Warrants Sold *\tNo. of Warrants still out in market *\n"
+        payload_rows = ["2026-12-01\tHSI\tCall\t20\t3000\t1000\t100"]
+        def fake_dl(_url, dest):
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with ZipFile(dest, "w") as zf:
+                zf.writestr("dw.csv", (hdr + "\n".join(payload_rows)).encode("utf-16"))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(hkex, "CACHE", Path(tmp)), \
+                patch.object(hkex, "download", side_effect=fake_dl) as dl:
+            first = hkex.retail_month("DW", d1)
+            self.assertAlmostEqual(first["2026-12-01"]["flow"], -2.0)
+            payload_rows[:] = ["2026-12-01\tHSI\tCall\t20\t-\t1000\t100", "2026-12-02\tHSI\tCall\t20\t-\t1000\t100"]
+            with self.assertRaises(ValueError):
+                hkex.retail_month("DW", d2)
+            # Good 12-01 cached flow is preserved untouched, and corrected 12-02 succeeds after retry window
+            payload_rows[:] = ["2026-12-01\tHSI\tCall\t20\t-\t1000\t100", "2026-12-02\tHSI\tCall\t20\t3000\t1000\t100"]
+            with patch.object(hkex.time, "time", return_value=2e9):
+                third = hkex.retail_month("DW", d2)
+            self.assertAlmostEqual(third["2026-12-01"]["flow"], -2.0)
+            self.assertAlmostEqual(third["2026-12-02"]["flow"], -2.0)
+            self.assertEqual(dl.call_count, 3)
 
 
 if __name__ == "__main__":

@@ -241,6 +241,10 @@ def parse_retail(rows, kind, month):
     return result
 
 
+def _retail_complete(kind, rec):
+    return isinstance(rec, dict) and rec.get("flow") is not None and (kind != "CBBC" or rec.get("bins") is not None)
+
+
 def retail_month(kind, last):
     """The same monthly URL is revised daily and reused each year; verify embedded dates."""
     month = last.strftime("%Y-%m")
@@ -273,7 +277,7 @@ def retail_month(kind, last):
                                for d, r in rows.items()):
                         raise ValueError("invalid monthly summary")
                     cached = rows
-                    if target in cached:
+                    if _retail_complete(kind, cached.get(target)):
                         if source == legacy:
                             return persist(cached)
                         path.unlink(missing_ok=True)
@@ -292,7 +296,19 @@ def retail_month(kind, last):
                     data = parse_retail(rows, kind, month)
             if target not in data:
                 raise ValueError("missing " + target)
-            return persist({**cached, **data})
+            merged = dict(cached)
+            for d_key, new_rec in data.items():
+                old_rec = merged.get(d_key)
+                if isinstance(old_rec, dict):
+                    merged[d_key] = {
+                        "flow": new_rec["flow"] if new_rec.get("flow") is not None else old_rec.get("flow"),
+                        "bins": new_rec["bins"] if new_rec.get("bins") is not None else old_rec.get("bins"),
+                    }
+                else:
+                    merged[d_key] = new_rec
+            if not _retail_complete(kind, merged.get(target)):
+                raise ValueError("incomplete " + target)
+            return persist(merged)
 
         if path.exists():
             try:
@@ -327,12 +343,14 @@ def load_reports(history, warnings):
     options = read("hsio " + str(last), read_daily, "hsio", last)
     futures = read("hsif " + str(last), read_daily, "hsif", last)
     spreads = []
-    for d in reversed(history):
-        report = futures if d == last else read("hsif " + str(d), read_daily, "hsif", d)
-        if report.get("roll") is not None:
-            spreads.append(report["roll"])
-            if len(spreads) == 4:
-                break
+    if futures.get("roll") is not None:
+        spreads.append(futures["roll"])
+        for d in reversed(history[-15:-1]):
+            report = read("hsif " + str(d), read_daily, "hsif", d)
+            if report.get("roll") is not None:
+                spreads.append(report["roll"])
+                if len(spreads) == 4:
+                    break
     # The panel standardizes against *all* earlier observations, population SD.
     month_ends = {d.strftime("%Y-%m"): d for d in history if d.year >= 2026}
     tables = {}

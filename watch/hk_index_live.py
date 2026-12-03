@@ -1,13 +1,17 @@
 """Independent graded V5 signals on settled HK index futures minutes."""
 from __future__ import annotations
 
+import json
 import math
+import socket
 import statistics
 import sys
+import tempfile
 from collections import Counter, defaultdict, deque
 from contextlib import redirect_stdout
 from datetime import date, datetime, timedelta
 from itertools import pairwise
+from pathlib import Path
 
 from watch import hk_index_sources as hkex
 from watch.feeds import (
@@ -27,6 +31,12 @@ INDEX_NAMES = {HSI: "恒指", HTI: "恒科"}
 
 def fetch_quotes(host, port, warnings):
     minutes, daily = {}, {}
+    try:
+        with socket.create_connection((host, int(port)), timeout=3.0):
+            pass
+    except OSError as exc:
+        warnings.append(f"OpenD unreachable ({host}:{port}): {exc}")
+        return minutes, daily
     # The SDK can write connection diagnostics to stdout even on a failed connection.
     with redirect_stdout(sys.stderr):
         try:
@@ -76,18 +86,69 @@ def vrp20(iv, bars, history):
     return None
 
 
-def overnight(bars, prev, futures):
+def _ah_cache_path():
+    return hkex.CACHE / "ah_overnight_cache.json"
+
+
+def _read_ah_cache(prev_key):
+    path = _ah_cache_path()
+    if not path.exists():
+        return None
+    try:
+        with hkex.cache_lock(path):
+            data = json.loads(path.read_text(encoding="utf-8"))
+        val = data.get(prev_key)
+        return float(val) if isinstance(val, (int, float)) and math.isfinite(val) else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def _write_ah_cache(prev_key, ret_bp):
+    path = _ah_cache_path()
+    try:
+        with hkex.cache_lock(path):
+            data = {}
+            if path.exists():
+                try:
+                    raw = json.loads(path.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        data = raw
+                except (OSError, ValueError):
+                    data = {}
+            data[prev_key] = round(float(ret_bp), 6)
+            keep = sorted(data)[-30:]
+            trimmed = {k: data[k] for k in keep}
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf-8") as staged:
+                tmp = Path(staged.name)
+                json.dump(trimmed, staged, separators=(",", ":"))
+            try:
+                tmp.replace(path)
+            finally:
+                tmp.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def overnight(bars, prev, futures, *, use_cache=False):
     end = prev + hkex.DAY
-    if prev.isoformat() in hkex.HALF_DAYS:
+    prev_key = prev.isoformat()
+    if prev_key in hkex.HALF_DAYS:
         return None, None
-    night = sorted((b for b in bars if str(prev) + " 17:00" <= b.time_key <= str(end) + " 03:00:00"),
+    night = sorted((b for b in bars if prev_key + " 17:00" <= b.time_key <= str(end) + " 03:00:00"),
                    key=lambda b: b.time_key)
     endpoints = (night[0].time_key[11:16], night[-1].time_key[11:16]) if night else None
     if endpoints in (("17:00", "02:59"), ("17:00", "03:00"), ("17:01", "03:00"), ("17:16", "03:00")):
-        return (night[-1].close / night[0].open - 1) * 10000, "opend_overnight"
+        ret_bp = (night[-1].close / night[0].open - 1) * 10000
+        if use_cache:
+            _write_ah_cache(prev_key, ret_bp)
+        return ret_bp, "opend_overnight"
     # A final T-1 report normally labels AH as T-2. Reject that stale night.
-    if futures.get("ah_session") == str(prev) and (futures.get("ah_close") or 0) > 0 and (futures.get("ah_open") or 0) > 0:
+    if futures.get("ah_session") == prev_key and (futures.get("ah_close") or 0) > 0 and (futures.get("ah_open") or 0) > 0:
         return (futures["ah_close"] / futures["ah_open"] - 1) * 10000, "hsif_overnight"
+    if use_cache:
+        cached = _read_ah_cache(prev_key)
+        if cached is not None:
+            return cached, "cached_opend_overnight"
     return None, None
 
 
@@ -231,7 +292,7 @@ def features(grid, series, daily, history, reports, warnings):
     prev_cash = trailing_daily(cash_daily, history, 1)
     cash_atr = atr14(cash_daily, history)
     opt = reports.get("options", {})
-    ah, source = overnight(series.get(HSI, {}).values(), prev, reports.get("futures", {}))
+    ah, source = overnight(series.get(HSI, {}).values(), prev, reports.get("futures", {}), use_cache=True)
     chains = opt.get("chains", {})
     legs, dte = charm_inputs(chains, day, prev, prev_cash[0].close if prev_cash else None, warnings)
     fixed = {"t1_hsio_vol_pcr": opt.get("pcr"), "hsim_ah_ret_bp": ah, "ah_source": source,
@@ -247,7 +308,7 @@ def features(grid, series, daily, history, reports, warnings):
     bins = sorted(((float(k), w) for k, w in (reports.get("bull_bins") or {}).items()),
                   key=lambda pair: -pair[1])
     etfs, techs = series.get(ETF, {}), series.get(TECH, {})
-    opening = next((ts for ts in grid if ts in etfs and ts in techs), None)
+    opening = next((ts for ts in grid[:2] if ts in etfs and ts in techs), None)
     cash_low = math.inf
     sample = None
     closes = deque(maxlen=61)
@@ -275,8 +336,8 @@ def features(grid, series, daily, history, reports, warnings):
                 magnet = next((k for k, weight in bins if weight > 0 and k < cash_low), None)
                 if magnet is not None:
                     f["ax2_cbbc_bull_mag_atr"] = (spot.close - magnet) / cash_atr
-        elif stamp[11:16] != "09:30":
-            cash_low = None  # A missing low could hide a knockout.
+        else:
+            cash_low = None  # A missing low (including 09:30 open) could hide a knockout.
         panel[stamp] = f
     if grid[-1][11:16] >= "09:45":
         latest = panel[grid[-1]]
