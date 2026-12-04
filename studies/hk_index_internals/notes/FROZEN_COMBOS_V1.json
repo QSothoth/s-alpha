@@ -1,0 +1,186 @@
+{
+  "frozen_date": "2026-12-02",
+  "selection_rule": "Top 4 dedup_long + Top 4 dedup_short from colab_combos_dev_v1.json (all passed G1-G5 strictly on DEV <= 2026-06-15)",
+  "candidates": [
+    {
+      "name": "rtrin30_hi+vold_lo+tick5_hi_L",
+      "atoms": [
+        "rtrin30_hi",
+        "vold_lo",
+        "tick5_hi"
+      ],
+      "families": [
+        "TRIN",
+        "BREADTH",
+        "PULSE"
+      ],
+      "side": "LONG",
+      "horizon": "eod",
+      "dev_hsi_net": 48.27,
+      "dev_hsi_n": 14,
+      "dev_hsi_net_a": 69.05,
+      "dev_hsi_net_b": 20.57,
+      "dev_hstech_net": 74.68,
+      "dev_ablation_gain_bp": 34.91,
+      "dev_top30_hsi_net": 8.3,
+      "dev_top30_hstech_net": 10.38
+    },
+    {
+      "name": "rtrin30_hi+tick5_hi+sess_pm_open_L",
+      "atoms": [
+        "rtrin30_hi",
+        "tick5_hi",
+        "sess_pm_open"
+      ],
+      "families": [
+        "TRIN",
+        "PULSE",
+        "SESSION"
+      ],
+      "side": "LONG",
+      "horizon": "eod",
+      "dev_hsi_net": 42.79,
+      "dev_hsi_n": 9,
+      "dev_hsi_net_a": 48.25,
+      "dev_hsi_net_b": 35.96,
+      "dev_hstech_net": 65.36,
+      "dev_ablation_gain_bp": 30.97,
+      "dev_top30_hsi_net": 6.17,
+      "dev_top30_hstech_net": 17.5
+    },
+    {
+      "name": "rtrin30_hi+gap_dn+sess_pm_L",
+      "atoms": [
+        "rtrin30_hi",
+        "gap_dn",
+        "sess_pm"
+      ],
+      "families": [
+        "TRIN",
+        "PRICE",
+        "SESSION"
+      ],
+      "side": "LONG",
+      "horizon": "eod",
+      "dev_hsi_net": 25.65,
+      "dev_hsi_n": 20,
+      "dev_hsi_net_a": 35.04,
+      "dev_hsi_net_b": 16.27,
+      "dev_hstech_net": 29.49,
+      "dev_ablation_gain_bp": 14.97,
+      "dev_top30_hsi_net": 12.88,
+      "dev_top30_hstech_net": 14.34
+    },
+    {
+      "name": "rtrin30_hi+tick1_dump+cap_lead_up_L",
+      "atoms": [
+        "rtrin30_hi",
+        "tick1_dump",
+        "cap_lead_up"
+      ],
+      "families": [
+        "TRIN",
+        "PULSE",
+        "PRICE"
+      ],
+      "side": "LONG",
+      "horizon": "eod",
+      "dev_hsi_net": 34.62,
+      "dev_hsi_n": 9,
+      "dev_hsi_net_a": 34.04,
+      "dev_hsi_net_b": 34.91,
+      "dev_hstech_net": 77.36,
+      "dev_ablation_gain_bp": 10.6,
+      "dev_top30_hsi_net": 6.63,
+      "dev_top30_hstech_net": 24.54
+    },
+    {
+      "name": "trin_hi+nh_surge_S",
+      "atoms": [
+        "trin_hi",
+        "nh_surge"
+      ],
+      "families": [
+        "TRIN",
+        "PULSE"
+      ],
+      "side": "SHORT",
+      "horizon": "120m",
+      "dev_hsi_net": 38.19,
+      "dev_hsi_n": 13,
+      "dev_hsi_net_a": 38.79,
+      "dev_hsi_net_b": 36.86,
+      "dev_hstech_net": 64.71,
+      "dev_ablation_gain_bp": 22.71,
+      "dev_top30_hsi_net": 9.21,
+      "dev_top30_hstech_net": 38.66
+    },
+    {
+      "name": "trin_hi+t1_call_crowd_S",
+      "atoms": [
+        "trin_hi",
+        "t1_call_crowd"
+      ],
+      "families": [
+        "TRIN",
+        "OPT_T1"
+      ],
+      "side": "SHORT",
+      "horizon": "120m",
+      "dev_hsi_net": 26.88,
+      "dev_hsi_n": 14,
+      "dev_hsi_net_a": 24.2,
+      "dev_hsi_net_b": 33.58,
+      "dev_hstech_net": 49.39,
+      "dev_ablation_gain_bp": 11.4,
+      "dev_top30_hsi_net": 9.62,
+      "dev_top30_hstech_net": 35.42
+    },
+    {
+      "name": "trin_open_hi+t1_2800_put+sess_am_S",
+      "atoms": [
+        "trin_open_hi",
+        "t1_2800_put",
+        "sess_am"
+      ],
+      "families": [
+        "TRIN",
+        "OPT_T1",
+        "SESSION"
+      ],
+      "side": "SHORT",
+      "horizon": "120m",
+      "dev_hsi_net": 35.87,
+      "dev_hsi_n": 13,
+      "dev_hsi_net_a": 41.13,
+      "dev_hsi_net_b": 24.04,
+      "dev_hstech_net": 59.47,
+      "dev_ablation_gain_bp": 4.45,
+      "dev_top30_hsi_net": 6.46,
+      "dev_top30_hstech_net": 18.84
+    },
+    {
+      "name": "trin_open_hi+vwap_hi+sess_am_S",
+      "atoms": [
+        "trin_open_hi",
+        "vwap_hi",
+        "sess_am"
+      ],
+      "families": [
+        "TRIN",
+        "BREADTH",
+        "SESSION"
+      ],
+      "side": "SHORT",
+      "horizon": "eod",
+      "dev_hsi_net": 55.0,
+      "dev_hsi_n": 8,
+      "dev_hsi_net_a": 61.87,
+      "dev_hsi_net_b": 43.57,
+      "dev_hstech_net": 106.44,
+      "dev_ablation_gain_bp": 17.96,
+      "dev_top30_hsi_net": 44.3,
+      "dev_top30_hstech_net": 78.45
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+[Unit]
+Description=HK minute-flow daemon: live signal push + EOD minute data collection + Google Drive sync (read-only)
+Wants=network-online.target futuopend.service
+After=network-online.target futuopend.service
+OnFailure=minute-flow-failure.service
+StartLimitIntervalSec=15min
+StartLimitBurst=10
+
+[Service]
+Type=exec
+Restart=on-failure
+RestartSec=2min
+User=root
+RuntimeDirectory=minute-flow
+RuntimeDirectoryMode=0700
+WorkingDirectory=/opt/opend-us-options
+Environment=HOME=/root
+Environment=PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=PYTHONUTF8=1
+Environment=LANG=C.UTF-8 LC_ALL=C.UTF-8
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=OMP_NUM_THREADS=1
+ExecStart=/opt/opend-us-options/.venv/bin/python -m watch.minute_flow.daemon run
+RuntimeMaxSec=9h
+Nice=10
+MemoryHigh=640M
+MemorySwapMax=192M
+TasksMax=96
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+LimitNOFILE=512
+MemoryMax=1200M
+CPUQuota=100%
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

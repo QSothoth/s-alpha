@@ -1,0 +1,207 @@
+{
+  "frozen_date": "2026-12-02",
+  "selection_rule": "2 strict 3-fold OOF DEV passers (E4_hold_60m K=2, E1_fast_scalp K=3) + 1 high-conviction 3/3-fold p=0.0005 sniper (E4_hold_60m K=3) from Track A Family-Capped Voting Ensemble.",
+  "candidates": [
+    {
+      "name": "A_LONG_E4_hold_60m_K2",
+      "tier": "strict_oof_pass",
+      "side": "LONG",
+      "exit_template": "E4_hold_60m",
+      "threshold": 2,
+      "dev_oof_hsi_net_bp": 9.8,
+      "dev_oof_hsi_n": 31,
+      "dev_oof_folds": [
+        14.64,
+        12.55,
+        2.73
+      ],
+      "dev_oof_p": 0.003,
+      "frozen_families": {
+        "F1_INTERNALS": [
+          [
+            "F1_rtrin30_lo",
+            "F5_sb_inflow_hi"
+          ],
+          [
+            "F1_vold_lo",
+            "F5_dxy_dn"
+          ]
+        ],
+        "F2_FUTURES": [
+          [
+            "F2_open_below_ah",
+            "F5_nq_up"
+          ],
+          [
+            "F2_ah_dn",
+            "F5_dxy_dn"
+          ]
+        ],
+        "F3_OPTIONS": [
+          [
+            "F3_iv_high",
+            "F5_dxy_dn"
+          ],
+          [
+            "F3_iv_low",
+            "F5_nq_dn"
+          ]
+        ],
+        "F4_STRUCT_PROD": [
+          [
+            "F4_bull_killed",
+            "F5_nq_up"
+          ],
+          [
+            "F4_retail_bear_hi",
+            "F5_dxy_dn"
+          ]
+        ],
+        "F5_MACRO_FLOW": [
+          [
+            "F5_dxy_dn",
+            "F6_gap_dn"
+          ],
+          [
+            "F5_dxy_dn",
+            "F7_basis_tech_rich"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "A_LONG_E1_fast_scalp_K3",
+      "tier": "strict_oof_pass",
+      "side": "LONG",
+      "exit_template": "E1_fast_scalp",
+      "threshold": 3,
+      "dev_oof_hsi_net_bp": 9.16,
+      "dev_oof_hsi_n": 17,
+      "dev_oof_folds": [
+        0.75,
+        25.1,
+        0.22
+      ],
+      "dev_oof_p": 0.043,
+      "frozen_families": {
+        "F1_INTERNALS": [
+          [
+            "F1_tick5_hi",
+            "F3_near_put_wall"
+          ],
+          [
+            "F1_tick5_hi",
+            "F5_sb_inflow_hi"
+          ]
+        ],
+        "F2_FUTURES": [
+          [
+            "F2_open_below_ah",
+            "F5_nq_up"
+          ],
+          [
+            "F2_open_below_ah",
+            "F7_tech_underperf"
+          ]
+        ],
+        "F3_OPTIONS": [
+          [
+            "F3_iv_low",
+            "F5_nq_dn"
+          ],
+          [
+            "F3_skew_steep",
+            "F7_tech_underperf"
+          ]
+        ],
+        "F4_STRUCT_PROD": [
+          [
+            "F4_retail_bear_hi",
+            "F5_dxy_dn"
+          ],
+          [
+            "F4_bull_killed",
+            "F5_nq_up"
+          ]
+        ],
+        "F5_MACRO_FLOW": [
+          [
+            "F5_dxy_dn",
+            "F6_gap_dn"
+          ],
+          [
+            "F5_nq_dn",
+            "F6_sess_pm_open"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "A_LONG_E4_hold_60m_K3",
+      "tier": "high_conviction_p0005",
+      "side": "LONG",
+      "exit_template": "E4_hold_60m",
+      "threshold": 3,
+      "dev_oof_hsi_net_bp": 28.56,
+      "dev_oof_hsi_n": 13,
+      "dev_oof_folds": [
+        9.61,
+        61.04,
+        40.28
+      ],
+      "dev_oof_p": 0.0005,
+      "frozen_families": {
+        "F1_INTERNALS": [
+          [
+            "F1_rtrin30_lo",
+            "F5_sb_inflow_hi"
+          ],
+          [
+            "F1_vold_lo",
+            "F5_dxy_dn"
+          ]
+        ],
+        "F2_FUTURES": [
+          [
+            "F2_open_below_ah",
+            "F5_nq_up"
+          ],
+          [
+            "F2_ah_dn",
+            "F5_dxy_dn"
+          ]
+        ],
+        "F3_OPTIONS": [
+          [
+            "F3_iv_high",
+            "F5_dxy_dn"
+          ],
+          [
+            "F3_iv_low",
+            "F5_nq_dn"
+          ]
+        ],
+        "F4_STRUCT_PROD": [
+          [
+            "F4_bull_killed",
+            "F5_nq_up"
+          ],
+          [
+            "F4_retail_bear_hi",
+            "F5_dxy_dn"
+          ]
+        ],
+        "F5_MACRO_FLOW": [
+          [
+            "F5_dxy_dn",
+            "F6_gap_dn"
+          ],
+          [
+            "F5_dxy_dn",
+            "F7_basis_tech_rich"
+          ]
+        ]
+      }
+    }
+  ]
+}

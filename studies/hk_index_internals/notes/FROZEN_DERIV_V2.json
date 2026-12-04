@@ -1,0 +1,35 @@
+{
+  "frozen_date": "2026-12-02",
+  "dev_window": ["2026-01-16", "2026-06-15"],
+  "selection_rule": "2 strict DEV-gate passers (D4c, D4g) + 2 p_slot<=0.05 & DEV-A/DEV-B split-positive physical mechanisms covering CBBC retail flow (D3d) and HSIF OI flow (D5d). Total 4 orthogonal composites (2 LONG, 2 SHORT).",
+  "candidates": [
+    {
+      "name": "D4c_neg_gex_trend_down_S",
+      "horizon": "30m",
+      "tier": "strict_dev_pass",
+      "dev_hsi_net_bp": 13.4,
+      "dev_hsi_p": 0.021
+    },
+    {
+      "name": "D4g_hsio_high_iv_washout_L",
+      "horizon": "eod",
+      "tier": "strict_dev_pass",
+      "dev_hsi_net_bp": 17.8,
+      "dev_hsi_p": 0.047
+    },
+    {
+      "name": "D3d_retail_bear_crowd_trin_L",
+      "horizon": "eod",
+      "tier": "p05_split_pass",
+      "dev_hsi_net_bp": 19.2,
+      "dev_hsi_p": 0.0455
+    },
+    {
+      "name": "D5d_hsif_oi_short_build_S",
+      "horizon": "30m",
+      "tier": "p05_split_pass",
+      "dev_hsi_net_bp": 5.6,
+      "dev_hsi_p": 0.0465
+    }
+  ]
+}

@@ -5,7 +5,7 @@ description: 通过 scripts/colab_rep.py 在 Google Colab 上运行本仓库的�
 
 # Colab 离线实验调度
 
-本 skill 负责把本仓库（含 Git worktree）的离线计算调度到 Google Colab，入口统一为 [scripts/colab_rep.py](../../scripts/colab_rep.py)。实验逻辑归各研究 skill（如 [trader-replication](../trader-replication/SKILL.md)）；实盘与交易接口仍归 `custody`。
+本 skill 负责把本仓库（含 Git worktree）的离线重计算、重渲染与临时实验任务调度到 Google Colab，入口统一为 [scripts/colab_rep.py](../../scripts/colab_rep.py)。日常改代码、轻单测及连 OpenD / 涉及密钥的流程留在本机；实验逻辑归各研究 skill（如 [trader-replication](../trader-replication/SKILL.md)）；实盘与交易接口仍归 `custody`。
 
 ## 多实例并行与命名隔离
 

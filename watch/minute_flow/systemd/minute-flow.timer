@@ -1,0 +1,11 @@
+[Unit]
+Description=Start HK minute-flow daemon on weekdays 09:25 Hong Kong time (exits on non-trading days)
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 09:25:00 Asia/Hong_Kong
+AccuracySec=1s
+Persistent=true
+Unit=minute-flow.service
+
+[Install]
+WantedBy=timers.target

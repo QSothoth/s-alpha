@@ -1,0 +1,98 @@
+{
+  "frozen_date": "2026-12-02",
+  "study": "HK-IDX-DEEP-V4",
+  "dev_window": "2026-01-16..2026-06-15",
+  "sealed_window": "2026-07-02..2026-11-27",
+  "selection_rule": "Pure local HK institutional mechanisms ONLY (ZERO US macro DXY/NQ/VIX). Every frozen candidate passed: (1) 3/3 chronological DEV folds positive, (2) 4-instrument DEV agreement (HSI 6bp, HSImain 3bp, 2800.HK 6bp, HSTECH 6bp), (3) Leave-Top-2 > 0, and (4) DEV neighbor-threshold no-cliff perturbation audit (tight/base/loose monotonic plateau).",
+  "candidates": [
+    {
+      "name": "V4_L1_McClellan_SB",
+      "side": "LONG",
+      "exit_template": "E1_fast_scalp",
+      "conditions": ["A08_mcclellan_os", "F10_sb_inflow"],
+      "desc": "Intraday McClellan Oversold (<=-0.04) + T-1 Southbound Strong Inflow (z10>=+0.8)",
+      "dev_n": 20,
+      "dev_hsi_6bp": 23.5,
+      "dev_folds": [27.06, 19.98, 23.94],
+      "dev_p_slot": 0.001,
+      "dev_wy_fwer": 0.082
+    },
+    {
+      "name": "V4_L2_NarrowIB_CBBCBear",
+      "side": "LONG",
+      "exit_template": "E5_hold_eod",
+      "conditions": ["C10_ib_nar_brkdn", "F04_cbbc_bear_wall"],
+      "desc": "Narrow IB (<=0.45 ATR) Downside Fakeout + Overhead Bear CBBC Kill-Zone (imb<=-0.35)",
+      "dev_n": 20,
+      "dev_hsi_6bp": 22.0,
+      "dev_folds": [29.68, 30.7, 6.17],
+      "dev_p_slot": 0.019
+    },
+    {
+      "name": "V4_L3_Wyckoff_Bull",
+      "side": "LONG",
+      "exit_template": "E5_hold_eod",
+      "conditions": ["B05_wyckoff_bull"],
+      "desc": "Single-Indicator HSImain Wyckoff High-RVOL (>=1.8x) Lower-Wick Absorption",
+      "dev_n": 64,
+      "dev_hsi_6bp": 8.9,
+      "dev_folds": [5.82, 10.23, 10.94],
+      "dev_p_slot": 0.007
+    },
+    {
+      "name": "V4_S1_ArmsTurn_CVDDiv",
+      "side": "SHORT",
+      "exit_template": "E1_fast_scalp",
+      "conditions": ["A04_ltrin_turn_up", "B04_cvd_sdiv60"],
+      "desc": "Arms log(TRIN) Low Turning Up + HSImain 60m CVD Bear Distribution Divergence",
+      "dev_n": 21,
+      "dev_hsi_6bp": 13.8,
+      "dev_folds": [19.37, 22.28, 2.52],
+      "dev_p_slot": 0.003
+    },
+    {
+      "name": "V4_S2_TechLag_NegGEX",
+      "side": "SHORT",
+      "exit_template": "E4_hold_60m",
+      "conditions": ["E02_tech_lag_dn", "F01_hsio_neg_gex"],
+      "desc": "HK Tech-12 Lagging Fin-9 (15m <=-25bp) + HSIO Near-Term Negative GEX Short-Gamma",
+      "dev_n": 61,
+      "dev_hsi_6bp": 10.7,
+      "dev_folds": [14.6, 3.52, 13.88],
+      "dev_p_slot": 0.006
+    },
+    {
+      "name": "V4_S3_RSI15mOB_CBBCBull",
+      "side": "SHORT",
+      "exit_template": "E4_hold_60m",
+      "conditions": ["D02_15m_rsi6_ob", "F05_cbbc_bull_wall"],
+      "desc": "Connors 15m RSI-6 Overbought (>=85) + Heavy Bull CBBC Kill-Zone Underneath (imb>=+0.35)",
+      "dev_n": 29,
+      "dev_hsi_6bp": 13.2,
+      "dev_folds": [18.39, 6.81, 14.37],
+      "dev_p_slot": 0.013
+    },
+    {
+      "name": "V4_S4_BasisJumpFade",
+      "side": "SHORT",
+      "exit_template": "E2_swing_trail",
+      "conditions": ["F06_basis_up15"],
+      "desc": "Single-Indicator HSImain 15m Futures Basis Overheat Fade (>=+12bp jump vs cash)",
+      "dev_n": 24,
+      "dev_hsi_6bp": 21.7,
+      "dev_folds": [46.75, 7.02, 18.4],
+      "dev_p_slot": 0.056
+    },
+    {
+      "name": "V4_S5_ArmsHiddenDist",
+      "side": "SHORT",
+      "exit_template": "E2_swing_trail",
+      "conditions": ["A02_arms_hid_dis"],
+      "desc": "Single-Indicator Classic Richard Arms Hidden Distribution (ADD>=+0.10 & TRIN>=1.25)",
+      "dev_n": 25,
+      "dev_hsi_6bp": 14.1,
+      "dev_folds": [20.14, 7.55, 15.33],
+      "dev_p_slot": 0.083
+    }
+  ]
+}

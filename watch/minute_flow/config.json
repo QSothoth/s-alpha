@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "description": "HK minute-flow daemon: approved-signal WxPusher alerts + EOD minute data collection + Google Drive sync + daily log. Read-only, no orders.",
+  "out_root": "/root/replication-jobs/minute-collect",
+  "gdrive_remote": "gdrive:minute-collect",
+  "live": {
+    "warmup_after": "09:32",
+    "scan_every_sec": 60
+  },
+  "push": {
+    "enabled": true,
+    "max_per_day": 25,
+    "notify_failures": true
+  },
+  "signals": {
+    "approved_registry": {
+      "enabled": true,
+      "push": true,
+      "min_grade": 1,
+      "note": "Blind-tested approved entries from watch/signals_registry.json (same causal 1m scan as market_watch)."
+    }
+  },
+  "option_alerts": {
+    "enabled": true,
+    "max_push_per_day": 20,
+    "futu_option_event": {
+      "enabled": true,
+      "push": true,
+      "poll_every_sec": 60,
+      "min_otm_pct": 10.0,
+      "max_otm_pct": 45.0,
+      "min_volume": 300,
+      "min_turnover_hkd": 200000
+    },
+    "snapshot_otm_block": {
+      "enabled": true,
+      "push": true,
+      "poll_every_sec": 120,
+      "prefilter_min_otm_pct": 8.0,
+      "min_otm_pct": 10.0,
+      "max_otm_pct": 45.0,
+      "min_volume": 500,
+      "min_turnover_hkd": 200000,
+      "min_volume_only": 1000,
+      "min_rel_jump": 0.25,
+      "cooldown_min": 30
+    }
+  },
+  "eod": {
+    "option_top_n": 12,
+    "option_batch": 58,
+    "chain_prefetch_after": "09:25",
+    "chain_window_days": [
+      [
+        0,
+        29
+      ],
+      [
+        30,
+        59
+      ]
+    ]
+  },
+  "universe_data_root": "/opt/opend-us-options/data/hk-options-universe-v1"
+}

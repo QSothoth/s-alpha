@@ -402,7 +402,8 @@ def open_opend_context(codes: Sequence[str], host: str = "127.0.0.1", port: int 
     logging.getLogger("futu").setLevel(logging.ERROR)
     import futu as ft
     logging.getLogger("FTConsoleLog").setLevel(logging.ERROR)
-    ctx = ft.OpenQuoteContext(host=host, port=port)
+    from watch.minute_flow.quotes import BudgetedContext
+    ctx = BudgetedContext(ft.OpenQuoteContext(host=host, port=port))
     try:
         uniq = list(dict.fromkeys(codes))
         for st_name in sub_types:
