@@ -528,9 +528,14 @@ class TestOptionWatch(unittest.TestCase):
                 "strike_price": 115.0, "strike_time": "2026-12-30", "otm": -0.35, "iv": 140.0, "vo_ratio": 1.0, "dte": 27,
             },
         ])
+        df["order_type_list"] = [["BLOCK", "SWEEP"], []]
+        df["concept_plate_list"] = [["A", "B"], []]
+        df["industry_plate_list"] = [pd.array([1, 2]).to_numpy(), None]
+        df.loc[0, "vo_ratio"] = float("nan")
         cfg = {"enabled": True, "min_otm_pct": 10.0, "max_otm_pct": 45.0, "min_volume": 300, "min_turnover_hkd": 200000}
         ev = filter_futu_option_events(df, day="2026-12-03", pool={"HK.00100"}, cfg=cfg)
         self.assertEqual(len(ev), 1)
+        self.assertIsNone(ev[0]["vo_ratio"])
         self.assertEqual(ev[0]["source"], "futu_option_event")
         s, c = format_option_alert_push(ev[0], name_cn="MINIMAX-W")
         self.assertIn("富途异动接口", s)

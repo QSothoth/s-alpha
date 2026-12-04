@@ -11,6 +11,8 @@ Type=exec
 Restart=on-failure
 RestartSec=2min
 User=root
+RuntimeDirectory=minute-flow
+RuntimeDirectoryMode=0700
 WorkingDirectory=/opt/opend-us-options
 Environment=HOME=/root
 Environment=PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin

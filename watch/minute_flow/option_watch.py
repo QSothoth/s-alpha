@@ -67,28 +67,29 @@ def filter_futu_option_events(
         return []
     numeric = ("volume", "turnover", "otm", "strike_price", "underlying_price",
                "price", "iv", "vo_ratio", "dte")
-    for row in df.to_dict("records"):
-        if pd.isna(row["option_code"]) or not row["option_code"]:
+    fields = ("option_code", "fill_time", "owner_code", "option_type", "strike_time",
+              "ticker_type", "sentiment", *numeric)
+    for record in df.loc[:, [key for key in fields if key in df]].to_dict("records"):
+        row = {key: value for key, value in record.items()
+               if pd.api.types.is_scalar(value) and pd.notna(value)}
+        if not row.get("option_code") or any(key not in row for key in ("volume", "turnover", "otm")):
             continue
         try:
             for key in numeric:
-                value = row.get(key)
-                row[key] = None if pd.isna(value) else float(value)
-                if row[key] is not None and not math.isfinite(row[key]):
+                if key not in row:
+                    continue
+                row[key] = float(row[key])
+                if not math.isfinite(row[key]):
                     raise ValueError(key)
         except (TypeError, ValueError):
             continue
-        row = {key: value for key, value in row.items() if pd.notna(value)}
         fill_time = str(row.get("fill_time") or "")
         if not fill_time.startswith(day):
             continue
         owner = str(row.get("owner_code") or "")
         if pool and owner not in pool:
             continue
-        otm = row.get("otm")
-        if pd.isna(otm):
-            continue
-        otm_val = float(otm)
+        otm_val = row["otm"]
         if not (min_otm <= otm_val <= max_otm):
             continue
         vol = int(row.get("volume") or 0)
@@ -113,7 +114,7 @@ def filter_futu_option_events(
             "turnover_hkd": round(turn, 2),
             "price": float(row.get("price") or 0.0),
             "iv": round(float(row.get("iv") or 0.0), 2),
-            "vo_ratio": round(float(row.get("vo_ratio") or 0.0), 2) if pd.notna(row.get("vo_ratio")) else None,
+            "vo_ratio": round(row["vo_ratio"], 2) if "vo_ratio" in row else None,
             "dte": int(row.get("dte") or 0),
             "paired": False,
         })

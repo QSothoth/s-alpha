@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import socket
 import stat
-import tempfile
 import threading
 import time
 from typing import Any, Callable, Mapping, Sequence
@@ -21,7 +20,9 @@ def default_socket_path(cfg: Mapping[str, Any] | None = None) -> Path:
         return Path(env_path)
     if cfg and cfg.get("live_socket"):
         return Path(str(cfg["live_socket"]))
-    return Path(tempfile.gettempdir()) / f"minute-flow-{os.getuid()}" / "live.sock"
+    uid = os.getuid()
+    runtime = Path("/run") if uid == 0 else Path("/run/user") / str(uid)
+    return runtime / "minute-flow" / "live.sock"
 
 
 def bars_to_wire(bars: Sequence[Bar]) -> list[list[Any]]:
@@ -72,6 +73,8 @@ class LiveFeedServer:
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
+        if len(os.fsencode(self.sock_path)) >= 108:
+            raise ValueError("Unix socket path must be shorter than 108 bytes")
         self.sock_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         if self.sock_path.exists():
             existing = self.sock_path.lstat()
