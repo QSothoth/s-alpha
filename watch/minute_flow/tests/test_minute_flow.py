@@ -591,6 +591,43 @@ class TestOptionWatch(unittest.TestCase):
         self.assertIn("深虚快照增量", c)
         self.assertIn("成对大宗", s)
 
+    def test_qq_cards_and_publish_payload(self):
+        from watch.minute_flow import qq_post
+        t = {"symbol": "HK.00100", "name_cn": "MINIMAX-W", "signal_id": "x", "signal_name_cn": "冲高衰竭",
+             "time": "2026-12-04 09:55:00", "trigger_px": 190.7, "direction": -1,
+             "expected_net_bp": 106.29, "hist_win_rate": 0.6555, "horizon": {"note": "至收盘"}}
+        title, page = qq_post.stock_card(t)
+        self.assertIn("做空", title)
+        self.assertIn("+1.06%", page)
+        self.assertIn("66%", page)
+        ev = {"source": "futu_option_event", "source_label_cn": "富途异动接口", "symbol": "HK.00100",
+              "time": "2026-12-04 09:36:00", "option_type": "CALL", "strike_price": 200.0, "strike_time": "2026-12-30",
+              "otm_pct": 14.81, "volume": 1000, "turnover_hkd": 340000.0, "price": 17.0, "iv": 116.77,
+              "spot_px": 174.2, "side": "BUY", "sentiment": "BULLISH", "vo_ratio": None, "paired": False}
+        title, page = qq_post.option_card(ev, "MINIMAX-W")
+        self.assertIn("看多", title)
+        self.assertIn("34 万港元", page)
+        self.assertIn("12-30 到期", page)
+        calls = []
+
+        def run(cmd, **kw):
+            calls.append(json.loads(kw["input"]))
+            return mock.Mock(returncode=0, stdout=b'{"success": true, "data": {"feed_id": "B_1"}}')
+        self.assertEqual(qq_post.publish(title, Path("/tmp/x.png"), (1000, 762), {}, run=run), "B_1")
+        self.assertEqual(calls[0]["markdown_content"], "[(0,0)](@img)")
+        self.assertEqual(calls[0]["file_paths"][0]["height"], 762)
+
+    def test_pusher_queues_qq_once_per_key(self):
+        cfg = {"push": {"enabled": True, "max_per_day": 5}}
+        queued = []
+        with tempfile.TemporaryDirectory() as d, mock.patch("scripts.wxpusher_notify.send_wxpusher") as wx:
+            pu = Pusher(cfg, Path(d) / "s.json", dry_run=False)
+            self.assertTrue(pu.send("a", "D", "s", "c", qq=lambda: queued.append("a")))
+            self.assertFalse(pu.send("a", "D", "s", "c", qq=lambda: queued.append("a")))
+            wx.side_effect = RuntimeError("down")
+            self.assertFalse(pu.send("b", "D", "s", "c", qq=lambda: queued.append("b")))
+        self.assertEqual(queued, ["a", "b"])
+
     def test_prune_only_old_verified_days(self):
         from watch.minute_flow.storage import prune_synced_days
         with tempfile.TemporaryDirectory() as d:

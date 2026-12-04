@@ -50,6 +50,7 @@ from watch.minute_flow.collection import Collection, batches
 from watch.minute_flow.option_watch import (
     SnapshotOtmBlockDetector, filter_futu_option_events, format_option_alert_push,
 )
+from watch.minute_flow.qq_post import QQPoster, option_card, stock_card
 from watch.minute_flow.quotes import BudgetedContext, Quotes
 from watch.minute_flow.storage import prune_synced_days, append_event_once, append_line, atomic_path, digest, trim_partial_line, write_json
 from watch.minute_flow.live_feed import LiveFeedServer, bars_to_wire, default_socket_path  # noqa: E402
@@ -133,7 +134,7 @@ class Pusher:
         self.state_path = state_path
         self.dry_run = dry_run
 
-    def send(self, key: str, day: str, summary: str, content: str) -> bool:
+    def send(self, key: str, day: str, summary: str, content: str, qq=None) -> bool:
         def _upd(st: dict[str, Any]) -> bool:
             sent = st.setdefault("sent", {})
             if key in sent:
@@ -147,6 +148,8 @@ class Pusher:
         if not self.enabled:
             log(f"[dry-run push] {summary}")
             return True
+        if qq is not None:
+            qq()  # Queued for the QQ worker, independent of WxPusher delivery.
         try:
             from scripts.wxpusher_notify import send_wxpusher
             send_wxpusher(summary, content)
@@ -171,6 +174,8 @@ class Daemon:
         opt_cap = int(cfg.get("option_alerts", {}).get("max_push_per_day", 20))
         self.opt_pusher = Pusher({"push": {"enabled": cfg["push"].get("enabled", True), "max_per_day": opt_cap}},
                                  self.out / "opt_push_state.json", dry_run)
+        qq_cfg = cfg.get("qq", {})
+        self.qq = QQPoster(qq_cfg, self.out / "qq_cards", log) if qq_cfg.get("enabled", False) else None
         self.lock = threading.Lock()
         self.bars: dict[str, Any] = {}          # sym -> futu 1m frame (latest pull)
         self.last_scan = None
@@ -431,6 +436,9 @@ class Daemon:
                 self.handle_trigger(t)
         self.last_scan = signature
 
+    def _qq_job(self, key, title, page):
+        return None if self.qq is None else (lambda: self.qq.submit(key, title, page))
+
     def handle_trigger(self, t: dict[str, Any]) -> None:
         key = f"{t['symbol']}|{t['date']}|{t['signal_id']}"
         if t["date"] != self.day:
@@ -445,7 +453,7 @@ class Daemon:
         log(f"TRIGGER {t['symbol']} {t.get('name_cn','')} {t['signal_id']} {t.get('time','')[11:16]} @ {t.get('trigger_px')} gate={t.get('gate_status')}")
         if self.push_flags.get(t["signal_id"], False):
             summary, content = format_push(t)
-            if self.pusher.send(key, self.day, summary, content):
+            if self.pusher.send(key, self.day, summary, content, qq=self._qq_job(key, *stock_card(t))):
                 self.stats["pushed"] += 1
                 log(f"PUSHED {summary}")
 
@@ -468,7 +476,7 @@ class Daemon:
         log(f"OPT_ALERT [{ev['source']}] {ev['symbol']} {name_cn} {ev['option_code']} vol={ev['volume']} turn={ev.get('turnover_hkd')} otm={ev.get('otm_pct')}% side={ev.get('side')} paired={ev.get('paired')}")
         if push_enabled:
             summary, content = format_option_alert_push(ev, name_cn=name_cn)
-            if self.opt_pusher.send(key, self.day, summary, content):
+            if self.opt_pusher.send(key, self.day, summary, content, qq=self._qq_job(key, *option_card(ev, name_cn))):
                 with self.lock:
                     self.stats["opt_pushed"] += 1
                 log(f"OPT_PUSHED {summary}")

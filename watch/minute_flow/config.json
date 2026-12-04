@@ -12,6 +12,11 @@
     "max_per_day": 25,
     "notify_failures": true
   },
+  "qq": {
+    "enabled": true,
+    "guild_id": "657716494083745765",
+    "channel_id": "733238592"
+  },
   "signals": {
     "approved_registry": {
       "enabled": true,
