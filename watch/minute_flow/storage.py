@@ -1,5 +1,6 @@
 """Durable local artifacts and streaming checks for one collection day."""
 import csv
+from datetime import date, timedelta
 import errno
 import gzip
 import hashlib
@@ -186,3 +187,24 @@ def inspect_csv(path, required, expected, day, half=False):
                 counts[code] = 1
             rows += 1
     return rows, {c: bits.bit_count() for c, bits in counts.items()}
+
+
+def prune_synced_days(root, today, keep_days):
+    """Delete local day folders older than keep_days whose Drive upload was verified (`done` receipt)."""
+    cutoff = date.fromisoformat(today) - timedelta(days=keep_days)
+    removed = []
+    for path in sorted(Path(root).iterdir()):
+        try:
+            day = date.fromisoformat(path.name)
+        except ValueError:
+            continue
+        if not path.is_dir() or day >= cutoff:
+            continue
+        try:
+            receipt = json.loads((path / "done").read_text())
+        except (OSError, ValueError):
+            continue
+        if receipt.get("day") == path.name:
+            shutil.rmtree(path)
+            removed.append(path.name)
+    return removed
