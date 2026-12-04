@@ -51,7 +51,7 @@ from watch.minute_flow.option_watch import (
     SnapshotOtmBlockDetector, filter_futu_option_events, format_option_alert_push,
 )
 from watch.minute_flow.quotes import BudgetedContext, Quotes
-from watch.minute_flow.storage import append_event_once, append_line, atomic_path, digest, trim_partial_line, write_json
+from watch.minute_flow.storage import prune_synced_days, append_event_once, append_line, atomic_path, digest, trim_partial_line, write_json
 from watch.minute_flow.live_feed import LiveFeedServer, bars_to_wire, default_socket_path  # noqa: E402
 from watch.registry import DEFAULT_REGISTRY_PATH, FactorEntry, evaluate_t1_precheck, filter_active_expr_entries, load_registry  # noqa: E402
 
@@ -661,6 +661,13 @@ class Daemon:
         parts = self.out / ".parts"
         if parts.exists():
             shutil.rmtree(parts)
+        keep = int(self.cfg["eod"].get("local_keep_days", 7))
+        try:
+            removed = prune_synced_days(self.out.parent, self.day, keep)
+            if removed:
+                log(f"pruned local days already on Drive: {', '.join(removed)}")
+        except OSError as exc:
+            log(f"local prune failed: {exc}")
 
     # ---- main
     def run(self) -> int:

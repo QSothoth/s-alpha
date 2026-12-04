@@ -47,6 +47,7 @@
     }
   },
   "eod": {
+    "local_keep_days": 7,
     "option_top_n": 12,
     "option_batch": 58,
     "chain_prefetch_after": "09:25",

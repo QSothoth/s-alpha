@@ -591,6 +591,19 @@ class TestOptionWatch(unittest.TestCase):
         self.assertIn("深虚快照增量", c)
         self.assertIn("成对大宗", s)
 
+    def test_prune_only_old_verified_days(self):
+        from watch.minute_flow.storage import prune_synced_days
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for day, receipt in (("2026-11-20", "2026-11-20"), ("2026-11-21", None), ("2026-11-22", "2026-11-21"),
+                                 ("2026-11-30", "2026-11-30")):
+                (root / day).mkdir()
+                if receipt:
+                    (root / day / "done").write_text(json.dumps({"day": receipt}))
+            (root / "notes").mkdir()
+            self.assertEqual(prune_synced_days(root, "2026-12-04", 7), ["2026-11-20"])
+            self.assertEqual(sorted(x.name for x in root.iterdir()), ["2026-11-21", "2026-11-22", "2026-11-30", "notes"])
+
     def test_snapshot_volume_without_turnover_is_skipped(self):
         from watch.minute_flow.option_watch import SnapshotOtmBlockDetector
         det = SnapshotOtmBlockDetector({"enabled": True, "min_volume_only": 1000, "cooldown_min": 30})
