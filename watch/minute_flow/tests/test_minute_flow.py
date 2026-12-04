@@ -655,5 +655,20 @@ class TestOptionWatch(unittest.TestCase):
         self.assertEqual(det.update(pd.DataFrame([row1]), spots, day="2026-12-04", now_str="2026-12-04 10:43:41", now_ts=120.0), [])
 
 
+class DropStaleTradesTest(unittest.TestCase):
+    def test_drops_isolated_stale_row_and_fails_when_mostly_stale(self):
+        from watch.minute_flow.collection import drop_stale_trades
+        day = "2026-12-04"
+        rows = [dict(code=f"HK.X{i}", update_time=f"{day} 10:00:00", volume=5) for i in range(9)]
+        rows.append(dict(code="HK.GAH261204C14000", update_time="2026-12-02 09:30:00", volume=1))
+        kept = drop_stale_trades(pd.DataFrame(rows), day)
+        self.assertEqual(len(kept), 9)
+        self.assertNotIn("HK.GAH261204C14000", set(kept.code))
+        stale = pd.DataFrame([dict(code=f"HK.Y{i}", update_time="2026-12-03 15:59:00", volume=5) for i in range(5)])
+        with self.assertRaises(ValueError):
+            drop_stale_trades(stale, day)
+
+
 if __name__ == "__main__":
     unittest.main()
+
