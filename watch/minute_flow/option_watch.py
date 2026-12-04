@@ -180,7 +180,8 @@ class SnapshotOtmBlockDetector:
             prev_vol, prev_turn = previous
             d_vol = vol - prev_vol
             d_turn = turn - prev_turn
-            if d_vol <= 0 or d_turn < 0:
+            # Volume without matching turnover (seen live: +1047 lots, +0 HKD) has no price or side; skip it.
+            if d_vol <= 0 or d_turn <= 0:
                 continue
             if not ((d_vol >= min_vol and d_turn >= min_turn) or d_vol >= min_vol_only):
                 continue
@@ -217,7 +218,7 @@ class SnapshotOtmBlockDetector:
             self.last_alert[code] = (now_ts, d_vol)
 
             mult = float(row.get("option_contract_multiplier") or 0.0)
-            avg_px = (d_turn / (d_vol * mult)) if (mult > 0 and d_vol > 0 and d_turn > 0) else (float(row.get("last_price") or 0.0) or None)
+            avg_px = d_turn / (d_vol * mult) if mult > 0 else None
             bid = float(row.get("bid_price") or 0.0) or None
             ask = float(row.get("ask_price") or 0.0) or None
             side = infer_aggressor(avg_px, bid, ask)
@@ -260,24 +261,28 @@ class SnapshotOtmBlockDetector:
 def format_option_alert_push(ev: Mapping[str, Any], name_cn: str = "") -> tuple[str, str]:
     src_label = ev.get("source_label_cn") or SOURCE_LABELS_CN.get(str(ev.get("source", "")), str(ev.get("source", "")))
     opt_type = str(ev.get("option_type") or "")
-    side = str(ev.get("side") or "NEUTRAL")
-    side_cn = {"BUY": "偏买", "SELL": "偏卖", "NEUTRAL": "中性"}.get(side, side)
-    sent_cn = {"BULLISH": "偏多", "BEARISH": "偏空"}.get(str(ev.get("sentiment") or ""), "中性")
+    side_cn = {"BUY": "偏买", "SELL": "偏卖"}.get(str(ev.get("side") or ""), "方向不明")
+    sent_cn = {"BULLISH": "看多", "BEARISH": "看空"}.get(str(ev.get("sentiment") or ""), "")
     pair_tag = "⚡成对大宗 " if ev.get("paired") else ""
-    head = f"🟡【期权异动·观察|{src_label}】{pair_tag}{ev['symbol']} {name_cn}".strip()
-    summary = f"{head} {opt_type} +{ev['volume']}张"[:95]
+    head = f"🟡期权异动·观察 {pair_tag}{ev['symbol']} {name_cn}".strip()
+    summary = f"{head} {opt_type} +{ev['volume']}张 {sent_cn}".strip()[:95]
+    trade = f"{str(ev.get('time', ''))[11:16]} +{ev['volume']:,} 张"
+    if ev.get("turnover_hkd"):
+        trade += f" / {float(ev['turnover_hkd']) / 1e4:,.0f} 万港元"
+    expiry = str(ev.get("strike_time") or "")[:10]
+    if expiry[:4] == str(ev.get("time", ""))[:4]:
+        expiry = expiry[5:]
     lines = [
         f"### {head}",
         "",
-        f"- **数据源**：{src_label}（`{ev['source']}`，0 订阅 / 0 历史额度）",
-        f"- **正股**：`{ev['symbol']}` {name_cn} 现价 `{ev.get('spot_px')}`",
-        f"- **合约**：`{ev['option_code']}`（{opt_type}，行权 `{ev.get('strike_price')}`，到期 `{ev.get('strike_time')}`）",
-        f"- **异动**：{str(ev.get('time', ''))[11:16]} 新增 **{ev['volume']:,} 张** / **{ev.get('turnover_hkd', 0):,.0f} HKD**（虚值 `{ev.get('otm_pct')}%`）",
-        f"- **方向/情绪**：{side_cn}（{sent_cn}），均价 `{ev.get('price')}`，IV `{ev.get('iv')}%`",
-        "- **说明**：仅作盘中异动观察提醒，未通过盲测门禁，不是下单许可。",
+        f"- **合约**：{opt_type} {float(ev.get('strike_price') or 0):g} · {expiry} 到期 · 虚值 {float(ev.get('otm_pct') or 0):.1f}%",
+        f"- **成交**：{trade}，均价 {ev.get('price')}，IV {float(ev.get('iv') or 0):.0f}%",
+        f"- **方向**：{side_cn}{f'（{sent_cn}）' if sent_cn else ''}",
+        f"- **正股**：现价 {ev.get('spot_px')}",
     ]
     if ev.get("vo_ratio") is not None:
-        lines.insert(-1, f"- **量仓比**：`{ev['vo_ratio']}`（距到期 `{ev.get('dte')}` 天）")
+        lines.append(f"- **量仓比**：{ev['vo_ratio']}（距到期 {ev.get('dte')} 天）")
+    lines.append(f"- **来源**：{src_label}")
     return summary, "\n".join(lines)
 
 

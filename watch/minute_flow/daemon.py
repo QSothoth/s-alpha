@@ -53,7 +53,7 @@ from watch.minute_flow.option_watch import (
 from watch.minute_flow.quotes import BudgetedContext, Quotes
 from watch.minute_flow.storage import append_event_once, append_line, atomic_path, digest, trim_partial_line, write_json
 from watch.minute_flow.live_feed import LiveFeedServer, bars_to_wire, default_socket_path  # noqa: E402
-from watch.registry import DEFAULT_REGISTRY_PATH, GATE_LABELS_CN, FactorEntry, evaluate_t1_precheck, filter_active_expr_entries, load_registry  # noqa: E402
+from watch.registry import DEFAULT_REGISTRY_PATH, FactorEntry, evaluate_t1_precheck, filter_active_expr_entries, load_registry  # noqa: E402
 
 DEFAULT_CONFIG = Path(__file__).with_name("config.json")
 INDEXES = ("HK.800000", "HK.800700")
@@ -105,13 +105,13 @@ def format_push(t: Mapping[str, Any]) -> tuple[str, str]:
     lines = [
         f"### {head}",
         "",
-        f"- **信号**：{t.get('signal_name_cn') or t.get('name') or t['signal_id']}（`{t['signal_id']}`）",
-        f"- **门禁**：{GATE_LABELS_CN.get(t.get('gate_status', ''), t.get('gate_status', ''))}，{t.get('grade', '')} 级",
-        f"- **触发**：{t.get('time', '')[11:16]} @ {px}（方向 {'多' if long_ else '空'}）",
-        f"- **历史**：每笔约 {t.get('expected_net_bp')}bp，胜率 {t.get('hist_win_rate')}",
-        f"- **持有**：{h.get('note', '')}",
-        "- **风控**：只是提醒，不是下单许可；先过 trading-rules 五条铁律。",
+        f"- **信号**：{t.get('signal_name_cn') or t.get('name') or t['signal_id']}",
+        f"- **触发**：{t.get('time', '')[11:16]} @ {px}",
     ]
+    if t.get("expected_net_bp") is not None and t.get("hist_win_rate") is not None:
+        lines.append(f"- **历史**：每笔约 {float(t['expected_net_bp']) / 100:+.2f}%，胜率 {float(t['hist_win_rate']):.0%}")
+    if h.get("note"):
+        lines.append(f"- **持有**：{h['note']}")
     return summary[:95], "\n".join(lines)
 
 
@@ -530,27 +530,32 @@ class Daemon:
         while not self.stop.is_set() and not self.chains_ready.wait(timeout=1):
             pass
         detector = SnapshotOtmBlockDetector(cfg)
-        spots = self._spot_by_owner()
-        codes = {}
+        cols = ["code", "stock_owner", "strike_price", "option_type"]
+        parts = []
         for sym in self.syms:
             if self.stop.is_set():
                 return
             path = self.collection.parts / self.collection.chain_stage / (sym + ".csv.gz")
-            for chunk in pd.read_csv(path, chunksize=2000):
-                codes.update(dict.fromkeys(detector.select_candidates(chunk, spots)))
-        cands = list(codes)
-        log(f"snapshot_block_loop started: {len(cands)} OTM candidates (0 subscriptions, 0 history quota)")
-        if not cands:
-            return
+            parts.append(pd.read_csv(path, usecols=cols))
+        chains = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=cols)
         every = max(60, int(cfg.get("poll_every_sec", 120)))
         push_on = bool(cfg.get("push", True))
         ctx = self._ctx("get_market_snapshot")
+        logged = False
         try:
             while not self.stop.is_set():
                 t0 = time.monotonic()
                 try:
+                    # Most owners are not in the 1m scan set, so refresh every spot here; OTM bands move intraday.
+                    spots = self.owner_spots(ctx)
+                    cands = detector.select_candidates(chains, spots)
+                    if not logged:
+                        log(f"snapshot_block_loop started: {len(cands)} OTM candidates (0 subscriptions, 0 history quota)")
+                        logged = True
+                    keep = set(cands)
+                    for code in [c for c in detector.prev if c not in keep]:
+                        detector.prev.pop(code)  # Re-entering the band must rebaseline, not alert on accumulated volume.
                     frames = self.snapshot_frames(ctx, cands, detector)
-                    spots = self._spot_by_owner()
                     now = hk_now().strftime("%Y-%m-%d %H:%M:%S")
                     ts = time.monotonic()
                     for frame in frames:
@@ -563,6 +568,17 @@ class Daemon:
                 self.stop.wait(max(5.0, every - (time.monotonic() - t0)))
         finally:
             ctx.close()
+
+    def owner_spots(self, ctx) -> dict[str, float]:
+        spots = self._spot_by_owner()
+        for group in batches(self.syms, 400):
+            ret, df = ctx.get_market_snapshot(group)
+            if ret != self.ft.RET_OK or df is None or not {"code", "last_price"}.issubset(df):
+                continue
+            for code, px in zip(df.code, pd.to_numeric(df.last_price, errors="coerce")):
+                if px > 0:
+                    spots[str(code)] = float(px)
+        return spots
 
     def chain_thread(self):
         ctx = self._ctx("get_option_chain")

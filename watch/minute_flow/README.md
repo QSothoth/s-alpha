@@ -3,7 +3,7 @@
 - 入口：`python -m watch.minute_flow.daemon run [--dry-run]`；配置：[config.json](config.json)；systemd 模板：[systemd/](systemd/)。
 - 每个港股交易日 09:25（香港时间）由 `minute-flow.timer` 启动；非交易日直接退出，半日市 12:00 收工。
 - 盘中：每分钟对“T-1 预检通过”的股票（通常 30 只左右）做全日因果扫描（与 `market_watch` 同一内核），**只跑并推送注册表里已盲测通过（`approved`）的信号**。
-- 盘中期权异动观察（`option_alerts`，**0 订阅 / 0 历史额度**）：独立后台线程并行跑两路只读监控，推送标题和正文均显式标明数据源与“观察·未盲测”，与正股 `approved` 信号独立去重和限额：
+- 盘中期权异动观察（`option_alerts`，**0 订阅 / 0 历史额度**）：独立后台线程并行跑两路只读监控，推送标题带“期权异动·观察”角标（未盲测），正文末行标明数据源；深虚快照只在成交量和成交额同时增加时才报，有量无额的增量不推，与正股 `approved` 信号独立去重和限额：
   - `futu_option_event`（富途异动接口）：每 60 秒轮询 1 次 `get_option_event(HK_SECURITY)`，过滤池内深虚（10%–45%）大单；
   - `snapshot_otm_block`（深虚快照增量）：盘前期权链预拉完成后，每 120 秒用 `get_market_snapshot` 扫虚值 8%–45% 合约增量，捕捉单轮大宗和成对大宗并粗判偏买/偏卖；所有触发记入 `option_blocks.jsonl` 并自动纳入盘后 `option_1m` 必拉清单。
 - 本地共享实时数据：预热完成后通过本机只读 Unix Socket（默认 `/run/minute-flow/live.sock`，可用 `MINUTE_FLOW_SOCKET` 覆盖）提供当日日 K、1 分钟 K 线与指数数据；`market_watch --scan hk --live` 及池内港股 live 盯盘会自动复用该数据源，不再重复走 OpenD 订阅拉取。

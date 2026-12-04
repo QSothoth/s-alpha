@@ -538,8 +538,8 @@ class TestOptionWatch(unittest.TestCase):
         self.assertIsNone(ev[0]["vo_ratio"])
         self.assertEqual(ev[0]["source"], "futu_option_event")
         s, c = format_option_alert_push(ev[0], name_cn="MINIMAX-W")
-        self.assertIn("富途异动接口", s)
-        self.assertIn("0 订阅 / 0 历史额度", c)
+        self.assertIn("富途异动接口", c)
+        self.assertNotIn("下单许可", c)
         self.assertIn("偏卖", c)
 
     def test_missing_snapshot_baseline_and_bad_event_rows(self):
@@ -588,8 +588,21 @@ class TestOptionWatch(unittest.TestCase):
         self.assertEqual(len(ev2), 1)
         self.assertTrue(ev2[0]["paired"])
         s, c = format_option_alert_push(ev2[0], name_cn="MINIMAX-W")
-        self.assertIn("深虚快照增量", s)
+        self.assertIn("深虚快照增量", c)
         self.assertIn("成对大宗", s)
+
+    def test_snapshot_volume_without_turnover_is_skipped(self):
+        from watch.minute_flow.option_watch import SnapshotOtmBlockDetector
+        det = SnapshotOtmBlockDetector({"enabled": True, "min_volume_only": 1000, "cooldown_min": 30})
+        spots = {"HK.03308": 571.5}
+        row0 = {
+            "code": "HK.ZJI261211P500000", "stock_owner": "HK.03308", "option_type": "PUT",
+            "option_strike_price": 500.0, "option_contract_multiplier": 50.0,
+            "volume": 4, "turnover": 1500.0, "last_price": 5.15, "bid_price": 7.09, "ask_price": 7.98,
+        }
+        det.update(pd.DataFrame([row0]), spots, day="2026-12-04", now_str="2026-12-04 10:41:41", now_ts=0.0)
+        row1 = {**row0, "volume": 1051}
+        self.assertEqual(det.update(pd.DataFrame([row1]), spots, day="2026-12-04", now_str="2026-12-04 10:43:41", now_ts=120.0), [])
 
 
 if __name__ == "__main__":
