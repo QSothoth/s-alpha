@@ -20,6 +20,20 @@ def batch_key(codes):
     return hashlib.sha256("\n".join(codes).encode()).hexdigest()
 
 
+def drop_stale_trades(traded, day, max_stale_share=0.2):
+    """Drop rows whose last trade is from another day; fail only if the whole snapshot looks stale."""
+    if "update_time" not in traded or traded.empty:
+        return traded
+    fresh = traded.update_time.astype(str).str.startswith(day)
+    stale = int((~fresh).sum())
+    if stale > max(1, max_stale_share * len(traded)):
+        raise ValueError(f"option snapshot contains trades from another day ({stale}/{len(traded)})")
+    if stale:
+        from .daemon import log
+        log(f"option snapshot: dropped {stale} stale rows: {', '.join(traded.code[~fresh].astype(str)[:5])}")
+    return traded.loc[fresh]
+
+
 class Collection:
     def __init__(self, daemon, indexes, half):
         self.d = daemon
@@ -169,9 +183,7 @@ class Collection:
                 time.sleep(0.6)
                 if frame is None or len(frame) != len(codes) or set(frame.code) != set(codes):
                     raise ValueError("partial option snapshot response")
-                traded = frame.loc[frame.volume > 0]
-                if "update_time" in traded and not traded.update_time.astype(str).str.startswith(self.day).all():
-                    raise ValueError("option snapshot contains trades from another day")
+                traded = drop_stale_trades(frame.loc[frame.volume > 0], self.day)
                 return traded[[k for k in keep if k in traded]]
             yield self.part("option_snapshot", batch_key(codes), SNAP, set(codes), fetch)
 
