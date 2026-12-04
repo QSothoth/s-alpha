@@ -10,6 +10,7 @@
 - 收盘后：正股 / 指数 1 分钟、分钟资金流、期权快照、每只标的成交最大 `option_top_n` 张期权的 1 分钟，写入 `out_root/<日期>/`，再 `rclone copy` 到 `gdrive_remote/<日期>/`。
 - 日志：`journalctl -u minute-flow.service`，以及每天 `out_root/<日期>/daemon.log`（触发、推送、每 30 分钟心跳含内存峰值），随数据同步到 Drive。
 - 推送：WxPusher，按“标的 | 日期 | 信号”去重，每日上限 `push.max_per_day`；采集严重异常或进程失败也会推送告警。
+- QQ 频道：`qq.enabled` 为真时，每条正股信号和期权异动在 WxPusher 去重通过后另发一帖到 `qq.channel_id`（一帖一张 PNG 卡片，沿用机会简报的配色与 Chromium 截图流程，实现见 [qq_post.py](qq_post.py)）。渲染和上传在单独后台线程里串行执行，不阻塞分钟扫描；失败只记日志 `QQ post failed`，不重试，也不影响 WxPusher。卡片存 `out_root/<日期>/qq_cards/`。
 - 限制：OpenD 订阅上限 300（本进程占约 170 + 收盘期权批次 58）；分钟资金流只能拿当天；收盘后约 1–1.5 小时内必须拉完分钟 K 线。
 - 不下单、不接 custody、不占历史 K 线额度。
 - 旧版线上实测（12-03）：内存峰值约 115–145 MB；预热约 80 秒；每分钟循环约 6–7 秒（拉 31 只预检股 4.7 秒 + 扫描 1.8 秒）。
