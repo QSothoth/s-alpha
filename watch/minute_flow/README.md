@@ -7,7 +7,7 @@
   - `futu_option_event`（富途异动接口）：每 60 秒轮询 1 次 `get_option_event(HK_SECURITY)`，过滤池内深虚（10%–45%）大单；
   - `snapshot_otm_block`（深虚快照增量）：盘前期权链预拉完成后，每 120 秒用 `get_market_snapshot` 扫虚值 8%–45% 合约增量，捕捉单轮大宗和成对大宗并粗判偏买/偏卖；所有触发记入 `option_blocks.jsonl` 并自动纳入盘后 `option_1m` 必拉清单。
 - 本地共享实时数据：预热完成后通过本机只读 Unix Socket（默认 `/run/minute-flow/live.sock`，可用 `MINUTE_FLOW_SOCKET` 覆盖）提供当日日 K、1 分钟 K 线与指数数据；`market_watch --scan hk --live` 及池内港股 live 盯盘会自动复用该数据源，不再重复走 OpenD 订阅拉取。
-- 收盘后：正股 / 指数 1 分钟、分钟资金流、期权快照、每只标的成交最大 `option_top_n` 张期权的 1 分钟，写入 `out_root/<日期>/`，再 `rclone copy` 到 `gdrive_remote/<日期>/`。
+- 收盘后：正股 / 指数 1 分钟、分钟资金流、期权快照、全部有成交期权合约的 1 分钟（`option_top_n` 为 0 时全量；大于 0 时只取每只标的成交最大的前 N 张，会引入当日成交量排序的事后选择），写入 `out_root/<日期>/`，再 `rclone copy` 到 `gdrive_remote/<日期>/`。
 - 日志：`journalctl -u minute-flow.service`，以及每天 `out_root/<日期>/daemon.log`（触发、推送、每 30 分钟心跳含内存峰值），随数据同步到 Drive。
 - 推送：WxPusher，按“标的 | 日期 | 信号”去重，每日上限 `push.max_per_day`；采集严重异常或进程失败也会推送告警。
 - QQ 频道：`qq.enabled` 为真时，每条正股信号和期权异动在 WxPusher 去重通过后另发一帖到 `qq.channel_id`（一帖一张 PNG 卡片，沿用机会简报的配色与 Chromium 截图流程，实现见 [qq_post.py](qq_post.py)）。渲染和上传在单独后台线程里串行执行，不阻塞分钟扫描；失败只记日志 `QQ post failed`，不重试，也不影响 WxPusher。卡片存 `out_root/<日期>/qq_cards/`。
@@ -28,7 +28,7 @@
 
 ## 4GB 主机运行边界
 
-- 服务在 640 MiB 开始内存回收，硬上限 1200 MiB，swap 上限 192 MiB，最多 96 个任务和每进程 512 个文件描述符。CPU 配额为一核，Nice 为 10，磁盘调度为 best-effort 7。单次运行最长 9 小时。
+- 服务在 640 MiB 开始内存回收，硬上限 1200 MiB，swap 上限 192 MiB，最多 96 个任务和每进程 512 个文件描述符。CPU 配额为一核，Nice 为 10，磁盘调度为 best-effort 7。单次运行最长 14 小时（含全量期权分钟线收盘采集）。
 - 当天运行日志上限约 8 MiB，清单只保留最近 200 条扫描警告。正式行情和已备份的日志按天保留。原子落盘及事件入账前检查 128 MiB 可用空间余量。
 - 本机同一账户运行的看板和采集器共用订阅锁，每次新增或重放订阅前查询 OpenD 已用、剩余和本连接已有的订阅。两路盘中期权监控各自只开放一个查询方法。
 - 共享 socket 最多同时处理两个请求，收盘等待正在处理的请求结束。盘中告警使用可重建的磁盘索引去重，索引随分片清理。

@@ -244,6 +244,21 @@ class TestRecovery(unittest.TestCase):
         self.new().run()
         self.assertFalse((d.out / ".parts").exists())
 
+    @mock.patch("watch.minute_flow.collection.time.sleep")
+    @unittest.skipUnless(shutil.which("rclone"), "rclone not installed")
+    def test_top_n_zero_pulls_every_traded_contract(self, sleep):
+        self.cfg["eod"]["option_top_n"] = 0
+        self.ctx.get_option_chain.side_effect = lambda code, **kw: (0, pd.DataFrame([
+            dict(code=code + s, strike_price=101, option_type="CALL", strike_time="2026-12-30")
+            for s in ("C", "D", "E")]))
+        d = self.new()
+        d.run()
+        pulled = {c.args[0] for c in self.ctx.get_cur_kline.call_args_list}
+        expected = {s + x for s in self.pool for x in ("C", "D", "E")}
+        self.assertTrue(expected <= pulled)
+        check = json.loads((d.out / "manifest.json").read_text())["integrity"]["option_1m"]
+        self.assertEqual(check["expected"], 6)
+
     def test_frame_revision_and_uds_short_request(self):
         d = self.new()
         sym = self.pool[0]
