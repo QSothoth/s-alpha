@@ -21,7 +21,7 @@ Environment=LANG=C.UTF-8 LC_ALL=C.UTF-8
 Environment=OPENBLAS_NUM_THREADS=1
 Environment=OMP_NUM_THREADS=1
 ExecStart=/opt/opend-us-options/.venv/bin/python -m watch.minute_flow.daemon run
-RuntimeMaxSec=9h
+RuntimeMaxSec=14h
 Nice=10
 MemoryHigh=640M
 MemorySwapMax=192M

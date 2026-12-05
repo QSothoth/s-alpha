@@ -220,15 +220,18 @@ class Collection:
                             source=batch_key([*self.pool, str(self.cfg["chain_window_days"])]))
         snap = self.stage("option_snapshot", SNAP, None, lambda: self.snapshot_parts(chains),
                           source=self.state["option_chains"]["sha256"])
-        # Only retain the top N candidates per underlying across chunks, plus any intraday alerted block contracts.
+        # Retain the top N traded contracts per underlying (option_top_n <= 0: every traded contract,
+        # so the archive carries no same-day volume ranking), plus any intraday alerted block contracts.
         alerted = load_alerted_option_codes(self.out / "option_blocks.jsonl")
         alert_set = set(alerted)
         traded_alerts = set()
+        top_n = int(self.cfg["option_top_n"])
         top = pd.DataFrame()
         for chunk in pd.read_csv(snap, usecols=["stock_owner", "code", "volume"], chunksize=2000):
             traded_alerts.update(alert_set.intersection(chunk.code))
-            top = (pd.concat([top, chunk]).sort_values(["volume", "code"], ascending=[False, True])
-                   .groupby("stock_owner").head(int(self.cfg["option_top_n"])))
+            top = pd.concat([top, chunk]).sort_values(["volume", "code"], ascending=[False, True])
+            if top_n > 0:
+                top = top.groupby("stock_owner").head(top_n)
         required = set(top.code) | traded_alerts
         picks = list(dict.fromkeys([*top.code, *alerted]))
         self.stage("option_1m", BARS, required, lambda: self.option_parts(picks),
